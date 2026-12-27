@@ -5,12 +5,12 @@ render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_sc
 uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
 uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
 
-uniform vec3 shallow_color : source_color = vec3(0.08, 0.62, 0.72);
-uniform vec3 deep_color : source_color = vec3(0.02, 0.14, 0.28);
-uniform vec3 foam_color : source_color = vec3(0.95, 0.98, 1.0);
-uniform float wave_speed = 1.25;
-uniform float foam_distance = 1.35;
-uniform float beers_law = 0.72;
+uniform vec3 shallow_color : source_color = vec3(0.08, 0.66, 0.80);
+uniform vec3 deep_color : source_color = vec3(0.03, 0.24, 0.48);
+uniform vec3 foam_color : source_color = vec3(0.96, 0.99, 1.0);
+uniform float wave_speed = 1.35;
+uniform float foam_distance = 1.45;
+uniform float beers_law = 0.65;
 
 varying vec3 v_world_pos;
 

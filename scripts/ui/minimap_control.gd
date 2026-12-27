@@ -1,0 +1,89 @@
+class_name MinimapControl
+extends Control
+
+signal map_jump_requested(grid_pos: Vector2)
+
+var engine: TycoonEngine
+var _refresh_accum: float = 0.0
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(140, 140)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+func bind_engine(eng: TycoonEngine) -> void:
+	engine = eng
+	queue_redraw()
+
+func _process(delta: float) -> void:
+	if engine == null or not visible:
+		return
+	_refresh_accum += delta
+	if _refresh_accum >= 0.22:
+		_refresh_accum = 0.0
+		queue_redraw()
+
+func _gui_input(event: InputEvent) -> void:
+	if engine == null or engine.state.is_empty():
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_emit_jump(event.position)
+	elif event is InputEventScreenTouch and event.pressed:
+		_emit_jump(event.position)
+
+func _emit_jump(local_pos: Vector2) -> void:
+	var w: float = float(engine.state["width"])
+	var h: float = float(engine.state["height"])
+	var gx: float = clampf((local_pos.x / maxf(1.0, size.x)) * w, 0.0, w - 1.0)
+	var gy: float = clampf((local_pos.y / maxf(1.0, size.y)) * h, 0.0, h - 1.0)
+	map_jump_requested.emit(Vector2(gx, gy))
+
+func _draw() -> void:
+	if engine == null or engine.state.is_empty():
+		return
+	var gw: int = int(engine.state["width"])
+	var gh: int = int(engine.state["height"])
+	var cw: float = size.x / float(gw)
+	var ch: float = size.y / float(gh)
+	var tiles: Array = engine.state["tiles"]
+
+	# 1. Terrain & Infrastructure Base
+	for y in range(gh):
+		for x in range(gw):
+			var t: Dictionary = tiles[y * gw + x]
+			var col := Color("#3d6e43")
+			match String(t["terrain"]):
+				"water": col = Color("#12395b")
+				"coast": col = Color("#757153")
+				"forest": col = Color("#244f2c")
+				"hill": col = Color("#58674b")
+				"mountain": col = Color("#7c7974")
+
+			if t["rail_owner"] != "":
+				col = Color("#38bdf8") if t["rail_owner"] == "player" else Color("#f87171")
+			elif t["road_owner"] != "":
+				col = Color("#94a3b8")
+			if bool(t["damaged"]):
+				col = Color("#ef4444")
+
+			draw_rect(Rect2(float(x) * cw, float(y) * ch, cw + 0.6, ch + 0.6), col)
+
+	# 2. Industries (Amber Markers)
+	for ind in engine.state["industries"]:
+		var px: float = (float(ind["x"]) + 0.5) * cw
+		var py: float = (float(ind["y"]) + 0.5) * ch
+		var owned: bool = int(ind["owner_shares"].get("player", 0)) > 0
+		draw_rect(Rect2(px - 2.2, py - 2.2, 4.4, 4.4), Color("#fbbf24") if owned else Color("#cbd5e1"))
+
+	# 3. Global Cities (Bright Ringed Dots)
+	for tw in engine.state["towns"]:
+		var px: float = (float(tw["x"]) + 0.5) * cw
+		var py: float = (float(tw["y"]) + 0.5) * ch
+		draw_circle(Vector2(px, py), 3.8, Color("#0f172a"))
+		draw_circle(Vector2(px, py), 2.8, Color("#f8fafc"))
+
+	# 4. Live Moving Vehicles (Glowing Cyan/Gold Dots)
+	for v in engine.state["vehicles"]:
+		var px: float = (float(v["x"]) + 0.5) * cw
+		var py: float = (float(v["y"]) + 0.5) * ch
+		var vcol: Color = Color("#fde047") if v["owner_id"] == "player" else Color("#fb7185")
+		draw_circle(Vector2(px, py), 2.5, vcol)

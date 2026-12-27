@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://transit_apex_main_scene"]
+[gd_scene load_steps=11 format=3 uid="uid://transit_apex_main_scene"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/world/world_builder_3d.gd" id="2_world"]
@@ -6,12 +6,13 @@
 [ext_resource type="Script" path="res://scripts/world/camera_rig_3d.gd" id="4_camrig"]
 [ext_resource type="Script" path="res://scripts/subgame/cab_driving_3d.gd" id="5_cab"]
 [ext_resource type="Script" path="res://scripts/ui/hud_controller.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/audio/audio_manager.gd" id="7_audio"]
 
 [sub_resource type="PhysicalSkyMaterial" id="PhysicalSkyMaterial_1"]
 rayleigh_coefficient = 1.85
 mie_coefficient = 0.0055
 mie_eccentricity = 0.82
-turbidity = 4.2
+turbidity = 3.8
 sun_disk_scale = 1.35
 ground_color = Color(0.24, 0.30, 0.22, 1)
 energy_multiplier = 1.15
@@ -24,16 +25,16 @@ background_mode = 2
 sky = SubResource("Sky_1")
 ambient_light_source = 3
 ambient_light_sky_contribution = 0.72
-ambient_light_energy = 0.55
+ambient_light_energy = 0.58
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 1.04
+tonemap_exposure = 1.12
 tonemap_white = 6.0
 ssr_enabled = true
 ssr_max_steps = 48
 ssao_enabled = true
-ssao_radius = 1.6
-ssao_intensity = 1.45
+ssao_radius = 1.4
+ssao_intensity = 1.25
 sdfgi_enabled = false
 glow_enabled = true
 glow_normalized = true
@@ -43,15 +44,15 @@ glow_bloom = 0.14
 glow_blend_mode = 1
 glow_hdr_threshold = 1.18
 fog_enabled = true
-fog_light_color = Color(0.72, 0.83, 0.92, 1)
-fog_sun_scatter = 0.25
-fog_density = 0.0028
-fog_sky_affect = 0.45
+fog_light_color = Color(0.68, 0.84, 0.96, 1)
+fog_sun_scatter = 0.28
+fog_density = 0.0016
+fog_sky_affect = 0.35
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.0042
-volumetric_fog_albedo = Color(0.86, 0.92, 0.97, 1)
-volumetric_fog_anisotropy = 0.45
-volumetric_fog_length = 110.0
+volumetric_fog_density = 0.0020
+volumetric_fog_albedo = Color(0.86, 0.94, 1.0, 1)
+volumetric_fog_anisotropy = 0.48
+volumetric_fog_length = 130.0
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -62,7 +63,7 @@ environment = SubResource("Environment_1")
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.848048, -0.368295, 0.381264, 0, 0.71934, 0.694658, -0.529919, -0.589103, 0.610035, 0, 32, 0)
 light_color = Color(1, 0.972549, 0.921569, 1)
-light_energy = 1.95
+light_energy = 2.15
 shadow_enabled = true
 shadow_bias = 0.04
 shadow_normal_bias = 1.2
@@ -89,6 +90,9 @@ far = 420.0
 
 [node name="CabDriving3D" type="Node" parent="."]
 script = ExtResource("5_cab")
+
+[node name="AudioManager" type="Node" parent="."]
+script = ExtResource("7_audio")
 
 [node name="HudController" type="CanvasLayer" parent="."]
 script = ExtResource("6_hud")

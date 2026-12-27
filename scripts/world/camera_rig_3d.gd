@@ -66,20 +66,20 @@ func _apply_lighting_preset(mode: String) -> void:
 
 	match mode:
 		"day":
-			sun_light.rotation_degrees = Vector3(-44.0, 32.0, 0.0)
+			sun_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
 			sun_light.light_color = Color("#fff8eb")
-			sun_light.light_energy = 1.95
-			env.ambient_light_energy = 0.55
-			env.fog_light_color = Color("#b8d4ea")
-			env.fog_density = 0.0028
-			env.volumetric_fog_density = 0.0042
-			env.volumetric_fog_albedo = Color("#dceaf7")
+			sun_light.light_energy = 2.15
+			env.ambient_light_energy = 0.58
+			env.fog_light_color = Color("#aed4f2")
+			env.fog_density = 0.0016
+			env.volumetric_fog_density = 0.0020
+			env.volumetric_fog_albedo = Color("#dceef9")
 			env.glow_intensity = 0.42
 			env.glow_hdr_threshold = 1.18
 			if sky_mat:
 				sky_mat.rayleigh_coefficient = 1.85
 				sky_mat.mie_coefficient = 0.0055
-				sky_mat.turbidity = 4.2
+				sky_mat.turbidity = 3.8
 			if world: world.set_night_factor(0.0)
 		"sunset":
 			sun_light.rotation_degrees = Vector3(-14.0, 65.0, 0.0)

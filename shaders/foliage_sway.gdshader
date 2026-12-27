@@ -19,11 +19,11 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(albedo_tex, UV);
-	ALBEDO = tex.rgb * tint_color * COLOR.rgb;
+	ALBEDO = tex.rgb * tint_color * COLOR.rgb * vec3(1.22, 1.28, 1.06);
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
-	ROUGHNESS = 0.78;
+	ROUGHNESS = 0.72;
 	METALLIC = 0.0;
 	// Subsurface sunlit leaf translucency for photorealistic backlit foliage!
-	BACKLIGHT = tex.rgb * vec3(0.35, 0.52, 0.18);
+	BACKLIGHT = tex.rgb * vec3(0.48, 0.68, 0.22);
 }

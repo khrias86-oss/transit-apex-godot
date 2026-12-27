@@ -8,12 +8,16 @@ signal structures_changed
 signal revenue_popup(grid_pos: Vector2, text: String, color: Color)
 signal news_posted(item: Dictionary)
 signal dilemma_triggered(dilemma: Dictionary)
+signal weather_changed(weather: String)
+signal sfx_requested(sfx_name: String)
 
 const TICKS_PER_DAY: int = 10
 const DAYS_PER_MONTH: int = 30
+const SAVE_PATH: String = "user://transit_apex_save.json"
 
 var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
+var infra_version: int = 0
 
 func _init(config: Dictionary = {}) -> void:
 	new_game(config)
@@ -349,6 +353,8 @@ func dispatch(cmd: Dictionary) -> Dictionary:
 			return _cmd_create_route(comp, cmd)
 		"BUY_VEHICLE":
 			return _cmd_buy_vehicle(comp, String(cmd["route_id"]), String(cmd["spec_id"]))
+		"SELL_VEHICLE":
+			return _cmd_sell_vehicle(comp, String(cmd["vehicle_id"]))
 		"TAKE_LOAN":
 			var amt: int = mini(int(cmd["amount"]), int(comp["max_loan"]) - int(comp["loan"]))
 			if amt <= 0: return {"ok": false, "message": "Loan limit reached"}
@@ -361,8 +367,15 @@ func dispatch(cmd: Dictionary) -> Dictionary:
 			comp["loan"] -= rep
 			comp["cash"] -= rep
 			return {"ok": true, "message": "Repaid $%dK" % (rep / 1000)}
+		"ISSUE_BOND":
+			return _cmd_issue_bond(comp, int(cmd.get("principal", 500000)))
+		"SET_DIVIDEND":
+			comp["dividend_rate"] = clampf(float(cmd.get("rate", 0.10)), 0.0, 0.35)
+			return {"ok": true, "message": "Dividend policy set to %d%% of quarterly profit" % int(round(float(comp["dividend_rate"]) * 100.0))}
 		"LAUNCH_IPO":
 			return _cmd_launch_ipo(comp, int(cmd["float_pct"]))
+		"SECONDARY_OFFERING":
+			return _cmd_secondary_offering(comp, int(cmd.get("percent", 10)))
 		"BUYBACK_SHARES":
 			return _cmd_buyback(comp, int(cmd["percent"]))
 		"TRADE_STOCK":
@@ -375,6 +388,10 @@ func dispatch(cmd: Dictionary) -> Dictionary:
 			return _cmd_upgrade_industry(comp, String(cmd["industry_id"]))
 		"RETROFIT_INDUSTRY":
 			return _cmd_retrofit_industry(comp, String(cmd["industry_id"]), String(cmd["target_kind"]))
+		"FUND_INDUSTRY":
+			return _cmd_fund_industry(comp, String(cmd["kind"]))
+		"REPAIR_TRACK":
+			return _cmd_repair_track(comp, Vector2i(int(cmd["x"]), int(cmd["y"])))
 		"COMPLETE_DRIVING_SESSION":
 			return _cmd_complete_driving(comp, cmd)
 		"RESOLVE_DILEMMA":
@@ -428,7 +445,10 @@ func _cmd_build_path(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 		state["undo_stack"].append({"refund": int(total_cost * 0.85), "tiles": undo_snaps, "station_id": ""})
 		if state["undo_stack"].size() > 15:
 			state["undo_stack"].pop_front()
+	infra_version += 1
 	infra_changed.emit()
+	if comp["is_human"]:
+		sfx_requested.emit("build_rail")
 	return {"ok": true, "message": "Built %d tiles (Bridges: %d, Tunnels: %d)" % [prev["tiles"].size(), prev["bridges"].size(), prev["tunnels"].size()]}
 
 func _cmd_build_station(comp: Dictionary, cmd: Dictionary) -> Dictionary:
@@ -478,6 +498,8 @@ func _cmd_build_station(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 	comp["monthly_exp"] += cost
 	if comp["is_human"]:
 		state["undo_stack"].append({"refund": int(cost * 0.8), "tiles": [snap], "station_id": sid})
+		sfx_requested.emit("build_station")
+	infra_version += 1
 	structures_changed.emit()
 	infra_changed.emit()
 	return {"ok": true, "message": "%s completed!" % st_name, "station_id": sid}
@@ -834,6 +856,90 @@ func _update_vehicles(dt: float) -> void:
 			v["x"] = next_pos.x
 			v["y"] = next_pos.y
 
+func _cmd_sell_vehicle(comp: Dictionary, vehicle_id: String) -> Dictionary:
+	for i in range(state["vehicles"].size()):
+		var v: Dictionary = state["vehicles"][i]
+		if v["id"] == vehicle_id and v["owner_id"] == comp["id"]:
+			var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+			var refund: int = int(float(spec["cost"]) * 0.65)
+			comp["cash"] += refund
+			state["vehicles"].remove_at(i)
+			if comp["is_human"]:
+				sfx_requested.emit("cash")
+			return {"ok": true, "message": "Sold %s (+$%dK)" % [v["name"], refund / 1000]}
+	return {"ok": false, "message": "Vehicle not found"}
+
+func _cmd_issue_bond(comp: Dictionary, principal: int) -> Dictionary:
+	if comp["bonds"].size() >= 3:
+		return {"ok": false, "message": "Max 3 active corporate bonds"}
+	var rate_map: Dictionary = {"AAA": 0.036, "AA": 0.044, "A": 0.052, "BBB": 0.068, "B": 0.095}
+	var rate: float = float(rate_map.get(comp["credit_rating"], 0.06))
+	comp["bonds"].append({
+		"principal": principal,
+		"rate": rate,
+		"months_left": 60
+	})
+	comp["cash"] += principal
+	if comp["is_human"]:
+		sfx_requested.emit("cash")
+	return {"ok": true, "message": "Issued 5-Yr Bond +$%dK at %.1f%% APR" % [principal / 1000, rate * 100.0]}
+
+func _cmd_secondary_offering(comp: Dictionary, pct: int) -> Dictionary:
+	if not comp["is_public"]:
+		return {"ok": false, "message": "Must complete IPO first"}
+	var founder: int = int(comp["shareholders"].get("self", 0))
+	if founder - pct < 35:
+		return {"ok": false, "message": "Must retain at least 35%% controlling stake"}
+	var proceeds: int = int(float(comp["share_price"]) * float(comp["total_shares"]) * (float(pct) / 100.0) * 0.94)
+	comp["cash"] += proceeds
+	comp["shareholders"]["self"] = founder - pct
+	comp["shareholders"]["public"] = int(comp["shareholders"].get("public", 0)) + pct
+	comp["share_price"] = snappedf(maxf(0.4, float(comp["share_price"]) * 0.94), 0.01)
+	comp["share_history"].append(comp["share_price"])
+	if comp["is_human"]:
+		sfx_requested.emit("cash")
+	return {"ok": true, "message": "Secondary offering raised +$%.2fM (-6%% dilution)" % (float(proceeds) / 1000000.0)}
+
+func _cmd_fund_industry(comp: Dictionary, kind: String) -> Dictionary:
+	if not GameData.INDUSTRIES.has(kind):
+		return {"ok": false, "message": "Unknown industry"}
+	var def: Dictionary = GameData.INDUSTRIES[kind]
+	if int(def["era"]) > int(state["era"]):
+		return {"ok": false, "message": "Unlocks in Era %d" % int(def["era"])}
+	var cost: int = int(def["fund"])
+	if int(comp["cash"]) < cost:
+		return {"ok": false, "message": "Need $%dK to fund %s" % [cost / 1000, def["name"]]}
+	var placed: Dictionary = _try_place_industry(kind)
+	if placed.is_empty():
+		return {"ok": false, "message": "No suitable land available"}
+	comp["cash"] -= cost
+	comp["monthly_exp"] += cost
+	placed["owner_shares"][comp["id"]] = 100
+	placed["priority_company"] = comp["id"]
+	for st in state["stations"]:
+		_refresh_station_catchment(st)
+	structures_changed.emit()
+	if comp["is_human"]:
+		sfx_requested.emit("fanfare")
+	_push_news("%s Funded New %s!" % [comp["name"], placed["name"]], "100%% wholly owned vertical-integration plant opened.", "corporate")
+	return {"ok": true, "message": "Built %s (100%% Owned)!" % placed["name"]}
+
+func _cmd_repair_track(comp: Dictionary, pos: Vector2i) -> Dictionary:
+	var w: int = state["width"]
+	var t: Dictionary = state["tiles"][pos.y * w + pos.x]
+	if not bool(t["damaged"]):
+		return {"ok": false, "message": "Track is not damaged"}
+	var cost: int = int(GameData.COSTS["repair"])
+	if int(comp["cash"]) < cost:
+		return {"ok": false, "message": "Need $%dK to repair" % (cost / 1000)}
+	comp["cash"] -= cost
+	t["damaged"] = false
+	infra_version += 1
+	infra_changed.emit()
+	if comp["is_human"]:
+		sfx_requested.emit("build_rail")
+	return {"ok": true, "message": "Track repaired (-$%dK)!" % (cost / 1000)}
+
 func _process_stop(v: Dictionary, route: Dictionary) -> void:
 	var st: Dictionary = {}
 	for s in state["stations"]:
@@ -844,24 +950,62 @@ func _process_stop(v: Dictionary, route: Dictionary) -> void:
 	var comp: Dictionary = get_company(v["owner_id"])
 	if comp.is_empty(): return
 
-	# 1. Unload & Revenue
+	# 1. Unload, Feed Supply-Chain Buffers, Apply Vertical Integration & Subsidies!
 	if v["cargo"] != "" and int(v["qty"]) > 0 and st["accepts"].has(v["cargo"]):
-		var cdef: Dictionary = GameData.CARGOS[v["cargo"]]
-		var m_mult: float = float(state["market_mult"].get(v["cargo"], 1.0))
-		var e_mult: float = 1.18 if state["economy_phase"] == "boom" else (0.85 if state["economy_phase"] == "recession" else 1.0)
+		var cargo_id: String = v["cargo"]
+		var qty: int = int(v["qty"])
+		var cdef: Dictionary = GameData.CARGOS[cargo_id]
+		var m_mult: float = float(state["market_mult"].get(cargo_id, 1.0))
+		var e_mult: float = 1.20 if state["economy_phase"] == "boom" else (0.84 if state["economy_phase"] == "recession" else (0.94 if state["economy_phase"] == "tightening" else 1.0))
 		var dist: float = maxf(4.0, float(route["path"].size()))
 		var dist_f: float = pow(dist / 6.0, 1.12)
 		var carbon_f: float = (1.0 - float(cdef["carbon"]) * 0.9) if (int(state["era"]) >= 4 and float(cdef["carbon"]) > 0.0) else 1.0
-		var rev: int = int(float(v["qty"]) * float(cdef["price"]) * m_mult * e_mult * dist_f * carbon_f)
+
+		# Feed nearby accepting industry's input buffer + calculate vertical integration synergy
+		var vi_bonus: float = 1.0
+		var sp := Vector2(st["x"], st["y"])
+		for ind in state["industries"]:
+			if Vector2(ind["x"], ind["y"]).distance_to(sp) <= float(st["radius"]) + 0.6:
+				if ind["accepts"].has(cargo_id):
+					ind["input_buffer"][cargo_id] = minf(300.0, float(ind["input_buffer"].get(cargo_id, 0.0)) + float(qty))
+					var own_pct: int = int(ind["owner_shares"].get(comp["id"], 0))
+					if own_pct > 0:
+						vi_bonus = maxf(vi_bonus, 1.0 + 0.35 * (float(own_pct) / 100.0))
+
+		if v.get("origin_ind", "") != "":
+			var oind: Dictionary = _find_industry(v["origin_ind"])
+			if not oind.is_empty():
+				var o_pct: int = int(oind["owner_shares"].get(comp["id"], 0))
+				if o_pct > 0:
+					vi_bonus = maxf(vi_bonus, 1.0 + 0.35 * (float(o_pct) / 100.0))
+
+		# Check active timed Subsidy Contracts (2x bonus!)
+		var sub_mult: float = 1.0
+		for sub in state["subsidies"]:
+			if sub["cargo"] == cargo_id and (sub["awarded_to"] == "" or sub["awarded_to"] == comp["id"]):
+				sub["awarded_to"] = comp["id"]
+				sub_mult = 1.85
+				break
+
+		var rev: int = int(float(qty) * float(cdef["price"]) * m_mult * e_mult * dist_f * carbon_f * vi_bonus * sub_mult)
 		comp["cash"] += rev
 		comp["monthly_rev"] += rev
-		comp["lifetime_delivered"] += int(v["qty"])
+		comp["lifetime_delivered"] += qty
 		route["total_profit"] += rev
 		v["total_profit"] += rev
+		st["rating"] = mini(100, int(st["rating"]) + 1)
+
 		if comp["is_human"]:
-			revenue_popup.emit(Vector2(st["x"], st["y"]), "+$%.1fK" % (float(rev) / 1000.0), Color("#34d399"))
+			var tag: String = "+$%.1fK" % (float(rev) / 1000.0)
+			if sub_mult > 1.0:
+				tag += " ★SUBSIDY"
+			elif vi_bonus > 1.05:
+				tag += " ⚡VI"
+			revenue_popup.emit(Vector2(st["x"], st["y"]), tag, Color("#fbbf24") if sub_mult > 1.0 else Color("#34d399"))
+			sfx_requested.emit("cash")
 		v["cargo"] = ""
 		v["qty"] = 0
+		v["origin_ind"] = ""
 
 	# 2. Load cargo accepted at destination
 	var other_id: String = route["station_ids"][1] if route["station_ids"][0] == st["id"] else route["station_ids"][0]
@@ -880,24 +1024,44 @@ func _process_stop(v: Dictionary, route: Dictionary) -> void:
 		v["qty"] = take
 		st["waiting"][best_c] = maxf(0.0, best_q - float(take))
 		v["trip_start"] = int(state["tick"])
+		# Record origin industry for vertical integration bonus
+		v["origin_ind"] = ""
+		var sp2 := Vector2(st["x"], st["y"])
+		for ind in state["industries"]:
+			if Vector2(ind["x"], ind["y"]).distance_to(sp2) <= float(st["radius"]) + 0.6 and ind["produces"].has(best_c):
+				v["origin_ind"] = ind["id"]
+				break
 
 func _on_new_day() -> void:
 	state["day"] = int(state["day"]) + 1
-	# Produce industry & town cargo into nearby stations
+	# Produce industry & town cargo into nearby stations (real supply-chain input boost!)
 	for ind in state["industries"]:
 		var mult: float = 2.2 if int(ind["level"]) == 3 else (1.5 if int(ind["level"]) == 2 else 1.0)
-		var out: float = float(ind["base_rate"]) * mult
+		var supply_boost: float = 1.0
+		if ind["accepts"].size() > 0:
+			var has_input: bool = false
+			for req in ind["accepts"]:
+				var buf: float = float(ind["input_buffer"].get(req, 0.0))
+				if buf >= 1.5:
+					has_input = true
+					ind["input_buffer"][req] = maxf(0.0, buf - 1.8 * mult)
+			supply_boost = 2.4 if has_input else 0.45
+
+		var out: float = float(ind["base_rate"]) * mult * supply_boost
 		for st in state["stations"]:
 			if Vector2(st["x"], st["y"]).distance_to(Vector2(ind["x"], ind["y"])) <= float(st["radius"]) + 0.6:
+				# Priority access if company owns >=50% equity
+				var share_w: float = 1.35 if ind["priority_company"] == st["owner_id"] else 1.0
 				for c in ind["produces"]:
-					st["waiting"][c] = minf(260.0, float(st["waiting"].get(c, 0.0)) + out)
-				ind["quarterly_profit"] += int(out * float(GameData.CARGOS[ind["produces"][0]]["price"]) * 0.14)
+					st["waiting"][c] = minf(280.0, float(st["waiting"].get(c, 0.0)) + out * share_w)
+				ind["quarterly_profit"] += int(out * float(GameData.CARGOS[ind["produces"][0]]["price"]) * 0.16)
+
 	for town in state["towns"]:
 		var pax: float = maxf(2.4, float(town["population"]) / 850.0)
 		for st in state["stations"]:
 			if Vector2(st["x"], st["y"]).distance_to(Vector2(town["x"], town["y"])) <= float(st["radius"]) + 0.6:
-				st["waiting"]["passengers"] = minf(240.0, float(st["waiting"].get("passengers", 0.0)) + pax)
-				st["waiting"]["mail"] = minf(160.0, float(st["waiting"].get("mail", 0.0)) + pax * 0.55)
+				st["waiting"]["passengers"] = minf(260.0, float(st["waiting"].get("passengers", 0.0)) + pax)
+				st["waiting"]["mail"] = minf(180.0, float(st["waiting"].get("mail", 0.0)) + pax * 0.55)
 
 	if int(state["day"]) > DAYS_PER_MONTH:
 		state["day"] = 1
@@ -919,36 +1083,159 @@ func _on_new_month() -> void:
 				vcost += int(v["run_cost"])
 		vcost = int(float(vcost) * (1.0 - float(comp["cost_discount"])))
 		var interest: int = int(float(comp["loan"]) * 0.055 / 12.0)
-		comp["cash"] -= (vcost + interest)
-		comp["quarterly_profit"] += int(comp["monthly_rev"]) - int(comp["monthly_exp"]) - (vcost + interest)
+
+		# Corporate Bond Coupons & Maturity Repayment
+		var bond_coupon: int = 0
+		var active_bonds: Array = []
+		for b in comp["bonds"]:
+			bond_coupon += int(float(b["principal"]) * float(b["rate"]) / 12.0)
+			b["months_left"] = int(b["months_left"]) - 1
+			if int(b["months_left"]) <= 0:
+				comp["cash"] -= int(b["principal"])
+			else:
+				active_bonds.append(b)
+		comp["bonds"] = active_bonds
+
+		comp["cash"] -= (vcost + interest + bond_coupon)
+		comp["quarterly_profit"] += int(comp["monthly_rev"]) - int(comp["monthly_exp"]) - (vcost + interest + bond_coupon)
 		comp["monthly_rev"] = 0
 		comp["monthly_exp"] = 0
+
+		# Dynamic Credit Rating Evaluation
+		var val: int = get_valuation(comp)
+		var debt: int = int(comp["loan"])
+		for b in comp["bonds"]: debt += int(b["principal"])
+		var ratio: float = float(debt) / float(maxi(100000, val))
+		if ratio < 0.15 and int(comp["cash"]) > 300000: comp["credit_rating"] = "AAA"
+		elif ratio < 0.35: comp["credit_rating"] = "AA"
+		elif ratio < 0.55: comp["credit_rating"] = "A"
+		elif ratio < 0.80: comp["credit_rating"] = "BBB"
+		else: comp["credit_rating"] = "B"
 
 	for town in state["towns"]:
 		town["population"] = int(town["population"]) + int(float(town["population"]) * 0.012 + 30.0)
 		town["era_style"] = int(state["era"])
 
+	# Expire & spawn timed Subsidy Contracts
+	var alive_subs: Array = []
+	for sub in state["subsidies"]:
+		sub["months_left"] = int(sub["months_left"]) - 1
+		if int(sub["months_left"]) > 0:
+			alive_subs.append(sub)
+	state["subsidies"] = alive_subs
+	if state["subsidies"].size() < 2 and rng.randf() < 0.25:
+		var cand_cargos: Array = ["passengers", "steel", "goods", "fuel", "semiconductors", "batteries", "hydrogen"].filter(
+			func(c): return int(GameData.CARGOS[c]["era"]) <= int(state["era"])
+		)
+		if not cand_cargos.is_empty():
+			var sc: String = cand_cargos[rng.randi_range(0, cand_cargos.size() - 1)]
+			var sub_obj: Dictionary = {"cargo": sc, "months_left": 14, "awarded_to": ""}
+			state["subsidies"].append(sub_obj)
+			_push_news("Global Subsidy Contract: %s (1.85x)" % GameData.CARGOS[sc]["name"], "First carrier delivering %s earns 1.85x bonus payouts for 14 months!" % GameData.CARGOS[sc]["name"], "market")
+
+	# Dynamic Weather Engine & Storm Track Damage
+	if int(state["tick"]) >= int(state["weather_until"]):
+		var r_w: float = rng.randf()
+		var next_w: String = "clear"
+		if int(state["month"]) in [12, 1, 2] and r_w < 0.28:
+			next_w = "snow"
+		elif r_w < 0.16:
+			next_w = "rain"
+		elif r_w < 0.23:
+			next_w = "storm"
+		if next_w != state["weather"]:
+			state["weather"] = next_w
+			weather_changed.emit(next_w)
+			if next_w == "storm":
+				_apply_storm_damage()
+		state["weather_until"] = int(state["tick"]) + rng.randi_range(260, 520)
+
+	# Quarterly Financial Settlement (Dividends, Factory Payouts, Macro Cycle)
 	if int(state["month"]) % 3 == 1:
+		# Pay Quarterly Factory Equity Dividends!
+		for ind in state["industries"]:
+			var qprof: int = int(ind["quarterly_profit"])
+			if qprof > 0:
+				for cid in ind["owner_shares"].keys():
+					var pct: int = int(ind["owner_shares"][cid])
+					var c: Dictionary = get_company(cid)
+					if not c.is_empty() and c["active"] and pct > 0:
+						var payout: int = int(float(qprof) * (float(pct) / 100.0))
+						c["cash"] += payout
+						if c["is_human"] and payout >= 2000:
+							revenue_popup.emit(Vector2(ind["x"], ind["y"]), "+$%.1fK DIV" % (float(payout) / 1000.0), Color("#38bdf8"))
+			ind["quarterly_profit"] = 0
+
 		for comp in state["companies"]:
 			if not comp["active"]: continue
-			comp["profit_history"].append(int(comp["quarterly_profit"]))
+			var qp: int = int(comp["quarterly_profit"])
+			comp["profit_history"].append(qp)
 			if comp["is_public"]:
+				# Pay public dividend to boost share price
+				if qp > 0 and float(comp["dividend_rate"]) > 0.0:
+					var pub_pct: float = float(comp["shareholders"].get("public", 0)) / 100.0
+					var div_pay: int = int(float(qp) * float(comp["dividend_rate"]) * pub_pct)
+					comp["cash"] -= div_pay
 				var val: int = get_valuation(comp)
-				comp["share_price"] = snappedf(maxf(0.3, float(val) / float(comp["total_shares"]) * rng.randf_range(0.95, 1.06)), 0.01)
+				var div_boost: float = 1.0 + float(comp["dividend_rate"]) * 0.25
+				comp["share_price"] = snappedf(maxf(0.3, float(val) / float(comp["total_shares"]) * div_boost * rng.randf_range(0.95, 1.06)), 0.01)
 				comp["share_history"].append(comp["share_price"])
 			comp["quarterly_profit"] = 0
 
-	# Dynamic Global Events
-	if rng.randf() < 0.12 and state["active_dilemma"].is_empty() and int(state["tick"]) > 300:
-		state["active_dilemma"] = {
-			"title": "Suez & Panama Canal Disruption",
-			"body": "Major maritime bottlenecks have spiked global freight rates. Launch emergency express corridors?",
-			"choices": [
-				{"id": "surge", "label": "Activate Express Network ($60K)", "cost": 60000, "effect": "canal_surge", "result": "Container & Semiconductor freight prices surged +55~65%!"},
-				{"id": "esg", "label": "Sign Global Carbon-Neutral Pact ($0)", "cost": 0, "effect": "esg_grant", "result": "Received +$210K Global ESG Grant & AAA Credit Rating!"}
-			]
-		}
+		# Macroeconomic Cycle & Cargo Market Price Drift
+		if rng.randf() < 0.30:
+			var phases: Array[String] = ["boom", "stable", "stable", "tightening", "recession"]
+			var new_p: String = phases[rng.randi_range(0, phases.size() - 1)]
+			if new_p != state["economy_phase"]:
+				state["economy_phase"] = new_p
+				_push_news("Macro Economy: %s" % new_p.capitalize(), "Global freight demand and interest sentiment shifted to %s." % new_p, "market")
+		for cid in state["market_mult"].keys():
+			var cur_m: float = float(state["market_mult"][cid])
+			state["market_mult"][cid] = snappedf(clampf(lerpf(cur_m, 1.0, 0.22) + rng.randf_range(-0.08, 0.09), 0.70, 1.65), 0.01)
+
+	# Rich 6-Event Global Emergent Dilemma Library
+	if rng.randf() < 0.14 and state["active_dilemma"].is_empty() and int(state["tick"]) > 260:
+		var dilemmas: Array[Dictionary] = [
+			{
+				"title": "Suez & Panama Canal Disruption",
+				"body": "Major maritime bottlenecks have spiked global freight rates. Launch emergency express corridors?",
+				"choices": [
+					{"id": "surge", "label": "Activate Express Network ($60K)", "cost": 60000, "effect": "canal_surge", "result": "Container & Semiconductor freight prices surged +55~65%!"},
+					{"id": "esg", "label": "Sign Global Carbon-Neutral Pact ($0)", "cost": 0, "effect": "esg_grant", "result": "Received +$210K Global ESG Grant & AAA Credit Rating!"}
+				]
+			},
+			{
+				"title": "AI Predictive Dispatch Breakthrough",
+				"body": "A Zurich robotics consortium offers exclusive autonomous fleet scheduling software to cut operating expenses.",
+				"choices": [
+					{"id": "ai_buy", "label": "License AI Dispatch Core ($85K)", "cost": 85000, "effect": "ai_buy", "result": "Permanent -12% fleet operating cost discount unlocked!"},
+					{"id": "pass", "label": "Decline & Preserve Liquidity ($0)", "cost": 0, "effect": "none", "result": "Retained capital reserves."}
+				]
+			},
+			{
+				"title": "Global Sovereign Rail Tender",
+				"body": "International infrastructure banks offer matching funds for high-capacity trans-continental expansion.",
+				"choices": [
+					{"id": "esg", "label": "Accept Sovereign Grant ($0)", "cost": 0, "effect": "esg_grant", "result": "+$210K infrastructure grant & AAA credit rating!"},
+					{"id": "surge", "label": "Invest in Express Freight Hub ($60K)", "cost": 60000, "effect": "canal_surge", "result": "High-margin freight spot prices surged across all hubs!"}
+				]
+			}
+		]
+		state["active_dilemma"] = dilemmas[rng.randi_range(0, dilemmas.size() - 1)]
 		dilemma_triggered.emit(state["active_dilemma"])
+
+func _apply_storm_damage() -> void:
+	var candidates: Array[Dictionary] = []
+	for t in state["tiles"]:
+		if t["rail_owner"] == "player" and t["station_id"] == "" and not bool(t["damaged"]):
+			candidates.append(t)
+	if candidates.is_empty():
+		return
+	var target: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	target["damaged"] = true
+	infra_version += 1
+	infra_changed.emit()
+	_push_news("Severe Storm Damaged Track (%d, %d)!" % [int(target["x"]), int(target["y"])], "Tap the flashing red hazard tile to dispatch repair crews ($12K).", "weather")
 
 func _advance_to_era(new_era: int) -> void:
 	state["era"] = new_era
@@ -957,18 +1244,42 @@ func _advance_to_era(new_era: int) -> void:
 	for st in state["stations"]:
 		_refresh_station_catchment(st)
 	structures_changed.emit()
+	sfx_requested.emit("fanfare")
 	_push_news("New Era: %s" % GameData.ERAS[new_era]["name"], GameData.ERAS[new_era]["desc"], "era")
 
 func _run_ai_competitors() -> void:
 	for comp in state["companies"]:
 		if comp["is_human"] or not comp["active"]: continue
-		var interval: int = 85 if comp["difficulty"] == "cutthroat" else (120 if comp["difficulty"] == "aggressive" else (180 if comp["difficulty"] == "balanced" else 280))
+		var interval: int = 80 if comp["difficulty"] == "cutthroat" else (115 if comp["difficulty"] == "aggressive" else (175 if comp["difficulty"] == "balanced" else 270))
 		if int(state["tick"]) % interval != 0: continue
-		if not comp["is_public"] and get_valuation(comp) >= 1350000:
+		if not comp["is_public"] and get_valuation(comp) >= 1250000:
 			dispatch({"type": "LAUNCH_IPO", "company_id": comp["id"], "float_pct": 35})
 			continue
+
+		# Persona-driven factory investment
+		if comp["persona"] == "apex_financier" and int(comp["cash"]) >= 320000 and rng.randf() < 0.35 and state["industries"].size() > 0:
+			var pick_ind: Dictionary = state["industries"][rng.randi_range(0, state["industries"].size() - 1)]
+			dispatch({"type": "INVEST_INDUSTRY", "company_id": comp["id"], "industry_id": pick_ind["id"], "step": 25})
+			continue
+
 		var my_routes: int = state["routes"].filter(func(r): return r["owner_id"] == comp["id"]).size()
-		if my_routes < 4 and int(comp["cash"]) >= 240000 and state["towns"].size() >= 2:
+		# Era 2+ Aero Logistics AI launches intercontinental jet routes!
+		if comp["persona"] == "aero_logistics" and int(state["era"]) >= 2 and my_routes < 4 and int(comp["cash"]) >= 780000 and state["towns"].size() >= 2:
+			var t_a: Dictionary = state["towns"][rng.randi_range(0, state["towns"].size() - 1)]
+			var t_b: Dictionary = state["towns"][rng.randi_range(0, state["towns"].size() - 1)]
+			if t_a["id"] != t_b["id"]:
+				var a1: Vector2i = _find_free_adj(Vector2i(t_a["x"], t_a["y"]))
+				var a2: Vector2i = _find_free_adj(Vector2i(t_b["x"], t_b["y"]))
+				if a1.x >= 0 and a2.x >= 0:
+					var ra1: Dictionary = dispatch({"type": "BUILD_STATION", "company_id": comp["id"], "kind": "airport", "x": a1.x, "y": a1.y})
+					var ra2: Dictionary = dispatch({"type": "BUILD_STATION", "company_id": comp["id"], "kind": "airport", "x": a2.x, "y": a2.y})
+					if ra1["ok"] and ra2["ok"]:
+						var air_specs := GameData.get_available_vehicles("air", int(state["era"]))
+						if air_specs.size() > 0:
+							dispatch({"type": "CREATE_ROUTE", "company_id": comp["id"], "mode": "air", "station_ids": [ra1["station_id"], ra2["station_id"]], "spec_id": air_specs[0]["id"]})
+							continue
+
+		if my_routes < 5 and int(comp["cash"]) >= 240000 and state["towns"].size() >= 2:
 			var t_a: Dictionary = state["towns"][rng.randi_range(0, state["towns"].size() - 1)]
 			var t_b: Dictionary = state["towns"][rng.randi_range(0, state["towns"].size() - 1)]
 			if t_a["id"] == t_b["id"]: continue
@@ -983,7 +1294,50 @@ func _run_ai_competitors() -> void:
 						dispatch({"type": "BUILD_PATH", "company_id": comp["id"], "mode": "rail", "from": s_a, "to": s_b})
 						var specs := GameData.get_available_vehicles("rail", int(state["era"]))
 						if specs.size() > 0:
-							dispatch({"type": "CREATE_ROUTE", "company_id": comp["id"], "mode": "rail", "station_ids": [r1["station_id"], r2["station_id"]], "spec_id": specs[0]["id"]})
+							dispatch({"type": "CREATE_ROUTE", "company_id": comp["id"], "mode": "rail", "station_ids": [r1["station_id"], r2["station_id"]], "spec_id": specs[specs.size() - 1]["id"]})
+
+# ===== Full Deterministic Save / Load Serialization =====
+func save_to_file() -> Dictionary:
+	var snap: Dictionary = state.duplicate(true)
+	for c in snap["companies"]:
+		var col: Color = c["color"]
+		c["color"] = col.to_html()
+	for r in snap["routes"]:
+		var pts: Array = []
+		for p in r["path"]:
+			pts.append([p.x, p.y])
+		r["path"] = pts
+	snap["undo_stack"] = []
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return {"ok": false, "message": "Failed to open save file"}
+	f.store_string(JSON.stringify(snap))
+	f.close()
+	return {"ok": true, "message": "Game saved to local storage!"}
+
+func load_from_file() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return {"ok": false, "message": "No saved game found yet"}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return {"ok": false, "message": "Failed to read save file"}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (parsed is Dictionary):
+		return {"ok": false, "message": "Corrupted save file"}
+	var loaded: Dictionary = parsed
+	for c in loaded["companies"]:
+		c["color"] = Color(String(c["color"]))
+	for r in loaded["routes"]:
+		var pts: Array[Vector2] = []
+		for p in r["path"]:
+			pts.append(Vector2(float(p[0]), float(p[1])))
+		r["path"] = pts
+	state = loaded
+	infra_version += 1
+	world_rebuilt.emit()
+	weather_changed.emit(String(state.get("weather", "clear")))
+	return {"ok": true, "message": "Saved global empire loaded!"}
 
 func _find_free_adj(center: Vector2i) -> Vector2i:
 	var w: int = state["width"]
