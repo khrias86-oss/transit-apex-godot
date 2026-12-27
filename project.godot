@@ -1,0 +1,35 @@
+; Engine configuration file.
+; Generated for TRANSIT APEX: Global Neo Transport Tycoon (Godot 4.3+ Mac Metal & iPhone 17 Pro Metal)
+
+config_version=5
+
+[application]
+
+config/name="TRANSIT APEX — Global Transport Tycoon"
+config/description="Photorealistic 3D Global Transport Tycoon featuring 5 Modern Eras, 18 Cargos, IPO/M&A Finance, Direct Factory Ownership, Smart A* Rail Building, Articulated Curve3D Trains, and 1st-Person 3D Cab Driving."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/vsync/vsync_mode=1
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
+environment/defaults/default_clear_color=Color(0.06, 0.14, 0.24, 1)
+scaling_3d/scale=1.0
