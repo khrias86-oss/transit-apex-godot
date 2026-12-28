@@ -59,7 +59,7 @@ static func _manage_lines(eng: TycoonEngine, comp: Dictionary) -> void:
 		for sid: String in r["station_ids"]:
 			for c: String in eng._find_station(sid)["waiting"]:
 				piled = maxf(piled, float(eng._find_station(sid)["waiting"][c]))
-		if piled > float(spec["cap"]) * 1.6 and fleet.size() < 5 and int(r["last_waits"]) < 400 and int(comp["cash"]) > int(spec["cost"]) * 2 and int(r["last_rev"]) > int(r["last_cost"]) * 2:
+		if piled > float(spec["cap"]) * 1.6 and fleet.size() < 5 and int(r["last_waits"]) < fleet.size() * 45 and int(comp["cash"]) > int(spec["cost"]) * 2 and int(r["last_rev"]) > int(r["last_cost"]) * 2:
 			eng.dispatch({"type": "BUY_VEHICLE", "route_id": r["id"], "spec_id": spec["id"]}, comp["id"])
 
 
@@ -109,12 +109,12 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 	var spec: Dictionary = LinePlanner._pick_spec(eng, mode, "")
 	if spec.is_empty():
 		return []
-	var linked: Dictionary = {}
+	var ends: Array = []
 	for r: Dictionary in eng.state["routes"]:
 		if r["owner_id"] == cid:
-			var a: Dictionary = eng._find_station(r["station_ids"][0])
-			var b: Dictionary = eng._find_station(r["station_ids"][-1])
-			linked["%d,%d-%d,%d" % [a["x"] / 4, a["y"] / 4, b["x"] / 4, b["y"] / 4]] = true
+			var sa: Dictionary = eng._find_station(r["station_ids"][0])
+			var sb: Dictionary = eng._find_station(r["station_ids"][-1])
+			ends.append([Vector2(sa["x"], sa["y"]), Vector2(sb["x"], sb["y"])])
 	var out: Array = []
 	for i: int in range(spots.size()):
 		for j: int in range(i + 1, spots.size()):
@@ -123,7 +123,7 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 			var dist: float = Vector2(a).distance_to(Vector2(b))
 			if dist < 5.0 or dist > (40.0 if mode == "air" else 20.0):
 				continue
-			if linked.has("%d,%d-%d,%d" % [a.x / 4, a.y / 4, b.x / 4, b.y / 4]) or linked.has("%d,%d-%d,%d" % [b.x / 4, b.y / 4, a.x / 4, a.y / 4]):
+			if _already_linked(ends, Vector2(a), Vector2(b)):
 				continue
 			var flows: Array = LinePlanner._flows(eng, cid, a, b, 3)
 			if flows.is_empty():
@@ -136,3 +136,10 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 				out.append({"a": a, "b": b, "score": gain / cost})
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] > y["score"] if x["score"] != y["score"] else x["a"] < y["a"])
 	return out
+
+
+static func _already_linked(ends: Array, a: Vector2, b: Vector2) -> bool:
+	for e: Array in ends:
+		if (a.distance_to(e[0]) <= 3.0 and b.distance_to(e[1]) <= 3.0) or (a.distance_to(e[1]) <= 3.0 and b.distance_to(e[0]) <= 3.0):
+			return true
+	return false

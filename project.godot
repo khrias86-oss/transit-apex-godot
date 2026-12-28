@@ -22,7 +22,7 @@ window/vsync/vsync_mode=1
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://assets/i18n/engine.ko.translation", "res://assets/i18n/engine.en.translation")
+locale/translations=PackedStringArray("res://assets/i18n/engine.ko.translation", "res://assets/i18n/engine.en.translation", "res://assets/i18n/ui.ko.translation", "res://assets/i18n/ui.en.translation")
 locale/fallback="en"
 
 [rendering]

@@ -13,13 +13,16 @@ extends Node3D
 #   25kV Contact Sparks, Flashing Amber Beacons & Aviation Strobes, Spinning Axles,
 #   Reciprocating Steam Piston Rods, and Spinning Turbofan Blades!
 
+const CAR_SCALE: float = 1.32
+const MAX_HEADLIGHTS: int = 6  # 휴대폰 렌더러는 한 물체에 조명을 8개까지만 받는다
+
 var engine: TycoonEngine
 var world: WorldBuilder3D
 
 var _route_curves: Dictionary = {}
 var _fleet_nodes: Dictionary = {}
 var _last_infra_ver: int = -1
-var _hidden_route_id: String = ""
+var hidden_vehicle: String = ""
 var _anim_time: float = 0.0
 
 # Shared Preloaded Vehicle PBR Textures
@@ -51,13 +54,7 @@ func bind(eng: TycoonEngine, wb: WorldBuilder3D) -> void:
 	world = wb
 	engine.world_rebuilt.connect(_on_world_reset)
 	engine.infra_changed.connect(_rebuild_curves)
-
-func set_hidden_route_vehicles(route_id: String) -> void:
-	_hidden_route_id = route_id
-	for vid in _fleet_nodes.keys():
-		var entry: Dictionary = _fleet_nodes[vid]
-		if is_instance_valid(entry["root"]):
-			entry["root"].visible = true
+	engine.routes_changed.connect(_rebuild_curves)
 
 func _on_world_reset() -> void:
 	_route_curves.clear()
@@ -514,6 +511,10 @@ func _ensure_vehicle_node(v: Dictionary) -> Dictionary:
 			var tail_stb := _box(car, Vector3(0.10, 0.10, 0.10), Vector3(0.0, 1.04, -1.16), lamp_mat)
 			strobes.append(tail_stb)
 
+		# 바퀴까지 한 덩어리로 합친다. 멀리서 보이지 않는 회전보다 그리기 명령을 줄이는 쪽이 낫다.
+		axles.clear()
+		MeshBaker.bake(car, piston_rods + fans + strobes + sparks, 0.0)
+		car.scale = Vector3.ONE * CAR_SCALE
 		cars.append(car)
 
 	var entry: Dictionary = {
@@ -598,6 +599,7 @@ func _process(delta: float) -> void:
 
 	var night_f: float = world._night_factor
 	var alive_ids: Dictionary = {}
+	var lamps: int = 0
 	for v in engine.state["vehicles"]:
 		var vid: String = v["id"]
 		alive_ids[vid] = true
@@ -611,7 +613,7 @@ func _process(delta: float) -> void:
 
 		var entry: Dictionary = _ensure_vehicle_node(v)
 		if is_instance_valid(entry["root"]):
-			entry["root"].visible = (_hidden_route_id == "" or String(v["route_id"]) != _hidden_route_id)
+			entry["root"].visible = vid != hidden_vehicle
 		var pts: Array = route["path"]
 		var max_idx: int = maxi(1, pts.size() - 1)
 		var idx: int = int(v["path_index"])
@@ -638,7 +640,8 @@ func _process(delta: float) -> void:
 		var wphase: float = float(entry["wheel_phase"])
 
 		var cars: Array = entry["cars"]
-		var spacing: float = 1.68 if (v["mode"] == "rail" or v["mode"] == "hyperloop") else 1.28
+		var spacing: float = (1.68 if (v["mode"] == "rail" or v["mode"] == "hyperloop") else 1.28) * CAR_SCALE
+		var sep_scale: float = float(max_idx) / total_len
 
 		for ci in range(cars.size()):
 			var car: Node3D = cars[ci]
@@ -649,6 +652,10 @@ func _process(delta: float) -> void:
 			var fwd: Vector3 = (curve.sample_baked(ahead_s) - curve.sample_baked(behind_s)).normalized()
 			if fwd.length_squared() < 0.001:
 				fwd = Vector3.FORWARD
+			var side: Vector3 = fwd.cross(Vector3.UP).normalized() * world.track_sep(route, s_car * sep_scale)
+			pos += side
+			if ci == 0:
+				entry["side"] = side
 			if v["mode"] == "sea":
 				pos.y += sin(_anim_time * 2.5 + float(ci)) * 0.06
 			car.position = pos
@@ -680,16 +687,18 @@ func _process(delta: float) -> void:
 				spk.visible = spark_on
 		if is_instance_valid(entry["firebox_light"]):
 			var fl: OmniLight3D = entry["firebox_light"]
+			fl.visible = night_f > 0.25
 			fl.light_energy = 2.2 + sin(_anim_time * 17.0) * 0.65 + cos(_anim_time * 29.0) * 0.40
 		# Direction-aware Volumetric Headlight Beams (bright at Sunset & Night!)
 		var beam_energy: float = lerpf(1.2, 6.2, night_f)
 		if is_instance_valid(entry["head_spot_fwd"]):
 			var sf: SpotLight3D = entry["head_spot_fwd"]
-			sf.visible = (dir >= 0) or not is_instance_valid(entry["head_spot_rev"])
+			sf.visible = night_f > 0.25 and lamps < MAX_HEADLIGHTS
+			lamps += 1
 			sf.light_energy = beam_energy
 		if is_instance_valid(entry["head_spot_rev"]):
 			var sr: SpotLight3D = entry["head_spot_rev"]
-			sr.visible = (dir < 0)
+			sr.visible = false
 			sr.light_energy = beam_energy
 
 	for vid in _fleet_nodes.keys():
@@ -707,3 +716,13 @@ func get_route_curve(route_id: String) -> Curve3D:
 		_route_curves[route_id] = c
 		return c
 	return Curve3D.new()
+
+
+# 이 차량 맨 앞이 노선 곡선 위 어디에 있는지(운전 화면용)
+func curve_position(vehicle_id: String) -> float:
+	return float(_fleet_nodes[vehicle_id]["s_smooth"]) if _fleet_nodes.has(vehicle_id) else 0.0
+
+
+# 이 차량이 선로 중심에서 비켜 달리는 만큼(복선·역)
+func side_offset(vehicle_id: String) -> Vector3:
+	return _fleet_nodes[vehicle_id].get("side", Vector3.ZERO) if _fleet_nodes.has(vehicle_id) else Vector3.ZERO

@@ -78,23 +78,23 @@ const INDUSTRIES: Dictionary = {
 
 const VEHICLES: Array[Dictionary] = [
 	# RAIL
-	{"id": "rail_steam_1", "name": "Pacific 4-6-2 Steam", "mode": "rail", "era": 1, "cost": 68000, "run": 2200, "speed": 2.1, "cap": 48, "cars": 4, "max_kmh": 110, "color": Color("#27272a"), "accent": Color("#f59e0b")},
-	{"id": "rail_diesel_1", "name": "EMD F7 Transcontinental", "mode": "rail", "era": 1, "cost": 112000, "run": 3100, "speed": 2.9, "cap": 64, "cars": 4, "max_kmh": 145, "color": Color("#b91c1c"), "accent": Color("#fde047")},
-	{"id": "rail_electric_2", "name": "EuroStar TGV Electric", "mode": "rail", "era": 2, "cost": 185000, "run": 4200, "speed": 4.0, "cap": 90, "cars": 5, "max_kmh": 240, "color": Color("#0369a1"), "accent": Color("#e0f2fe")},
-	{"id": "rail_hsr_3", "name": "Shinkansen N700 Apex", "mode": "rail", "era": 3, "cost": 320000, "run": 6500, "speed": 5.6, "cap": 115, "cars": 5, "max_kmh": 320, "color": Color("#f8fafc"), "accent": Color("#2563eb")},
-	{"id": "rail_ev_4", "name": "Autonomous Mag-Freight IV", "mode": "rail", "era": 4, "cost": 440000, "run": 7200, "speed": 6.4, "cap": 155, "cars": 5, "max_kmh": 360, "color": Color("#059669"), "accent": Color("#a7f3d0")},
+	{"id": "rail_steam_1", "name": "Highland Steamer", "mode": "rail", "era": 1, "cost": 68000, "run": 2200, "speed": 2.1, "cap": 48, "cars": 4, "max_kmh": 110, "color": Color("#27272a"), "accent": Color("#f59e0b")},
+	{"id": "rail_diesel_1", "name": "Meridian Diesel", "mode": "rail", "era": 1, "cost": 112000, "run": 3100, "speed": 2.9, "cap": 64, "cars": 4, "max_kmh": 145, "color": Color("#b91c1c"), "accent": Color("#fde047")},
+	{"id": "rail_electric_2", "name": "Voltline Electric", "mode": "rail", "era": 2, "cost": 185000, "run": 4200, "speed": 4.0, "cap": 90, "cars": 5, "max_kmh": 240, "color": Color("#0369a1"), "accent": Color("#e0f2fe")},
+	{"id": "rail_hsr_3", "name": "Aerostream HS-3", "mode": "rail", "era": 3, "cost": 320000, "run": 6500, "speed": 5.6, "cap": 115, "cars": 5, "max_kmh": 320, "color": Color("#f8fafc"), "accent": Color("#2563eb")},
+	{"id": "rail_ev_4", "name": "Magline Freight IV", "mode": "rail", "era": 4, "cost": 440000, "run": 7200, "speed": 6.4, "cap": 155, "cars": 5, "max_kmh": 360, "color": Color("#059669"), "accent": Color("#a7f3d0")},
 	# ROAD
-	{"id": "road_truck_1", "name": "Mack Heavy Hauler", "mode": "road", "era": 1, "cost": 22000, "run": 850, "speed": 1.7, "cap": 18, "cars": 2, "max_kmh": 85, "color": Color("#ea580c"), "accent": Color("#ffedd5")},
-	{"id": "road_semi_2", "name": "Volvo Globetrotter Semi", "mode": "road", "era": 2, "cost": 48000, "run": 1400, "speed": 2.5, "cap": 32, "cars": 2, "max_kmh": 105, "color": Color("#0284c7"), "accent": Color("#bae6fd")},
-	{"id": "road_cold_3", "name": "ColdChain Reefer Express", "mode": "road", "era": 3, "cost": 76000, "run": 1900, "speed": 3.4, "cap": 40, "cars": 2, "max_kmh": 120, "color": Color("#0d9488"), "accent": Color("#ccfbf1")},
-	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 125000, "run": 2100, "speed": 4.3, "cap": 58, "cars": 2, "max_kmh": 135, "color": Color("#10b981"), "accent": Color("#ecfdf5")},
+	{"id": "road_truck_1", "name": "Ironside Hauler", "mode": "road", "era": 1, "cost": 34000, "run": 2100, "speed": 1.7, "cap": 18, "cars": 2, "max_kmh": 85, "color": Color("#ea580c"), "accent": Color("#ffedd5")},
+	{"id": "road_semi_2", "name": "Longhaul Semi", "mode": "road", "era": 2, "cost": 68000, "run": 4600, "speed": 2.5, "cap": 28, "cars": 2, "max_kmh": 105, "color": Color("#0284c7"), "accent": Color("#bae6fd")},
+	{"id": "road_cold_3", "name": "Frostline Reefer", "mode": "road", "era": 3, "cost": 140000, "run": 8200, "speed": 2.9, "cap": 30, "cars": 2, "max_kmh": 120, "color": Color("#0d9488"), "accent": Color("#ccfbf1")},
+	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 210000, "run": 9400, "speed": 3.6, "cap": 42, "cars": 2, "max_kmh": 135, "color": Color("#10b981"), "accent": Color("#ecfdf5")},
 	# SEA
-	{"id": "sea_bulk_1", "name": "Panamax Bulk Carrier", "mode": "sea", "era": 1, "cost": 115000, "run": 2400, "speed": 1.35, "cap": 110, "cars": 1, "max_kmh": 38, "color": Color("#475569"), "accent": Color("#f97316")},
-	{"id": "sea_container_2", "name": "Maersk-Class Mega Vessel", "mode": "sea", "era": 2, "cost": 260000, "run": 4500, "speed": 1.95, "cap": 220, "cars": 1, "max_kmh": 48, "color": Color("#0369a1"), "accent": Color("#f59e0b")},
+	{"id": "sea_bulk_1", "name": "Canal Bulk Carrier", "mode": "sea", "era": 1, "cost": 115000, "run": 2400, "speed": 1.35, "cap": 110, "cars": 1, "max_kmh": 38, "color": Color("#475569"), "accent": Color("#f97316")},
+	{"id": "sea_container_2", "name": "Titan Container Ship", "mode": "sea", "era": 2, "cost": 260000, "run": 4500, "speed": 1.95, "cap": 220, "cars": 1, "max_kmh": 48, "color": Color("#0369a1"), "accent": Color("#f59e0b")},
 	{"id": "sea_h2_5", "name": "Zero-Carbon H2 Autonomous", "mode": "sea", "era": 5, "cost": 490000, "run": 5200, "speed": 3.1, "cap": 320, "cars": 1, "max_kmh": 68, "color": Color("#0891b2"), "accent": Color("#a5f3fc")},
 	# AIR
-	{"id": "air_jet_2", "name": "747 Intercontinental Jet", "mode": "air", "era": 2, "cost": 340000, "run": 8200, "speed": 6.2, "cap": 68, "cars": 1, "max_kmh": 880, "color": Color("#f8fafc"), "accent": Color("#0284c7")},
-	{"id": "air_cargo_3", "name": "Beluga Express Freighter", "mode": "air", "era": 3, "cost": 520000, "run": 10800, "speed": 7.4, "cap": 110, "cars": 1, "max_kmh": 920, "color": Color("#1e293b"), "accent": Color("#38bdf8")},
+	{"id": "air_jet_2", "name": "Skylark Wide-Body", "mode": "air", "era": 2, "cost": 340000, "run": 8200, "speed": 6.2, "cap": 68, "cars": 1, "max_kmh": 880, "color": Color("#f8fafc"), "accent": Color("#0284c7")},
+	{"id": "air_cargo_3", "name": "Whaleback Freighter", "mode": "air", "era": 3, "cost": 520000, "run": 10800, "speed": 7.4, "cap": 110, "cars": 1, "max_kmh": 920, "color": Color("#1e293b"), "accent": Color("#38bdf8")},
 	{"id": "air_drone_5", "name": "Autonomous Hybrid VTOL", "mode": "air", "era": 5, "cost": 680000, "run": 9600, "speed": 9.2, "cap": 150, "cars": 1, "max_kmh": 980, "color": Color("#06b6d4"), "accent": Color("#f0f9ff")},
 	# HYPERLOOP
 	{"id": "hyper_pod_5", "name": "Hyperloop Mach-1 Pod", "mode": "hyperloop", "era": 5, "cost": 760000, "run": 11000, "speed": 11.5, "cap": 180, "cars": 4, "max_kmh": 1120, "color": Color("#e0f2fe"), "accent": Color("#06b6d4")}

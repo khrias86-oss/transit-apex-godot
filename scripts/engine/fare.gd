@@ -18,5 +18,10 @@ static func par_days(dist: float) -> float:
 
 
 static func quote(cargo_id: String, qty: int, dist: float, days: float) -> float:
+	return float(qty) * unit_price(cargo_id) * (dist / 10.0) * time_factor(cargo_id, dist, days)
+
+
+# 10칸을 제시간에 옮겼을 때 한 단위의 운임
+static func unit_price(cargo_id: String) -> float:
 	var price: float = float(GameData.CARGOS[cargo_id]["price"]) * Balance.FARE_SCALE
-	return float(qty) * price * (dist / 10.0) * time_factor(cargo_id, dist, days)
+	return price if cargo_id == "passengers" or cargo_id == "mail" else price * Balance.FREIGHT_MULT

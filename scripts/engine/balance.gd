@@ -10,7 +10,8 @@ const UNDO_LATE_REFUND: float = 0.75    # 그 뒤 환불 비율
 const MAX_BRIDGE_SPAN: int = 8
 
 # ----- 운임 -----
-const FARE_SCALE: float = 0.22          # 화물 단가(거리 10칸 기준)에 곱하는 전체 배율
+const FARE_SCALE: float = 0.31          # 화물 단가(거리 10칸 기준)에 곱하는 전체 배율
+const FREIGHT_MULT: float = 1.7        # 화물은 돌아올 때 빈 차라서 단가를 더 쳐 준다
 const FARE_PAR_SPEED: float = 1.7       # 기준 이동 속도(칸/일). 이보다 빠르면 할증, 느리면 감액
 const FARE_PAR_SLACK: float = 1.0       # 기준 시간에 더하는 여유(일)
 const FARE_EARLY_BONUS: float = 0.35    # 빨리 도착했을 때 최대 할증(시간 민감도에 비례)
@@ -35,7 +36,7 @@ const VEHICLE_MIN_VALUE: float = 0.15
 # ----- 역과 수요 -----
 const TOWN_PASSENGER_DIV: float = 350.0 # 인구 ÷ 이 값 = 하루 승객
 const TOWN_MAIL_RATIO: float = 0.35
-const INDUSTRY_OUTPUT: float = 2.2
+const INDUSTRY_OUTPUT: float = 3.2
 const WAITING_CAP: float = 320.0
 const RATING_START: int = 60
 const RATING_STEP: int = 2              # 하루에 바뀌는 평점
@@ -49,7 +50,7 @@ const TOWN_GROWTH_SERVED: float = 0.018 # 교통이 충분할 때 더해지는 �
 const UPKEEP_RAIL: int = 60
 const UPKEEP_DOUBLE: int = 105
 const UPKEEP_HYPERLOOP: int = 320
-const UPKEEP_ROAD: int = 25
+const UPKEEP_ROAD: int = 55
 const UPKEEP_BRIDGE: int = 180
 const UPKEEP_TUNNEL: int = 220
 const UPKEEP_STATION_RATE: float = 0.015 # 역 건설비의 1.5%
@@ -93,3 +94,4 @@ const DRIVE_TOP: float = 1.15           # 직접 몰 때 낼 수 있는 최고 �
 const DRIVE_BONUS: float = 0.25         # 승차감 100%일 때 운임 할증. 자동 운행 수익의 1.5배를 넘지 않게 정한 값
 const DRIVE_OVER_MARGIN: float = 1.06   # 제한 속도를 이만큼 넘으면 과속
 const DRIVE_ATP: float = 1.30           # 정차 곡선을 이만큼 넘으면 자동 비상 제동
+const SINGLE_TRACK_DELAY: float = 0.22  # 견적에서 단선에 열차를 한 대 더할 때마다 늘어나는 소요 시간 비율

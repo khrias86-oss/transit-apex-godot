@@ -49,3 +49,179 @@ NAME_STATION_ROAD,%s 화물터미널,%s Depot
 NAME_STATION_PORT,%s항,%s Harbor
 NAME_STATION_AIRPORT,%s공항,%s Airport
 NAME_STATION_HYPERLOOP,%s 하이퍼루프역,%s HyperHub
+ERR_ALREADY_PUBLIC,이미 상장한 회사입니다,Already public
+ERR_BOND_COUNT,채권은 동시에 %d개까지 발행할 수 있습니다,Up to %d bonds at a time
+ERR_BOND_LIMIT,지금 신용으로는 %s까지 발행할 수 있습니다,Your credit allows up to %s
+ERR_BOND_MIN,채권은 %s부터 발행합니다,Bonds start at %s
+ERR_FOUNDER_STAKE,경영권을 위해 지분 %d%%는 남겨야 합니다,Keep at least %d%% to stay in control
+ERR_IPO_WORTH,상장하려면 순자산 %s가 필요합니다 (지금 %s),IPO needs net worth of %s (now %s)
+ERR_NOT_CONNECTED,역들이 이어져 있지 않습니다,The stations are not connected
+ERR_NOT_DRIVING,운전 중이 아닙니다,You are not driving
+ERR_NOT_PUBLIC,먼저 상장해야 합니다,Go public first
+ERR_NO_DILEMMA,고를 안건이 없습니다,No decision to make
+ERR_NO_FLOAT,시장에 나온 주식이 없습니다,No shares on the market
+ERR_NO_SHARES,거래할 주식이 없습니다,No shares to trade
+ERR_NO_SITE,근처에 역을 지을 자리가 없습니다,No room for a station nearby
+ERR_NO_VEHICLE,이 시대에 쓸 수 있는 차량이 없습니다,No vehicle available in this era
+ERR_PLANT_GONE,공장을 찾을 수 없습니다,Plant not found
+ERR_PLANT_MAJORITY,지분 50% 이상이어야 합니다,You need 50% or more of the plant
+ERR_PLANT_MAX,이미 최고 단계입니다,Already at the top level
+ERR_PLANT_RETROFIT,이 공장은 그렇게 바꿀 수 없습니다,This plant cannot be converted to that
+ERR_PLANT_SITE,이 자리에는 공장을 지을 수 없습니다,A plant cannot be built here
+ERR_PLANT_SOLD_OUT,남은 지분이 없습니다,No stake left to buy
+ERR_ROUTE_GONE,노선을 찾을 수 없습니다,Line not found
+ERR_SAME_PLACE,서로 다른 두 곳을 고르세요,Pick two different places
+ERR_SAME_STATION,같은 역이 이어서 들어 있습니다,The same station appears twice in a row
+ERR_STATION_GONE,역을 찾을 수 없습니다,Station not found
+ERR_STATION_KIND,이 노선에 맞지 않는 역입니다,Wrong station type for this line
+ERR_TAKEOVER_STAKE,먼저 지분 %d%%를 모으세요 (지금 %d%%),Collect a %d%% stake first (now %d%%)
+ERR_TARGET_NOT_PUBLIC,상장한 회사의 주식만 거래할 수 있습니다,Only listed companies can be traded
+ERR_UNKNOWN_VEHICLE,없는 차량입니다,Unknown vehicle
+ERR_VEHICLE_GONE,차량을 찾을 수 없습니다,Vehicle not found
+ERR_VEHICLE_MODE,이 노선에서 달릴 수 없는 차량입니다,This vehicle cannot run on this line
+ERR_VEHICLE_STRANDED,선로가 끊겨 운전할 수 없습니다,The track is cut. This train cannot move
+MSG_OK,확인,OK
+MSG_BOND_ISSUED,채권 %s 발행 (연 %.1f%%),Issued %s bond (%.1f%% a year)
+MSG_BUYBACK_DONE,지분 %d%%를 되샀습니다 (-%s),Bought back %d%% (-%s)
+MSG_DILEMMA_DONE,결정을 반영했습니다,Decision applied
+MSG_DRIVE_DONE,운전 종료 · 승차감 %d%% · 할증 +%s,Drive over · comfort %d%% · bonus +%s
+MSG_DRIVE_START,%s 운전석입니다,You are driving %s
+MSG_IPO_DONE,상장 완료 (+%s),Listed (+%s)
+MSG_LINE_BUILT,노선을 열었습니다 (-%s),Line opened (-%s)
+MSG_LINE_CLOSED,노선을 정리했습니다 (+%s),Line closed (+%s)
+MSG_LINE_OPENED,노선을 만들었습니다,Line created
+MSG_PLANT_FUNDED,%s 준공,%s opened
+MSG_PLANT_RETROFIT,%s(으)로 바꿨습니다,Converted to %s
+MSG_PLANT_STAKE,%s 지분 %d%%,%s stake %d%%
+MSG_PLANT_UPGRADED,공장이 %d단계가 되었습니다,Plant is now level %d
+MSG_SECONDARY_DONE,주식을 더 팔았습니다 (+%s),Sold more shares (+%s)
+MSG_STOCK_BOUGHT,지분 %d%% 매수 (보유 %d%%),Bought %d%% (now %d%%)
+MSG_STOCK_SOLD,지분 %d%% 매도 (+%s),Sold %d%% (+%s)
+MSG_TAKEOVER_DONE,%s 인수 완료,Took over %s
+MSG_VEHICLE_BOUGHT,%s 투입,%s deployed
+MSG_VEHICLE_SOLD,차량을 팔았습니다 (+%s),Vehicle sold (+%s)
+MSG_WAIT_FULL_ON,가득 찰 때까지 기다립니다,Vehicles wait for a full load
+MSG_WAIT_FULL_OFF,기다리지 않고 출발합니다,Vehicles leave without waiting
+NEWS_WELCOME,회사를 세웠습니다. 첫 노선을 열어 보세요,Your company is open. Start your first line
+NEWS_BANKRUPT,%s 파산,%s went bankrupt
+NEWS_CASH_WARNING,현금이 바닥났습니다. %d달 안에 회복하지 못하면 파산합니다,Out of cash. Recover within %d months or go bankrupt
+NEWS_ECONOMY_BOOM,호황이 시작됐습니다. 운임이 오릅니다,Boom time. Fares rise
+NEWS_ECONOMY_STABLE,경기가 안정됐습니다,The economy is stable
+NEWS_ECONOMY_TIGHTENING,긴축이 시작됐습니다. 운임이 조금 내립니다,Money tightens. Fares dip
+NEWS_ECONOMY_RECESSION,불황입니다. 운임이 내립니다,Recession. Fares fall
+NEWS_ERA_2,시대 2: 석유와 컨테이너. 공항이 열렸습니다,Era 2: oil and containers. Airports unlocked
+NEWS_ERA_3,시대 3: 반도체와 고속철,Era 3: chips and high-speed rail
+NEWS_ERA_4,시대 4: 전기차와 탄소 규제,Era 4: EVs and carbon rules
+NEWS_ERA_5,시대 5: 수소와 하이퍼루프,Era 5: hydrogen and hyperloop
+NEWS_GOAL,목표 달성: %s (+%s),Goal reached: %s (+%s)
+NEWS_IPO,%s 상장 (%s 조달),%s went public (raised %s)
+NEWS_LINE_BROKEN,%s – %s 노선이 끊겼습니다,Line %s – %s is cut
+NEWS_PLANT_OPENED,%s: %s 준공,%s opened a %s
+NEWS_STORM,폭풍으로 선로가 손상됐습니다. 수리비 %s,Storm damaged your track. Repair %s
+NEWS_SUBSIDY,보조금: %s 운임 +%d%% (12개월),Subsidy: %s fares +%d%% (12 months)
+NEWS_TAKEOVER,%s가 %s을(를) 인수했습니다,%s took over %s
+New York,뉴욕,New York
+Tokyo,도쿄,Tokyo
+London,런던,London
+Zurich,취리히,Zurich
+Singapore,싱가포르,Singapore
+Rotterdam,로테르담,Rotterdam
+San Francisco,샌프란시스코,San Francisco
+Munich,뮌헨,Munich
+Sydney,시드니,Sydney
+Dubai,두바이,Dubai
+Milan,밀라노,Milan
+Montreal,몬트리올,Montreal
+Central,중앙,Central
+Continental Rail Group,대륙철도그룹,Continental Rail Group
+SkyBridge Global,스카이브리지,SkyBridge Global
+Meridian Capital Freight,메리디안 캐피털,Meridian Capital Freight
+Passengers,여객,Passengers
+Mail,우편,Mail
+Coal,석탄,Coal
+Iron Ore,철광석,Iron Ore
+Timber,목재,Timber
+Steel,강철,Steel
+Consumer Goods,소비재,Consumer Goods
+Crude Oil,원유,Crude Oil
+Refined Fuel,정제유,Refined Fuel
+Containers,컨테이너,Containers
+Silicon Wafers,실리콘,Silicon Wafers
+Semiconductors,반도체,Semiconductors
+Cold-Chain Pharma,바이오의약,Cold-Chain Pharma
+Express Parcels,이커머스,Express Parcels
+Lithium & Rare Earth,리튬,Lithium & Rare Earth
+EV Batteries,EV배터리,EV Batteries
+Electric Vehicles,전기차,Electric Vehicles
+Green Hydrogen,그린수소,Green Hydrogen
+Coal Basin Mine,탄광,Coal Basin Mine
+Iron Ore Quarry,철광산,Iron Ore Quarry
+Alpine Timber Mill,목재 단지,Alpine Timber Mill
+Integrated Steelworks,제철소,Integrated Steelworks
+Industrial Goods Plant,소비재 공장,Industrial Goods Plant
+Coastal Oil Terminal,원유 기지,Coastal Oil Terminal
+Petrochemical Refinery,정유소,Petrochemical Refinery
+Global Container Hub,컨테이너 허브,Global Container Hub
+High-Purity Silicon Plant,실리콘 정제소,High-Purity Silicon Plant
+Semiconductor Foundry Fab,반도체 팹,Semiconductor Foundry Fab
+Bio-Pharma Campus,바이오 캠퍼스,Bio-Pharma Campus
+E-Commerce Mega-Hub,풀필먼트 허브,E-Commerce Mega-Hub
+Lithium Extraction Basin,리튬 채굴장,Lithium Extraction Basin
+Battery Gigafactory,배터리 기가팩토리,Battery Gigafactory
+Autonomous EV Assembly,스마트 EV 공장,Autonomous EV Assembly
+Green Hydrogen Electrolyzer,그린수소 플랜트,Green Hydrogen Electrolyzer
+Highland Steamer,하이랜드 증기기관차,Highland Steamer
+Meridian Diesel,메리디안 디젤,Meridian Diesel
+Voltline Electric,볼트라인 전기열차,Voltline Electric
+Aerostream HS-3,에어로스트림 고속열차,Aerostream HS-3
+Magline Freight IV,매그라인 화물열차,Magline Freight IV
+Ironside Hauler,아이언사이드 트럭,Ironside Hauler
+Longhaul Semi,롱홀 트레일러,Longhaul Semi
+Frostline Reefer,프로스트라인 냉동차,Frostline Reefer
+Autonomous EV Semi,자율주행 전기 트럭,Autonomous EV Semi
+Canal Bulk Carrier,운하급 벌크선,Canal Bulk Carrier
+Titan Container Ship,타이탄 컨테이너선,Titan Container Ship
+Zero-Carbon H2 Autonomous,수소 자율운항선,Zero-Carbon H2 Autonomous
+Skylark Wide-Body,스카이라크 대형 여객기,Skylark Wide-Body
+Whaleback Freighter,웨일백 화물기,Whaleback Freighter
+Autonomous Hybrid VTOL,자율 수직이착륙기,Autonomous Hybrid VTOL
+Hyperloop Mach-1 Pod,하이퍼루프 포드,Hyperloop Mach-1 Pod
+GOAL_FIRST_LINE,첫 노선 열기,Open your first line
+GOAL_DELIVER_150,승객·화물 150 나르기,Carry 150 units
+GOAL_NET_15K,한 달 순이익 $15K,Earn $15K in a month
+GOAL_FLEET_4,차량 4대 운행,Run 4 vehicles
+GOAL_FREIGHT_100,공장 화물 100 나르기,Carry 100 freight
+GOAL_TOWNS_4,도시 4곳 잇기,Connect 4 towns
+GOAL_SUPPLY_PLANT,공장에 원료 대기,Supply a plant
+GOAL_NET_60K,한 달 순이익 $60K,Earn $60K in a month
+GOAL_WORTH_2M,순자산 $2.5M,Net worth $2.5M
+GOAL_NET_200K,한 달 순이익 $200K,Earn $200K in a month
+GOAL_WORTH_10M,순자산 $10M,Net worth $10M
+DIL_GRANT_T,정부 교통 보조금,Transport grant
+DIL_GRANT_B,정부가 철도 보조금 방식을 고르라고 합니다.,The government offers two kinds of support.
+DIL_GRANT_LUMP,한 번에 받기,Take a lump sum
+DIL_GRANT_OPEX,운영비 지원받기,Cut running costs
+DIL_STRIKE_T,승무원 파업 예고,Strike notice
+DIL_STRIKE_B,임금 협상이 막혔습니다.,Wage talks have stalled.
+DIL_STRIKE_RAISE,일시금 지급,Pay a bonus
+DIL_STRIKE_HOLD,버티기,Hold out
+DIL_FUEL_T,연료값 급등,Fuel spike
+DIL_FUEL_B,연료 가격이 크게 오를 조짐입니다.,Fuel prices are about to jump.
+DIL_FUEL_CONTRACT,장기 계약,Sign a contract
+DIL_FUEL_SPOT,시세대로 사기,Buy at spot price
+DIL_EXPO_T,대도시 박람회,City expo
+DIL_EXPO_B,박람회로 여행객이 몰립니다.,An expo brings crowds.
+DIL_EXPO_SPONSOR,공식 후원,Sponsor it
+DIL_EXPO_CHARTER,전세 열차 계약,Run charters
+DIL_CANAL_T,운하 폐쇄,Canal closed
+DIL_CANAL_B,뱃길이 막혀 화물이 육지로 몰립니다.,Cargo moves inland.
+DIL_CANAL_EXPRESS,급행 화물 편성,Run express freight
+DIL_CANAL_STORAGE,창고 임대,Rent out storage
+DIL_DISPATCH_T,자동 배차 시스템,Smart dispatch
+DIL_DISPATCH_B,새 배차 시스템을 제안받았습니다.,A vendor offers a new dispatch system.
+DIL_DISPATCH_ADOPT,전면 도입,Adopt it
+DIL_DISPATCH_PILOT,시범 운영만,Pilot only
+DIL_HERITAGE_T,역사 보존 요청,Heritage station
+DIL_HERITAGE_B,시민들이 옛 역사를 지켜 달라고 합니다.,Citizens want an old station kept.
+DIL_HERITAGE_RESTORE,복원하기,Restore it
+DIL_HERITAGE_SELL,부지 매각,Sell the land

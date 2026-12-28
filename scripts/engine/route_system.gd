@@ -168,6 +168,6 @@ static func _end_name(eng: TycoonEngine, route: Dictionary, idx: int) -> String:
 
 
 static func display_name(eng: TycoonEngine, route: Dictionary) -> String:
-	var a: String = Msg.text("%s", [_end_name(eng, route, 0)])
-	var b: String = Msg.text("%s", [_end_name(eng, route, -1)])
+	var a: String = Names.t(_end_name(eng, route, 0).trim_prefix("@"))
+	var b: String = Names.t(_end_name(eng, route, -1).trim_prefix("@"))
 	return "%s – %s" % [a, b]

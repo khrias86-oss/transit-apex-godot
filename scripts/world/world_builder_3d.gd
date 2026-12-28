@@ -2,7 +2,9 @@ class_name WorldBuilder3D
 extends Node3D
 
 const TILE_SIZE: float = 4.0
-const TERRAIN_SUBDIV: int = 6 # 168x168 = 56,448 sculpted 3D triangles!
+const TERRAIN_SUBDIV: int = 5
+const MARGIN: int = 3       # 지도 밖으로 이어지는 해변(칸)
+const CHUNK_TILES: int = 7  # 숲과 건물을 묶는 구역 크기(칸)
 
 var engine: TycoonEngine
 
@@ -74,7 +76,6 @@ var nature_root: Node3D
 var structures_root: Node3D
 var infra_root: Node3D
 var preview_root: Node3D
-var popup_root: Node3D
 var weather_root: Node3D
 var _weather_rain: GPUParticles3D
 var _weather_snow: GPUParticles3D
@@ -85,7 +86,6 @@ var _grid_w: int = 28
 var _grid_h: int = 28
 var _animated_rotors: Array[Node3D] = []
 var _night_factor: float = 0.0
-var _popups: Array[Dictionary] = []
 
 func _ready() -> void:
 	_crag_noise.seed = 4091
@@ -103,7 +103,6 @@ func _create_layers() -> void:
 	structures_root = Node3D.new(); structures_root.name = "StructuresLayer"; add_child(structures_root)
 	infra_root = Node3D.new(); infra_root.name = "InfraLayer"; add_child(infra_root)
 	preview_root = Node3D.new(); preview_root.name = "PreviewLayer"; add_child(preview_root)
-	popup_root = Node3D.new(); popup_root.name = "PopupLayer"; add_child(popup_root)
 	weather_root = Node3D.new(); weather_root.name = "WeatherLayer"; add_child(weather_root)
 
 func _create_weather_particles() -> void:
@@ -199,12 +198,8 @@ func _load_assets() -> void:
 	mat_terrain.shader = load("res://shaders/terrain_triplanar.gdshader")
 	mat_terrain.set_shader_parameter("grass_albedo", tex_grass_albedo)
 	mat_terrain.set_shader_parameter("grass_normal", tex_grass_normal)
-	mat_terrain.set_shader_parameter("grass_roughness", tex_grass_rough)
 	mat_terrain.set_shader_parameter("cliff_albedo", tex_cliff_albedo)
-	mat_terrain.set_shader_parameter("cliff_normal", tex_cliff_normal)
-	mat_terrain.set_shader_parameter("cliff_roughness", tex_cliff_rough)
 	mat_terrain.set_shader_parameter("valley_albedo", tex_valley_albedo)
-	mat_terrain.set_shader_parameter("valley_normal", tex_valley_normal)
 
 	# 2. Animated 6-Octave Gerstner Water Material
 	mat_water = ShaderMaterial.new()
@@ -298,6 +293,7 @@ func _load_assets() -> void:
 	mat_rail_bed.albedo_texture = tex_rail_albedo
 	mat_rail_bed.normal_enabled = true; mat_rail_bed.normal_texture = tex_rail_normal; mat_rail_bed.normal_scale = 1.5
 	mat_rail_bed.roughness_texture = tex_rail_rough; mat_rail_bed.roughness = 0.86; mat_rail_bed.metallic = 0.14
+	mat_rail_bed.albedo_color = Color("#8d857b")
 	mat_rail_bed.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	mat_steel_rail = StandardMaterial3D.new()
@@ -352,7 +348,6 @@ func bind_engine(eng: TycoonEngine) -> void:
 	engine.world_rebuilt.connect(rebuild_all)
 	engine.structures_changed.connect(rebuild_structures)
 	engine.infra_changed.connect(rebuild_infra)
-	engine.revenue_popup.connect(spawn_revenue_popup)
 	engine.weather_changed.connect(set_weather)
 	rebuild_all()
 
@@ -404,6 +399,12 @@ func sample_height(wx: float, wz: float) -> float:
 		var ridge: float = _crag_noise.get_noise_2d(wx, wz)
 		var amp: float = clampf((h - 1.35) * 0.24, 0.0, 1.05)
 		h += ridge * amp
+	# 지도 밖으로는 해변처럼 가라앉혀 네모난 땅 끝이 드러나지 않게 한다
+	var out_x: float = maxf(0.0, absf(wx) - float(_grid_w) * 0.5 * TILE_SIZE)
+	var out_z: float = maxf(0.0, absf(wz) - float(_grid_h) * 0.5 * TILE_SIZE)
+	if out_x > 0.0 or out_z > 0.0:
+		var far: float = sqrt(out_x * out_x + out_z * out_z) + _crag_noise.get_noise_2d(wx * 0.6, wz * 0.6) * 2.2
+		h = lerpf(h, -1.9, smoothstep(0.0, 8.0, far))
 	return h
 
 func get_track_surface_y(wx: float, wz: float) -> float:
@@ -422,6 +423,7 @@ func rebuild_all() -> void:
 	_grid_w = int(engine.state["width"])
 	_grid_h = int(engine.state["height"])
 	_build_height_cache()
+	_chunk_sig.clear()
 	_build_terrain_and_ocean()
 	rebuild_structures()
 	rebuild_infra()
@@ -453,10 +455,11 @@ func _clear_children(node: Node) -> void:
 func _build_terrain_and_ocean() -> void:
 	_clear_children(terrain_root)
 
-	var nx: int = _grid_w * TERRAIN_SUBDIV
-	var nz: int = _grid_h * TERRAIN_SUBDIV
-	var total_w: float = float(_grid_w) * TILE_SIZE
-	var total_h: float = float(_grid_h) * TILE_SIZE
+	var nx: int = (_grid_w + MARGIN * 2) * TERRAIN_SUBDIV
+	var nz: int = (_grid_h + MARGIN * 2) * TERRAIN_SUBDIV
+	var total_w: float = float(_grid_w + MARGIN * 2) * TILE_SIZE
+	var total_h: float = float(_grid_h + MARGIN * 2) * TILE_SIZE
+	var height_img := Image.create(nx + 1, nz + 1, false, Image.FORMAT_RH)
 	var half_w: float = total_w * 0.5
 	var half_h: float = total_h * 0.5
 
@@ -476,6 +479,7 @@ func _build_terrain_and_ocean() -> void:
 			var idx: int = iz * (nx + 1) + ix
 			verts[idx] = Vector3(vx, vy, vz)
 			uvs[idx] = Vector2(vx * 0.15, vz * 0.15)
+			height_img.set_pixel(ix, iz, Color(vy, 0.0, 0.0))
 
 	for iz in range(nz):
 		for ix in range(nx):
@@ -505,40 +509,19 @@ func _build_terrain_and_ocean() -> void:
 	var col := CollisionShape3D.new(); col.shape = terrain_mesh.create_trimesh_shape()
 	body.add_child(col); terrain_root.add_child(body)
 
-	_build_distant_horizon_ring(half_w + 18.0)
+	mat_water.set_shader_parameter("height_map", ImageTexture.create_from_image(height_img))
+	mat_water.set_shader_parameter("map_size", Vector2(total_w, total_h))
+	mat_terrain.set_shader_parameter("grid_offset", Vector2(float(_grid_w), float(_grid_h)) * TILE_SIZE * 0.5)
 
 	var ocean_plane := PlaneMesh.new()
-	ocean_plane.size = Vector2(total_w * 2.8, total_h * 2.8)
-	ocean_plane.subdivide_width = 96; ocean_plane.subdivide_depth = 96
+	ocean_plane.size = Vector2(900.0, 900.0)
+	ocean_plane.subdivide_width = 120; ocean_plane.subdivide_depth = 120
 	var ocean_mi := MeshInstance3D.new()
 	ocean_mi.name = "OceanWater"; ocean_mi.mesh = ocean_plane
 	ocean_mi.position = Vector3(0.0, 0.06, 0.0)
 	ocean_mi.material_override = mat_water
 	ocean_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	terrain_root.add_child(ocean_mi)
-
-func _build_distant_horizon_ring(inner_r: float) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs: int = 84; var outer_r: float = inner_r + 78.0
-	for i in range(segs):
-		var a0: float = float(i) / float(segs) * TAU
-		var a1: float = float(i + 1) / float(segs) * TAU
-		var p0 := Vector3(cos(a0) * inner_r, -1.6, sin(a0) * inner_r)
-		var p1 := Vector3(cos(a1) * inner_r, -1.6, sin(a1) * inner_r)
-		var h0: float = 5.5 + 7.5 * absf(sin(a0 * 3.0 + 0.6)) + 3.8 * cos(a0 * 7.0)
-		var h1: float = 5.5 + 7.5 * absf(sin(a1 * 3.0 + 0.6)) + 3.8 * cos(a1 * 7.0)
-		var q0 := Vector3(cos(a0) * outer_r, h0, sin(a0) * outer_r)
-		var q1 := Vector3(cos(a1) * outer_r, h1, sin(a1) * outer_r)
-		st.set_uv(Vector2(float(i), 0.0)); st.add_vertex(p0)
-		st.set_uv(Vector2(float(i + 1), 0.0)); st.add_vertex(p1)
-		st.set_uv(Vector2(float(i), 1.0)); st.add_vertex(q0)
-		st.set_uv(Vector2(float(i + 1), 0.0)); st.add_vertex(p1)
-		st.set_uv(Vector2(float(i + 1), 1.0)); st.add_vertex(q1)
-		st.set_uv(Vector2(float(i), 1.0)); st.add_vertex(q0)
-	st.generate_normals(); st.generate_tangents()
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat_terrain
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	terrain_root.add_child(mi)
 
 # ===== 2. High-Precision Nature: Broadleaf Oaks, Alpine Spruce Pines, Craggy Rocks & Velvety Meadow =====
 func _make_bowed_meadow_tuft_mesh(width: float, height: float) -> ArrayMesh:
@@ -675,143 +658,146 @@ func _is_blocked_by_infra(wx: float, wz: float, clearance_r: float) -> bool:
 					return true
 	return false
 
+# 숲은 구역마다 따로 만든다. 선로나 건물이 바뀐 구역만 다시 심으므로 건설할 때 화면이 멈추지 않는다.
+var _chunk_sig: Dictionary = {}
+var _chunk_nodes: Dictionary = {}
+var _detail: int = 1
+var _mesh_oak: ArrayMesh
+var _mesh_pine: ArrayMesh
+var _mesh_grass: ArrayMesh
+var _mesh_rock: ArrayMesh
+var _mesh_trunk: CylinderMesh
+var _mat_rock: StandardMaterial3D
+
+
+# 0 낮음, 1 보통, 2 높음. 풀의 양과 보이는 거리를 정한다.
+func set_detail(level: int) -> void:
+	if level == _detail and not _chunk_sig.is_empty():
+		return
+	_detail = level
+	_chunk_sig.clear()
+	if engine != null and not engine.state.is_empty():
+		_build_nature_multimeshes()
+
+
+# 건설 중에 땅 위에 칸 눈금을 켠다.
+func show_grid(on: bool) -> void:
+	mat_terrain.set_shader_parameter("grid_amount", 1.0 if on else 0.0)
+
+
+func _occupied(x: int, y: int) -> bool:
+	if x < 0 or y < 0 or x >= _grid_w or y >= _grid_h:
+		return false
+	var t: Dictionary = engine.state["tiles"][y * _grid_w + x]
+	return t["rail_owner"] != "" or t["road_owner"] != "" or t["station_id"] != "" or t["town_id"] != "" or t["industry_id"] != ""
+
+
 func _build_nature_multimeshes() -> void:
-	_clear_children(nature_root)
+	if _mesh_oak == null:
+		_mesh_oak = _make_volumetric_oak_crown_mesh()
+		_mesh_pine = _make_alpine_conifer_mesh()
+		_mesh_grass = _make_bowed_meadow_tuft_mesh(0.62, 0.30)
+		_mesh_rock = _make_craggy_rock_mesh()
+		_mesh_trunk = CylinderMesh.new()
+		_mesh_trunk.top_radius = 0.065; _mesh_trunk.bottom_radius = 0.165; _mesh_trunk.height = 1.42; _mesh_trunk.radial_segments = 6; _mesh_trunk.rings = 1
+		_mat_rock = StandardMaterial3D.new()
+		_mat_rock.albedo_texture = tex_cliff_albedo; _mat_rock.albedo_color = Color("#8a837a"); _mat_rock.roughness = 0.90
+		_mat_rock.uv1_triplanar = true; _mat_rock.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	for cy: int in range(ceili(float(_grid_h) / CHUNK_TILES)):
+		for cx: int in range(ceili(float(_grid_w) / CHUNK_TILES)):
+			var sig: int = hash([engine.state["config"]["seed"], engine.state["config"].get("preset", "")])
+			for y: int in range(cy * CHUNK_TILES - 1, (cy + 1) * CHUNK_TILES + 1):
+				for x: int in range(cx * CHUNK_TILES - 1, (cx + 1) * CHUNK_TILES + 1):
+					sig = hash(sig * 2 + int(_occupied(x, y)))
+			var key := Vector2i(cx, cy)
+			if _chunk_sig.get(key, 0) != sig:
+				_chunk_sig[key] = sig
+				_plant_chunk(key)
+
+
+func _plant_chunk(key: Vector2i) -> void:
+	if _chunk_nodes.has(key):
+		(_chunk_nodes[key] as Node3D).queue_free()
+	var root := Node3D.new()
+	nature_root.add_child(root)
+	_chunk_nodes[key] = root
+	var center: Vector3 = Vector3((float(key.x) + 0.5) * CHUNK_TILES - _grid_w * 0.5, 0.0, (float(key.y) + 0.5) * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE
+	root.position = center
+	var oak: Array = []
+	var pine: Array = []
+	var grass: Array = []
+	var rock: Array = []
+	var tuft_n: int = [0, 12, 30][_detail]
 	var rng := RandomNumberGenerator.new()
-	rng.seed = int(engine.state["config"]["seed"]) + 777
-
-	var oak_transforms: Array[Transform3D] = []
-	var oak_colors: Array[Color] = []
-	var pine_transforms: Array[Transform3D] = []
-	var pine_colors: Array[Color] = []
-	var grass_transforms: Array[Transform3D] = []
-	var grass_colors: Array[Color] = []
-	var rock_transforms: Array[Transform3D] = []
-
-	var tiles: Array = engine.state["tiles"]
-	for y in range(_grid_h):
-		for x in range(_grid_w):
-			var t: Dictionary = tiles[y * _grid_w + x]
+	for y: int in range(key.y * CHUNK_TILES, mini(_grid_h, (key.y + 1) * CHUNK_TILES)):
+		for x: int in range(key.x * CHUNK_TILES, mini(_grid_w, (key.x + 1) * CHUNK_TILES)):
+			var t: Dictionary = engine.state["tiles"][y * _grid_w + x]
 			var terr: String = t["terrain"]
 			if terr == "water" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "":
 				continue
-			var cx: float = (float(x) - float(_grid_w) * 0.5 + 0.5) * TILE_SIZE
-			var cz: float = (float(y) - float(_grid_h) * 0.5 + 0.5) * TILE_SIZE
-
-			# Mixed European Broadleaf Oak + Alpine Spruce Conifer Forests!
-			var tree_count: int = 8 if terr == "forest" else (3 if terr == "hill" else (1 if (terr == "grass" and rng.randf() < 0.25) else 0))
-			if t["rail_owner"] != "" or t["road_owner"] != "":
-				tree_count = 0
-			for _i in range(tree_count):
-				var tx: float = cx + rng.randf_range(-1.75, 1.75)
-				var tz: float = cz + rng.randf_range(-1.75, 1.75)
-				if _is_blocked_by_infra(tx, tz, 3.05):
+			rng.seed = hash([engine.state["config"]["seed"], x, y])  # 칸마다 고정된 씨앗이라 다시 심어도 같은 숲이 된다
+			var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
+			var trees: int = 10 if terr == "forest" else (3 if terr == "hill" else (2 if terr == "grass" and rng.randf() < 0.22 else 0))
+			for _i: int in range(trees):
+				var p := c + Vector2(rng.randf_range(-1.9, 1.9), rng.randf_range(-1.9, 1.9))
+				var sc: float = rng.randf_range(0.52, 0.92)
+				var rot: float = rng.randf_range(0.0, TAU)
+				var tall: float = rng.randf_range(0.92, 1.25)
+				var pick: float = rng.randf()
+				var tone: float = rng.randf_range(0.82, 1.06)
+				var h: float = sample_height(p.x, p.y)
+				if h < 0.38 or h > 4.2 or _is_blocked_by_infra(p.x, p.y, 2.6):
 					continue
-				var wy: float = sample_height(tx, tz)
-				if wy < 0.38 or wy > 3.9:
-					continue
-				var sc: float = rng.randf_range(0.76, 1.45)
-				var xf := Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(0.0, TAU), rng.randf_range(-0.05, 0.05))).scaled(Vector3(sc, sc * rng.randf_range(0.88, 1.22), sc)), Vector3(tx, wy - 0.08, tz))
-				# Higher elevation hills & northern groves favor Swiss Alpine Spruce Pines!
-				var is_pine: bool = (wy > 1.55 and rng.randf() < 0.72) or (terr == "forest" and rng.randf() < 0.38)
-				if is_pine:
-					pine_transforms.append(xf)
-					pine_colors.append(Color(rng.randf_range(0.78, 1.02), rng.randf_range(0.86, 1.08), rng.randf_range(0.80, 0.98)))
+				var xf := Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc * tall, sc)), Vector3(p.x, h - 0.06, p.y) - center)
+				if pick < (0.72 if h > 1.55 else 0.34):
+					pine.append([xf, Color(tone, tone * 1.05, tone * 0.95)])
 				else:
-					oak_transforms.append(xf)
-					var hue_pick: float = rng.randf()
-					if hue_pick < 0.65:
-						oak_colors.append(Color(rng.randf_range(0.76, 1.02), rng.randf_range(0.86, 1.08), rng.randf_range(0.70, 0.88)))
-					elif hue_pick < 0.88:
-						oak_colors.append(Color(0.68, 0.86, 0.58))
-					else:
-						oak_colors.append(Color(1.02, 0.84, 0.46))
-
-			# Velvety Fine Alpine Meadow Grass Carpet (36,000+ low natural tufts!)
-			var tuft_count: int = 44 if (terr == "grass" or terr == "forest") else (28 if terr == "hill" else 0)
-			if t["rail_owner"] != "" or t["road_owner"] != "":
-				tuft_count = 14
-			for _g in range(tuft_count):
-				var gx: float = cx + rng.randf_range(-1.98, 1.98)
-				var gz: float = cz + rng.randf_range(-1.98, 1.98)
-				if _is_blocked_by_infra(gx, gz, 1.48):
+					oak.append([xf, Color(1.06, 0.86, 0.48) if pick > 0.94 else Color(tone, tone * 1.06, tone * 0.84)])
+			for _i: int in range(0 if terr in ["mountain", "coast"] else tuft_n):
+				var p := c + Vector2(rng.randf_range(-1.98, 1.98), rng.randf_range(-1.98, 1.98))
+				var h: float = sample_height(p.x, p.y)
+				var gs: float = rng.randf_range(0.7, 1.25)
+				var rot: float = rng.randf_range(0.0, TAU)
+				var tone: float = rng.randf_range(0.84, 1.06)
+				if h < 0.45 or h > 3.1 or _is_blocked_by_infra(p.x, p.y, 1.48):
 					continue
-				var gy: float = sample_height(gx, gz)
-				if gy < 0.42 or gy > 3.1:
-					continue
-				var gs: float = rng.randf_range(0.68, 1.18)
-				var gxf := Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(gs, gs * rng.randf_range(0.75, 1.15), gs)), Vector3(gx, gy - 0.05, gz))
-				grass_transforms.append(gxf)
-				grass_colors.append(Color(rng.randf_range(0.80, 1.04), rng.randf_range(0.86, 1.08), rng.randf_range(0.72, 0.92)))
-
-			# Angular Craggy Dolomite Cliff Outcrops & Boulders
+				grass.append([Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * gs), Vector3(p.x, h - 0.05, p.y) - center), Color(tone, tone * 1.04, tone * 0.86)])
 			if terr == "mountain" or (terr == "hill" and rng.randf() < 0.45):
-				for _r in range(3):
-					var rx: float = cx + rng.randf_range(-1.6, 1.6)
-					var rz: float = cz + rng.randf_range(-1.6, 1.6)
-					if _is_blocked_by_infra(rx, rz, 2.5):
-						continue
-					var ry: float = sample_height(rx, rz)
+				for _i: int in range(3):
+					var p := c + Vector2(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.6, 1.6))
 					var rs: float = rng.randf_range(0.42, 1.05)
-					rock_transforms.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3))).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(rx, ry - 0.16, rz)))
+					if _is_blocked_by_infra(p.x, p.y, 2.5):
+						continue
+					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, sample_height(p.x, p.y) - 0.16, p.y) - center), Color.WHITE])
+	var trunks: Array = []
+	for e: Array in oak + pine:
+		var xf: Transform3D = e[0]
+		xf.origin.y += 0.62 * xf.basis.y.length()
+		trunks.append([xf, Color.WHITE])
+	_multi(root, _mesh_oak, mat_leaves, oak, true, 0.0)
+	_multi(root, _mesh_pine, mat_conifer, pine, true, 0.0)
+	_multi(root, _mesh_trunk, mat_bark, trunks, false, 70.0)
+	_multi(root, _mesh_grass, mat_grass_tuft, grass, false, [30.0, 46.0, 70.0][_detail])
+	_multi(root, _mesh_rock, _mat_rock, rock, true, 0.0)
 
-	# Shared Textured-Bark Tree Trunks (for both Oaks & Pines!)
-	var all_trunks: Array[Transform3D] = []
-	for xf in oak_transforms: all_trunks.append(xf)
-	for xf in pine_transforms: all_trunks.append(xf)
 
-	if not all_trunks.is_empty():
-		var trunk_mesh := CylinderMesh.new()
-		trunk_mesh.top_radius = 0.065; trunk_mesh.bottom_radius = 0.165; trunk_mesh.height = 1.42; trunk_mesh.radial_segments = 10
-		var mm_trunk := MultiMesh.new()
-		mm_trunk.transform_format = MultiMesh.TRANSFORM_3D; mm_trunk.mesh = trunk_mesh; mm_trunk.instance_count = all_trunks.size()
-		for i in range(all_trunks.size()):
-			var txf: Transform3D = all_trunks[i]
-			txf.origin += Vector3(0.0, 0.62 * txf.basis.get_scale().y, 0.0)
-			mm_trunk.set_instance_transform(i, txf)
-		var mmi_trunk := MultiMeshInstance3D.new(); mmi_trunk.multimesh = mm_trunk; mmi_trunk.material_override = mat_bark
-		nature_root.add_child(mmi_trunk)
-
-	if not oak_transforms.is_empty():
-		var mm_oak := MultiMesh.new()
-		mm_oak.transform_format = MultiMesh.TRANSFORM_3D; mm_oak.use_colors = true
-		mm_oak.mesh = _make_volumetric_oak_crown_mesh(); mm_oak.instance_count = oak_transforms.size()
-		for i in range(oak_transforms.size()):
-			mm_oak.set_instance_transform(i, oak_transforms[i]); mm_oak.set_instance_color(i, oak_colors[i])
-		var mmi_oak := MultiMeshInstance3D.new(); mmi_oak.multimesh = mm_oak; mmi_oak.material_override = mat_leaves
-		nature_root.add_child(mmi_oak)
-
-	if not pine_transforms.is_empty():
-		var mm_pine := MultiMesh.new()
-		mm_pine.transform_format = MultiMesh.TRANSFORM_3D; mm_pine.use_colors = true
-		mm_pine.mesh = _make_alpine_conifer_mesh(); mm_pine.instance_count = pine_transforms.size()
-		for i in range(pine_transforms.size()):
-			mm_pine.set_instance_transform(i, pine_transforms[i]); mm_pine.set_instance_color(i, pine_colors[i])
-		var mmi_pine := MultiMeshInstance3D.new(); mmi_pine.multimesh = mm_pine; mmi_pine.material_override = mat_conifer
-		nature_root.add_child(mmi_pine)
-
-	if not grass_transforms.is_empty():
-		var mm_grass := MultiMesh.new()
-		mm_grass.transform_format = MultiMesh.TRANSFORM_3D; mm_grass.use_colors = true
-		mm_grass.mesh = _make_bowed_meadow_tuft_mesh(0.56, 0.30); mm_grass.instance_count = grass_transforms.size()
-		for i in range(grass_transforms.size()):
-			mm_grass.set_instance_transform(i, grass_transforms[i]); mm_grass.set_instance_color(i, grass_colors[i])
-		var mmi_grass := MultiMeshInstance3D.new(); mmi_grass.multimesh = mm_grass; mmi_grass.material_override = mat_grass_tuft
-		mmi_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		nature_root.add_child(mmi_grass)
-
-	if not rock_transforms.is_empty():
-		var rock_mat := StandardMaterial3D.new()
-		rock_mat.albedo_texture = tex_cliff_albedo; rock_mat.albedo_color = Color("#726c65")
-		rock_mat.normal_enabled = true; rock_mat.normal_texture = tex_cliff_normal; rock_mat.normal_scale = 1.5
-		rock_mat.roughness_texture = tex_cliff_rough; rock_mat.roughness = 0.90
-		rock_mat.uv1_triplanar = true; rock_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
-		var mm_rock := MultiMesh.new()
-		mm_rock.transform_format = MultiMesh.TRANSFORM_3D; mm_rock.mesh = _make_craggy_rock_mesh(); mm_rock.instance_count = rock_transforms.size()
-		for i in range(rock_transforms.size()):
-			mm_rock.set_instance_transform(i, rock_transforms[i])
-		var mmi_rock := MultiMeshInstance3D.new(); mmi_rock.multimesh = mm_rock; mmi_rock.material_override = rock_mat
-		nature_root.add_child(mmi_rock)
+func _multi(root: Node3D, mesh: Mesh, mat: Material, items: Array, shadow: bool, max_dist: float) -> void:
+	if items.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = items.size()
+	for i: int in range(items.size()):
+		mm.set_instance_transform(i, items[i][0])
+		mm.set_instance_color(i, items[i][1])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = max_dist
+	root.add_child(node)
 
 # ===== 3. High-Precision Global Cities, Architectural PBR Industries & 5 Station Types =====
 func rebuild_structures() -> void:
@@ -825,6 +811,7 @@ func rebuild_structures() -> void:
 		_spawn_industry(ind)
 	for st in engine.state["stations"]:
 		_spawn_station(st)
+	MeshBaker.bake(structures_root, _animated_rotors)
 
 func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot_y: float = 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size
@@ -841,17 +828,6 @@ func _add_cyl(parent: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3
 	cm.top_radius = r_top; cm.bottom_radius = r_bot; cm.height = h; cm.radial_segments = segs
 	mi.mesh = cm; mi.position = pos; mi.material_override = mat
 	parent.add_child(mi); return mi
-
-func _add_label(parent: Node3D, text: String, pos: Vector3, col: Color = Color.WHITE, font_sz: int = 38) -> Label3D:
-	var lbl := Label3D.new()
-	lbl.text = text; lbl.position = pos
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.no_depth_test = false
-	lbl.font_size = font_sz; lbl.pixel_size = 0.0080
-	lbl.visibility_range_begin = 9.5; lbl.visibility_range_begin_margin = 3.0
-	lbl.visibility_range_end = 85.0; lbl.visibility_range_end_margin = 10.0
-	lbl.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	lbl.modulate = col; lbl.outline_size = 9; lbl.outline_modulate = Color(0.03, 0.06, 0.12, 0.92)
-	parent.add_child(lbl); return lbl
 
 func _spawn_global_city(town: Dictionary) -> void:
 	var root := Node3D.new()
@@ -902,8 +878,6 @@ func _spawn_global_city(town: Dictionary) -> void:
 		_add_cyl(root, 0.028, 0.04, 0.72, Vector3(lx, ly + 0.36, lz), mat_steel_dark, 6)
 		_add_box(root, Vector3(0.10, 0.08, 0.10), Vector3(lx, ly + 0.72, lz), mat_night_lamp)
 
-	var pop_str: String = "%.1fK" % (float(pop) / 1000.0)
-	_add_label(root, "%s  ·  %s" % [town["name"], pop_str], Vector3(0.0, 7.6, 0.0), Color("#f8fafc"), 42)
 
 func _spawn_industry(ind: Dictionary) -> void:
 	var root := Node3D.new()
@@ -1004,12 +978,6 @@ func _spawn_industry(ind: Dictionary) -> void:
 			_add_cyl(root, 0.18, 0.18, 0.16, Vector3(1.02, 2.66, -0.62), accent_mat, 12)
 			_spawn_smoke_emitter(root, Vector3(1.02, 2.78, -0.62), Color(0.92, 0.92, 0.95, 0.32))
 
-	var lv: int = int(ind["level"])
-	var own_pct: int = int(ind["owner_shares"].get("player", 0))
-	var tag: String = "%s (Lv.%d)" % [def["name"], lv]
-	if own_pct > 0:
-		tag += " · %d%%" % own_pct
-	_add_label(root, tag, Vector3(0.0, 3.8, 0.0), Color("#fde68a") if own_pct > 0 else Color("#e2e8f0"), 34)
 
 func _spawn_smoke_emitter(parent: Node3D, pos: Vector3, col: Color) -> void:
 	var p := GPUParticles3D.new()
@@ -1061,10 +1029,10 @@ func _spawn_station(st: Dictionary) -> void:
 			# Architectural European Vaulted Steel-and-Glass Grand Train Shed!
 			_add_box(root, Vector3(TILE_SIZE * 0.96, 0.24, TILE_SIZE * 0.96), Vector3(0.0, 0.06, 0.0), mat_concrete)
 			# Twin Raised Concrete Platforms with Yellow Tactile Safety Coping Stripes
-			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.30, 0.94), Vector3(0.0, 0.28, -1.26), mat_concrete)
-			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.30, 0.94), Vector3(0.0, 0.28, 1.26), mat_concrete)
-			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.03, 0.08), Vector3(0.0, 0.435, -0.84), safety_mat)
-			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.03, 0.08), Vector3(0.0, 0.435, 0.84), safety_mat)
+			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.30, 0.62), Vector3(0.0, 0.28, -1.50), mat_concrete)
+			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.30, 0.62), Vector3(0.0, 0.28, 1.50), mat_concrete)
+			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.03, 0.08), Vector3(0.0, 0.435, -1.23), safety_mat)
+			_add_box(root, Vector3(TILE_SIZE * 0.95, 0.03, 0.08), Vector3(0.0, 0.435, 1.23), safety_mat)
 			_add_box(root, Vector3(TILE_SIZE * 0.94, 0.08, 1.48), Vector3(0.0, 0.16, 0.0), mat_rail_bed)
 			# 5 Curved Structural Steel Arch Ribs + Glazed Barrel Vault Canopy
 			for px in [-1.62, -0.81, 0.0, 0.81, 1.62]:
@@ -1113,7 +1081,6 @@ func _spawn_station(st: Dictionary) -> void:
 			_add_cyl(root, 1.38, 1.58, 1.48, Vector3(0.0, 0.86, 0.0), mat_hyper_tube, 18)
 			_add_box(root, Vector3(TILE_SIZE * 1.08, 0.18, 0.32), Vector3(0.0, 1.68, 0.0), team_mat)
 
-	_add_label(root, st["name"], Vector3(0.0, 3.1, 0.0), team_col.lightened(0.45), 32)
 
 # ===== 4. Smooth Curved Spline Rails, GPU 3D Sleepers, Overhead Contact Wire & Warren-Truss Bridges =====
 func rebuild_infra() -> void:
@@ -1148,9 +1115,32 @@ func rebuild_infra() -> void:
 				var rconns: Array[Vector2i] = _get_owner_neighbors(x, y, "road", rowner)
 				_build_tile_road(pos, t, rconns)
 
+	var done: Dictionary = {}
 	for r in engine.state["routes"]:
-		if r["mode"] == "rail" or r["mode"] == "hyperloop":
+		var key: String = str(r["path"])
+		if r["mode"] in ["rail", "hyperloop"] and not done.has(key):
+			done[key] = true
 			_build_smooth_spline_corridor(r)
+	MeshBaker.bake(infra_root)
+
+# 선로 중심에서 옆 선로까지의 거리. 복선과 역에서는 두 줄, 단선에서는 한 줄(0)이다.
+func track_sep(route: Dictionary, f_idx: float) -> float:
+	if route["mode"] == "road":
+		return 0.30
+	if route["mode"] != "rail":
+		return 0.0
+	var path: Array = route["path"]
+	var i: int = clampi(floori(f_idx), 0, path.size() - 1)
+	var a: float = _sep_at(path[i])
+	return lerpf(a, _sep_at(path[mini(i + 1, path.size() - 1)]), smoothstep(0.0, 1.0, clampf(f_idx - float(i), 0.0, 1.0)))
+
+
+func _sep_at(p: Vector2) -> float:
+	var t: Dictionary = engine.state["tiles"][roundi(p.y) * _grid_w + roundi(p.x)]
+	if t["station_id"] != "":
+		return 0.50
+	return 0.62 if int(t["rail_level"]) == 2 else 0.0
+
 
 func _build_smooth_spline_corridor(route: Dictionary) -> void:
 	var pts: Array = route["path"]
@@ -1189,9 +1179,10 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 	var st_wire := SurfaceTool.new(); st_wire.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sleeper_xfs: Array[Transform3D] = []
 
-	var half_bed: float = 0.88
-	var rail_gauge: float = 0.34
-	var rail_half_w: float = 0.056
+	var base_bed: float = 0.80
+	var rail_gauge: float = 0.43
+	var rail_half_w: float = 0.05
+	var prev_sep: float = 0.0
 	var rail_y: float = 0.25
 
 	var prev_pos := Vector3.ZERO
@@ -1206,44 +1197,46 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 		if fwd.length_squared() < 0.001:
 			fwd = Vector3.FORWARD
 		var right: Vector3 = fwd.cross(Vector3.UP).normalized()
+		var sep: float = track_sep(route, s / total_len * float(n - 1))
+		var half_bed: float = base_bed + sep
 
 		if i > 0:
 			var v0: float = float(i - 1) * 0.52
 			var v1: float = float(i) * 0.52
-			var b00: Vector3 = prev_pos - prev_right * half_bed + Vector3(0.0, 0.16, 0.0)
-			var b10: Vector3 = prev_pos + prev_right * half_bed + Vector3(0.0, 0.16, 0.0)
+			var b00: Vector3 = prev_pos - prev_right * (base_bed + prev_sep) + Vector3(0.0, 0.16, 0.0)
+			var b10: Vector3 = prev_pos + prev_right * (base_bed + prev_sep) + Vector3(0.0, 0.16, 0.0)
 			var b01: Vector3 = p - right * half_bed + Vector3(0.0, 0.16, 0.0)
 			var b11: Vector3 = p + right * half_bed + Vector3(0.0, 0.16, 0.0)
 			_emit_quad(st_bed, b00, b10, b11, b01, Vector3.UP, v0, v1)
 
-			var sk_l0: Vector3 = prev_pos - prev_right * (half_bed + 0.82) + Vector3(0.0, -1.65, 0.0)
+			var sk_l0: Vector3 = prev_pos - prev_right * (base_bed + prev_sep + 0.82) + Vector3(0.0, -1.65, 0.0)
 			var sk_l1: Vector3 = p - right * (half_bed + 0.82) + Vector3(0.0, -1.65, 0.0)
 			_emit_quad(st_bed, sk_l0, b00, b01, sk_l1, -right, v0, v1)
-			var sk_r0: Vector3 = prev_pos + prev_right * (half_bed + 0.82) + Vector3(0.0, -1.65, 0.0)
+			var sk_r0: Vector3 = prev_pos + prev_right * (base_bed + prev_sep + 0.82) + Vector3(0.0, -1.65, 0.0)
 			var sk_r1: Vector3 = p + right * (half_bed + 0.82) + Vector3(0.0, -1.65, 0.0)
 			_emit_quad(st_bed, b10, sk_r0, sk_r1, b11, right, v0, v1)
 
 			# Twin Raised Gleaming Metallic Steel Rails (Top + Side Web Profiles!)
-			for side in [-rail_gauge, rail_gauge]:
-				var r00: Vector3 = prev_pos + prev_right * (side - rail_half_w) + Vector3(0.0, rail_y, 0.0)
-				var r10: Vector3 = prev_pos + prev_right * (side + rail_half_w) + Vector3(0.0, rail_y, 0.0)
-				var r01: Vector3 = p + right * (side - rail_half_w) + Vector3(0.0, rail_y, 0.0)
-				var r11: Vector3 = p + right * (side + rail_half_w) + Vector3(0.0, rail_y, 0.0)
-				_emit_quad(st_rails, r00, r10, r11, r01, Vector3.UP, v0, v1)
+			for lane in ([-1.0, 1.0] if maxf(sep, prev_sep) > 0.02 else [0.0]):
+				for side in [-rail_gauge, rail_gauge]:
+					var o0: float = prev_sep * lane + side
+					var o1: float = sep * lane + side
+					_emit_quad(st_rails, prev_pos + prev_right * (o0 - rail_half_w) + Vector3(0.0, rail_y, 0.0), prev_pos + prev_right * (o0 + rail_half_w) + Vector3(0.0, rail_y, 0.0), p + right * (o1 + rail_half_w) + Vector3(0.0, rail_y, 0.0), p + right * (o1 - rail_half_w) + Vector3(0.0, rail_y, 0.0), Vector3.UP, v0, v1)
 
 			# Continuous Overhead Copper Catenary Contact Wire (at y = +2.24m)!
 			if is_elec:
-				var w00: Vector3 = prev_pos - prev_right * 0.018 + Vector3(0.0, 2.24, 0.0)
-				var w10: Vector3 = prev_pos + prev_right * 0.018 + Vector3(0.0, 2.24, 0.0)
-				var w01: Vector3 = p - right * 0.018 + Vector3(0.0, 2.24, 0.0)
-				var w11: Vector3 = p + right * 0.018 + Vector3(0.0, 2.24, 0.0)
+				var w00: Vector3 = prev_pos - prev_right * 0.018 + Vector3(0.0, 2.90, 0.0)
+				var w10: Vector3 = prev_pos + prev_right * 0.018 + Vector3(0.0, 2.90, 0.0)
+				var w01: Vector3 = p - right * 0.018 + Vector3(0.0, 2.90, 0.0)
+				var w11: Vector3 = p + right * 0.018 + Vector3(0.0, 2.90, 0.0)
 				_emit_quad(st_wire, w00, w10, w11, w01, Vector3.UP, v0, v1)
 
 		# GPU MultiMesh 3D Raised Concrete Cross-Ties (Sleepers) every 0.72m!
 		if not is_hyper:
 			var up_v: Vector3 = right.cross(fwd).normalized()
 			var tie_basis := Basis(right, up_v, fwd)
-			sleeper_xfs.append(Transform3D(tie_basis, p + Vector3(0.0, 0.19, 0.0)))
+			for lane in ([-1.0, 1.0] if sep > 0.02 else [0.0]):
+				sleeper_xfs.append(Transform3D(tie_basis, p + right * sep * lane + Vector3(0.0, 0.19, 0.0)))
 
 		# Plumb Vertical Overhead Electrification Catenary Gantry Masts with Insulator Dropper!
 		if is_elec and i > 2 and i < samples - 2 and i % 10 == 0:
@@ -1252,12 +1245,13 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 				var mast := Node3D.new()
 				infra_root.add_child(mast)
 				mast.look_at_from_position(p, p + fwd_flat.normalized(), Vector3.UP)
-				_add_box(mast, Vector3(0.085, 2.95, 0.085), Vector3(1.66, 1.02, 0.0), mat_steel_dark)
-				_add_box(mast, Vector3(2.00, 0.055, 0.055), Vector3(0.72, 2.44, 0.0), mat_steel_dark)
-				_add_box(mast, Vector3(0.04, 0.22, 0.04), Vector3(0.0, 2.34, 0.0), mat_bridge_steel) # Insulator dropper to wire
+				_add_box(mast, Vector3(0.085, 3.7, 0.085), Vector3(1.72, 1.35, 0.0), mat_steel_dark)
+				_add_box(mast, Vector3(2.00, 0.055, 0.055), Vector3(0.76, 3.12, 0.0), mat_steel_dark)
+				_add_box(mast, Vector3(0.04, 0.22, 0.04), Vector3(0.0, 3.0, 0.0), mat_bridge_steel) # Insulator dropper to wire
 
 		prev_pos = p
 		prev_right = right
+		prev_sep = sep
 
 	st_bed.generate_normals(); st_bed.generate_tangents()
 	var mi_bed := MeshInstance3D.new(); mi_bed.mesh = st_bed.commit()
@@ -1339,10 +1333,10 @@ func _build_tile_track(pos: Vector3, t: Dictionary, conns: Array[Vector2i], lvl:
 	# Precision Steel Warren-Truss Arch Bridge (Diagonal X-Bracing + Concrete Formwork Cutwater Piers + Night Lamps!)
 	if is_bridge:
 		var b_node := Node3D.new(); b_node.rotation.y = _dominant_axis_rot(conns); root.add_child(b_node)
-		_add_box(b_node, Vector3(2.45, 0.30, TILE_SIZE * 1.06), Vector3(0.0, -0.15, 0.0), mat_concrete)
+		_add_box(b_node, Vector3(2.9, 0.30, TILE_SIZE * 1.06), Vector3(0.0, -0.15, 0.0), mat_concrete)
 		_add_cyl(b_node, 0.38, 0.56, 3.1, Vector3(0.0, -1.65, 0.0), mat_concrete, 12)
 		_add_box(b_node, Vector3(1.15, 0.42, 0.72), Vector3(0.0, -0.45, 0.0), mat_concrete) # Pier capital
-		for sx in [-1.14, 1.14]:
+		for sx in [-1.36, 1.36]:
 			_add_box(b_node, Vector3(0.14, 0.16, TILE_SIZE * 1.04), Vector3(sx, 0.08, 0.0), mat_bridge_steel) # Lower girder
 			_add_box(b_node, Vector3(0.14, 0.16, 3.15), Vector3(sx, 1.32, 0.0), mat_bridge_steel) # Upper chord
 			for pz in [-1.5, -0.5, 0.5, 1.5]:
@@ -1354,8 +1348,6 @@ func _build_tile_track(pos: Vector3, t: Dictionary, conns: Array[Vector2i], lvl:
 			# Warm Architectural Bridge Deck Accent Lamps
 			_add_box(b_node, Vector3(0.14, 0.10, 0.18), Vector3(sx, 1.42, -1.45), mat_night_lamp)
 			_add_box(b_node, Vector3(0.14, 0.10, 0.18), Vector3(sx, 1.42, 1.45), mat_night_lamp)
-		for tz in [-1.2, 0.0, 1.2]:
-			_add_box(b_node, Vector3(2.38, 0.11, 0.12), Vector3(0.0, 1.32, tz), mat_bridge_steel)
 
 	if is_tunnel:
 		var t_node := Node3D.new(); t_node.rotation.y = _dominant_axis_rot(conns); root.add_child(t_node)
@@ -1364,7 +1356,6 @@ func _build_tile_track(pos: Vector3, t: Dictionary, conns: Array[Vector2i], lvl:
 
 	if is_damaged:
 		_add_box(root, Vector3(0.45, 0.45, 0.45), Vector3(0.0, 0.95, 0.0), mat_hazard)
-		_add_label(root, "⚠ DAMAGED ($12K)", Vector3(0.0, 1.85, 0.0), Color("#f87171"), 32)
 
 func _build_tile_road(pos: Vector3, t: Dictionary, conns: Array[Vector2i]) -> void:
 	var root := Node3D.new(); root.position = pos; infra_root.add_child(root)
@@ -1381,25 +1372,27 @@ func _build_tile_road(pos: Vector3, t: Dictionary, conns: Array[Vector2i]) -> vo
 
 # ===== 5. Interactive 3D Ghost Previews, Glowing A/WP/B Pin Beacons & Revenue Popups =====
 func clear_preview() -> void:
+	show_grid(false)
 	_clear_children(preview_root)
 
 func show_path_preview(prev: Dictionary, waypoints: Array = []) -> void:
 	clear_preview()
+	show_grid(true)
 	var valid: bool = bool(prev.get("valid", false))
-	var col: Color = Color(0.15, 0.92, 0.62, 0.68) if valid else Color(0.95, 0.28, 0.28, 0.68)
+	var col: Color = Color(0.02, 0.62, 0.36, 0.78) if valid else Color(0.85, 0.12, 0.12, 0.78)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = col; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true; mat.emission = col; mat.emission_energy_multiplier = 1.35
+	mat.emission_enabled = true; mat.emission = col; mat.emission_energy_multiplier = 0.35
 	var bridge_mat := StandardMaterial3D.new()
 	bridge_mat.albedo_color = Color(0.22, 0.78, 1.0, 0.78); bridge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bridge_mat.emission_enabled = true; bridge_mat.emission = Color("#38bdf8"); bridge_mat.emission_energy_multiplier = 1.6
+	bridge_mat.emission_enabled = true; bridge_mat.emission = Color("#38bdf8"); bridge_mat.emission_energy_multiplier = 0.4
 	var bridge_set: Dictionary = {}
 	for bp in prev.get("bridges", []):
 		bridge_set[bp] = true
 	for p in prev.get("tiles", []):
 		var wpos: Vector3 = grid_to_world(float(p.x), float(p.y))
 		wpos.y = maxf(0.55, wpos.y) + 0.32
-		_add_box(preview_root, Vector3(TILE_SIZE * 0.56, 0.20, TILE_SIZE * 0.56), wpos, bridge_mat if bridge_set.has(p) else mat)
+		_add_box(preview_root, Vector3(TILE_SIZE * 0.62, 0.16, TILE_SIZE * 0.62), wpos, bridge_mat if bridge_set.has(p) else mat)
 
 	# Glowing 3D Origin [A], Waypoint [WP1..N], and Destination [B] Beacon Pins!
 	for idx in range(waypoints.size()):
@@ -1409,33 +1402,11 @@ func show_path_preview(prev: Dictionary, waypoints: Array = []) -> void:
 		var is_start: bool = (idx == 0)
 		var is_end: bool = (idx == waypoints.size() - 1 and waypoints.size() >= 2)
 		var pin_col: Color = Color("#10b981") if is_start else (Color("#38bdf8") if is_end else Color("#f59e0b"))
-		var tag: String = "A · START" if is_start else ("B · END" if is_end else "WP %d" % idx)
 		var pmat := StandardMaterial3D.new()
 		pmat.albedo_color = pin_col; pmat.emission_enabled = true; pmat.emission = pin_col; pmat.emission_energy_multiplier = 2.2
 		_add_cyl(preview_root, 0.14, 0.14, 2.35, bpos + Vector3(0.0, 1.20, 0.0), pmat, 12)
 		_add_cyl(preview_root, 0.75, 0.75, 0.10, bpos + Vector3(0.0, 0.35, 0.0), pmat, 18)
-		var lbl := _add_label(preview_root, tag, bpos + Vector3(0.0, 2.75, 0.0), pin_col.lightened(0.35), 40)
-		lbl.visibility_range_begin = 0.0
-		lbl.visibility_range_begin_margin = 0.0
 
-func show_station_preview(tile_pos: Vector2i, radius: int, valid: bool) -> void:
-	clear_preview()
-	var wpos: Vector3 = grid_to_world(float(tile_pos.x), float(tile_pos.y))
-	wpos.y = maxf(0.55, wpos.y) + 0.35
-	var col: Color = Color(0.22, 0.78, 1.0, 0.65) if valid else Color(0.95, 0.28, 0.28, 0.65)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true; mat.emission = col; mat.emission_energy_multiplier = 1.3
-	_add_box(preview_root, Vector3(TILE_SIZE * 0.9, 0.9, TILE_SIZE * 0.9), wpos + Vector3(0.0, 0.35, 0.0), mat)
-	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color(col.r, col.g, col.b, 0.22); ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var r_world: float = (float(radius) + 0.5) * TILE_SIZE
-	_add_cyl(preview_root, r_world, r_world, 0.12, Vector3(wpos.x, wpos.y + 0.15, wpos.z), ring_mat, 32)
-
-func spawn_revenue_popup(grid_pos: Vector2, text: String, col: Color) -> void:
-	var wpos: Vector3 = grid_to_world(grid_pos.x, grid_pos.y) + Vector3(0.0, 3.4, 0.0)
-	var lbl := _add_label(popup_root, text, wpos, col, 44)
-	_popups.append({"node": lbl, "age": 0.0})
 
 func _process(delta: float) -> void:
 	for r in _animated_rotors:
@@ -1444,18 +1415,3 @@ func _process(delta: float) -> void:
 				r.rotate_z(delta * 1.45)
 			else:
 				r.rotate_y(delta * 1.8)
-
-	var alive: Array[Dictionary] = []
-	for p in _popups:
-		var lbl: Label3D = p["node"]
-		if not is_instance_valid(lbl):
-			continue
-		p["age"] = float(p["age"]) + delta
-		lbl.position.y += delta * 1.35
-		var alpha: float = clampf(1.0 - float(p["age"]) / 2.2, 0.0, 1.0)
-		lbl.modulate.a = alpha
-		if float(p["age"]) < 2.2:
-			alive.append(p)
-		else:
-			lbl.queue_free()
-	_popups = alive

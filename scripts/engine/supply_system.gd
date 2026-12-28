@@ -22,7 +22,7 @@ static func produce_daily(eng: TycoonEngine) -> void:
 		var out: float = daily_output(ind)
 		_consume_inputs(ind)
 		var used: float = _share_out(eng, served, Vector2(ind["x"], ind["y"]), ind["produces"], out, ind["priority_company"])
-		ind["quarterly_profit"] += int(used * float(GameData.CARGOS[ind["produces"][0]]["price"]) * Balance.FARE_SCALE * Balance.INDUSTRY_MARGIN)
+		ind["quarterly_profit"] += int(used * Fare.unit_price(ind["produces"][0]) * Balance.INDUSTRY_MARGIN)
 	for town: Dictionary in eng.state["towns"]:
 		var pax: float = daily_passengers(town)
 		var at := Vector2(town["x"], town["y"])
@@ -73,6 +73,7 @@ static func _share_out(eng: TycoonEngine, served: Dictionary, at: Vector2, cargo
 	var moved: float = amount * best
 	for pair: Array in near:
 		var waiting: Dictionary = pair[0]["waiting"]
+		pair[0]["made"] = float(pair[0].get("made", 0.0)) + moved * float(pair[1]) / total_w * float(cargos.size())
 		for cargo_id: String in cargos:
 			waiting[cargo_id] = minf(Balance.WAITING_CAP, float(waiting.get(cargo_id, 0.0)) + moved * float(pair[1]) / total_w)
 	return moved
@@ -114,3 +115,19 @@ static func grow_towns(eng: TycoonEngine) -> void:
 		var rate: float = Balance.TOWN_GROWTH_BASE + Balance.TOWN_GROWTH_SERVED * float(town["service_score"]) / 100.0
 		town["population"] = int(town["population"]) + int(float(town["population"]) * rate) + 2
 		town["served"] = 0
+
+
+# 지난달에 생긴 화물 중 실어 가지 못한 비율. 새 차량이나 노선을 더할 여지를 뜻한다.
+static func spare_ratio(st: Dictionary) -> float:
+	var made: float = float(st.get("last_made", 0.0))
+	if made < 1.0:
+		return 1.0
+	return clampf(1.0 - float(st.get("last_taken", 0.0)) / made, 0.0, 1.0)
+
+
+static func roll_month(eng: TycoonEngine) -> void:
+	for st: Dictionary in eng.state["stations"]:
+		st["last_made"] = st.get("made", 0.0)
+		st["last_taken"] = st.get("taken", 0.0)
+		st["made"] = 0.0
+		st["taken"] = 0.0

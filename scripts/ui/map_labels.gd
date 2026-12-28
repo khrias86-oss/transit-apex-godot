@@ -1,0 +1,85 @@
+class_name MapLabels
+extends Control
+
+# 도시·공장·역 이름표와 수입 표시를 화면 좌표에 그린다. 겹치면 덜 중요한 것을 숨긴다.
+
+var engine: TycoonEngine
+var world: WorldBuilder3D
+var camera: Camera3D
+var covered: Callable
+var _popups: Array = []
+var _font: Font
+var _bold: Font
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = load("res://assets/fonts/TransitSans-Medium.otf")
+	_bold = load("res://assets/fonts/TransitSans-Bold.otf")
+
+
+func add_popup(grid: Vector2, text: String, color: Color) -> void:
+	if _popups.size() > 14:
+		_popups.pop_front()
+	_popups.append({"grid": grid, "text": text, "color": color, "age": 0.0})
+
+
+func _process(delta: float) -> void:
+	for p: Dictionary in _popups:
+		p["age"] += delta
+	_popups = _popups.filter(func(p: Dictionary) -> bool: return p["age"] < 1.8)
+	queue_redraw()
+
+
+func _screen(grid: Vector2, lift: float) -> Vector2:
+	var w: Vector3 = world.grid_to_world(grid.x, grid.y) + Vector3(0, lift, 0)
+	if camera.is_position_behind(w):
+		return Vector2(-9999, -9999)
+	return camera.unproject_position(w)
+
+
+func _draw() -> void:
+	if engine == null or camera == null or world == null:
+		return
+	var taken: Array[Rect2] = covered.call() if covered.is_valid() else [] as Array[Rect2]
+	var dist: float = camera.global_position.distance_to(world.grid_to_world(14, 14))
+	for t: Dictionary in engine.state["towns"]:
+		var sub: String = "%s%d" % [tr("UI_POP"), int(t["population"])]
+		_tag(taken, _screen(Vector2(t["x"], t["y"]), 8.5), Names.t(t["name"]), sub, UiKit.TEXT, true)
+	for s: Dictionary in engine.state["stations"]:
+		if s["owner_id"] != "player":
+			continue
+		var n: int = 0
+		for c: String in s["waiting"]:
+			n += int(s["waiting"][c])
+		_tag(taken, _screen(Vector2(s["x"], s["y"]), 3.2), Names.station(s), "%s %d" % [tr("UI_WAITING"), n], UiKit.SKY, false)
+	if dist < 95.0:
+		for i: Dictionary in engine.state["industries"]:
+			_tag(taken, _screen(Vector2(i["x"], i["y"]), 4.2), Names.industry(i), "", UiKit.GOLD if int(i["owner_shares"].get("player", 0)) > 0 else UiKit.DIM, false)
+	for p: Dictionary in _popups:
+		var a: float = float(p["age"])
+		var at: Vector2 = _screen(p["grid"], 4.0) - Vector2(0, 26.0 + a * 26.0)
+		var w: float = _bold.get_string_size(p["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var c := Color(p["color"], clampf(2.4 - a * 1.4, 0.0, 1.0))
+		draw_string_outline(_bold, at - Vector2(w * 0.5, 0), p["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(UiKit.INK, c.a))
+		draw_string(_bold, at - Vector2(w * 0.5, 0), p["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+
+
+func _tag(taken: Array[Rect2], at: Vector2, title: String, sub: String, color: Color, big: bool) -> void:
+	if at.x < -40 or at.y < -20 or at.x > size.x + 40 or at.y > size.y + 20:
+		return
+	var fs: int = 14 if big else 12
+	var f: Font = _bold if big else _font
+	var w1: float = f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w2: float = _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x if sub != "" else 0.0
+	var w: float = maxf(w1, w2) + 14.0
+	var h: float = (fs + 8.0) + (13.0 if sub != "" else 0.0)
+	var r := Rect2(at.x - w * 0.5, at.y - h, w, h)
+	for o: Rect2 in taken:
+		if o.intersects(r):
+			return
+	taken.append(r)
+	draw_style_box(UiKit.box(Color(UiKit.INK, 0.74), 7, 0), r)
+	draw_string(f, Vector2(at.x - w1 * 0.5, r.position.y + fs + 2.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+	if sub != "":
+		draw_string(_font, Vector2(at.x - w2 * 0.5, r.position.y + fs + 15.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.DIM)

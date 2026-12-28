@@ -320,6 +320,7 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 			left -= part
 			v["loads"].append(_make_load(eng, st, dests[i], cargo_id, part))
 		st["waiting"][cargo_id] = float(st["waiting"][cargo_id]) - float(take)
+		st["taken"] = float(st.get("taken", 0.0)) + float(take)
 		room -= take
 
 

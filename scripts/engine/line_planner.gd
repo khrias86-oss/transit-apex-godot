@@ -47,10 +47,17 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var steps: int = maxi(1, int(way["steps"]))
 	var flows: Array = _flows(eng, cid, sa["pos"], sb["pos"], radius)
 	var upkeep: int = int(way["upkeep"]) + int(float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE)
+	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
+	var running: int = 0
+	if sa["station_id"] != "" and sb["station_id"] != "":
+		var rid: String = _same_route(eng, cid, mode, [sa["station_id"], sb["station_id"]])
+		if rid != "":
+			running = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["route_id"] == rid).size()
+	var single: bool = mode == "rail" and not is_double and not _has_double(eng, way["tiles"])
 	var picks: Array = [count] if count > 0 else range(1, MAX_AUTO_VEHICLES + 1)
 	var chosen: Dictionary = {}
 	for n: int in picks:
-		var est: Dictionary = estimate(flows, steps, float(way["pace"]), spec, n, sa["pos"], sb["pos"])
+		var est: Dictionary = estimate(flows, steps, float(way["pace"]), spec, n, sa["pos"], sb["pos"], single, running)
 		est["net"] = int(est["rev"]) - int(spec["run"]) * n - upkeep
 		est["count"] = n
 		# 차량을 더 사는 돈이 18개월 안에 돌아올 때만 늘린다
@@ -165,6 +172,13 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, a: Vector2i, 
 	return way
 
 
+static func _has_double(eng: TycoonEngine, tiles: Array) -> bool:
+	var n: int = 0
+	for p: Vector2i in tiles:
+		n += 1 if int(eng.tile_at(p)["rail_level"]) >= 2 else 0
+	return n * 2 > tiles.size()
+
+
 # ===== 예상 수익 =====
 # 두 자리 사이에 오갈 수 있는 화물: [{cargo, per_day, dir(0: a→b, 1: b→a)}]
 static func _flows(eng: TycoonEngine, cid: String, a: Vector2i, b: Vector2i, radius: int) -> Array:
@@ -204,20 +218,25 @@ static func _accepts_at(eng: TycoonEngine, p: Vector2i, radius: int) -> Dictiona
 
 static func _supplies_at(eng: TycoonEngine, cid: String, p: Vector2i, radius: int) -> Dictionary:
 	var out: Dictionary = {}
+	# 이미 우리 노선이 서는 역이면 남는 화물만 센다
+	var spare: float = 1.0
+	var here: Dictionary = eng._find_station(eng.tile_at(p)["station_id"])
+	if not here.is_empty() and here["owner_id"] == cid:
+		spare = maxf(0.08, SupplySystem.spare_ratio(here))
 	for town: Dictionary in eng.state["towns"]:
 		if _in_reach(town, p, radius):
-			var pax: float = SupplySystem.daily_passengers(town) * _share(eng, cid, town, p)
+			var pax: float = SupplySystem.daily_passengers(town) * _share(eng, town, p) * spare
 			out["passengers"] = float(out.get("passengers", 0.0)) + pax
 			out["mail"] = float(out.get("mail", 0.0)) + pax * Balance.TOWN_MAIL_RATIO
 	for ind: Dictionary in eng.state["industries"]:
 		if _in_reach(ind, p, radius):
 			for c: String in ind["produces"]:
-				out[c] = float(out.get(c, 0.0)) + SupplySystem.daily_output(ind) * _share(eng, cid, ind, p)
+				out[c] = float(out.get(c, 0.0)) + SupplySystem.daily_output(ind) * _share(eng, ind, p) * spare
 	return out
 
 
 # 다른 역과 나눠 갖는 몫
-static func _share(eng: TycoonEngine, _cid: String, source: Dictionary, p: Vector2i) -> float:
+static func _share(eng: TycoonEngine, source: Dictionary, p: Vector2i) -> float:
 	var others: float = 0.0
 	for st: Dictionary in eng.state["stations"]:
 		if Vector2i(st["x"], st["y"]) != p and int(st.get("last_visit", -1)) >= 0 and _in_reach(source, Vector2i(st["x"], st["y"]), int(st["radius"])):
@@ -225,9 +244,11 @@ static func _share(eng: TycoonEngine, _cid: String, source: Dictionary, p: Vecto
 	return RATING_GUESS * RATING_GUESS / (RATING_GUESS + others)
 
 
-static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i) -> Dictionary:
+static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i, single: bool = false, running: int = 0) -> Dictionary:
 	var dist: float = Vector2(a).distance_to(Vector2(b))
 	var travel: float = float(steps) / maxf(0.1, float(spec["speed"]) * pace) + 1.6
+	if single:
+		travel *= 1.0 + Balance.SINGLE_TRACK_DELAY * float(count + running - 1)
 	var trips: float = 30.0 / (2.0 * (travel + 1.2)) * float(count)
 	var room: Array = [trips * float(spec["cap"]), trips * float(spec["cap"])]
 	var rev: float = 0.0

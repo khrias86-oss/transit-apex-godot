@@ -1,0 +1,137 @@
+keys,ko,en
+UI_TAB_LINES,노선,Lines
+UI_TAB_BUILD,건설,Build
+UI_TAB_COMPANY,회사,Company
+UI_TAB_WORLD,세계,World
+UI_GOAL,다음 목표,Next goal
+UI_PER_MONTH,월 %s,%s / month
+UI_ECO_RECESSION,불황,Recession
+UI_ECO_STABLE,안정,Stable
+UI_ECO_NORMAL,보통,Normal
+UI_ECO_BOOM,호황,Boom
+UI_ECO_TIGHTENING,긴축,Tightening
+UI_WX_CLEAR,맑음,Clear
+UI_WX_RAIN,비,Rain
+UI_WX_STORM,폭풍,Storm
+UI_WX_SNOW,눈,Snow
+UI_WX_FOG,안개,Fog
+UI_POP,인구 ,Pop. 
+UI_WAITING,대기,Waiting
+UI_NEW_LINE,새 노선,New line
+UI_NO_LINES,아직 노선이 없습니다. 새 노선을 누르고 지도에서 두 곳을 고르세요.,"No lines yet. Tap New line, then pick two places on the map."
+UI_LINE_BROKEN,선로가 끊겨 멈췄습니다,Stopped: the track is broken
+UI_LAST_MONTH,지난달,Last month
+UI_VEHICLES,차량,Vehicles
+UI_SIGNAL_WAIT,신호 대기,Waiting at signals
+UI_WAIT_HINT,열차가 서로 기다립니다. 복선이나 교행 구간(3칸 이상)을 놓으세요.,Trains are blocking each other. Add double track (3+ tiles).
+UI_CLOSE_LINE,노선 닫기,Close line
+UI_CLOSE_LINE_B,차량을 팔아 %s를 돌려받습니다. 선로와 역은 남습니다.,You get %s back for the vehicles. Track and stations stay.
+UI_WAIT_FULL_ON,가득 찰 때까지 대기: 켬,Wait for full load: on
+UI_WAIT_FULL_OFF,가득 찰 때까지 대기: 끔,Wait for full load: off
+UI_SELL_ONE,한 대 팔기 +%s,Sell one +%s
+UI_TRACKS,길,Tracks
+UI_RAIL,단선 철도,Single rail
+UI_RAIL2,복선 철도,Double rail
+UI_ROAD,도로,Road
+UI_TUBE,하이퍼루프,Hyperloop
+UI_STATIONS,역과 터미널,Stations
+UI_ST_RAIL,기차역,Rail station
+UI_ST_ROAD,화물 터미널,Truck depot
+UI_ST_PORT,항구,Port
+UI_ST_AIR,공항,Airport
+UI_ST_TUBE,튜브 역,Tube station
+UI_OTHER,기타,Other
+UI_BULLDOZE,철거,Demolish
+UI_BULLDOZE_B,노선 %d개가 이 길을 씁니다. 철거하면 멈춥니다.,%d line(s) use this track and will stop.
+UI_UNDO,되돌리기,Undo
+UI_NEW_PLANT,공장 세우기,Fund an industry
+UI_WORTH,회사 가치,Company value
+UI_CREDIT,신용 등급,Credit rating
+UI_REV,수입,Revenue
+UI_RUN,운행비,Running
+UI_UPKEEP,유지비,Upkeep
+UI_INTEREST,이자,Interest
+UI_NET,순이익,Net profit
+UI_LOAN,대출,Loan
+UI_LOAN_ROOM,더 빌릴 수 있는 돈,Available credit
+UI_BOND,채권 발행 %s,Issue bond %s
+UI_BOND_ROOM,채권 한도,Bond limit
+UI_IPO,주식 상장,Go public
+UI_IPO_B,회사 가치가 %s를 넘으면 상장할 수 있습니다.,You can list once the company is worth %s.
+UI_IPO_ASK,지분 30%를 팔아 자금을 받습니다. 되돌릴 수 없습니다.,Sell 30% of the company for cash. This cannot be undone.
+UI_SHARE,주가,Share price
+UI_MY_STAKE,내 지분,My stake
+UI_BUYBACK,5% 사들이기,Buy back 5%
+UI_SELL_SHARE,5% 더 팔기,Sell 5% more
+UI_RIVALS,경쟁사,Rivals
+UI_CLOSED,폐업,Closed
+UI_SELL,10% 팔기,Sell 10%
+UI_TAKEOVER,인수,Take over
+UI_TAKEOVER_B,%s를 내고 선로와 차량을 모두 넘겨받습니다.,Pay %s and take all tracks and vehicles.
+UI_SAVE,저장,Save
+UI_LOAD,불러오기,Load
+UI_SOUND_ON,소리 켬,Sound on
+UI_SOUND_OFF,소리 끔,Sound off
+UI_LIGHT,시간대,Time of day
+UI_LANG,English,한국어
+UI_PERF,성능 표시,Performance
+UI_QUALITY,그래픽: %s,Graphics: %s
+UI_Q_0,낮음,Low
+UI_Q_1,보통,Medium
+UI_Q_2,높음,High
+UI_SUBSIDY,정부 보조금,Subsidies
+UI_OPEN,신청 가능,Open
+UI_MINE,내 회사,Yours
+UI_RIVAL,경쟁사,Rival
+UI_MONTHS,%d개월 남음,%d months left
+UI_NEWS,소식,News
+UI_NEW_GAME,새 게임,New game
+UI_MAP_BALANCED,평원,Plains
+UI_MAP_HIGHLAND,산악,Highland
+UI_MAP_ARCHIPELAGO,섬,Islands
+UI_ERA_N,%d시대,Era %d
+UI_AI_N,경쟁사 %d,%d rivals
+UI_DIFF_PASSIVE,쉬움,Easy
+UI_DIFF_BALANCED,보통,Normal
+UI_DIFF_AGGRESSIVE,어려움,Hard
+UI_DIFF_CUTTHROAT,매우 어려움,Brutal
+UI_START,새로 시작,Start over
+UI_START_B,저장하지 않은 진행은 사라집니다.,Unsaved progress will be lost.
+UI_CANCEL,취소,Cancel
+UI_PAYBACK,%d개월이면 회수,Pays back in %d months
+UI_NO_PAYBACK,회수하기 어려움,Will not pay back
+UI_EST,예상 월 %s,Est. %s / month
+UI_BUILD_FOR,건설 %s,Build %s
+UI_DOUBLE,복선,Double
+UI_TRACK_INFO,%d칸 · 다리 %d · 터널 %d · 최대 경사 %.1f%%,%d tiles · %d bridge · %d tunnel · max grade %.1f%%
+UI_TRACK_PLAN,선로 계획,Track plan
+UI_MOD_FARE_PAX,승객 운임 %+d%% (%d개월),Passenger fares %+d%% (%d mo)
+UI_MOD_FARE_FREIGHT,화물 운임 %+d%% (%d개월),Freight rates %+d%% (%d mo)
+UI_MOD_SPEED,속도 %+d%% (%d개월),Speed %+d%% (%d mo)
+UI_MOD_RUN,운행비 %+d%% (%d개월),Running cost %+d%% (%d mo)
+UI_MOD_TOWNS,도시 평판 %+d%%,Town goodwill %+d%%
+UI_OVER,회사가 문을 닫았습니다,The company has closed
+UI_OVER_B,%d년까지 버텼고 모두 %d만큼 실어 날랐습니다.,You lasted until %d and delivered %d units.
+UI_GO,가속,Power
+UI_BRAKE,제동,Brake
+UI_LEAVE,내리기,Leave
+UI_PICK_A,출발할 도시나 공장을 누르세요,Tap a town or industry to start from
+UI_PICK_B,%s 출발. 도착할 곳을 누르세요,From %s. Tap the destination
+UI_PICK_TRACK_A,선로를 시작할 칸을 누르세요,Tap the tile to start the track
+UI_PICK_BULLDOZE,철거할 칸을 누르세요,Tap the tile to demolish
+UI_PICK_SITE,지을 칸을 누르세요,Tap the tile to build on
+UI_HERE,이 지점,This spot
+UI_DAMAGED,끊어진 선로,Broken track
+UI_DAMAGED_B,고칠 때까지 열차가 지나가지 못합니다.,Trains cannot pass until it is repaired.
+UI_REPAIR,수리 %s,Repair %s
+UI_LINE_FROM,여기서 노선,Line from here
+UI_TOWN_B,인구 %d · 하루 승객 %d · 서비스 %d점,Population %d · %d passengers a day · service %d
+UI_STATION_B,평가 %d (방문 %d · 속도 %d · 혼잡 %d) · 대기 %s,Rating %d (visits %d · speed %d · crowding %d) · waiting %s
+UI_PLANT_B,생산 %s 하루 %d · 받는 화물 %s · 내 지분 %d%%,"Makes %s, %d a day · accepts %s · my stake %d%%"
+UI_UPGRADE,증설 %s,Expand %s
+UI_NO_TRAIN,이 노선에는 운전할 열차가 없습니다,No train to drive on this line
+UI_DRV_GO,가속해도 됩니다,Clear to go
+UI_DRV_BRAKE,곧 정차합니다. 줄이세요,Station ahead. Slow down
+UI_DRV_LOADING,승객과 화물을 싣는 중,Loading
+UI_DRV_SIGNAL,정지 신호,Stop signal
+UI_DRV_INFO,승차감 %d%% · %d/%d · 운전 수당 %s,Comfort %d%% · %d/%d · bonus %s

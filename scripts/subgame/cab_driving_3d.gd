@@ -384,48 +384,40 @@ func trigger_horn() -> void:
 		horn_blasted.emit()
 	_horn_timer = 0.65
 
+var _kmh: float = 0.0
+var _is_over: bool = false
+var _side := Vector3.ZERO
+
+
+# 시뮬레이션 속 열차의 위치와 속도를 받아 온다. 이 장면은 보여 주기만 한다.
+func feed(distance_on_curve: float, direction: int, kmh: float, throttle: float, brake: float, over: bool, side: Vector3) -> void:
+	_side = side
+	_distance_m = distance_on_curve
+	_direction = float(direction)
+	_kmh = kmh
+	_throttle = throttle
+	_brake = brake
+	_is_over = over
+
+
 func _process(delta: float) -> void:
 	if not is_active or _curve == null or _camera == null:
 		return
-
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		_throttle = clampf(_throttle + delta * 0.85, 0.0, 1.0); _brake = 0.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		_brake = clampf(_brake + delta * 1.2, 0.0, 1.0); _throttle = maxf(0.0, _throttle - delta * 1.4)
-	if Input.is_key_pressed(KEY_SPACE):
-		trigger_horn()
-
 	_elapsed += delta
 	_horn_timer = maxf(0.0, _horn_timer - delta)
-
-	var p_now: Vector3 = _curve.sample_baked(_distance_m)
-	var p_next: Vector3 = _curve.sample_baked(clampf(_distance_m + 0.9 * _direction, 0.0, _total_len))
-	var delta_p: Vector3 = p_next - p_now
-	var grade: float = clampf(delta_p.y / maxf(0.25, delta_p.length()), -0.35, 0.35)
-
-	var max_world_mps: float = clampf(_max_kmh / 18.0, 4.2, 16.5)
-	var accel: float = (_throttle * 4.8) - (_brake * 8.0) - (grade * 5.0) - (_speed_mps * 0.16)
-	_speed_mps = clampf(_speed_mps + accel * delta, 0.0, max_world_mps)
-
-	var step_d: float = _speed_mps * delta
-	_distance_m += step_d * _direction
-	_distance_driven += step_d
-
-	if _distance_m >= _total_len - 0.35:
-		_distance_m = _total_len - 0.35; _direction = -1.0; _speed_mps *= 0.25
-	elif _distance_m <= 0.35:
-		_distance_m = 0.35; _direction = 1.0; _speed_mps *= 0.25
-
-	var cam_pos: Vector3 = _curve.sample_baked(_distance_m) + Vector3(0.0, 1.44, 0.0)
-	var look_ahead: Vector3 = _curve.sample_baked(clampf(_distance_m + 5.2 * _direction, 0.0, _total_len)) + Vector3(0.0, 0.88, 0.0)
-	cam_pos.y += sin(_elapsed * 26.0) * 0.005 * clampf(_speed_mps / 6.0, 0.0, 1.0)
-	_camera.global_position = cam_pos
-	if cam_pos.distance_squared_to(look_ahead) > 0.01:
-		_camera.look_at(look_ahead, Vector3.UP)
-
-	var kmh: float = (_speed_mps / max_world_mps) * _max_kmh
-	var speed_limit: float = _max_kmh * (0.74 if absf(grade) > 0.06 else 0.92)
-	var is_over: bool = kmh > speed_limit + 8.0
+	var eye: Vector3 = _curve.sample_baked(_distance_m) + Vector3(0.0, 1.20, 0.0)
+	var ahead: float = _distance_m + 5.2 * _direction
+	var look: Vector3 = _curve.sample_baked(clampf(ahead, 0.0, _total_len)) + Vector3(0.0, 0.72, 0.0)
+	if ahead < 0.0 or ahead > _total_len or eye.distance_to(look) < 3.0:
+		var back: Vector3 = _curve.sample_baked(clampf(_distance_m - 3.0 * _direction, 0.0, _total_len))
+		look = eye + (eye - Vector3(0.0, 1.20, 0.0) - back).normalized() * 5.0 - Vector3(0.0, 0.48, 0.0)
+	eye += _side
+	look += _side
+	eye.y += sin(_elapsed * 26.0) * 0.004 * clampf(_kmh / 100.0, 0.0, 1.0)
+	var want := Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP)
+	_camera.global_transform = _camera.global_transform.interpolate_with(want, clampf(delta * 7.0, 0.0, 1.0)) if _camera.global_position.distance_to(eye) < 6.0 else want
+	var kmh: float = _kmh
+	var is_over: bool = _is_over
 
 	if is_instance_valid(_throttle_lever):
 		_throttle_lever.rotation.x = lerpf(0.38, -0.58, _throttle)
@@ -458,24 +450,9 @@ func _process(delta: float) -> void:
 			_led_warn_mat.emission = Color("#f59e0b")
 			_led_warn_mat.emission_energy_multiplier = 0.45
 
-	_total_ticks += 1
-	if not is_over and kmh > 10.0:
-		_safe_ticks += 1
-
-	session_telemetry.emit({
-		"kmh": int(round(kmh)),
-		"limit_kmh": int(round(speed_limit)),
-		"grade_pct": snappedf(grade * 100.0, 0.1),
-		"throttle": _throttle,
-		"brake": _brake,
-		"progress": clampf(_distance_m / _total_len, 0.0, 1.0),
-		"horn": _horn_timer > 0.0,
-		"vehicle_name": active_vehicle.get("name", "Express Unit")
-	})
 
 func finish_and_exit() -> void:
 	if not is_active:
 		return
 	is_active = false
 	_destroy_cockpit()
-	session_completed.emit({"type": "STOP_DRIVING"})

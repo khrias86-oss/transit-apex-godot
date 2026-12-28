@@ -3,18 +3,19 @@ extends Node3D
 
 # Unified Mac (Mouse / Trackpad / Keyboard) & iPhone 17 Pro (Multi-Touch) 3D Camera + Atmosphere Controller
 
-signal tile_hovered(tile_pos: Vector2i)
 signal tile_clicked(tile_pos: Vector2i)
-signal tile_drag_start(tile_pos: Vector2i)
-signal tile_drag_move(tile_pos: Vector2i)
-signal tile_drag_end(tile_pos: Vector2i)
+signal drag_moved(tile_pos: Vector2i)
+signal drag_ended
 
 @export var camera: Camera3D
 @export var sun_light: DirectionalLight3D
 @export var world_env: WorldEnvironment
 
 var world: WorldBuilder3D
-var build_drag_enabled: bool = false
+# 끌기를 시작할 때 묻는다. true를 돌려주면 지도 이동 대신 경로 고치기로 쓴다
+var drag_claim: Callable
+# 화면 요소 위인지 묻는다
+var ui_blocks: Callable
 var driving_locked: bool = false
 
 # Smooth Orbit Target State
@@ -34,9 +35,7 @@ var _prev_pinch_dist: float = 0.0
 var _prev_pinch_angle: float = 0.0
 var _mouse_panning: bool = false
 var _mouse_orbiting: bool = false
-var _is_build_dragging: bool = false
 var _drag_origin_screen := Vector2.ZERO
-var _last_drag_tile := Vector2i(-1, -1)
 
 # Atmosphere Lighting Mode ("day" | "sunset" | "night")
 var lighting_mode: String = "day"
@@ -141,6 +140,17 @@ func focus_world_pos(wpos: Vector3, dist: float = 28.0) -> void:
 	_target_goal = Vector3(wpos.x, maxf(0.8, wpos.y), wpos.z)
 	_target_dist = clampf(dist, 7.5, 82.0)
 
+# 두 지점을 화면 좌우에 나란히 놓는다. 아래쪽은 계획 막대가 차지하므로 조금 위로 올린다.
+func focus_pair(a: Vector3, b: Vector3) -> void:
+	var d: Vector3 = b - a
+	var goal_yaw: float = atan2(-d.z, d.x)
+	_target_yaw += wrapf(goal_yaw - _target_yaw + PI * 0.5, 0.0, PI) - PI * 0.5
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var dist: float = d.length() / (2.0 * tan(deg_to_rad(camera.fov) * 0.5) * view.x / view.y * 0.46)
+	focus_world_pos((a + b) * 0.5 + Vector3(sin(_target_yaw), 0.0, cos(_target_yaw)) * dist * 0.10, maxf(dist, 38.0))
+	_target_pitch = clampf(lerpf(0.52, 0.92, (_target_dist - 14.0) / 80.0), 0.42, 1.0)
+
+
 func _process(delta: float) -> void:
 	if driving_locked or camera == null:
 		return
@@ -178,122 +188,140 @@ func _clamp_target() -> void:
 	_target_goal.x = clampf(_target_goal.x, -56.0, 56.0)
 	_target_goal.z = clampf(_target_goal.z, -56.0, 56.0)
 
+const TAP_SLOP: float = 10.0
+const TWIST_DEAD_ZONE: float = 0.175  # 약 10도. 확대만 하려는 손가락에 화면이 돌지 않게 한다
+
+var _twist: float = 0.0
+var _twisting: bool = false
+var _moved: bool = false
+var _claimed: bool = false
+var _pinch_mid := Vector2.ZERO
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if driving_locked or camera == null:
 		return
-
-	# ===== iPhone 17 Pro Multi-Touch Controls =====
 	if event is InputEventScreenTouch:
-		var st: InputEventScreenTouch = event
-		if st.pressed:
-			_touches[st.index] = st.position
-			if _touches.size() == 1:
-				_drag_origin_screen = st.position
-				if build_drag_enabled:
-					var tile := _raycast_tile(st.position)
-					if tile.x >= 0:
-						_is_build_dragging = true
-						_last_drag_tile = tile
-						tile_drag_start.emit(tile)
-			elif _touches.size() == 2:
-				_is_build_dragging = false
-				var pts := _touches.values()
-				_prev_pinch_dist = pts[0].distance_to(pts[1])
-				_prev_pinch_angle = (pts[1] - pts[0]).angle()
-		else:
-			if _touches.size() == 1 and _touches.has(st.index):
-				if _is_build_dragging:
-					var end_t := _raycast_tile(st.position)
-					tile_drag_end.emit(end_t if end_t.x >= 0 else _last_drag_tile)
-					_is_build_dragging = false
-				elif st.position.distance_to(_drag_origin_screen) < 16.0:
-					var tap_tile := _raycast_tile(st.position)
-					if tap_tile.x >= 0:
-						tile_clicked.emit(tap_tile)
-			_touches.erase(st.index)
-		return
+		_on_touch(event)
+	elif event is InputEventScreenDrag:
+		_on_touch_drag(event)
+	elif event is InputEventMagnifyGesture:
+		_zoom_by(1.0 / maxf(0.5, (event as InputEventMagnifyGesture).factor))
+	elif event is InputEventPanGesture:
+		_pan_by_screen_delta(-(event as InputEventPanGesture).delta * 14.0)
+	elif event.device != InputEvent.DEVICE_ID_EMULATION:  # 터치가 흉내 낸 마우스까지 받으면 한 번 누른 것이 두 번이 된다
+		_on_mouse(event)
 
-	if event is InputEventScreenDrag:
-		var sd: InputEventScreenDrag = event
-		_touches[sd.index] = sd.position
+
+func _press(at: Vector2) -> void:
+	_drag_origin_screen = at
+	_moved = false
+	var tile: Vector2i = _raycast_tile(at)
+	_claimed = drag_claim.is_valid() and tile.x >= 0 and drag_claim.call(tile)
+
+
+func _drag(at: Vector2, rel: Vector2) -> void:
+	if not _moved and at.distance_to(_drag_origin_screen) < TAP_SLOP:
+		return
+	_moved = true
+	if _claimed:
+		var tile: Vector2i = _raycast_tile(at)
+		if tile.x >= 0:
+			drag_moved.emit(tile)
+	else:
+		_pan_by_screen_delta(rel)
+
+
+func _lift(at: Vector2) -> void:
+	if _claimed:
+		drag_ended.emit()
+	if not _moved:
+		var tile: Vector2i = _raycast_tile(at)
+		if tile.x >= 0:
+			tile_clicked.emit(tile)
+	_claimed = false
+
+
+func _on_touch(t: InputEventScreenTouch) -> void:
+	if t.pressed:
+		_touches[t.index] = t.position
 		if _touches.size() == 1:
-			if _is_build_dragging:
-				var dtile := _raycast_tile(sd.position)
-				if dtile.x >= 0 and dtile != _last_drag_tile:
-					_last_drag_tile = dtile
-					tile_drag_move.emit(dtile)
-			else:
-				_pan_by_screen_delta(sd.relative)
-		elif _touches.size() >= 2:
-			var pts := _touches.values()
-			var cur_dist: float = pts[0].distance_to(pts[1])
-			var cur_ang: float = (pts[1] - pts[0]).angle()
-			if _prev_pinch_dist > 1.0:
-				_target_dist = clampf(_target_dist * (_prev_pinch_dist / maxf(1.0, cur_dist)), 12.0, 96.0)
-			var ang_diff: float = wrapf(cur_ang - _prev_pinch_angle, -PI, PI)
-			_target_yaw -= ang_diff * 1.15
-			_prev_pinch_dist = cur_dist
-			_prev_pinch_angle = cur_ang
+			_press(t.position)
+		elif _touches.size() == 2:
+			if _claimed:
+				drag_ended.emit()
+			_claimed = false
+			_moved = true
+			_twist = 0.0
+			_twisting = false
+			_read_pinch()
 		return
+	if _touches.size() == 1 and _touches.has(t.index) and not t.canceled:
+		_lift(t.position)
+	_touches.erase(t.index)
 
-	# ===== Mac Mouse & Trackpad Controls =====
-	if event is InputEventMagnifyGesture:
-		var mg: InputEventMagnifyGesture = event
-		_target_dist = clampf(_target_dist / maxf(0.5, mg.factor), 12.0, 96.0)
+
+func _read_pinch() -> void:
+	var p: Array = _touches.values()
+	_prev_pinch_dist = p[0].distance_to(p[1])
+	_prev_pinch_angle = (p[1] - p[0]).angle()
+	_pinch_mid = (p[0] + p[1]) * 0.5
+
+
+func _on_touch_drag(d: InputEventScreenDrag) -> void:
+	_touches[d.index] = d.position
+	if _touches.size() == 1:
+		_drag(d.position, d.relative)
 		return
+	var old_dist: float = _prev_pinch_dist
+	var old_ang: float = _prev_pinch_angle
+	var old_mid: Vector2 = _pinch_mid
+	_read_pinch()
+	if old_dist > 1.0:
+		_zoom_by(old_dist / maxf(1.0, _prev_pinch_dist))
+	var turn: float = wrapf(_prev_pinch_angle - old_ang, -PI, PI)
+	_twist += turn
+	if not _twisting and absf(_twist) > TWIST_DEAD_ZONE:
+		_twisting = true
+	elif _twisting:
+		_target_yaw += turn
+	_pan_by_screen_delta(_pinch_mid - old_mid)
 
+
+func _zoom_by(k: float) -> void:
+	_target_dist = clampf(_target_dist * k, 12.0, 105.0)
+	# 멀어질수록 위에서 내려다본다
+	_target_pitch = clampf(lerpf(0.52, 0.92, (_target_dist - 14.0) / 80.0), 0.42, 1.0)
+
+
+func _on_mouse(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			zoom_step(-4.2)
+			_zoom_by(0.9)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			zoom_step(4.2)
+			_zoom_by(1.1)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_mouse_orbiting = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_mouse_panning = mb.pressed
 			if mb.pressed:
-				_drag_origin_screen = mb.position
-				if Input.is_key_pressed(KEY_SHIFT):
-					_mouse_orbiting = true
-				elif build_drag_enabled:
-					var tile := _raycast_tile(mb.position)
-					if tile.x >= 0:
-						_is_build_dragging = true
-						_last_drag_tile = tile
-						tile_drag_start.emit(tile)
-				else:
-					_mouse_panning = true
+				_press(mb.position)
 			else:
-				if _is_build_dragging:
-					var end_tile := _raycast_tile(mb.position)
-					tile_drag_end.emit(end_tile if end_tile.x >= 0 else _last_drag_tile)
-					_is_build_dragging = false
-				elif _mouse_panning and mb.position.distance_to(_drag_origin_screen) < 9.0:
-					var click_tile := _raycast_tile(mb.position)
-					if click_tile.x >= 0:
-						tile_clicked.emit(click_tile)
-				_mouse_panning = false
-				_mouse_orbiting = false
-
+				_lift(mb.position)
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
 		if _mouse_orbiting:
 			_target_yaw -= mm.relative.x * 0.0075
-			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0065, 0.22, 1.32)
-		elif _is_build_dragging:
-			var dtile := _raycast_tile(mm.position)
-			if dtile.x >= 0 and dtile != _last_drag_tile:
-				_last_drag_tile = dtile
-				tile_drag_move.emit(dtile)
+			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0065, 0.28, 1.32)
 		elif _mouse_panning:
-			_pan_by_screen_delta(mm.relative)
-		else:
-			var htile := _raycast_tile(mm.position)
-			if htile.x >= 0:
-				tile_hovered.emit(htile)
+			_drag(mm.position, mm.relative)
 
+
+# 손가락 아래 땅이 손가락을 따라오게 옮긴다
 func _pan_by_screen_delta(rel: Vector2) -> void:
-	var scale: float = _target_dist * 0.0018
+	var scale: float = 2.0 * _target_dist * tan(deg_to_rad(camera.fov) * 0.5) / maxf(1.0, get_viewport().get_visible_rect().size.y)
+	rel.y /= maxf(0.45, sin(pitch))
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	_target_goal -= (right * rel.x - fwd * rel.y) * scale
