@@ -207,3 +207,12 @@ static func advance_to_era(eng: TycoonEngine, new_era: int) -> void:
 	eng.structures_changed.emit()
 	eng.sfx_requested.emit("fanfare")
 	eng._push_news("New Era: %s" % GameData.ERAS[new_era]["name"], GameData.ERAS[new_era]["desc"], "era")
+
+
+static func cmd_advance_era(eng: TycoonEngine) -> Dictionary:
+	if int(eng.state["era"]) >= 5:
+		return Msg.fail("ERR_LAST_ERA")
+	var next_era: int = int(eng.state["era"]) + 1
+	eng.state["year"] = GameData.ERAS[next_era]["start_year"]
+	advance_to_era(eng, next_era)
+	return Msg.ok("MSG_ERA", [next_era])

@@ -1,30 +1,15 @@
 extends GutTest
 
-# Independent GUT tests for Save/Load persistence (preserving any pre-existing user save)
+# Independent GUT tests for Save/Load persistence (uses its own slot, never the user save)
 # and precision A -> WP -> B routing strategies (balanced, direct, flat, manual).
 
-var _had_existing_save: bool = false
-var _backup_save_text: String = ""
-
-
-func before_each() -> void:
-	_had_existing_save = FileAccess.file_exists(TycoonEngine.SAVE_PATH)
-	_backup_save_text = ""
-	if _had_existing_save:
-		var rf: FileAccess = FileAccess.open(TycoonEngine.SAVE_PATH, FileAccess.READ)
-		if rf:
-			_backup_save_text = rf.get_as_text()
-			rf.close()
+const PATH: String = "user://gut_test_roundtrip.save"
 
 
 func after_each() -> void:
-	if _had_existing_save:
-		var wf: FileAccess = FileAccess.open(TycoonEngine.SAVE_PATH, FileAccess.WRITE)
-		if wf:
-			wf.store_string(_backup_save_text)
-			wf.close()
-	elif FileAccess.file_exists(TycoonEngine.SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TycoonEngine.SAVE_PATH))
+	for suffix: String in ["", ".bak"]:
+		if FileAccess.file_exists(PATH + suffix):
+			DirAccess.remove_absolute(PATH + suffix)
 
 
 func test_save_and_load_roundtrip_restores_delivered_cargo() -> void:
@@ -35,13 +20,13 @@ func test_save_and_load_roundtrip_restores_delivered_cargo() -> void:
 	var delivered_before: int = int(eng.get_player()["lifetime_delivered"])
 	assert_gt(delivered_before, 0, "Should have delivered cargo before saving")
 
-	var sv: Dictionary = eng.save_to_file()
+	var sv: Dictionary = eng.save_to_file(PATH)
 	assert_true(bool(sv["ok"]), "Saving game should succeed")
 
 	eng.new_game({"seed": 99999})
 	assert_eq(int(eng.get_player()["lifetime_delivered"]), 0, "Fresh game should reset delivered count")
 
-	var ld: Dictionary = eng.load_from_file()
+	var ld: Dictionary = eng.load_from_file(PATH)
 	assert_true(bool(ld["ok"]), "Loading saved game should succeed")
 	assert_eq(int(eng.get_player()["lifetime_delivered"]), delivered_before, "Loaded state must match saved delivered count")
 

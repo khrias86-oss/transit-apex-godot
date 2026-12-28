@@ -13,7 +13,9 @@ signal sfx_requested(sfx_name: String)
 
 const TICKS_PER_DAY: int = 10
 const DAYS_PER_MONTH: int = 30
-const SAVE_PATH: String = "user://transit_apex_save.json"
+const SAVE_PATH: String = "user://transit_apex.save"
+const AUTOSAVE_PATH: String = "user://transit_apex_auto.save"
+const LEGACY_SAVE_PATH: String = "user://transit_apex_save.json"
 
 var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -132,16 +134,26 @@ func preview_path(mode: String, from_pos: Vector2i, to_pos: Vector2i, company_id
 func preview_path_chain(mode: String, points: Array, company_id: String = "player", strategy: String = "balanced") -> Dictionary:
 	return SmartPathfinder.preview_build_chain(state, mode, points, company_id, strategy)
 
-func dispatch(cmd: Dictionary) -> Dictionary:
-	var cid: String = String(cmd.get("company_id", "player"))
-	var comp: Dictionary = get_company(cid)
-	if comp.is_empty() or not comp["active"]:
-		return {"ok": false, "message": "Invalid company"}
 
-	match String(cmd.get("type", "")):
+# ===== 명령 버스 =====
+# 게임 상태는 이 함수로만 바뀐다. actor는 호출한 쪽의 신원이고, 명령 안의 값으로 바꿀 수 없다.
+func dispatch(cmd: Dictionary, actor: String = "player") -> Dictionary:
+	if cmd.has("company_id") and String(cmd["company_id"]) != actor:
+		return Msg.fail("ERR_IDENTITY")
+	var comp: Dictionary = get_company(actor)
+	if comp.is_empty() or not comp["active"]:
+		return Msg.fail("ERR_INVALID_COMPANY")
+	var checked: Dictionary = CommandSchema.check(cmd, int(state["width"]), int(state["height"]))
+	if not checked["ok"]:
+		return checked
+	return _execute(comp, checked["clean"])
+
+
+func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
+	match String(cmd["type"]):
 		"SET_SPEED":
-			state["speed"] = int(cmd["speed"])
-			return {"ok": true, "message": "Speed updated"}
+			state["speed"] = cmd["speed"]
+			return Msg.ok("MSG_SPEED", [cmd["speed"]])
 		"BUILD_PATH":
 			return BuildSystem.cmd_build_path(self, comp, cmd)
 		"BUILD_STATION":
@@ -150,63 +162,50 @@ func dispatch(cmd: Dictionary) -> Dictionary:
 			return BuildSystem.cmd_bulldoze(self, comp, Vector2i(cmd["x"], cmd["y"]))
 		"UNDO":
 			return BuildSystem.cmd_undo(self, comp)
+		"REPAIR_TRACK":
+			return BuildSystem.cmd_repair_track(self, comp, Vector2i(cmd["x"], cmd["y"]))
 		"CREATE_ROUTE":
 			return OpsSystem.cmd_create_route(self, comp, cmd)
 		"BUY_VEHICLE":
-			return OpsSystem.cmd_buy_vehicle(self, comp, String(cmd["route_id"]), String(cmd["spec_id"]))
+			return OpsSystem.cmd_buy_vehicle(self, comp, cmd["route_id"], cmd["spec_id"])
 		"SELL_VEHICLE":
-			return OpsSystem.cmd_sell_vehicle(self, comp, String(cmd["vehicle_id"]))
-		"TAKE_LOAN":
-			var amt: int = mini(int(cmd["amount"]), int(comp["max_loan"]) - int(comp["loan"]))
-			if amt <= 0: return {"ok": false, "message": "Loan limit reached"}
-			comp["loan"] += amt
-			comp["cash"] += amt
-			return {"ok": true, "message": "Borrowed $%dK" % (amt / 1000)}
-		"REPAY_LOAN":
-			var rep: int = mini(int(cmd["amount"]), mini(int(comp["loan"]), int(comp["cash"])))
-			if rep <= 0: return {"ok": false, "message": "Cannot repay loan"}
-			comp["loan"] -= rep
-			comp["cash"] -= rep
-			return {"ok": true, "message": "Repaid $%dK" % (rep / 1000)}
-		"ISSUE_BOND":
-			return FinanceSystem.cmd_issue_bond(self, comp, int(cmd.get("principal", 500000)))
-		"SET_DIVIDEND":
-			comp["dividend_rate"] = clampf(float(cmd.get("rate", 0.10)), 0.0, 0.35)
-			return {"ok": true, "message": "Dividend policy set to %d%% of quarterly profit" % int(round(float(comp["dividend_rate"]) * 100.0))}
-		"LAUNCH_IPO":
-			return FinanceSystem.cmd_launch_ipo(self, comp, int(cmd["float_pct"]))
-		"SECONDARY_OFFERING":
-			return FinanceSystem.cmd_secondary_offering(self, comp, int(cmd.get("percent", 10)))
-		"BUYBACK_SHARES":
-			return FinanceSystem.cmd_buyback(self, comp, int(cmd["percent"]))
-		"TRADE_STOCK":
-			return FinanceSystem.cmd_trade_stock(self, comp, String(cmd["target_id"]), int(cmd["delta_pct"]))
-		"HOSTILE_TAKEOVER":
-			return FinanceSystem.cmd_hostile_takeover(self, comp, String(cmd["target_id"]))
-		"INVEST_INDUSTRY":
-			return IndustrySystem.cmd_invest_industry(self, comp, String(cmd["industry_id"]), int(cmd["step"]))
-		"UPGRADE_INDUSTRY":
-			return IndustrySystem.cmd_upgrade_industry(self, comp, String(cmd["industry_id"]))
-		"RETROFIT_INDUSTRY":
-			return IndustrySystem.cmd_retrofit_industry(self, comp, String(cmd["industry_id"]), String(cmd["target_kind"]))
-		"FUND_INDUSTRY":
-			return IndustrySystem.cmd_fund_industry(self, comp, String(cmd["kind"]))
-		"REPAIR_TRACK":
-			return BuildSystem.cmd_repair_track(self, comp, Vector2i(int(cmd["x"]), int(cmd["y"])))
+			return OpsSystem.cmd_sell_vehicle(self, comp, cmd["vehicle_id"])
 		"COMPLETE_DRIVING_SESSION":
 			return OpsSystem.cmd_complete_driving(self, comp, cmd)
+		"TAKE_LOAN":
+			return FinanceSystem.cmd_take_loan(self, comp, cmd["amount"])
+		"REPAY_LOAN":
+			return FinanceSystem.cmd_repay_loan(self, comp, cmd["amount"])
+		"ISSUE_BOND":
+			return FinanceSystem.cmd_issue_bond(self, comp, cmd["principal"])
+		"SET_DIVIDEND":
+			return FinanceSystem.cmd_set_dividend(self, comp, cmd["rate"])
+		"LAUNCH_IPO":
+			return FinanceSystem.cmd_launch_ipo(self, comp, cmd["float_pct"])
+		"SECONDARY_OFFERING":
+			return FinanceSystem.cmd_secondary_offering(self, comp, cmd["percent"])
+		"BUYBACK_SHARES":
+			return FinanceSystem.cmd_buyback(self, comp, cmd["percent"])
+		"TRADE_STOCK":
+			return FinanceSystem.cmd_trade_stock(self, comp, cmd["target_id"], cmd["delta_pct"])
+		"HOSTILE_TAKEOVER":
+			return FinanceSystem.cmd_hostile_takeover(self, comp, cmd["target_id"])
+		"INVEST_INDUSTRY":
+			return IndustrySystem.cmd_invest_industry(self, comp, cmd["industry_id"], cmd["step"])
+		"UPGRADE_INDUSTRY":
+			return IndustrySystem.cmd_upgrade_industry(self, comp, cmd["industry_id"])
+		"RETROFIT_INDUSTRY":
+			return IndustrySystem.cmd_retrofit_industry(self, comp, cmd["industry_id"], cmd["target_kind"])
+		"FUND_INDUSTRY":
+			return IndustrySystem.cmd_fund_industry(self, comp, cmd["kind"])
 		"RESOLVE_DILEMMA":
-			return EventSystem.cmd_resolve_dilemma(self, comp, String(cmd["choice_id"]))
+			return EventSystem.cmd_resolve_dilemma(self, comp, cmd["choice_id"])
 		"ADVANCE_ERA":
-			if int(state["era"]) < 5:
-				var next_e: int = int(state["era"]) + 1
-				state["year"] = GameData.ERAS[next_e]["start_year"]
-				CalendarSystem.advance_to_era(self, next_e)
-				return {"ok": true, "message": "Advanced to %s!" % GameData.ERAS[next_e]["name"]}
-			return {"ok": false, "message": "Already in final era"}
-		_:
-			return {"ok": false, "message": "Unknown command"}
+			return CalendarSystem.cmd_advance_era(self)
+	return Msg.fail("ERR_UNKNOWN_COMMAND")
 
+
+# ===== 시뮬레이션 한 틱 =====
 func step_tick() -> void:
 	if int(state["speed"]) == 0:
 		return
@@ -216,47 +215,24 @@ func step_tick() -> void:
 	if int(state["tick"]) % TICKS_PER_DAY == 0:
 		CalendarSystem.on_new_day(self)
 
-func save_to_file() -> Dictionary:
-	var snap: Dictionary = state.duplicate(true)
-	for c in snap["companies"]:
-		var col: Color = c["color"]
-		c["color"] = col.to_html()
-	for r in snap["routes"]:
-		var pts: Array = []
-		for p in r["path"]:
-			pts.append([p.x, p.y])
-		r["path"] = pts
-	snap["undo_stack"] = []
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f == null:
-		return {"ok": false, "message": "Failed to open save file"}
-	f.store_string(JSON.stringify(snap))
-	f.close()
-	return {"ok": true, "message": "Game saved to local storage!"}
 
-func load_from_file() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return {"ok": false, "message": "No saved game found yet"}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return {"ok": false, "message": "Failed to read save file"}
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	if not (parsed is Dictionary):
-		return {"ok": false, "message": "Corrupted save file"}
-	var loaded: Dictionary = parsed
-	for c in loaded["companies"]:
-		c["color"] = Color(String(c["color"]))
-	for r in loaded["routes"]:
-		var pts: Array[Vector2] = []
-		for p in r["path"]:
-			pts.append(Vector2(float(p[0]), float(p[1])))
-		r["path"] = pts
-	state = loaded
-	infra_version += 1
-	world_rebuilt.emit()
-	weather_changed.emit(String(state.get("weather", "clear")))
-	return {"ok": true, "message": "Saved global empire loaded!"}
+# ===== 저장 =====
+func save_to_file(path: String = SAVE_PATH) -> Dictionary:
+	return SaveCodec.write(self, path)
+
+
+func load_from_file(path: String = SAVE_PATH) -> Dictionary:
+	return SaveCodec.read(self, path)
+
+
+# 결정성 확인용 상태 요약. 화면 속도와 되돌리기 목록은 결과에 영향을 주지 않아 뺀다.
+func state_hash() -> String:
+	var view: Dictionary = state.duplicate()
+	view.erase("speed")
+	view.erase("undo_stack")
+	view["rng_state"] = str(rng.state)
+	return var_to_str(view).sha256_text()
+
 
 func _find_free_adj(center: Vector2i) -> Vector2i:
 	var w: int = state["width"]

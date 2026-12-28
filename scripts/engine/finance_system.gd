@@ -137,3 +137,26 @@ static func cmd_hostile_takeover(eng: TycoonEngine, comp: Dictionary, target_id:
 	eng.infra_changed.emit()
 	eng._push_news("Hostile M&A: %s Acquires %s!" % [comp["name"], target["name"]], "All stations, rail corridors, and fleet assets absorbed.", "corporate")
 	return {"ok": true, "message": "Hostile Takeover Complete! Absorbed %s!" % target["name"]}
+
+
+static func cmd_take_loan(_eng: TycoonEngine, comp: Dictionary, amount: int) -> Dictionary:
+	var amt: int = mini(amount, int(comp["max_loan"]) - int(comp["loan"]))
+	if amt <= 0:
+		return Msg.fail("ERR_LOAN_LIMIT")
+	comp["loan"] += amt
+	comp["cash"] += amt
+	return Msg.ok("MSG_LOAN_TAKEN", [Msg.money(amt)])
+
+
+static func cmd_repay_loan(_eng: TycoonEngine, comp: Dictionary, amount: int) -> Dictionary:
+	var rep: int = mini(amount, mini(int(comp["loan"]), int(comp["cash"])))
+	if rep <= 0:
+		return Msg.fail("ERR_CANNOT_REPAY")
+	comp["loan"] -= rep
+	comp["cash"] -= rep
+	return Msg.ok("MSG_LOAN_REPAID", [Msg.money(rep)])
+
+
+static func cmd_set_dividend(_eng: TycoonEngine, comp: Dictionary, rate: float) -> Dictionary:
+	comp["dividend_rate"] = rate
+	return Msg.ok("MSG_DIVIDEND_SET", [roundi(rate * 100.0)])
