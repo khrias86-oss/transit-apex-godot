@@ -1,11 +1,13 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_disabled;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+// 잎·풀 카드용 셰이더. ALPHA_SCISSOR_THRESHOLD는 Godot 4.6 이후 Mobile 렌더러(iPhone)에서
+// 조명이 0이 되어 나무가 검게 나온다. 그래서 알파 테스트를 discard로 직접 한다.
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform float wind_strength = 0.11;
 uniform float wind_speed = 1.85;
-uniform float alpha_scissor = 0.34;
+uniform float leaf_cutoff = 0.34;
 uniform float root_ao = 0.52;
 uniform float backlight_strength = 0.42;
 
@@ -20,12 +22,12 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(albedo_tex, UV);
-	// Realistic ground-root ambient occlusion darkening -> sunlit foliage tips!
+	if (tex.a < leaf_cutoff) {
+		discard;
+	}
 	float tip_factor = clamp(1.0 - UV.y, 0.0, 1.0);
 	float ao_grad = mix(root_ao, 1.06, pow(tip_factor, 0.78));
 	ALBEDO = tex.rgb * tint_color * COLOR.rgb * ao_grad;
-	ALPHA = tex.a;
-	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 	ROUGHNESS = mix(0.86, 0.68, tip_factor);
 	METALLIC = 0.0;
 	BACKLIGHT = tex.rgb * tint_color * vec3(0.75, 1.0, 0.40) * backlight_strength * (0.40 + 0.60 * tip_factor);

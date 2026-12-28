@@ -1,5 +1,5 @@
 ; Engine configuration file.
-; Generated for TRANSIT APEX: Global Neo Transport Tycoon (Godot 4.3+ Mac Metal & iPhone 17 Pro Metal)
+; TRANSIT APEX. 엔진 버전은 4.7.2로 고정한다(docs/build-ios.md).
 
 config_version=5
 
@@ -8,7 +8,7 @@ config_version=5
 config/name="TRANSIT APEX — Global Transport Tycoon"
 config/description="Photorealistic 3D Global Transport Tycoon featuring 5 Modern Eras, 18 Cargos, IPO/M&A Finance, Direct Factory Ownership, Smart A* Rail Building, Articulated Curve3D Trains, and 1st-Person 3D Cab Driving."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "Forward Plus")
+config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [display]

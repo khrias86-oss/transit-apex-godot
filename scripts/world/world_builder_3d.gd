@@ -217,7 +217,7 @@ func _load_assets() -> void:
 	mat_leaves.set_shader_parameter("tint_color", Vector3(0.92, 0.98, 0.86))
 	mat_leaves.set_shader_parameter("wind_strength", 0.11)
 	mat_leaves.set_shader_parameter("wind_speed", 1.65)
-	mat_leaves.set_shader_parameter("alpha_scissor", 0.34)
+	mat_leaves.set_shader_parameter("leaf_cutoff", 0.34)
 	mat_leaves.set_shader_parameter("root_ao", 0.62)
 	mat_leaves.set_shader_parameter("backlight_strength", 0.38)
 
@@ -227,7 +227,7 @@ func _load_assets() -> void:
 	mat_conifer.set_shader_parameter("tint_color", Vector3(0.46, 0.58, 0.42))
 	mat_conifer.set_shader_parameter("wind_strength", 0.07)
 	mat_conifer.set_shader_parameter("wind_speed", 1.35)
-	mat_conifer.set_shader_parameter("alpha_scissor", 0.36)
+	mat_conifer.set_shader_parameter("leaf_cutoff", 0.36)
 	mat_conifer.set_shader_parameter("root_ao", 0.46)
 	mat_conifer.set_shader_parameter("backlight_strength", 0.14)
 
@@ -237,7 +237,7 @@ func _load_assets() -> void:
 	mat_grass_tuft.set_shader_parameter("tint_color", Vector3(0.94, 0.98, 0.88))
 	mat_grass_tuft.set_shader_parameter("wind_strength", 0.075)
 	mat_grass_tuft.set_shader_parameter("wind_speed", 2.1)
-	mat_grass_tuft.set_shader_parameter("alpha_scissor", 0.28)
+	mat_grass_tuft.set_shader_parameter("leaf_cutoff", 0.28)
 	mat_grass_tuft.set_shader_parameter("root_ao", 0.42)
 	mat_grass_tuft.set_shader_parameter("backlight_strength", 0.30)
 
