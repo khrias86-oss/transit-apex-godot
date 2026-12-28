@@ -1,5 +1,7 @@
 # TRANSIT APEX — Global Transport Tycoon (Godot 4.3+ Native Mac & iPhone 17 Pro)
 
+[![Godot Headless Engine Tests](https://github.com/khrias86-oss/transit-apex-godot/actions/workflows/godot-tests.yml/badge.svg)](https://github.com/khrias86-oss/transit-apex-godot/actions/workflows/godot-tests.yml)
+
 **TRANSIT APEX**는 클래식 **트랜스포트 타이쿤(Transport Tycoon)**의 핵심 게임성을 완벽히 계승하면서, **Godot 4.3+ Native Metal (Forward+ / Mobile)** 극한 정밀 3D 그래픽, **차세대 이동수단 외관·실내·거울 반사·볼류메트릭 조명**, **모바일 엄지 최적화 `A → 경유지(WP) → B` 정밀 경로 플래너**, **글로벌 5개 시대(1950–2055+)**, **18종 현대화 화물**, **실제 공급망 투입 생산(2.4x 부스트) & 수직계열화 시너지**, **회사채·배당·유상증자·IPO·적대적 M&A 기업 경영**, **공장 지분 투자·확장·신규 설립·시대 리트로핏**, **프로시저럴 사운드 신시사이저**, **세이브/로드**, 그리고 **확장 가능한 1인칭 3D 기관실 직접 운전 서브게임**까지 모두 통합한 네이티브 프로젝트입니다.
 
 ---
@@ -47,7 +49,7 @@
 
 ### 4. 트랜스포트 타이쿤 심화 경영 & 자동화 테스트 (100% 글로벌 설정)
 - 실제 공급망 투입(`input_buffer` **2.4x 생산 부스트**) & 수직계열화(**+15~35% 마진 보너스** & 분기 공장 배당), 공장 지분 매입/확장/신규 설립/시대 리트로핏, 은행 대출·신용등급(`AAA`–`B`)·5년 회사채·IPO·유상증자·배당 정책·자사주 매입·글로벌 AI 경쟁사 주식 매집 및 **50% 적대적 M&A**, 1.85x 정부 보조금, 폭풍 선로 파손 보수, 세이브/로드, 프로시저럴 16-bit PCM 오디오.
-- **20개 Godot 4.3 헤드리스 자동화 엔진 테스트 (`tests/run_engine_tests.gd`) 100% 통과**.
+- **20개 독립 GUT v9.4.0 헤드리스 자동화 엔진 테스트 (`tests/unit/`) & GitHub Actions CI 자동 검증**.
 
 ---
 
@@ -61,10 +63,11 @@
 3. Godot 4 실행 → **Import** → `transit-apex-godot/project.godot` 선택 → **Import & Edit**.
 4. 에디터 상단 우측 **▶ Run (`⌘B`)** 클릭 → Mac Apple Silicon Metal 풀 3D 실행!
 
-### 헤드리스 자동화 엔진 테스트 실행 (20개 검증)
+### 헤드리스 자동화 엔진 테스트 실행 (GUT v9.4.0, 20개 독립 테스트)
 ```bash
-godot4 --headless --path . --script res://tests/run_engine_tests.gd
+godot4 --headless --path . -s addons/gut/gut_cmdln.gd -gconfig=.gutconfig.json -gexit
 ```
+> 최초 클론 직후에는 `.godot/` 클래스 캐시 생성을 위해 `godot4 --headless --path . --import --quit`를 1회 실행합니다. 실패 테스트가 하나라도 있으면 나머지 테스트를 모두 끝까지 실행해 실패 목록을 출력한 뒤 `0`이 아닌 종료 코드를 반환합니다.
 
 ---
 

@@ -1,0 +1,102 @@
+name: Godot Headless Engine Tests
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gut-unit-tests:
+    name: GUT Headless Unit Tests (Godot 4.3)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.3 headless binary
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot-4.3
+          key: godot-4.3-stable-linux-x86_64
+
+      - name: Install Godot 4.3.stable Linux binary
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/godot-4.3"
+          curl -fsSL -o "${{ runner.temp }}/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -q "${{ runner.temp }}/godot.zip" -d "${{ runner.temp }}/godot-4.3"
+          chmod +x "${{ runner.temp }}/godot-4.3/Godot_v4.3-stable_linux.x86_64"
+          rm -f "${{ runner.temp }}/godot.zip"
+
+      - name: Import Godot project class cache (headless)
+        run: |
+          "${{ runner.temp }}/godot-4.3/Godot_v4.3-stable_linux.x86_64" \
+            --headless --path . --import --quit
+
+      - name: Run GUT headless unit test suite
+        id: run-tests
+        run: |
+          "${{ runner.temp }}/godot-4.3/Godot_v4.3-stable_linux.x86_64" \
+            --headless --path . \
+            -s addons/gut/gut_cmdln.gd \
+            -gconfig=.gutconfig.json \
+            -gjunit_xml_file=res://gut_junit.xml \
+            -gexit
+
+      - name: Publish test summary to GitHub Step Summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          xml_path = "gut_junit.xml"
+          if not summary_path:
+              raise SystemExit(0)
+
+          lines = ["## 🧪 TRANSIT APEX — GUT Headless Test Summary (Godot 4.3)", ""]
+          if not os.path.exists(xml_path):
+              lines.append("⚠️ `gut_junit.xml` was not generated (test runner exited before writing report).")
+          else:
+              tree = ET.parse(xml_path)
+              root = tree.getroot()
+              total_tests = int(root.attrib.get("tests", 0))
+              total_failures = int(root.attrib.get("failures", 0))
+              total_passed = total_tests - total_failures
+              status_icon = "✅ PASS" if total_failures == 0 else "❌ FAIL"
+              lines.append(f"**Status**: {status_icon} — **{total_passed}/{total_tests}** tests passed ({total_failures} failed)")
+              lines.append("")
+              lines.append("| Test Suite | Passed | Failed | Total | Time (s) |")
+              lines.append("|---|---:|---:|---:|---:|")
+
+              failed_cases = []
+              for suite in root.findall("testsuite"):
+                  sname = suite.attrib.get("name", "unknown")
+                  stests = int(suite.attrib.get("tests", 0))
+                  sfails = int(suite.attrib.get("failures", 0))
+                  stime = float(suite.attrib.get("time", 0.0))
+                  lines.append(f"| `{sname}` | {stests - sfails} | {sfails} | {stests} | {stime:.3f} |")
+                  for tc in suite.findall("testcase"):
+                      failure = tc.find("failure")
+                      if failure is not None or tc.attrib.get("status") != "pass":
+                          msg = ""
+                          if failure is not None:
+                              msg = (failure.attrib.get("message") or (failure.text or "")).strip().replace("\n", " ")
+                          failed_cases.append((sname, tc.attrib.get("name", "unknown"), msg))
+
+              if failed_cases:
+                  lines.append("")
+                  lines.append("### ❌ Failed Tests")
+                  for sname, tname, msg in failed_cases:
+                      lines.append(f"- `{sname}::{tname}` — {msg or 'Assertion failed'}")
+
+          with open(summary_path, "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
