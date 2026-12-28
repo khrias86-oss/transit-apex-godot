@@ -31,7 +31,8 @@ static func cmd_create_route(eng: TycoonEngine, comp: Dictionary, cmd: Dictionar
 		"total_profit": 0
 	}
 	eng.state["routes"].append(route)
-	eng.infra_changed.emit()
+	eng.mark_index_dirty()
+	eng.notify_infra_changed(comp["id"])
 
 	var spec_id: String = String(cmd.get("spec_id", ""))
 	if spec_id != "":

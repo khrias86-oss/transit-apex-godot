@@ -46,6 +46,7 @@ static func read(eng: TycoonEngine, path: String) -> Dictionary:
 	eng.state = data["state"]
 	if data.has("rng_state"):
 		eng.rng.state = int(data["rng_state"])
+	eng.mark_index_dirty()
 	eng.infra_version += 1
 	eng.world_rebuilt.emit()
 	eng.weather_changed.emit(String(eng.state.get("weather", "clear")))
@@ -124,4 +125,7 @@ static func _migrate(payload: Dictionary, version: int) -> Dictionary:
 		var st: Dictionary = payload["state"]
 		if not st.has("undo_stack"):
 			st["undo_stack"] = []
+		for s: Dictionary in st["stations"]:
+			s["base"] = s.get("base", s["name"])
+			s["cost"] = s.get("cost", int(GameData.COSTS["stations"][s["kind"]]))
 	return payload

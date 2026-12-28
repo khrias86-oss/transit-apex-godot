@@ -29,11 +29,11 @@ static func preview_build_chain(
 	var w: int = state["width"]
 	var h: int = state["height"]
 	if points.is_empty():
-		return {"valid": false, "reason": "No points selected", "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+		return {"valid": false, "code": "ERR_NO_POINTS", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 	for pt in points:
 		var gp: Vector2i = pt
 		if not _in_bounds(gp, w, h):
-			return {"valid": false, "reason": "Out of map bounds", "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+			return {"valid": false, "code": "ERR_OFF_MAP", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
 	var combined_tiles: Array[Vector2i] = []
 	if points.size() == 1:
@@ -64,7 +64,7 @@ static func preview_build_chain(
 		var t_prev: Dictionary = state["tiles"][prev_p.y * w + prev_p.x]
 		var sc: int = _tile_build_cost(state, t_prev, t_cur, mode, company_id)
 		if sc < 0:
-			return {"valid": false, "reason": "Blocked tile in path (%d, %d)" % [p.x, p.y], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+			return {"valid": false, "code": "ERR_PATH_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 		if not seen_paid.has(p):
 			seen_paid[p] = true
 			total_cost += sc
@@ -75,8 +75,8 @@ static func preview_build_chain(
 		if i > 0:
 			max_grade = maxi(max_grade, abs(int(t_cur["elevation"]) - int(t_prev["elevation"])))
 
-	if bridges.size() > 8:
-		return {"valid": false, "reason": "Bridge span too long (max 8 tiles) — add waypoint around bay or use Sea Ports.", "tiles": combined_tiles, "bridges": bridges, "tunnels": tunnels, "cost": total_cost, "max_grade": max_grade}
+	if bridges.size() > Balance.MAX_BRIDGE_SPAN:
+		return {"valid": false, "code": "ERR_BRIDGE_LONG", "args": [Balance.MAX_BRIDGE_SPAN], "tiles": combined_tiles, "bridges": bridges, "tunnels": tunnels, "cost": total_cost, "max_grade": max_grade}
 
 	return {
 		"valid": true,
@@ -102,7 +102,7 @@ static func _find_segment(
 	if from_pos == to_pos:
 		var t: Dictionary = state["tiles"][from_pos.y * w + from_pos.x]
 		if _tile_build_cost(state, t, t, mode, company_id) < 0:
-			return {"valid": false, "reason": "Cannot build on this tile", "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+			return {"valid": false, "code": "ERR_SITE_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 		return {"valid": true, "tiles": [from_pos]}
 
 	# Strategy "manual": Exact orthogonal L-bend (horizontal-first or vertical-first, picking whichever is unblocked & cheaper — zero unwanted AI detours!)
@@ -115,7 +115,7 @@ static func _find_segment(
 			return {"valid": true, "tiles": cand_a}
 		if cb >= 0:
 			return {"valid": true, "tiles": cand_b}
-		return {"valid": false, "reason": "Manual segment blocked by city/obstacle — place a Waypoint around it", "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+		return {"valid": false, "code": "ERR_MANUAL_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
 	var open: Array[Vector2i] = [from_pos]
 	var open_set: Dictionary = {from_pos: true}
@@ -189,7 +189,7 @@ static func _find_segment(
 					open.append(nxt)
 					open_set[nxt] = true
 
-	return {"valid": false, "reason": "No valid corridor found", "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+	return {"valid": false, "code": "ERR_NO_CORRIDOR", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
 
 static func _build_ortho_L(a: Vector2i, b: Vector2i, horiz_first: bool) -> Array[Vector2i]:

@@ -21,6 +21,10 @@ var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var infra_version: int = 0
 
+var _index_dirty: bool = true
+var _station_index: Dictionary = {}
+var _route_index: Dictionary = {}
+
 func _init(config: Dictionary = {}) -> void:
 	new_game(config)
 
@@ -78,6 +82,7 @@ func new_game(partial: Dictionary = {}) -> void:
 		"next_id": 100
 	}
 
+	mark_index_dirty()
 	WorldGen.generate_world(self)
 	_push_news(
 		"%s Begins" % GameData.ERAS[start_era]["name"],
@@ -245,20 +250,49 @@ func _find_free_adj(center: Vector2i) -> Vector2i:
 				return p
 	return Vector2i(-1, -1)
 
+func tile_at(p: Vector2i) -> Dictionary:
+	return state["tiles"][p.y * int(state["width"]) + p.x]
+
+
+# 역·노선은 매 틱 여러 번 찾으므로 색인을 두고, 목록이 바뀌면 다시 만든다.
+func mark_index_dirty() -> void:
+	_index_dirty = true
+
+
+func _refresh_index() -> void:
+	_station_index.clear()
+	_route_index.clear()
+	for s: Dictionary in state["stations"]:
+		_station_index[s["id"]] = s
+	for r: Dictionary in state["routes"]:
+		_route_index[r["id"]] = r
+	_index_dirty = false
+
+
+# 선로·역이 바뀐 뒤 한 번 부른다. 화면은 신호를 받아 바뀐 곳만 다시 그린다.
+func notify_infra_changed(_company_id: String = "") -> void:
+	infra_version += 1
+	infra_changed.emit()
+
+
 func _find_station(sid: String) -> Dictionary:
-	for s in state["stations"]:
-		if s["id"] == sid: return s
-	return {}
+	if _index_dirty:
+		_refresh_index()
+	return _station_index.get(sid, {})
+
 
 func _find_route(rid: String) -> Dictionary:
-	for r in state["routes"]:
-		if r["id"] == rid: return r
-	return {}
+	if _index_dirty:
+		_refresh_index()
+	return _route_index.get(rid, {})
+
 
 func _find_industry(iid: String) -> Dictionary:
-	for i in state["industries"]:
-		if i["id"] == iid: return i
+	for i: Dictionary in state["industries"]:
+		if i["id"] == iid:
+			return i
 	return {}
+
 
 func _push_news(title: String, body: String, cat: String) -> void:
 	var item: Dictionary = {"date": "%d.%02d" % [state["year"], state["month"]], "title": title, "body": body, "cat": cat}

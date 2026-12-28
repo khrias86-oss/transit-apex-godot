@@ -73,7 +73,7 @@ func test_manual_strategy_succeeds_on_clear_adjacent_tiles() -> void:
 	assert_ne(adj, Vector2i(-1, -1), "Fixture must find a clear buildable adjacent tile next to s0")
 
 	var p_man: Dictionary = eng.preview_path("rail", s0, adj, "player", "manual")
-	assert_true(bool(p_man["valid"]), "Manual strategy must succeed on adjacent clear tiles: %s" % String(p_man.get("reason", "")))
+	assert_true(bool(p_man["valid"]), "Manual strategy must succeed on adjacent clear tiles: %s" % String(p_man.get("code", "")))
 	var expected: Array[Vector2i] = [s0, adj]
 	assert_eq(p_man["tiles"], expected, "Manual segment should contain exact orthogonal tiles with zero detour")
 
@@ -86,4 +86,4 @@ func test_manual_strategy_rejects_city_obstacle_with_reason() -> void:
 
 	var p_blocked: Dictionary = eng.preview_path("rail", s0, city_tile, "player", "manual")
 	assert_false(bool(p_blocked["valid"]), "Manual strategy must reject building onto a city center tile")
-	assert_ne(String(p_blocked.get("reason", "")), "", "Rejected manual path must provide a human-readable reason")
+	assert_ne(String(p_blocked.get("code", "")), "", "Rejected manual path must provide a human-readable reason")

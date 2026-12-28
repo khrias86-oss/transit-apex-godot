@@ -19,3 +19,33 @@ MSG_DIVIDEND_SET,배당률을 분기 이익의 %d%%로 정했습니다,Dividend 
 MSG_ERA,시대 %d 시작,Era %d begins
 MSG_SAVED,저장했습니다,Game saved
 MSG_LOADED,저장한 게임을 불러왔습니다,Game loaded
+ERR_NEED_CASH,자금이 부족합니다. %s 필요,Not enough cash. %s needed
+ERR_ERA_LOCKED,시대 %d부터 쓸 수 있습니다,Unlocks in era %d
+ERR_AIRPORT_ERA,공항은 시대 2(1975년)부터 지을 수 있습니다,Airports unlock in era 2 (1975)
+ERR_HYPERLOOP_ERA,하이퍼루프 역은 시대 5(2035년)부터 지을 수 있습니다,Hyperloop hubs unlock in era 5 (2035)
+ERR_SITE_BLOCKED,이 자리에는 지을 수 없습니다,Cannot build here
+ERR_SITE_WATER,물 위에는 지을 수 없습니다,Cannot build on water
+ERR_PORT_COAST,항구는 해안에만 지을 수 있습니다,Ports must be on the coast
+ERR_RIVAL_LAND,다른 회사의 선로나 도로가 있는 자리입니다,Another company's track or road is here
+ERR_NOT_OWNER,우리 회사 시설이 아닙니다,You do not own this
+ERR_NOTHING_HERE,철거할 시설이 없습니다,Nothing to demolish here
+ERR_NOTHING_TO_UNDO,되돌릴 건설이 없습니다,Nothing to undo
+ERR_IN_USE,운행 중인 노선이 쓰고 있습니다. 노선을 먼저 정리하세요,A running line uses this. Close the line first
+ERR_NOT_DAMAGED,손상된 선로가 아닙니다,This track is not damaged
+ERR_NO_POINTS,지점을 고르세요,Pick a point first
+ERR_PATH_BLOCKED,경로가 막혀 있습니다,The path is blocked
+ERR_BRIDGE_LONG,다리는 %d칸까지 지을 수 있습니다. 경유지로 돌아가세요,Bridges span up to %d tiles. Add a waypoint
+ERR_MANUAL_BLOCKED,도시나 시설에 막혔습니다. 경유지로 돌아가세요,Blocked by a town or plant. Add a waypoint
+ERR_NO_CORRIDOR,이어지는 길을 찾지 못했습니다,No route found
+MSG_TRACK_BUILT,%d칸을 이었습니다 (%s),Built %d tiles (%s)
+MSG_STATION_BUILT,%s 완공,%s completed
+MSG_UNDONE,건설을 되돌렸습니다 (+%s),Construction undone (+%s)
+MSG_STATION_DEMOLISHED,역을 철거했습니다,Station demolished
+MSG_TRACK_DEMOLISHED,선로를 철거했습니다,Track demolished
+MSG_ROAD_DEMOLISHED,도로를 철거했습니다,Road demolished
+MSG_REPAIRED,선로를 수리했습니다 (-%s),Track repaired (-%s)
+NAME_STATION_RAIL,%s역,%s Station
+NAME_STATION_ROAD,%s 화물터미널,%s Depot
+NAME_STATION_PORT,%s항,%s Harbor
+NAME_STATION_AIRPORT,%s공항,%s Airport
+NAME_STATION_HYPERLOOP,%s 하이퍼루프역,%s HyperHub

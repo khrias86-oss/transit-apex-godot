@@ -569,10 +569,10 @@ func _refresh_path_preview() -> void:
 		hud.show_corridor_planner(_path_start_label, _path_end_label, 0, _path_strategy, "Origin [A] set · Tap destination [B] on map or tap [B] to quick-pick", false, "B")
 		return
 
-	var prev: Dictionary = engine.preview_path_chain(mode, anchors, "player", _path_strategy)
+	var prev: Dictionary = BuildSystem.quote_path(engine, "player", mode, anchors, _path_strategy, is_double)
 	world_builder.show_path_preview(prev, anchors)
 	if prev["valid"]:
-		var cost: int = int(prev["cost"]) + (prev["tiles"].size() * int(GameData.COSTS["rail_double"]) if is_double else 0)
+		var cost: int = int(prev["total_cost"])
 		_pending_path_cmd = {
 			"type": "BUILD_PATH",
 			"mode": mode,
@@ -587,7 +587,7 @@ func _refresh_path_preview() -> void:
 		hud.show_corridor_planner(_path_start_label, _path_end_label, _path_waypoints.size(), _path_strategy, stats, true, _path_active_slot)
 	else:
 		_pending_path_cmd = {}
-		hud.show_corridor_planner(_path_start_label, _path_end_label, _path_waypoints.size(), _path_strategy, "⚠ %s" % prev["reason"], false, _path_active_slot)
+		hud.show_corridor_planner(_path_start_label, _path_end_label, _path_waypoints.size(), _path_strategy, "⚠ %s" % Msg.text(prev["code"], prev["args"]), false, _path_active_slot)
 
 func _on_build_confirmed() -> void:
 	if _pending_path_cmd.is_empty():
