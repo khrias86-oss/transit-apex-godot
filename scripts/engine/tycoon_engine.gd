@@ -327,8 +327,11 @@ func get_valuation(comp: Dictionary) -> int:
 		bond_debt += int(b["principal"])
 	return maxi(150000, int(comp["cash"]) - int(comp["loan"]) - bond_debt + st_val + veh_val + ind_val + maxi(0, int(comp["quarterly_profit"])) * 5)
 
-func preview_path(mode: String, from_pos: Vector2i, to_pos: Vector2i, company_id: String = "player") -> Dictionary:
-	return SmartPathfinder.preview_build_path(state, mode, from_pos, to_pos, company_id)
+func preview_path(mode: String, from_pos: Vector2i, to_pos: Vector2i, company_id: String = "player", strategy: String = "balanced") -> Dictionary:
+	return SmartPathfinder.preview_build_path(state, mode, from_pos, to_pos, company_id, strategy)
+
+func preview_path_chain(mode: String, points: Array, company_id: String = "player", strategy: String = "balanced") -> Dictionary:
+	return SmartPathfinder.preview_build_chain(state, mode, points, company_id, strategy)
 
 # ===== Central Multiplayer-Ready Command Bus =====
 func dispatch(cmd: Dictionary) -> Dictionary:
@@ -410,9 +413,14 @@ func _cmd_build_path(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 	var mode: String = String(cmd["mode"])
 	if mode == "hyperloop" and int(state["era"]) < 5:
 		return {"ok": false, "message": "Hyperloop unlocks in Era 5 (2035)"}
-	var from_p: Vector2i = cmd["from"]
-	var to_p: Vector2i = cmd["to"]
-	var prev: Dictionary = preview_path(mode, from_p, to_p, comp["id"])
+	var strategy: String = String(cmd.get("strategy", "balanced"))
+	var prev: Dictionary
+	if cmd.has("waypoints") and (cmd["waypoints"] as Array).size() >= 2:
+		prev = preview_path_chain(mode, cmd["waypoints"], comp["id"], strategy)
+	else:
+		var from_p: Vector2i = cmd["from"]
+		var to_p: Vector2i = cmd["to"]
+		prev = preview_path(mode, from_p, to_p, comp["id"], strategy)
 	if not prev["valid"]:
 		return {"ok": false, "message": prev["reason"]}
 	var is_double: bool = bool(cmd.get("double", false))

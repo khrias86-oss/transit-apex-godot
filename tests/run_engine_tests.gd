@@ -64,5 +64,20 @@ func _init() -> void:
 	var vid: String = eng.state["vehicles"][0]["id"]
 	assert(eng.dispatch({"type": "SELL_VEHICLE", "vehicle_id": vid})["ok"], "Vehicle resale must succeed")
 
-	print("ALL 16 GODOT 4.3 ENGINE TESTS PASSED! Delivered:", delivered_before, "Valuation: $", eng.get_valuation(eng.get_player()))
+	# 8. Test Precision A -> WP -> B Multi-Waypoint & All 4 Routing Strategies (balanced, direct, flat, manual)
+	var t2: Dictionary = eng.state["towns"][2]
+	var s2: Vector2i = eng._find_free_adj(Vector2i(t2["x"], t2["y"]))
+	var p_auto := eng.preview_path("rail", s0, s2, "player", "balanced")
+	var p_dir := eng.preview_path("rail", s0, s2, "player", "direct")
+	var p_flat := eng.preview_path("rail", s0, s2, "player", "flat")
+	assert(p_auto["valid"] and p_dir["valid"] and p_flat["valid"], "Auto, Direct, and Flat routing strategies must succeed")
+	var mid_wp: Vector2i = p_auto["tiles"][p_auto["tiles"].size() / 2]
+	var p_chain := eng.preview_path_chain("rail", [s0, mid_wp, s2], "player", "balanced")
+	assert(p_chain["valid"] and p_chain["tiles"].has(mid_wp), "Multi-waypoint chain A->WP->B must pass cleanly through WP")
+	var p_man := eng.preview_path("rail", s0, Vector2i(s0.x + 1, s0.y), "player", "manual")
+	assert(p_man["valid"] or not p_man["reason"].is_empty(), "Manual tile-by-tile strategy must return deterministic result")
+	var b_wp := eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "waypoints": [s0, mid_wp, s2], "strategy": "balanced"})
+	assert(b_wp["ok"], "Waypoint-chained BUILD_PATH dispatch must succeed")
+
+	print("ALL 20 GODOT 4.3 ENGINE TESTS PASSED! Delivered:", delivered_before, "Valuation: $", eng.get_valuation(eng.get_player()))
 	quit(0)

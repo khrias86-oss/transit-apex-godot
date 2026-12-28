@@ -1,10 +1,14 @@
 class_name CabDriving3D
 extends DrivingSubGameBase
 
-# Photorealistic 1st-Person 3D Foreground Cab Simulator
-# Tactile sculpted metallic locomotive console, circular analog speedometer bezel
-# with luminous sweeping needle, backlit digital MFD, slotted 3D Throttle & Air-Brake
-# levers, animated windshield wipers, and unobstructed panoramic track view!
+# Next-Gen Photorealistic 1st-Person 3D Locomotive Cab Simulator
+# - Stitched Perforated Luxury Leather Cowl & Side Consoles (veh_interior_leather_*)
+# - Brushed Anodized Titanium Deck (cab_metal_*) + Anisotropic Machined Chrome Controllers
+# - 100% ROUND Circular Alpha-Cutout Backlit Glass Gauges (Speedometer 0..320 km/h & BAR)
+# - Real-Time Optical Side-View Wing Mirrors & Overhead Rear-View Mirror (SSR + ReflectionProbe!)
+# - Reflective Anti-Glare Windshield Glass Pane + Articulated Dual Wipers
+# - Working Dynamic Cockpit Lights: Dual Forward Volumetric SpotLight3D High-Beam Headlights,
+#   Ambient Instrument Console OmniLight3D Spill, & Live Reactive ATP/Traction/Brake/Horn LEDs!
 
 signal horn_blasted()
 
@@ -14,14 +18,21 @@ var _cab_root: Node3D
 var _throttle_lever: Node3D
 var _brake_lever: Node3D
 var _speed_needle: Node3D
+var _press_needle: Node3D
 var _wiper_l: Node3D
 var _wiper_r: Node3D
+var _cab_spot_l: SpotLight3D
+var _cab_spot_r: SpotLight3D
+var _cab_console_glow: OmniLight3D
+var _led_traction_mat: StandardMaterial3D
+var _led_brake_mat: StandardMaterial3D
+var _led_warn_mat: StandardMaterial3D
 
 var _distance_m: float = 0.0
 var _total_len: float = 10.0
 var _speed_mps: float = 0.0
 var _max_kmh: float = 140.0
-var _throttle: float = 0.42
+var _throttle: float = 0.45
 var _brake: float = 0.0
 var _direction: float = 1.0
 var _horn_timer: float = 0.0
@@ -33,7 +44,7 @@ var _total_ticks: int = 0
 var _distance_driven: float = 0.0
 
 func get_plugin_id() -> String:
-	return "transit_apex_3d_cab_v2"
+	return "transit_apex_3d_cab_v4_nextgen_pbr"
 
 func set_rain_mode(active: bool) -> void:
 	_rain_wipers = active
@@ -45,8 +56,8 @@ func start_session(vehicle: Dictionary, route: Dictionary, curve: Curve3D, camer
 	_total_len = maxf(6.0, curve.get_baked_length())
 	_distance_m = minf(2.4, _total_len * 0.12)
 	_direction = 1.0
-	_speed_mps = 2.2
-	_throttle = 0.45
+	_speed_mps = 2.6
+	_throttle = 0.50
 	_brake = 0.0
 	_elapsed = 0.0
 	_safe_ticks = 0
@@ -67,124 +78,306 @@ func _build_3d_cockpit_interior() -> void:
 	_cab_root.name = "Physical3DCabInterior"
 	_camera.add_child(_cab_root)
 
-	var dash_dark := StandardMaterial3D.new()
-	dash_dark.albedo_color = Color("#181e29"); dash_dark.roughness = 0.56; dash_dark.metallic = 0.42
+	# 1. Load Studio Baked Cockpit Metal, Perforated Leather & Circular Glass Instrument Maps!
+	var tex_metal_alb: Texture2D = load("res://assets/textures/cab_metal_albedo.png")
+	var tex_metal_nrm: Texture2D = load("res://assets/textures/cab_metal_normal.png")
+	var tex_metal_rgh: Texture2D = load("res://assets/textures/cab_metal_roughness.png")
+	var tex_leather_alb: Texture2D = load("res://assets/textures/veh_interior_leather_albedo.png")
+	var tex_leather_nrm: Texture2D = load("res://assets/textures/veh_interior_leather_normal.png")
+	var tex_leather_rgh: Texture2D = load("res://assets/textures/veh_interior_leather_roughness.png")
+	var tex_speedo: Texture2D = load("res://assets/textures/cab_speedo_dial.png")
+	var tex_press: Texture2D = load("res://assets/textures/cab_pressure_dial.png")
+	var tex_mfd: Texture2D = load("res://assets/textures/cab_mfd_screen.png")
 
-	var metal_brushed := StandardMaterial3D.new()
-	metal_brushed.albedo_color = Color("#526074"); metal_brushed.roughness = 0.28; metal_brushed.metallic = 0.85
+	var mat_console := StandardMaterial3D.new()
+	mat_console.albedo_texture = tex_metal_alb
+	mat_console.albedo_color = Color("#748190")
+	mat_console.normal_enabled = true; mat_console.normal_texture = tex_metal_nrm; mat_console.normal_scale = 1.45
+	mat_console.roughness_texture = tex_metal_rgh; mat_console.roughness = 0.36; mat_console.metallic = 0.78
+	mat_console.anisotropy_enabled = true; mat_console.anisotropy = 0.55
+	mat_console.clearcoat_enabled = true; mat_console.clearcoat = 0.45; mat_console.clearcoat_roughness = 0.14
+	mat_console.uv1_triplanar = true; mat_console.uv1_scale = Vector3(2.8, 2.8, 2.8)
 
-	var dial_face := StandardMaterial3D.new()
-	dial_face.albedo_color = Color("#0b1320")
-	dial_face.emission_enabled = true; dial_face.emission = Color("#0c4a6e"); dial_face.emission_energy_multiplier = 0.75
+	# Perforated Stitched Luxury Leather Cowl & Bolster Trim!
+	var mat_leather := StandardMaterial3D.new()
+	mat_leather.albedo_texture = tex_leather_alb
+	mat_leather.normal_enabled = true; mat_leather.normal_texture = tex_leather_nrm; mat_leather.normal_scale = 1.65
+	mat_leather.roughness_texture = tex_leather_rgh; mat_leather.roughness = 0.62; mat_leather.metallic = 0.08
+	mat_leather.clearcoat_enabled = true; mat_leather.clearcoat = 0.25; mat_leather.clearcoat_roughness = 0.32
+	mat_leather.uv1_triplanar = true; mat_leather.uv1_scale = Vector3(3.2, 3.2, 3.2)
 
-	var cyan_grip := StandardMaterial3D.new()
-	cyan_grip.albedo_color = Color("#0284c7"); cyan_grip.roughness = 0.28; cyan_grip.metallic = 0.35
+	var mat_rubber := StandardMaterial3D.new()
+	mat_rubber.albedo_color = Color("#141922"); mat_rubber.roughness = 0.84; mat_rubber.metallic = 0.10
 
-	var red_grip := StandardMaterial3D.new()
-	red_grip.albedo_color = Color("#dc2626"); red_grip.roughness = 0.32; red_grip.metallic = 0.25
+	# Anisotropic Machined Chrome & Optical Side-View Mirror Surface!
+	var mat_chrome := StandardMaterial3D.new()
+	mat_chrome.albedo_color = Color("#e2ebf5"); mat_chrome.roughness = 0.10; mat_chrome.metallic = 0.96
+	mat_chrome.anisotropy_enabled = true; mat_chrome.anisotropy = 0.78
+	mat_chrome.clearcoat_enabled = true; mat_chrome.clearcoat = 0.88; mat_chrome.clearcoat_roughness = 0.04
 
-	var mfd_glow := StandardMaterial3D.new()
-	mfd_glow.albedo_color = Color("#082f49")
-	mfd_glow.emission_enabled = true; mfd_glow.emission = Color("#0ea5e9"); mfd_glow.emission_energy_multiplier = 0.95
+	var mat_mirror := StandardMaterial3D.new()
+	mat_mirror.albedo_color = Color("#f2f8ff"); mat_mirror.roughness = 0.012; mat_mirror.metallic = 1.0
+	mat_mirror.clearcoat_enabled = true; mat_mirror.clearcoat = 1.0; mat_mirror.clearcoat_roughness = 0.01
 
-	var needle_glow := StandardMaterial3D.new()
-	needle_glow.albedo_color = Color("#fb923c")
-	needle_glow.emission_enabled = true; needle_glow.emission = Color("#f97316"); needle_glow.emission_energy_multiplier = 2.8
+	# Ultra-Subtle Glossy Clearcoat Windshield & Gauge Cover Glass!
+	var mat_windshield := StandardMaterial3D.new()
+	mat_windshield.albedo_color = Color(0.76, 0.90, 1.0, 0.055)
+	mat_windshield.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_windshield.roughness = 0.02; mat_windshield.metallic = 0.65
+	mat_windshield.clearcoat_enabled = true; mat_windshield.clearcoat = 1.0; mat_windshield.clearcoat_roughness = 0.015
 
-	var led_green := StandardMaterial3D.new()
-	led_green.albedo_color = Color("#22c55e")
-	led_green.emission_enabled = true; led_green.emission = Color("#22c55e"); led_green.emission_energy_multiplier = 2.4
+	var mat_cyan_alloy := StandardMaterial3D.new()
+	mat_cyan_alloy.albedo_color = Color("#0284c7"); mat_cyan_alloy.roughness = 0.20; mat_cyan_alloy.metallic = 0.74
+	mat_cyan_alloy.clearcoat_enabled = true; mat_cyan_alloy.clearcoat = 0.90; mat_cyan_alloy.clearcoat_roughness = 0.06
 
-	# Sculpted Ergonomic Lower Control Desk (sits 100% cleanly above bottom glass HUD!)
-	_box(_cab_root, Vector3(1.56, 0.20, 0.44), Vector3(0.0, -0.32, -0.68), dash_dark)
-	_box(_cab_root, Vector3(1.52, 0.020, 0.05), Vector3(0.0, -0.245, -0.49), metal_brushed)
+	var mat_red_alloy := StandardMaterial3D.new()
+	mat_red_alloy.albedo_color = Color("#dc2626"); mat_red_alloy.roughness = 0.22; mat_red_alloy.metallic = 0.64
+	mat_red_alloy.clearcoat_enabled = true; mat_red_alloy.clearcoat = 0.90; mat_red_alloy.clearcoat_roughness = 0.06
 
-	# Angled Instrument Cluster Cowl
-	var hood := _box(_cab_root, Vector3(0.76, 0.11, 0.25), Vector3(0.0, -0.17, -0.70), dash_dark)
-	hood.rotation.x = 0.24
+	# 100% ROUND Circular Alpha-Cutout Glass Instrument Dials (ZERO Square Corners!)
+	var mat_speedo := StandardMaterial3D.new()
+	mat_speedo.albedo_texture = tex_speedo
+	mat_speedo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat_speedo.alpha_scissor_threshold = 0.35
+	mat_speedo.emission_enabled = true; mat_speedo.emission_texture = tex_speedo
+	mat_speedo.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat_speedo.emission = Color("#ffffff"); mat_speedo.emission_energy_multiplier = 1.18
+	mat_speedo.roughness = 0.06; mat_speedo.clearcoat_enabled = true; mat_speedo.clearcoat = 1.0; mat_speedo.clearcoat_roughness = 0.02
 
-	# Central Backlit Glass MFD Display + Status Indicator Lamps
-	var mfd := _box(_cab_root, Vector3(0.24, 0.10, 0.018), Vector3(0.05, -0.17, -0.57), mfd_glow)
-	mfd.rotation.x = -0.32
-	for li in range(3):
-		_box(_cab_root, Vector3(0.022, 0.014, 0.014), Vector3(0.21 + float(li) * 0.036, -0.16, -0.57), led_green)
+	var mat_press := StandardMaterial3D.new()
+	mat_press.albedo_texture = tex_press
+	mat_press.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat_press.alpha_scissor_threshold = 0.35
+	mat_press.emission_enabled = true; mat_press.emission_texture = tex_press
+	mat_press.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat_press.emission = Color("#ffffff"); mat_press.emission_energy_multiplier = 1.14
+	mat_press.roughness = 0.06; mat_press.clearcoat_enabled = true; mat_press.clearcoat = 1.0; mat_press.clearcoat_roughness = 0.02
 
-	# Circular 3D Analog Speedometer Bezel + Dial Face + Sweeping Luminous Needle
-	var bezel := _cyl(_cab_root, 0.064, 0.068, 0.024, Vector3(-0.16, -0.165, -0.58), metal_brushed, 20)
-	bezel.rotation.x = PI * 0.5 - 0.30
-	var face := _cyl(_cab_root, 0.055, 0.055, 0.026, Vector3(-0.16, -0.165, -0.578), dial_face, 20)
-	face.rotation.x = PI * 0.5 - 0.30
+	var mat_mfd := StandardMaterial3D.new()
+	mat_mfd.albedo_texture = tex_mfd
+	mat_mfd.emission_enabled = true; mat_mfd.emission_texture = tex_mfd
+	mat_mfd.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat_mfd.emission = Color("#ffffff"); mat_mfd.emission_energy_multiplier = 1.24
+	mat_mfd.roughness = 0.42; mat_mfd.clearcoat_enabled = true; mat_mfd.clearcoat = 0.14; mat_mfd.clearcoat_roughness = 0.22
+
+	var mat_needle_o := StandardMaterial3D.new()
+	mat_needle_o.albedo_color = Color("#fb923c"); mat_needle_o.emission_enabled = true
+	mat_needle_o.emission = Color("#f97316"); mat_needle_o.emission_energy_multiplier = 2.8
+
+	var mat_needle_g := StandardMaterial3D.new()
+	mat_needle_g.albedo_color = Color("#34d399"); mat_needle_g.emission_enabled = true
+	mat_needle_g.emission = Color("#10b981"); mat_needle_g.emission_energy_multiplier = 2.6
+
+	var mat_led_atp := StandardMaterial3D.new()
+	mat_led_atp.albedo_color = Color("#22c55e"); mat_led_atp.emission_enabled = true
+	mat_led_atp.emission = Color("#22c55e"); mat_led_atp.emission_energy_multiplier = 2.4
+
+	_led_traction_mat = StandardMaterial3D.new()
+	_led_traction_mat.albedo_color = Color("#38bdf8"); _led_traction_mat.emission_enabled = true
+	_led_traction_mat.emission = Color("#0ea5e9"); _led_traction_mat.emission_energy_multiplier = 2.2
+
+	_led_brake_mat = StandardMaterial3D.new()
+	_led_brake_mat.albedo_color = Color("#475569"); _led_brake_mat.emission_enabled = true
+	_led_brake_mat.emission = Color("#ef4444"); _led_brake_mat.emission_energy_multiplier = 0.25
+
+	_led_warn_mat = StandardMaterial3D.new()
+	_led_warn_mat.albedo_color = Color("#fbbf24"); _led_warn_mat.emission_enabled = true
+	_led_warn_mat.emission = Color("#f59e0b"); _led_warn_mat.emission_energy_multiplier = 0.50
+
+	# 2. Sculpted Multi-Tier Brushed Titanium Desk & Stitched Perforated Leather Glare-Shield Brow
+	_box(_cab_root, Vector3(1.96, 0.24, 0.50), Vector3(0.0, -0.455, -0.84), mat_console)
+	# Sleek beveled stitched-leather glare-shield brow (ZERO dial occlusion!)
+	var cowl_main := _box(_cab_root, Vector3(1.06, 0.026, 0.16), Vector3(0.0, -0.140, -0.94), mat_leather)
+	cowl_main.rotation.x = -0.06
+	_box(_cab_root, Vector3(0.98, 0.015, 0.06), Vector3(0.0, -0.125, -0.95), mat_leather)
+	_box(_cab_root, Vector3(1.06, 0.006, 0.011), Vector3(0.0, -0.145, -0.858), mat_chrome) # Brushed chrome lip trim
+	for vx in [-0.30, -0.10, 0.10, 0.30]:
+		_box(_cab_root, Vector3(0.14, 0.008, 0.032), Vector3(vx, -0.122, -0.96), mat_rubber)
+	# Padded Stitched Leather Left & Right Engineer Armrest Bolsters
+	_box(_cab_root, Vector3(0.24, 0.06, 0.34), Vector3(-0.78, -0.34, -0.74), mat_leather)
+	_box(_cab_root, Vector3(0.24, 0.06, 0.34), Vector3(0.78, -0.34, -0.74), mat_leather)
+
+	# Recessed Angled Instrument Panel Backplate (100% unobstructed between leather brow & dual thumb pods!)
+	var panel := Node3D.new()
+	panel.position = Vector3(0.0, -0.256, -0.86)
+	panel.rotation.x = -0.30
+	_cab_root.add_child(panel)
+	_box(panel, Vector3(0.96, 0.210, 0.036), Vector3(0.0, 0.0, -0.020), mat_console)
+	_box(panel, Vector3(0.026, 0.214, 0.068), Vector3(-0.48, 0.0, 0.004), mat_leather)
+	_box(panel, Vector3(0.026, 0.214, 0.068), Vector3(0.48, 0.0, 0.004), mat_leather)
+
+	# 3. Precision High-Res ETCS Digital MFD Display (Center)
+	_box(panel, Vector3(0.352, 0.170, 0.016), Vector3(0.01, 0.006, 0.003), mat_rubber)
+	_box(panel, Vector3(0.360, 0.178, 0.008), Vector3(0.01, 0.006, -0.001), mat_chrome)
+	_quad(panel, 0.334, 0.156, Vector3(0.01, 0.006, 0.013), mat_mfd)
+
+	# 4. Left 100% ROUND Analog Speedometer (0..320 km/h) in Machined Anisotropic Chrome Ring!
+	var sp_bezel := _cyl(panel, 0.084, 0.090, 0.024, Vector3(-0.275, 0.004, 0.005), mat_chrome, 40)
+	sp_bezel.rotation.x = PI * 0.5
+	var sp_rim := _cyl(panel, 0.078, 0.078, 0.026, Vector3(-0.275, 0.004, 0.006), mat_rubber, 36)
+	sp_rim.rotation.x = PI * 0.5
+	_quad(panel, 0.152, 0.152, Vector3(-0.275, 0.004, 0.020), mat_speedo)
 	_speed_needle = Node3D.new()
-	_speed_needle.position = Vector3(-0.16, -0.165, -0.562)
-	_speed_needle.rotation.x = -0.30
-	_cab_root.add_child(_speed_needle)
-	_box(_speed_needle, Vector3(0.008, 0.044, 0.006), Vector3(0.0, 0.018, 0.0), needle_glow)
+	_speed_needle.position = Vector3(-0.275, 0.004, 0.024)
+	panel.add_child(_speed_needle)
+	_box(_speed_needle, Vector3(0.006, 0.055, 0.004), Vector3(0.0, 0.022, 0.0), mat_needle_o)
+	var cap_s := _cyl(_speed_needle, 0.011, 0.011, 0.009, Vector3.ZERO, mat_chrome, 16)
+	cap_s.rotation.x = PI * 0.5
 
-	# Slim Dark Structural Windshield A-Pillars & Overhead Sunvisor (wide panoramic vista!)
-	var lp := _box(_cab_root, Vector3(0.048, 1.05, 0.06), Vector3(-0.76, 0.16, -0.72), dash_dark)
-	lp.rotation.z = -0.11
-	var rp := _box(_cab_root, Vector3(0.048, 1.05, 0.06), Vector3(0.76, 0.16, -0.72), dash_dark)
-	rp.rotation.z = 0.11
-	_box(_cab_root, Vector3(1.58, 0.06, 0.12), Vector3(0.0, 0.57, -0.70), dash_dark)
+	# 5. Right 100% ROUND Brake Pipe / Traction Gauge (BAR · kN) in Machined Chrome Ring!
+	var pr_bezel := _cyl(panel, 0.068, 0.073, 0.024, Vector3(0.272, 0.018, 0.005), mat_chrome, 36)
+	pr_bezel.rotation.x = PI * 0.5
+	var pr_rim := _cyl(panel, 0.062, 0.062, 0.026, Vector3(0.272, 0.018, 0.006), mat_rubber, 32)
+	pr_rim.rotation.x = PI * 0.5
+	_quad(panel, 0.122, 0.122, Vector3(0.272, 0.018, 0.020), mat_press)
+	_press_needle = Node3D.new()
+	_press_needle.position = Vector3(0.272, 0.018, 0.024)
+	panel.add_child(_press_needle)
+	_box(_press_needle, Vector3(0.005, 0.043, 0.004), Vector3(0.0, 0.016, 0.0), mat_needle_g)
+	var cap_p := _cyl(_press_needle, 0.009, 0.009, 0.009, Vector3.ZERO, mat_chrome, 14)
+	cap_p.rotation.x = PI * 0.5
 
-	# Slotted Lever Quadrant Bases
-	_box(_cab_root, Vector3(0.08, 0.04, 0.16), Vector3(-0.42, -0.20, -0.60), metal_brushed)
-	_box(_cab_root, Vector3(0.08, 0.04, 0.16), Vector3(0.42, -0.20, -0.60), metal_brushed)
+	# 6. Live Working Reactive Cockpit Annunciator LEDs (ATP, TRACTION, AIR BRAKE, HORN/WARN!)
+	var led_mats: Array[StandardMaterial3D] = [mat_led_atp, _led_traction_mat, _led_brake_mat, _led_warn_mat]
+	for li in range(4):
+		var lx: float = 0.214 + float(li) * 0.036
+		_box(panel, Vector3(0.026, 0.016, 0.006), Vector3(lx, -0.072, 0.006), mat_chrome) # Chrome bezel
+		_box(panel, Vector3(0.022, 0.012, 0.009), Vector3(lx, -0.072, 0.009), led_mats[li])
 
-	# Animated 3D Master Throttle Controller Lever (Left)
-	_throttle_lever = Node3D.new()
-	_throttle_lever.position = Vector3(-0.42, -0.19, -0.60)
-	_cab_root.add_child(_throttle_lever)
-	_cyl(_throttle_lever, 0.011, 0.013, 0.145, Vector3(0.0, 0.072, 0.0), metal_brushed, 10)
-	var t_grip := _cyl(_throttle_lever, 0.020, 0.020, 0.105, Vector3(0.0, 0.150, 0.0), cyan_grip, 12)
-	t_grip.rotation.z = PI * 0.5
+	# Toggle Switch Bank + Radio Handset + Red Emergency Stop Mushroom!
+	for si in range(4):
+		var sx: float = -0.425 + float(si) * 0.024
+		var sw := _cyl(panel, 0.004, 0.005, 0.022, Vector3(sx, -0.062, 0.012), mat_chrome, 10)
+		sw.rotation.x = 0.72
+	# Coiled Cab Radio Handset on left bolster
+	_box(_cab_root, Vector3(0.048, 0.032, 0.145), Vector3(-0.68, -0.32, -0.70), mat_rubber)
+	_box(_cab_root, Vector3(0.036, 0.008, 0.040), Vector3(-0.68, -0.30, -0.66), mat_led_atp)
+	# Red Emergency Mushroom Stop Switch on right deck
+	_cyl(_cab_root, 0.028, 0.030, 0.015, Vector3(0.41, -0.335, -0.71), mat_chrome, 18)
+	_cyl(_cab_root, 0.022, 0.019, 0.017, Vector3(0.41, -0.320, -0.71), mat_red_alloy, 18)
 
-	# Animated 3D Pneumatic Air-Brake Lever (Right)
-	_brake_lever = Node3D.new()
-	_brake_lever.position = Vector3(0.42, -0.19, -0.60)
-	_cab_root.add_child(_brake_lever)
-	_cyl(_brake_lever, 0.011, 0.013, 0.145, Vector3(0.0, 0.072, 0.0), metal_brushed, 10)
-	var b_grip := _cyl(_brake_lever, 0.020, 0.020, 0.105, Vector3(0.0, 0.150, 0.0), red_grip, 12)
-	b_grip.rotation.z = PI * 0.5
+	# 7. Structural A-Pillars + Chrome Grab Handles + Overhead Rear-View Mirror & Exterior Optical Wing Mirrors!
+	var lp := _box(_cab_root, Vector3(0.050, 1.12, 0.060), Vector3(-0.78, 0.16, -0.88), mat_console)
+	lp.rotation.z = -0.09
+	var rp := _box(_cab_root, Vector3(0.050, 1.12, 0.060), Vector3(0.78, 0.16, -0.88), mat_console)
+	rp.rotation.z = 0.09
+	_box(_cab_root, Vector3(1.68, 0.062, 0.13), Vector3(0.0, 0.56, -0.86), mat_console)
+	# Overhead Interior Rear-View Mirror (True Optical Mirror Glass clearly visible below top bar!)
+	_box(_cab_root, Vector3(0.016, 0.06, 0.016), Vector3(0.0, 0.51, -0.86), mat_chrome)
+	var rvm := _box(_cab_root, Vector3(0.22, 0.058, 0.022), Vector3(0.0, 0.47, -0.84), mat_rubber)
+	rvm.rotation.x = 0.12
+	var rvm_glass := _quad(_cab_root, 0.20, 0.046, Vector3(0.0, 0.468, -0.827), mat_mirror)
+	rvm_glass.rotation.x = 0.12
 
-	# Twin Metallic Windshield Wipers at Lower Glass Edge
-	_wiper_l = Node3D.new(); _wiper_l.position = Vector3(-0.26, -0.15, -0.74); _cab_root.add_child(_wiper_l)
-	_box(_wiper_l, Vector3(0.010, 0.24, 0.008), Vector3(0.0, 0.11, 0.0), dash_dark)
-	_wiper_l.rotation.z = 1.28
-	_wiper_r = Node3D.new(); _wiper_r.position = Vector3(0.26, -0.15, -0.74); _cab_root.add_child(_wiper_r)
-	_box(_wiper_r, Vector3(0.010, 0.24, 0.008), Vector3(0.0, 0.11, 0.0), dash_dark)
-	_wiper_r.rotation.z = 1.28
+	# REAL Exterior Optical Side-View Wing Mirrors mounted visibly outside both A-Pillars!
+	for side_s in [-1.0, 1.0]:
+		var mx: float = side_s * 0.72
+		_box(_cab_root, Vector3(0.09, 0.016, 0.018), Vector3(side_s * 0.75, 0.05, -0.92), mat_chrome)
+		var m_shell := _box(_cab_root, Vector3(0.075, 0.165, 0.032), Vector3(mx, 0.05, -0.94), mat_console)
+		m_shell.rotation.y = side_s * -0.22
+		var m_face := _quad(m_shell, 0.064, 0.150, Vector3(0.0, 0.0, 0.018), mat_mirror)
+		m_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Subtle Reflective Anti-Glare Panoramic Windshield Glass Pane!
+	var ws := _quad(_cab_root, 1.62, 0.78, Vector3(0.0, 0.22, -0.96), mat_windshield)
+	ws.rotation.x = -0.14
+
+	# Chrome Vertical Engineer Grab Handles on both A-Pillars
+	var gl := _cyl(_cab_root, 0.010, 0.010, 0.28, Vector3(-0.72, 0.06, -0.84), mat_chrome, 12)
+	gl.rotation.z = -0.09
+	var gr := _cyl(_cab_root, 0.010, 0.010, 0.28, Vector3(0.72, 0.06, -0.84), mat_chrome, 12)
+	gr.rotation.z = 0.09
+
+	# 8. Precision Machined Slotted Lever Quadrant Housings (Left Throttle / Right Air-Brake)
+	for qx in [-0.56, 0.56]:
+		_box(_cab_root, Vector3(0.095, 0.044, 0.21), Vector3(qx, -0.325, -0.78), mat_console)
+		_box(_cab_root, Vector3(0.024, 0.048, 0.170), Vector3(qx, -0.322, -0.78), mat_rubber)
+		_box(_cab_root, Vector3(0.100, 0.008, 0.214), Vector3(qx, -0.303, -0.78), mat_chrome)
+
+	_throttle_lever = Node3D.new(); _throttle_lever.position = Vector3(-0.56, -0.315, -0.78); _cab_root.add_child(_throttle_lever)
+	_cyl(_throttle_lever, 0.010, 0.015, 0.160, Vector3(0.0, 0.080, 0.0), mat_chrome, 16)
+	var t_core := _cyl(_throttle_lever, 0.021, 0.021, 0.122, Vector3(0.0, 0.165, 0.0), mat_cyan_alloy, 20)
+	t_core.rotation.z = PI * 0.5
+	for tx in [-0.061, 0.061]:
+		var tc := _cyl(_throttle_lever, 0.023, 0.023, 0.015, Vector3(tx, 0.165, 0.0), mat_chrome, 18)
+		tc.rotation.z = PI * 0.5
+
+	_brake_lever = Node3D.new(); _brake_lever.position = Vector3(0.56, -0.315, -0.78); _cab_root.add_child(_brake_lever)
+	_cyl(_brake_lever, 0.010, 0.015, 0.160, Vector3(0.0, 0.080, 0.0), mat_chrome, 16)
+	var b_core := _cyl(_brake_lever, 0.021, 0.021, 0.122, Vector3(0.0, 0.165, 0.0), mat_red_alloy, 20)
+	b_core.rotation.z = PI * 0.5
+	for bx in [-0.061, 0.061]:
+		var bc := _cyl(_brake_lever, 0.023, 0.023, 0.015, Vector3(bx, 0.165, 0.0), mat_chrome, 18)
+		bc.rotation.z = PI * 0.5
+
+	# Articulated Dual Windshield Wipers
+	_wiper_l = Node3D.new(); _wiper_l.position = Vector3(-0.34, -0.145, -1.00); _cab_root.add_child(_wiper_l)
+	_box(_wiper_l, Vector3(0.009, 0.25, 0.009), Vector3(0.0, 0.115, 0.0), mat_rubber)
+	_wiper_l.rotation.z = 1.44
+	_wiper_r = Node3D.new(); _wiper_r.position = Vector3(0.34, -0.145, -1.00); _cab_root.add_child(_wiper_r)
+	_box(_wiper_r, Vector3(0.009, 0.25, 0.009), Vector3(0.0, 0.115, 0.0), mat_rubber)
+	_wiper_r.rotation.z = 1.44
+
+	# 9. REAL WORKING DYNAMIC CAB LIGHTING (Forward Dual High-Beam SpotLights + Off-Axis Console Ambient Glow!)
+	_cab_console_glow = OmniLight3D.new()
+	_cab_console_glow.position = Vector3(-0.32, 0.14, -0.52)
+	_cab_console_glow.light_color = Color("#9bd8ff")
+	_cab_console_glow.light_energy = 0.34
+	_cab_console_glow.omni_range = 1.85
+	_cab_root.add_child(_cab_console_glow)
+
+	for lx in [-0.36, 0.36]:
+		var sp := SpotLight3D.new()
+		sp.position = Vector3(lx, -0.42, -1.25)
+		sp.rotation_degrees = Vector3(-7.0, 0.0, 0.0)
+		sp.light_color = Color("#eef8ff")
+		sp.light_energy = 2.4
+		sp.light_volumetric_fog_energy = 2.2
+		sp.spot_range = 34.0
+		sp.spot_angle = 26.0
+		sp.shadow_enabled = false
+		_cab_root.add_child(sp)
+		if lx < 0.0: _cab_spot_l = sp
+		else: _cab_spot_r = sp
+
+func _quad(parent: Node3D, w: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new(); qm.size = Vector2(w, h)
+	mi.mesh = qm; mi.position = pos; mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi); return mi
 
 func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = sz
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = sz
 	mi.mesh = bm; mi.position = pos; mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
+	parent.add_child(mi); return mi
 
-func _cyl(parent: Node3D, rt: float, rb: float, h: float, pos: Vector3, mat: Material, segs: int = 12) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new(); cm.top_radius = rt; cm.bottom_radius = rb; cm.height = h; cm.radial_segments = segs
+func _cyl(parent: Node3D, rt: float, rb: float, h: float, pos: Vector3, mat: Material, segs: int = 14) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = rt; cm.bottom_radius = rb; cm.height = h; cm.radial_segments = segs
 	mi.mesh = cm; mi.position = pos; mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
+	parent.add_child(mi); return mi
 
 func _destroy_cockpit() -> void:
 	if is_instance_valid(_cab_root):
 		_cab_root.queue_free()
 	_cab_root = null
+	_cab_spot_l = null
+	_cab_spot_r = null
+	_cab_console_glow = null
+	_led_traction_mat = null
+	_led_brake_mat = null
+	_led_warn_mat = null
 
 func set_throttle(val: float) -> void:
 	_throttle = clampf(val, 0.0, 1.0)
-	if _throttle > 0.05:
-		_brake = 0.0
+	if _throttle > 0.05: _brake = 0.0
 
 func set_brake(val: float) -> void:
 	_brake = clampf(val, 0.0, 1.0)
-	if _brake > 0.05:
-		_throttle = 0.0
+	if _brake > 0.05: _throttle = 0.0
 
 func trigger_horn() -> void:
 	if _horn_timer <= 0.05:
@@ -196,11 +389,9 @@ func _process(delta: float) -> void:
 		return
 
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		_throttle = clampf(_throttle + delta * 0.85, 0.0, 1.0)
-		_brake = 0.0
+		_throttle = clampf(_throttle + delta * 0.85, 0.0, 1.0); _brake = 0.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		_brake = clampf(_brake + delta * 1.2, 0.0, 1.0)
-		_throttle = maxf(0.0, _throttle - delta * 1.4)
+		_brake = clampf(_brake + delta * 1.2, 0.0, 1.0); _throttle = maxf(0.0, _throttle - delta * 1.4)
 	if Input.is_key_pressed(KEY_SPACE):
 		trigger_horn()
 
@@ -221,38 +412,54 @@ func _process(delta: float) -> void:
 	_distance_driven += step_d
 
 	if _distance_m >= _total_len - 0.35:
-		_distance_m = _total_len - 0.35
-		_direction = -1.0
-		_speed_mps *= 0.25
+		_distance_m = _total_len - 0.35; _direction = -1.0; _speed_mps *= 0.25
 	elif _distance_m <= 0.35:
-		_distance_m = 0.35
-		_direction = 1.0
-		_speed_mps *= 0.25
+		_distance_m = 0.35; _direction = 1.0; _speed_mps *= 0.25
 
-	# Elevated Engineer Eye-Height (+1.48m) looking down the gleaming twin steel rails & scenic vista!
-	var cam_pos: Vector3 = _curve.sample_baked(_distance_m) + Vector3(0.0, 1.48, 0.0)
-	var look_ahead: Vector3 = _curve.sample_baked(clampf(_distance_m + 5.2 * _direction, 0.0, _total_len)) + Vector3(0.0, 0.85, 0.0)
-	var vib: float = sin(_elapsed * 26.0) * 0.006 * clampf(_speed_mps / 6.0, 0.0, 1.0)
-	cam_pos.y += vib
+	var cam_pos: Vector3 = _curve.sample_baked(_distance_m) + Vector3(0.0, 1.44, 0.0)
+	var look_ahead: Vector3 = _curve.sample_baked(clampf(_distance_m + 5.2 * _direction, 0.0, _total_len)) + Vector3(0.0, 0.88, 0.0)
+	cam_pos.y += sin(_elapsed * 26.0) * 0.005 * clampf(_speed_mps / 6.0, 0.0, 1.0)
 	_camera.global_position = cam_pos
 	if cam_pos.distance_squared_to(look_ahead) > 0.01:
 		_camera.look_at(look_ahead, Vector3.UP)
 
 	var kmh: float = (_speed_mps / max_world_mps) * _max_kmh
+	var speed_limit: float = _max_kmh * (0.74 if absf(grade) > 0.06 else 0.92)
+	var is_over: bool = kmh > speed_limit + 8.0
+
 	if is_instance_valid(_throttle_lever):
 		_throttle_lever.rotation.x = lerpf(0.38, -0.58, _throttle)
 	if is_instance_valid(_brake_lever):
 		_brake_lever.rotation.x = lerpf(0.38, -0.55, _brake)
 	if is_instance_valid(_speed_needle):
-		_speed_needle.rotation.z = lerpf(2.1, -2.1, clampf(kmh / _max_kmh, 0.0, 1.0))
+		_speed_needle.rotation.z = lerpf(2.35, -2.35, clampf(kmh / 320.0, 0.0, 1.0))
+	if is_instance_valid(_press_needle):
+		var bar_val: float = clampf(0.55 + _throttle * 0.35 - _brake * 0.45, 0.05, 0.95)
+		_press_needle.rotation.z = lerpf(2.35, -2.35, bar_val)
 	if _rain_wipers and is_instance_valid(_wiper_l) and is_instance_valid(_wiper_r):
 		var sweep: float = 0.45 + 0.80 * sin(_elapsed * 4.2)
-		_wiper_l.rotation.z = sweep
-		_wiper_r.rotation.z = sweep
+		_wiper_l.rotation.z = sweep; _wiper_r.rotation.z = sweep
 
-	var speed_limit: float = _max_kmh * (0.74 if absf(grade) > 0.06 else 0.92)
+	# Live Functional Cockpit LED & Ambient Lighting Feedback!
+	if _led_traction_mat:
+		_led_traction_mat.emission_energy_multiplier = 0.35 + _throttle * 3.0
+	if _led_brake_mat:
+		_led_brake_mat.albedo_color = Color("#ef4444") if _brake > 0.05 else Color("#334155")
+		_led_brake_mat.emission_energy_multiplier = 3.2 if _brake > 0.05 else 0.15
+	if _led_warn_mat:
+		var pulse: float = 1.0 if sin(_elapsed * 14.0) > 0.0 else 0.2
+		if is_over:
+			_led_warn_mat.emission = Color("#ef4444")
+			_led_warn_mat.emission_energy_multiplier = 3.4 * pulse
+		elif _horn_timer > 0.0:
+			_led_warn_mat.emission = Color("#fbbf24")
+			_led_warn_mat.emission_energy_multiplier = 3.2
+		else:
+			_led_warn_mat.emission = Color("#f59e0b")
+			_led_warn_mat.emission_energy_multiplier = 0.45
+
 	_total_ticks += 1
-	if kmh <= speed_limit + 8.0 and kmh > 10.0:
+	if not is_over and kmh > 10.0:
 		_safe_ticks += 1
 
 	session_telemetry.emit({
@@ -271,15 +478,13 @@ func finish_and_exit() -> void:
 		return
 	is_active = false
 	_destroy_cockpit()
-
 	var safety_ratio: float = float(_safe_ticks) / float(maxi(1, _total_ticks))
 	var bonus: int = int(clampf(_distance_driven * 450.0 * (0.65 + safety_ratio * 0.75), 8000.0, 145000.0))
 	var boost: int = clampi(int(round(safety_ratio * 8.0)), 1, 8)
-	var result: Dictionary = {
+	session_completed.emit({
 		"type": "COMPLETE_DRIVING_SESSION",
 		"company_id": "player",
 		"bonus_revenue": bonus,
 		"rating_boost": boost,
 		"summary": "Cab Drive Complete! Safety %d%% · Bonus +$%.1fK · Station Rating +%d" % [int(safety_ratio * 100.0), float(bonus) / 1000.0, boost]
-	}
-	session_completed.emit(result)
+	})

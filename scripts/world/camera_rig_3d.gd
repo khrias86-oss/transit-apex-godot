@@ -64,6 +64,7 @@ func _apply_lighting_preset(mode: String) -> void:
 	if env.sky and env.sky.sky_material is PhysicalSkyMaterial:
 		sky_mat = env.sky.sky_material
 
+	var probe: ReflectionProbe = get_node_or_null("../WorldReflectionProbe")
 	match mode:
 		"day":
 			sun_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
@@ -80,6 +81,10 @@ func _apply_lighting_preset(mode: String) -> void:
 				sky_mat.rayleigh_coefficient = 1.85
 				sky_mat.mie_coefficient = 0.0055
 				sky_mat.turbidity = 3.8
+			if probe:
+				probe.intensity = 1.05
+				probe.ambient_color = Color("#c8e2f8")
+				probe.ambient_color_energy = 0.35
 			if world: world.set_night_factor(0.0)
 		"sunset":
 			sun_light.rotation_degrees = Vector3(-14.0, 65.0, 0.0)
@@ -96,26 +101,34 @@ func _apply_lighting_preset(mode: String) -> void:
 				sky_mat.rayleigh_coefficient = 2.6
 				sky_mat.mie_coefficient = 0.012
 				sky_mat.turbidity = 8.5
+			if probe:
+				probe.intensity = 0.62
+				probe.ambient_color = Color("#f5a66c")
+				probe.ambient_color_energy = 0.45
 			if world: world.set_night_factor(0.45)
 		"night":
-			sun_light.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
-			sun_light.light_color = Color("#6a94d4")
-			sun_light.light_energy = 0.48
-			env.ambient_light_energy = 0.22
-			env.fog_light_color = Color("#0d1729")
-			env.fog_density = 0.0038
-			env.volumetric_fog_density = 0.0055
-			env.volumetric_fog_albedo = Color("#182842")
-			env.glow_intensity = 0.72
-			env.glow_hdr_threshold = 1.05
+			sun_light.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
+			sun_light.light_color = Color("#7ca8e8")
+			sun_light.light_energy = 0.68
+			env.ambient_light_energy = 0.32
+			env.fog_light_color = Color("#112038")
+			env.fog_density = 0.0032
+			env.volumetric_fog_density = 0.0046
+			env.volumetric_fog_albedo = Color("#1e3454")
+			env.glow_intensity = 0.60
+			env.glow_hdr_threshold = 1.10
 			if sky_mat:
-				sky_mat.rayleigh_coefficient = 0.7
-				sky_mat.mie_coefficient = 0.004
-				sky_mat.turbidity = 2.0
+				sky_mat.rayleigh_coefficient = 0.8
+				sky_mat.mie_coefficient = 0.0045
+				sky_mat.turbidity = 2.2
+			if probe:
+				probe.intensity = 0.24
+				probe.ambient_color = Color("#162844")
+				probe.ambient_color_energy = 0.55
 			if world: world.set_night_factor(1.0)
 
 func zoom_step(delta_dist: float) -> void:
-	_target_dist = clampf(_target_dist + delta_dist, 12.0, 96.0)
+	_target_dist = clampf(_target_dist + delta_dist, 7.5, 96.0)
 
 func rotate_step(delta_yaw: float) -> void:
 	_target_yaw += delta_yaw
@@ -126,7 +139,7 @@ func tilt_step() -> void:
 
 func focus_world_pos(wpos: Vector3, dist: float = 28.0) -> void:
 	_target_goal = Vector3(wpos.x, maxf(0.8, wpos.y), wpos.z)
-	_target_dist = clampf(dist, 14.0, 82.0)
+	_target_dist = clampf(dist, 7.5, 82.0)
 
 func _process(delta: float) -> void:
 	if driving_locked or camera == null:

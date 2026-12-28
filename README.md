@@ -1,31 +1,46 @@
 # TRANSIT APEX — Global Transport Tycoon (Godot 4.3+ Native Mac & iPhone 17 Pro)
 
-**TRANSIT APEX**는 클래식 **트랜스포트 타이쿤(Transport Tycoon)**의 핵심 게임성을 완벽히 계승하면서, **Godot 4.3+ Native Metal (Forward+ / Mobile)** 포토리얼 3D 그래픽, **글로벌 5개 시대(1950–2055+)**, **18종 현대화 화물**, **실제 공급망 투입 생산(2.4x 부스트) & 수직계열화 시너지**, **회사채·배당·유상증자·IPO·적대적 M&A 기업 경영**, **공장 지분 투자·확장·신규 설립·시대 리트로핏**, **곡선 스플라인 이중 강철 선로 & 전철 가선**, **실시간 인터랙티브 미니맵 & 컨텍스트 인스펙터**, **프로시저럴 사운드 신시사이저**, **세이브/로드**, 그리고 **확장 가능한 1인칭 3D 운전석 직접 운전 서브게임**까지 모두 통합한 네이티브 프로젝트입니다.
+**TRANSIT APEX**는 클래식 **트랜스포트 타이쿤(Transport Tycoon)**의 핵심 게임성을 완벽히 계승하면서, **Godot 4.3+ Native Metal (Forward+ / Mobile)** 극한 정밀 3D 그래픽, **차세대 이동수단 외관·실내·거울 반사·볼류메트릭 조명**, **모바일 엄지 최적화 `A → 경유지(WP) → B` 정밀 경로 플래너**, **글로벌 5개 시대(1950–2055+)**, **18종 현대화 화물**, **실제 공급망 투입 생산(2.4x 부스트) & 수직계열화 시너지**, **회사채·배당·유상증자·IPO·적대적 M&A 기업 경영**, **공장 지분 투자·확장·신규 설립·시대 리트로핏**, **프로시저럴 사운드 신시사이저**, **세이브/로드**, 그리고 **확장 가능한 1인칭 3D 기관실 직접 운전 서브게임**까지 모두 통합한 네이티브 프로젝트입니다.
+
+---
+
+## 🎬 공식 HD 플레이 영상 & 스크린샷
+
+- **HD 플레이 영상 (1280×720 30fps H.264 + AAC 오디오)**: [`media/transit_apex_gameplay_hd.mp4`](media/transit_apex_gameplay_hd.mp4)
+- **핵심 5개 씬 캡처**:
+  - 주간 돌로미테 알프스 & 글로벌 대도시: [`media/showcase_01_day_valley.png`](media/showcase_01_day_valley.png)
+  - 모바일 정밀 `A → WP → B` 경로 플래너: [`media/showcase_02_mobile_planner.png`](media/showcase_02_mobile_planner.png)
+  - 석양 클리어코트 고속열차 & 전조등: [`media/showcase_03_sunset_express.png`](media/showcase_03_sunset_express.png)
+  - 월광 야간 스카이라인 & 워런 트러스 교량: [`media/showcase_04_night_skyline.png`](media/showcase_04_night_skyline.png)
+  - 1인칭 타공 가죽 3D 기관실 & 광학 사이드미러: [`media/showcase_05_3d_cab.png`](media/showcase_05_3d_cab.png)
 
 ---
 
 ## ✨ 핵심 구현 기능
 
-### 1. 포토리얼리스틱 3D 네이티브 그래픽 (Mac Forward+ Metal / iPhone 17 Pro Mobile Metal)
-- **28종 1024px PBR 텍스처 스위트** (`assets/textures/`): 야생화 알프스 초원, 돌로미티 석회암 절벽, 유럽풍 패치워크 농지 계곡, 석조/유리 고층 빌딩(야간 창문 발광 맵 포함), 화강암 자갈 도상 철로, **거친 참나무 수피(Bark)**, **유럽 아스팔트 도로(Asphalt)** — Albedo + Tangent-Space Normal + Roughness + Night Emissive + Alpha-Cutout RGBA.
-- **Triplanar 돌로미티 절벽·고산 지형 셰이더** (`shaders/terrain_triplanar.gdshader`): 지질층리 석회암 절벽, 이끼 틈새, 야생화 초원, 패치워크 계곡, 습윤 해안 자갈, 고산 만년설.
-- **Gerstner 파도 & Beer-Lambert 굴절 해양 셰이더** (`shaders/water_ocean.gdshader`): `DEPTH_TEXTURE`/`SCREEN_TEXTURE` 기반 투명 에메랄드 해안, 4방향 비직교 파도, 해안선 포말.
-- **GPU MultiMesh 자연 생태계 + 선로 자동 벌목**: 14,000+ 바람에 흔들리는 3D 야생초·야생화 터프트 & 거친 참나무 수피 활엽수림(`shaders/foliage_sway.gdshader`) — 철로·도로 부설 시 주변 5.6m 안전 회랑을 자동 벌목해 시야 간섭 제로.
-- **글로벌 대도시 & 16종 애니메이션 산업체**: New York, Tokyo, London, Zurich, Singapore, Rotterdam, Dubai 등 글로벌 도시(박공 테라코타 지붕 + `EMISSION_OP_MULTIPLY` 야간 개별 창문 발광!) + 회전 풍력 터빈, 용광로 미스트 연기, 공항 회전 ATC 레이더.
-- **동적 3D 날씨 & 시네마틱 라이팅**: `PhysicalSkyMaterial`, `ACES Filmic`, `VolumetricFog`, `SSAO`, `SSR`, 4096px 소프트 섀도우, Day/Sunset/Night 전환, 3D 빗줄기·눈보라 파티클.
+### 1. 극한 정밀 포토리얼 3D 네이티브 그래픽 (Mac Forward+ Metal / iPhone 17 Pro Mobile Metal)
+- **48장 1024px/512px 스튜디오 PBR 텍스처 스위트** (`assets/textures/`): 야생화 초원, 돌로미테 석회암 절벽, 패치워크 계곡, 석조/유리 마천루(실제 층별 오피스 점등 야간 발광 맵), 화강암 자갈 도상, 거친 참나무 수피, 유럽 아스팔트, 골강판 공장 외장, 노출 콘크리트 거푸집, 유럽 점토 기와지붕, **알프스 가문비 침엽수**, **부드러운 fBm 연기 빌보드**, **항공/철도 브러시드 금속 패널**, **단조 리벳 주철**, **타공 스티치 고급 가죽**, **조명 점등 객실 내부**, **100% 원형 알파 컷아웃 유리 계기판** & **ETCS Level-2 MFD**.
+- **56,448 폴리곤 돌로미테 절벽 지형 & 36,000+ GPU MultiMesh 생태계** (`scripts/world/world_builder_3d.gd`, `shaders/terrain_triplanar.gdshader`): `FRACTAL_RIDGED` 절벽 크래그, 각진 다면체 돌로미테 암괴, 이중 수종(볼류메트릭 참나무 + 알프스 침엽수), 36,000+ 벨벳 야생초 카펫, 6옥타브 Gerstner + Beer-Lambert 굴절 해수면(`shaders/water_ocean.gdshader`).
+- **최신 PBR 라이팅 파이프라인** (`scenes/main.tscn`): `PhysicalSkyMaterial`, `ACES Filmic`, `VolumetricFog`, `SSAO`, **SSIL(간접광)**, **64스텝 SSR(스크린 공간 반사)**, **월드 `ReflectionProbe` 큐브맵 반사**, 16x 이방성 필터링, Day/Sunset/Night 동적 동기화, 3D 빗줄기·눈보라.
+- **아치형 유럽 철도역 & 정밀 철도 인프라**: 곡면 유리·철골 아치 트러스 역사(노란 안전선·조명), `Curve3D` 스플라인 이중 강철 레일, **GPU MultiMesh 3D 콘크리트 침목**, **연속 가공전차선(구리 접촉선) + 애자 드로퍼**, 대각 X-브레이싱 워런 트러스 강철 교량(야간 램프) 및 깊은 자갈 노반.
 
-### 2. 트랜스포트 타이쿤 심화 게임 시스템 (100% 글로벌 설정)
-- **실제 공급망 투입 & 수직계열화 보너스**: 2차 산업(제철소·소비재·반도체 팹·기가팩토리·EV 공장)에 원자재를 납품하면 `input_buffer`가 채워져 생산량이 **최대 2.4배** 폭증하며, 해당 공장 지분을 보유 시 **+15%~+35% 수직계열화 마진 보너스** 및 **분기별 공장 배당금** 지급!
-- **심화 기업 금융 & M&A**: 은행 대출, 동적 신용등급(`AAA`–`B`), **5년 만기 회사채 발행**, **IPO 상장(35% 공모)**, **유상증자(Secondary Offering)**, 자사주 매입, **분기 배당률 정책(0%~30%)**, 글로벌 AI 경쟁사(`Continental Rail Group`, `SkyBridge Global`, `Meridian Capital Freight`, 4단계 난이도) 주식 매집 및 **50% 이상 적대적 M&A 인수**.
-- **공장 직접 투자·확장·신규 설립·리트로핏**: 지분 25% 단위 매입, Lv.1→3 확장, **100% 자사 소유 신규 공장 설립(`FUND_INDUSTRY`)**, 구시대 탄광/정유소를 리튬·그린수소 플랜트로 현대화.
-- **의외성 & 동적 세계**: 거시경제 사이클(`Boom`/`Stable`/`Tightening`/`Recession`), 실시간 화물 시세 변동, 기간 한정 **1.85배 정부 보조금 계약(Subsidy)**, 폭풍 선로 파손 및 1-탭 긴급 보수(`$12K`), 글로벌 전략 딜레마 이벤트.
-- **세이브/로드 & 프로시저럴 사운드**: `user://transit_apex_save.json` 영구 저장/불러오기 + 외부 오디오 파일 없이 16-bit PCM으로 실시간 합성하는 **AudioManager** (선로 체결음, 역 준공음, 수익 차임, 3화음 기관차 에어혼, 시대 전환 팡파르).
+### 2. 차세대 이동수단 외관·실내·거울 반사·작동 조명 (`VehicleManager3D` & `CabDriving3D`)
+- **2중 클리어코트(`clearcoat=1.0`) + 이방성 크롬(`anisotropy=0.78`) + 광학 거울(`roughness=0.012, metallic=1.0`)**: 고속열차·트럭·여객기·하이퍼루프 차체, 외부 좌/우 사이드미러 및 실내 룸미러에 실시간 반사 적용.
+- **입체 실내 가시화**: 반투명 미러 글래스 앞유리 너머로 **3D 발광 조종석 콘솔과 기관사 좌석**이 보이며, 모든 객차 창문은 프레임·점등 벨벳 좌석 내부(`veh_coach_interior_tex.png`)·외부 반사 유리의 3중 구조로 구현.
+- **실시간 작동 조명 & 구동부 애니메이션**: 진행 방향에 연동되는 **볼류메트릭 `SpotLight3D` 전조등 빔**, 루비 LED 테일라이트, 증기기관차 **화실 `OmniLight3D` 불꽃 깜빡임 + 왕복 크롬 피스톤 로드**, 팬터그래프 25kV 집전 스파크, 회전 차축(단조 강철 타이어+크롬 허브), 제트엔진 회전 터보팬, 선박 회전 레이더 및 항공기 항법등/스트로브.
+- **1인칭 3D 기관실 서브게임 (`DrivingSubGameBase` → `CabDriving3D`)**: 타공 스티치 가죽 눈부심 방지막, 브러시드 티타늄 데스크(SSR LED 반사), 100% 원형 크롬 베젤 속도계(`0..320 km/h`)·압력계, 저반사 ETCS Level-2 MFD, 좌/우 광학 사이드미러·룸미러, 전방 듀얼 하이빔 `SpotLight3D`, 스로틀/브레이크/경적/과속 반응형 4구 LED, 우천 와이퍼, 3화음 에어혼.
 
-### 3. Smooth Curve3D 스플라인 선로, 다관절 조형 차량 & 1인칭 3D 운전석
-- **실제 곡선 3D 스플라인 선로 (`WorldBuilder3D`)**: 활성 철도 노선마다 `Curve3D`를 따라 경사진 화강암 자갈 노반, **반짝이는 이중 강철 레일**, 수직 전철 가선 기둥, 3D 포물선 강철 트러스 아치 교량을 매끄럽게 압출 생성.
-- **맞춤형 3D 다관절 차량 (`VehicleManager3D`)**: 원통 보일러·굴뚝·황동 돔·석탄차·증기 미스트를 갖춘 **Pacific 4-6-2 증기기관차**, 유선형 노즈·발광 객실창·팬터그래프·적색 미등을 갖춘 **Shinkansen N700 / TGV 고속열차**, 트랙터+트레일러 대형 트럭, 컬러 ISO 컨테이너선, 제트 엔진·항법등 여객기.
-- **확장 가능한 1인칭 3D 운전석 서브게임 (`DrivingSubGameBase` → `CabDriving3D`)**: 브러시드 메탈 계기판, 원형 아날로그 속도계 베젤 & 발광 주황 바늘, 백라이트 MFD 화면, 실시간 움직이는 3D 스로틀/공기브레이크 레버, 우천 와이퍼, 3화음 에어혼까지 구현.
-- **UX & 테스트**: 클릭 즉시 카메라가 이동하는 **실시간 전술 미니맵**, 도시/역/공장/파손 선로 1-탭 액션 **컨텍스트 인스펙터**, **16개 Godot 4.3 헤드리스 자동화 테스트 (`tests/run_engine_tests.gd`) 100% 통과**.
+### 3. 모바일 엄지 최적화 UX & 정밀 `A → 경유지(WP) → B` 경로 플래너 (`HudController` & `SmartPathfinder`)
+- **자동 편의성과 정교한 수동 플레이의 완벽한 균형**:
+  - 지도 직접 탭 + **`[🟢 A]` / `[🔵 B]` 원탭 역·도시·공장 퀵 피커** + 3D 발광 비콘(`A · START`, `WP 1..N`, `B · END`).
+  - **`+WP` 무제한 중간 경유지 삽입 / 취소(`↶`) / 출발·도착 스왑(`⇄`)**.
+  - **4종 정밀 라우팅 전략 실시간 전환**: `⚡ Auto`(균형 최적) · `📏 Direct`(고속 직선/교량) · `⛰ Flat`(평지 우회/비용 절감) · `🎯 Manual`(수동 직교 정밀 부설).
+  - **다중 경유 운영 노선(2~4+역)** 순서 지정 빌더 + 도시/역/공장 탭 시 **`🛤 여기서 바로 부설(A)`** / **`🚆 여기서 새 노선`** 1-탭 컨텍스트 액션.
+  - **카메라 패닝 비충돌 터치 설계** + 접이식 미니맵 + 우측 하단 엄지 아크 카메라 버튼 + **중앙 계기판을 전혀 가리지 않는 양손 엄지 3D 기관실 HUD**.
+
+### 4. 트랜스포트 타이쿤 심화 경영 & 자동화 테스트 (100% 글로벌 설정)
+- 실제 공급망 투입(`input_buffer` **2.4x 생산 부스트**) & 수직계열화(**+15~35% 마진 보너스** & 분기 공장 배당), 공장 지분 매입/확장/신규 설립/시대 리트로핏, 은행 대출·신용등급(`AAA`–`B`)·5년 회사채·IPO·유상증자·배당 정책·자사주 매입·글로벌 AI 경쟁사 주식 매집 및 **50% 적대적 M&A**, 1.85x 정부 보조금, 폭풍 선로 파손 보수, 세이브/로드, 프로시저럴 16-bit PCM 오디오.
+- **20개 Godot 4.3 헤드리스 자동화 엔진 테스트 (`tests/run_engine_tests.gd`) 100% 통과**.
 
 ---
 
@@ -39,7 +54,7 @@
 3. Godot 4 실행 → **Import** → `transit-apex-godot/project.godot` 선택 → **Import & Edit**.
 4. 에디터 상단 우측 **▶ Run (`⌘B`)** 클릭 → Mac Apple Silicon Metal 풀 3D 실행!
 
-### 헤드리스 자동화 엔진 테스트 실행 (선택)
+### 헤드리스 자동화 엔진 테스트 실행 (20개 검증)
 ```bash
 godot4 --headless --path . --script res://tests/run_engine_tests.gd
 ```
