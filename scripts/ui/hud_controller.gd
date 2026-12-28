@@ -229,7 +229,8 @@ func layout() -> void:
 	_portrait = s.y > s.x
 	_place(_status, m.x, m.y, 118, 0)
 	_rail_box.vertical = not _portrait
-	var rail: Vector2 = Vector2(62, 4 * 60 + 24)
+	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), 4 * 60 + 24)
+	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
 		_place(_top, s.x - m.z - 298, m.y, 298, 0) if s.x > 440 else _place(_top, m.x, m.y + 62, s.x - m.x - m.z, 0)
 		_place(_rail_box, m.x, s.y - m.w - 60, s.x - m.x - m.z, 60)
@@ -249,7 +250,7 @@ func layout() -> void:
 		var pw: float = clampf(s.x * 0.40, 300, 380)
 		_place(_panel, s.x - m.z - rail.x - 10 - pw, m.y, pw, s.y - m.y - m.w)
 		# 패널이 열리면 날짜와 배속이 가려지지 않게 왼쪽으로 비킨다
-		_place(_top, minf((s.x - 298) * 0.5, _panel.position.x - 306) if _panel.visible else (s.x - 298) * 0.5, m.y, 298, 0)
+		_place(_top, minf((s.x - tw) * 0.5, _panel.position.x - tw - 8) if _panel.visible else (s.x - tw) * 0.5, m.y, tw, 0)
 		_place(_plan, m.x + 104, s.y - m.w - 118, minf(560, s.x - m.x - m.z - 104 - rail.x - 12), 0)
 	_place(_perf, m.x, s.y - m.w - 66)
 	_drive.layout(s, m)
@@ -261,7 +262,7 @@ func _place_toast() -> void:
 	var m: Vector4 = _margins()
 	_toast.reset_size()
 	var free: float = _panel.position.x if _panel.visible and not _portrait else s.x
-	_toast.position = Vector2((free - _toast.size.x) * 0.5, m.y + (130.0 if _portrait else (142.0 if _panel.visible else (92.0 if _drive.visible else 62.0))))
+	_toast.position = Vector2((free - _toast.size.x) * 0.5, m.y + (196.0 if _portrait else (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))))
 
 
 # 지금 화면을 덮고 있는 요소들의 자리. 이름표가 그 밑에 깔리지 않게 쓴다.
@@ -397,6 +398,7 @@ func toggle_language() -> void:
 	(_goal.get_child(0).get_child(0) as Label).text = tr("UI_GOAL")
 	refresh()
 	refresh_panel()
+	layout()
 
 
 func cycle_cfg(key: String, options: Array) -> void:

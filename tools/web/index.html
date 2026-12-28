@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Transit Apex</title>
+<meta name="claude:search" content="A 3D transport tycoon game that runs in the browser on a phone or computer. The player links towns and industries with rail, road, sea and air lines, watches trains run, manages loans and shares, and can drive a train from the cab. Korean and English. Similar in genre to classic transport business simulations.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1826;color:#eef4fb;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:0;touch-action:none}
+#boot{position:fixed;inset:0;background:#0d1826 url(poster.jpg) center/cover;display:flex;align-items:flex-end}
+#boot>div{width:100%;padding:72px 24px 28px;background:linear-gradient(transparent,#0d1826e6 45%)}
+h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05}
+p{margin:6px 0 14px;max-width:60ch}
+#bar{height:8px;border-radius:4px;background:#ffffff33;overflow:hidden;max-width:520px}
+#bar i{display:block;height:100%;width:0;background:#ffc53d}
+#note{font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="boot"><div>
+<h1>Transit Apex</h1>
+<p>도시와 공장을 잇고, 열차를 굴려 회사를 키우세요.</p>
+<div id="bar"><i></i></div>
+<div id="note" role="status">받는 중</div>
+</div></div>
+<script src="index.js"></script>
+<script>
+{
+  // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
+  const FILES = {'index.wasm': ['engine.bin', 'application/wasm', __WASM__], 'index.pck': ['game.bin', 'application/octet-stream', __PCK__]};
+  const total = __TOTAL__;
+  const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
+  let got = 0;
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, init) => {
+    const key = Object.keys(FILES).find(k => String(url && url.url || url).split('?')[0].endsWith(k));
+    if (!key) return realFetch(url, init);
+    const [name, type, size] = FILES[key];
+    const res = await realFetch(name);
+    if (!res.ok) throw new Error(name + ' ' + res.status);
+    const count = new TransformStream({transform(chunk, c) {
+      got += chunk.byteLength;
+      bar.style.width = Math.min(100, got / total * 100) + '%';
+      note.textContent = got < total ? `받는 중 ${(got / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)}MB` : '세계를 만드는 중';
+      c.enqueue(chunk);
+    }});
+    return new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type, 'Content-Length': size}});
+  };
+  const fail = msg => { note.textContent = msg; };
+  addEventListener('contextmenu', e => e.preventDefault());
+  if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
+  else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
+  else {
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': __PCK__, 'index.wasm': __WASM__}});
+    engine.startGame().then(() => setTimeout(() => boot.remove(), 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
+  }
+}
+</script>
+</body>
+</html>

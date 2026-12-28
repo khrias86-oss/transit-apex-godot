@@ -143,10 +143,13 @@ func focus_world_pos(wpos: Vector3, dist: float = 28.0) -> void:
 # 두 지점을 화면 좌우에 나란히 놓는다. 아래쪽은 계획 막대가 차지하므로 조금 위로 올린다.
 func focus_pair(a: Vector3, b: Vector3) -> void:
 	var d: Vector3 = b - a
-	var goal_yaw: float = atan2(-d.z, d.x)
-	_target_yaw += wrapf(goal_yaw - _target_yaw + PI * 0.5, 0.0, PI) - PI * 0.5
 	var view: Vector2 = get_viewport().get_visible_rect().size
-	var dist: float = d.length() / (2.0 * tan(deg_to_rad(camera.fov) * 0.5) * view.x / view.y * 0.46)
+	var tall: bool = view.y > view.x
+	# 세로 화면에서는 두 지점을 위아래로 놓는다
+	var goal_yaw: float = atan2(-d.z, d.x) + (PI * 0.5 if tall else 0.0)
+	_target_yaw += wrapf(goal_yaw - _target_yaw + PI * 0.5, 0.0, PI) - PI * 0.5
+	var half: float = tan(deg_to_rad(camera.fov) * 0.5)
+	var dist: float = d.length() * 0.75 / (2.0 * half * 0.42) if tall else d.length() / (2.0 * half * view.x / view.y * 0.46)
 	focus_world_pos((a + b) * 0.5 + Vector3(sin(_target_yaw), 0.0, cos(_target_yaw)) * dist * 0.10, maxf(dist, 38.0))
 	_target_pitch = clampf(lerpf(0.52, 0.92, (_target_dist - 14.0) / 80.0), 0.42, 1.0)
 

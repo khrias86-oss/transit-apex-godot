@@ -16,6 +16,7 @@ const MAX_TICKS_PER_FRAME: int = 12  # 이보다 밀리면 남은 시간을 버�
 var engine: TycoonEngine
 var _accum: float = 0.0
 var _hud_accum: float = 0.0
+var _slow_time: float = 0.0
 
 # 지금 고른 도구: "" | line | track:rail | track:rail2 | track:road | track:hyperloop | station:종류 | bulldoze | plant:종류
 var tool: String = ""
@@ -131,6 +132,11 @@ func _process(delta: float) -> void:
 		for _i: int in range(mini(steps, MAX_TICKS_PER_FRAME)):
 			engine.step_tick()
 	world_builder.set_weather_anchor(camera_rig.target_pos)
+	# 40프레임 아래로 3초 이어지면 3D 해상도만 한 단계 낮춘다. 글자와 버튼은 그대로 선명하다.
+	_slow_time = _slow_time + delta if Engine.get_frames_per_second() < 40.0 and Engine.get_process_frames() > 300 else 0.0
+	if _slow_time > 3.0:
+		_slow_time = 0.0
+		get_viewport().scaling_3d_scale = maxf(0.4, get_viewport().scaling_3d_scale * 0.85)
 	_hud_accum += delta
 	if _hud_accum >= 0.25:
 		_hud_accum = 0.0

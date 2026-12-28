@@ -41,6 +41,8 @@ static func apply(main: Node3D, level: int) -> void:
 	env.ssao_enabled = rich
 	env.ssil_enabled = false
 	env.volumetric_fog_enabled = rich
+	env.fog_density = 0.0006
+	(main.get_node("WorldReflectionProbe") as ReflectionProbe).visible = rich
 	env.glow_enabled = level > 0
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED

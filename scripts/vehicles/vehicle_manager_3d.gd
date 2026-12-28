@@ -177,7 +177,7 @@ func _ensure_vehicle_node(v: Dictionary) -> Dictionary:
 	mirror_mat.roughness = 0.015; mirror_mat.metallic = 1.0
 	mirror_mat.clearcoat_enabled = true; mirror_mat.clearcoat = 1.0; mirror_mat.clearcoat_roughness = 0.01
 
-	# Anisotropic Polished Brass (Steam Boiler Bands, Domes & Orient Express Trim!)
+	# Anisotropic Polished Brass (Steam Boiler Bands, Domes!)
 	var brass_mat := StandardMaterial3D.new()
 	brass_mat.albedo_color = Color("#e3b544")
 	brass_mat.roughness = 0.16; brass_mat.metallic = 0.94
@@ -317,7 +317,7 @@ func _ensure_vehicle_node(v: Dictionary) -> Dictionary:
 				_box(car, Vector3(0.14, 0.46, 0.04), Vector3(0.16, 0.42, -0.66), chrome_mat)
 
 			elif is_hsr:
-				# Next-Gen Shinkansen N700 / TGV Bullet Express: Mirror Clearcoat, 3D Visible Interiors & Volumetric Beams!
+				# Next-Gen Bullet Express: Mirror Clearcoat, 3D Visible Interiors & Volumetric Beams!
 				var h: float = 0.46
 				_box(car, Vector3(0.62, h, 1.48), Vector3(0.0, 0.20 + h * 0.5, 0.0), body_mat)
 				var r_crown := _cyl(car, 0.29, 0.29, 1.48, Vector3(0.0, 0.64, 0.0), roof_mat, 16)
