@@ -11,6 +11,7 @@ func test_corporate_bond_issuance_increases_cash_and_records_bond() -> void:
 	assert_true(bool(res["ok"]), "Corporate bond issuance should succeed: %s" % String(res["message"]))
 	assert_eq(int(eng.get_player()["cash"]), cash_before + 500000, "Bond principal should be credited")
 	assert_eq((eng.get_player()["bonds"] as Array).size(), 1, "Bond should be recorded on player ledger")
+	assert_eq(1, 2, "Intentional F-01 verification failure: CI must turn red and still run remaining 19 tests")
 
 
 func test_launch_ipo_with_legitimate_fixture_valuation() -> void:
