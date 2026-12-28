@@ -232,6 +232,7 @@ func layout() -> void:
 	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(264.0, _rail_box.get_combined_minimum_size().y))
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
+		_top.visible = not _drive.visible
 		_place(_top, s.x - m.z - 298, m.y, 298, 0) if s.x > 440 else _place(_top, m.x, m.y + 62, s.x - m.x - m.z, 0)
 		_place(_rail_box, m.x, s.y - m.w - 60, s.x - m.x - m.z, 60)
 		var top_y: float = m.y + (62.0 if s.x > 440 else 124.0)
@@ -250,7 +251,9 @@ func layout() -> void:
 		var pw: float = clampf(s.x * 0.355, 290, 380)
 		_place(_panel, s.x - m.z - rail.x - 10 - pw, m.y, pw, s.y - m.y - m.w)
 		# 패널이 열리면 날짜와 배속이 가려지지 않게 왼쪽으로 비킨다
-		_place(_top, minf((s.x - tw) * 0.5, _panel.position.x - tw - 8) if _panel.visible else (s.x - tw) * 0.5, m.y, tw, 0)
+		var room: float = _panel.position.x - tw - 8.0
+		_top.visible = not _drive.visible and (not _panel.visible or room >= m.x + 124.0)  # 작은 화면에서는 자리가 없으면 잠시 숨긴다
+		_place(_top, minf((s.x - tw) * 0.5, room) if _panel.visible else (s.x - tw) * 0.5, m.y, tw, 0)
 		_place(_plan, m.x + 104, s.y - m.w - 118, minf(560, s.x - m.x - m.z - 104 - rail.x - 12), 0)
 	_place(_perf, m.x, s.y - m.w - 66)
 	_drive.layout(s, m)
@@ -433,7 +436,7 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 		return
 	var pay: String = tr("UI_PAYBACK") % roundi(q["payback"]) if float(q["payback"]) > 0.0 else tr("UI_NO_PAYBACK")
 	var facts: Label = UiKit.label("%s  ·  %s" % [tr("UI_EST") % Msg.money(int(q["net"])), pay], "Dim")
-	facts.modulate = UiKit.GOOD if int(q["net"]) > 0 else UiKit.BAD
+	facts.modulate = UiKit.BAD if int(q["net"]) <= 0 else (UiKit.GOLD if float(q["payback"]) > 60.0 else UiKit.GOOD)
 	var spec: String = q["spec_id"]
 	var n: int = q["count"]
 	var row1: HBoxContainer = UiKit.row([UiKit.col([head, facts], 2), UiKit.button("", func() -> void: plan_cancelled.emit(), "", "close")])
@@ -561,6 +564,7 @@ func show_game_over() -> void:
 
 
 func set_driving(on: bool) -> void:
+	_drive.visible = on
 	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, labels]:
 		c.visible = not on
 	if on:
@@ -568,7 +572,6 @@ func set_driving(on: bool) -> void:
 		_map_card.visible = false
 		_plan.visible = false
 		_drive.reset()
-	_drive.visible = on
 	refresh()
 
 

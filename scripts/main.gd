@@ -17,6 +17,7 @@ var engine: TycoonEngine
 var _accum: float = 0.0
 var _hud_accum: float = 0.0
 var _slow_time: float = 0.0
+var _save_in: float = 0.0  # 명령 뒤 잠시 뒤에 자동 저장. 브라우저는 종료를 알려 주지 않을 때가 있다
 
 # 지금 고른 도구: "" | line | track:rail | track:rail2 | track:road | track:hyperloop | station:종류 | bulldoze | plant:종류
 var tool: String = ""
@@ -78,7 +79,9 @@ func _connect_signals() -> void:
 	hud.quality_changed.connect(func(q: int) -> void: Quality.apply(self, q))
 	hud.command_done.connect(func(res: Dictionary) -> void:
 		audio_mgr.play("ui_click" if res["ok"] else "error")
-		_buzz(12 if res["ok"] else 30))
+		_buzz(12 if res["ok"] else 30)
+		if res["ok"]:
+			_save_in = 1.0)
 	hud.new_game_requested.connect(func(cfg: Dictionary) -> void:
 		cfg["seed"] = randi() % 900000 + 100000
 		_cancel_tool()
@@ -137,6 +140,10 @@ func _process(delta: float) -> void:
 	if _slow_time > 3.0 and get_viewport().scaling_3d_scale > 0.55:
 		_slow_time = 0.0
 		get_viewport().scaling_3d_scale = maxf(0.55, get_viewport().scaling_3d_scale * 0.85)
+	if _save_in > 0.0:
+		_save_in -= delta
+		if _save_in <= 0.0:
+			_autosave()
 	_hud_accum += delta
 	if _hud_accum >= 0.25:
 		_hud_accum = 0.0

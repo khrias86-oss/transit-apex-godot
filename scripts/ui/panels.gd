@@ -48,7 +48,7 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 		var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]))
 		var spec: Dictionary = specs[specs.size() - 1]
 		items.append(UiKit.row([
-			UiKit.button("+ %s" % Msg.money(int(spec["cost"])), _act(hud, {"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec["id"]}), "", "train", true),
+			UiKit.button("+1 %s" % Msg.money(int(spec["cost"])), _act(hud, {"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec["id"]}), "", "", true),
 			UiKit.button("", func() -> void: hud.focus_line(rid), "", "map"),
 			UiKit.button("", func() -> void: hud.start_drive(rid), "", "drive"),
 			UiKit.button("", func() -> void: hud.ask(_tr("UI_CLOSE_LINE"), _tr("UI_CLOSE_LINE_B") % Msg.money(_resale(eng, fleet)), {"type": "DELETE_ROUTE", "route_id": rid}), "Danger", "bulldoze")
