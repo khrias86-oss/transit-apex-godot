@@ -1,0 +1,24 @@
+# TRANSIT APEX — Global Transport Tycoon (Godot 4.3+ Native Mac & iPhone 17 Pro)
+
+> Photorealistic 3D Transport Tycoon remake in Godot 4.3 Forward+ Vulkan / Metal featuring 48 baked PBR textures, 56K-triangle terrain, mirror-clearcoat vehicles with illuminated 3D interiors & volumetric headlights, mobile-first A->WP->B precision routing UX, corporate IPO/bonds/M&A finance, 5 global eras, and a 1st-person stitched-leather 3D locomotive cab sub-game.
+
+## Start Here (Best Single URL for AI Evaluation)
+- [AI Evaluation Brief (Zero-Truncation Executive Dossier, ~15 KB)](https://khrias86-oss.github.io/transit-apex-godot/EVALUATION_BRIEF.md): Architecture, mechanics, metrics, honest limitations, visual links, and 100-point audit rubric.
+- [Interactive Evaluation Hub (HTML + Video + Gallery + Prompts)](https://khrias86-oss.github.io/transit-apex-godot/): Human & AI showcase landing page.
+
+## Visual Proof (For Multimodal Vision AIs)
+- [12-Panel Visual Audit Contact Sheet (Full Scenes + 1:1 Close-Up Crops)](https://khrias86-oss.github.io/transit-apex-godot/media/ai_review_contact_sheet.jpg)
+- [Still 01: Day Alpine Valley Panorama](https://khrias86-oss.github.io/transit-apex-godot/media/showcase_01_day_valley.png)
+- [Still 02: Mobile Precision A->WP->B Corridor Planner UI](https://khrias86-oss.github.io/transit-apex-godot/media/showcase_02_mobile_planner.png)
+- [Still 03: Golden Sunset Mirror-Clearcoat Shinkansen & Headlights](https://khrias86-oss.github.io/transit-apex-godot/media/showcase_03_sunset_express.png)
+- [Still 04: Moonlit Night Architectural Skyline & Warren-Truss Bridge](https://khrias86-oss.github.io/transit-apex-godot/media/showcase_04_night_skyline.png)
+- [Still 05: 1st-Person Stitched-Leather 3D Locomotive Cab & Mirrors](https://khrias86-oss.github.io/transit-apex-godot/media/showcase_05_3d_cab.png)
+- [HD 1280x720 30fps Gameplay Video (MP4 with Audio)](https://raw.githubusercontent.com/khrias86-oss/transit-apex-godot/main/media/transit_apex_gameplay_hd.mp4)
+
+## Full Verbatim Source-Code Audit Bundles
+- [Bundle 1/3: Simulation Engine, Precision A->WP->B Pathfinder & 20 Tests](https://khrias86-oss.github.io/transit-apex-godot/review/engine_and_tests.md)
+- [Bundle 2/3: Forward+ Scene, Shaders, 56K World Builder & Mirror/Clearcoat Vehicles](https://khrias86-oss.github.io/transit-apex-godot/review/graphics_and_vehicles.md)
+- [Bundle 3/3: Mobile UX HUD, 1st-Person 3D Cab Sub-Game, Procedural Audio & Main](https://khrias86-oss.github.io/transit-apex-godot/review/mobile_ux_and_cab.md)
+
+## Repository
+- [GitHub Repository (Public)](https://github.com/khrias86-oss/transit-apex-godot)

@@ -4,6 +4,13 @@
 
 ---
 
+## 🤖 외부 AI & 기술 평가 허브 (GitHub Pages)
+
+- **라이브 평가 허브 (영상·12컷 시트·원클릭 평가 프롬프트·코드 번들)**: `https://khrias86-oss.github.io/transit-apex-godot/`
+- **AI 전용 요약 브리프 (단일 Fetch 무절단, ~14KB)**: [`EVALUATION_BRIEF.md`](EVALUATION_BRIEF.md) (`https://khrias86-oss.github.io/transit-apex-godot/EVALUATION_BRIEF.md`)
+- **12컷 고해상도 시각 감사 시트 (전경 6컷 + 1:1 확대 6컷)**: [`media/ai_review_contact_sheet.jpg`](media/ai_review_contact_sheet.jpg)
+- **AI 탐색 인덱스**: [`llms.txt`](llms.txt)
+
 ## 🎬 공식 HD 플레이 영상 & 스크린샷
 
 - **HD 플레이 영상 (1280×720 30fps H.264 + AAC 오디오)**: [`media/transit_apex_gameplay_hd.mp4`](media/transit_apex_gameplay_hd.mp4)
