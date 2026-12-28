@@ -118,12 +118,60 @@ const COSTS: Dictionary = {
 	}
 }
 
+# 첫 게임부터 순서대로 열리는 목표. kind는 GoalSystem.progress에서 계산한다.
+const GOALS: Array[Dictionary] = [
+	{"id": "first_line", "kind": "lines", "target": 1, "reward": 30000},
+	{"id": "deliver_150", "kind": "delivered", "target": 150, "reward": 30000},
+	{"id": "net_15k", "kind": "net_month", "target": 15000, "reward": 40000},
+	{"id": "fleet_4", "kind": "fleet", "target": 4, "reward": 40000},
+	{"id": "freight_100", "kind": "freight", "target": 100, "reward": 60000},
+	{"id": "towns_4", "kind": "towns", "target": 4, "reward": 80000},
+	{"id": "supply_plant", "kind": "supplied", "target": 1, "reward": 80000},
+	{"id": "net_60k", "kind": "net_month", "target": 60000, "reward": 120000},
+	{"id": "worth_2m", "kind": "worth", "target": 2500000, "reward": 150000},
+	{"id": "net_200k", "kind": "net_month", "target": 200000, "reward": 250000},
+	{"id": "worth_10m", "kind": "worth", "target": 10000000, "reward": 500000}
+]
+
+# 결정 이벤트. 금액과 효과는 회사 규모(최근 월 매출 = 1단위)에 비례한다.
+#  cash: 받는(+)·내는(-) 단위, mods: [종류, 배율, 개월], towns: 연결된 도시 인구 증가율
+const DILEMMAS: Array[Dictionary] = [
+	{"id": "GRANT", "choices": [
+		{"id": "lump", "cash": 1.2, "mods": []},
+		{"id": "opex", "cash": 0.0, "mods": [["run", 0.72, 12]]}]},
+	{"id": "STRIKE", "choices": [
+		{"id": "raise", "cash": -0.8, "mods": []},
+		{"id": "hold", "cash": 0.0, "mods": [["speed", 0.45, 2]]}]},
+	{"id": "FUEL", "choices": [
+		{"id": "contract", "cash": -0.7, "mods": []},
+		{"id": "spot", "cash": 0.0, "mods": [["run", 1.35, 6]]}]},
+	{"id": "EXPO", "choices": [
+		{"id": "sponsor", "cash": -0.5, "mods": [["fare_pax", 1.4, 4]]},
+		{"id": "charter", "cash": 0.45, "mods": []}]},
+	{"id": "CANAL", "choices": [
+		{"id": "express", "cash": -0.3, "mods": [["fare_freight", 1.45, 5]]},
+		{"id": "storage", "cash": 0.6, "mods": []}]},
+	{"id": "DISPATCH", "choices": [
+		{"id": "adopt", "cash": -1.0, "mods": [["run", 0.8, 24]]},
+		{"id": "pilot", "cash": 0.6, "mods": []}]},
+	{"id": "HERITAGE", "choices": [
+		{"id": "restore", "cash": -0.6, "mods": [], "towns": 0.05},
+		{"id": "sell", "cash": 0.1, "mods": []}]}
+]
+
 static func get_era_for_year(year: int) -> int:
 	if year >= 2035: return 5
 	if year >= 2020: return 4
 	if year >= 2000: return 3
 	if year >= 1975: return 2
 	return 1
+
+static func has_vehicle(spec_id: String) -> bool:
+	for v: Dictionary in VEHICLES:
+		if v["id"] == spec_id:
+			return true
+	return false
+
 
 static func get_vehicle_spec(spec_id: String) -> Dictionary:
 	for v in VEHICLES:

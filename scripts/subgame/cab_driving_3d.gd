@@ -478,13 +478,4 @@ func finish_and_exit() -> void:
 		return
 	is_active = false
 	_destroy_cockpit()
-	var safety_ratio: float = float(_safe_ticks) / float(maxi(1, _total_ticks))
-	var bonus: int = int(clampf(_distance_driven * 450.0 * (0.65 + safety_ratio * 0.75), 8000.0, 145000.0))
-	var boost: int = clampi(int(round(safety_ratio * 8.0)), 1, 8)
-	session_completed.emit({
-		"type": "COMPLETE_DRIVING_SESSION",
-		"company_id": "player",
-		"bonus_revenue": bonus,
-		"rating_boost": boost,
-		"summary": "Cab Drive Complete! Safety %d%% · Bonus +$%.1fK · Station Rating +%d" % [int(safety_ratio * 100.0), float(bonus) / 1000.0, boost]
-	})
+	session_completed.emit({"type": "STOP_DRIVING"})

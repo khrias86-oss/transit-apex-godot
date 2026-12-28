@@ -1,54 +1,138 @@
 class_name AiSystem
 extends RefCounted
 
-# AI 경쟁사 판단. 상태는 TycoonEngine이 갖고, 여기에는 규칙만 둔다.
+# AI 경쟁사. 플레이어와 같은 명령만 쓴다. 난이도는 얼마나 자주, 얼마나 잘 고르느냐로 갈린다.
+#  every: 판단 간격(틱), pool: 상위 몇 개 후보에서 고르나, payback: 허용 회수 기간(개월), lines: 최대 노선, lend: 대출로 투자하는지
+const LEVELS: Dictionary = {
+	"passive": {"every": 260, "pool": 10, "payback": 60.0, "lines": 4, "lend": false},
+	"balanced": {"every": 170, "pool": 5, "payback": 40.0, "lines": 7, "lend": false},
+	"aggressive": {"every": 110, "pool": 3, "payback": 34.0, "lines": 11, "lend": true},
+	"cutthroat": {"every": 70, "pool": 1, "payback": 30.0, "lines": 16, "lend": true}
+}
 
 
-static func run_ai_competitors(eng: TycoonEngine) -> void:
-	for comp in eng.state["companies"]:
-		if comp["is_human"] or not comp["active"]: continue
-		var interval: int = 80 if comp["difficulty"] == "cutthroat" else (115 if comp["difficulty"] == "aggressive" else (175 if comp["difficulty"] == "balanced" else 270))
-		if int(eng.state["tick"]) % interval != 0: continue
-		if not comp["is_public"] and FinanceSystem.get_valuation(eng, comp) >= 1250000:
-			eng.dispatch({"type": "LAUNCH_IPO", "float_pct": 35}, comp["id"])
+static func run(eng: TycoonEngine) -> void:
+	var i: int = 0
+	for comp: Dictionary in eng.state["companies"]:
+		i += 1
+		if comp["is_human"] or not comp["active"]:
 			continue
+		var level: Dictionary = LEVELS.get(comp["difficulty"], LEVELS["balanced"])
+		if (int(eng.state["tick"]) + i * 17) % int(level["every"]) == 0:
+			_think(eng, comp, level)
 
-		# Persona-driven factory investment
-		if comp["persona"] == "apex_financier" and int(comp["cash"]) >= 320000 and eng.rng.randf() < 0.35 and eng.state["industries"].size() > 0:
-			var pick_ind: Dictionary = eng.state["industries"][eng.rng.randi_range(0, eng.state["industries"].size() - 1)]
-			eng.dispatch({"type": "INVEST_INDUSTRY", "industry_id": pick_ind["id"], "step": 25}, comp["id"])
+
+static func _think(eng: TycoonEngine, comp: Dictionary, level: Dictionary) -> void:
+	_repair(eng, comp)
+	_manage_lines(eng, comp)
+	if not comp["is_public"] and eng.get_valuation(comp) >= Balance.IPO_MIN_WORTH * 5 / 4:
+		eng.dispatch({"type": "LAUNCH_IPO", "float_pct": 35}, comp["id"])
+	if comp["persona"] == "apex_financier" and int(comp["cash"]) > 450000 and eng.rng.randf() < 0.35:
+		_invest(eng, comp)
+		return
+	var mine: int = (eng.state["routes"] as Array).filter(func(r: Dictionary) -> bool: return r["owner_id"] == comp["id"]).size()
+	if mine < int(level["lines"]):
+		_open_line(eng, comp, level)
+
+
+static func _repair(eng: TycoonEngine, comp: Dictionary) -> void:
+	for t: Dictionary in eng.state["tiles"]:
+		if bool(t["damaged"]) and t["rail_owner"] == comp["id"]:
+			eng.dispatch({"type": "REPAIR_TRACK", "x": t["x"], "y": t["y"]}, comp["id"])
+
+
+# 손님이 밀리면 차량을 늘리고, 여섯 달 넘게 적자면 노선을 닫는다.
+static func _manage_lines(eng: TycoonEngine, comp: Dictionary) -> void:
+	for r: Dictionary in (eng.state["routes"] as Array).duplicate():
+		if r["owner_id"] != comp["id"]:
 			continue
+		var fleet: Array = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["route_id"] == r["id"])
+		if fleet.is_empty():
+			eng.dispatch({"type": "DELETE_ROUTE", "route_id": r["id"]}, comp["id"])
+			continue
+		r["bad_months"] = int(r.get("bad_months", 0)) + 1 if int(r["last_rev"]) < int(r["last_cost"]) else 0
+		if int(r["bad_months"]) >= 6 and int(eng.state["tick"]) - int(fleet[0]["born"]) > 3600:
+			eng.dispatch({"type": "DELETE_ROUTE", "route_id": r["id"]}, comp["id"])
+			continue
+		var spec: Dictionary = GameData.get_vehicle_spec(fleet[0]["spec_id"])
+		var piled: float = 0.0
+		for sid: String in r["station_ids"]:
+			for c: String in eng._find_station(sid)["waiting"]:
+				piled = maxf(piled, float(eng._find_station(sid)["waiting"][c]))
+		if piled > float(spec["cap"]) * 1.6 and fleet.size() < 5 and int(r["last_waits"]) < 400 and int(comp["cash"]) > int(spec["cost"]) * 2 and int(r["last_rev"]) > int(r["last_cost"]) * 2:
+			eng.dispatch({"type": "BUY_VEHICLE", "route_id": r["id"], "spec_id": spec["id"]}, comp["id"])
 
-		var my_routes: int = eng.state["routes"].filter(func(r): return r["owner_id"] == comp["id"]).size()
-		# Era 2+ Aero Logistics AI launches intercontinental jet routes!
-		if comp["persona"] == "aero_logistics" and int(eng.state["era"]) >= 2 and my_routes < 4 and int(comp["cash"]) >= 780000 and eng.state["towns"].size() >= 2:
-			var t_a: Dictionary = eng.state["towns"][eng.rng.randi_range(0, eng.state["towns"].size() - 1)]
-			var t_b: Dictionary = eng.state["towns"][eng.rng.randi_range(0, eng.state["towns"].size() - 1)]
-			if t_a["id"] != t_b["id"]:
-				var a1: Vector2i = eng._find_free_adj(Vector2i(t_a["x"], t_a["y"]))
-				var a2: Vector2i = eng._find_free_adj(Vector2i(t_b["x"], t_b["y"]))
-				if a1.x >= 0 and a2.x >= 0:
-					var ra1: Dictionary = eng.dispatch({"type": "BUILD_STATION", "kind": "airport", "x": a1.x, "y": a1.y}, comp["id"])
-					var ra2: Dictionary = eng.dispatch({"type": "BUILD_STATION", "kind": "airport", "x": a2.x, "y": a2.y}, comp["id"])
-					if ra1["ok"] and ra2["ok"]:
-						var air_specs := GameData.get_available_vehicles("air", int(eng.state["era"]))
-						if air_specs.size() > 0:
-							eng.dispatch({"type": "CREATE_ROUTE", "mode": "air", "station_ids": [ra1["station_id"], ra2["station_id"]], "spec_id": air_specs[0]["id"]}, comp["id"])
-							continue
 
-		if my_routes < 5 and int(comp["cash"]) >= 240000 and eng.state["towns"].size() >= 2:
-			var t_a: Dictionary = eng.state["towns"][eng.rng.randi_range(0, eng.state["towns"].size() - 1)]
-			var t_b: Dictionary = eng.state["towns"][eng.rng.randi_range(0, eng.state["towns"].size() - 1)]
-			if t_a["id"] == t_b["id"]: continue
-			var s_a: Vector2i = eng._find_free_adj(Vector2i(t_a["x"], t_a["y"]))
-			var s_b: Vector2i = eng._find_free_adj(Vector2i(t_b["x"], t_b["y"]))
-			if s_a.x >= 0 and s_b.x >= 0:
-				var prev: Dictionary = eng.preview_path("rail", s_a, s_b, comp["id"])
-				if prev["valid"] and int(comp["cash"]) >= int(prev["cost"]) + 180000:
-					var r1: Dictionary = eng.dispatch({"type": "BUILD_STATION", "kind": "rail", "x": s_a.x, "y": s_a.y}, comp["id"])
-					var r2: Dictionary = eng.dispatch({"type": "BUILD_STATION", "kind": "rail", "x": s_b.x, "y": s_b.y}, comp["id"])
-					if r1["ok"] and r2["ok"]:
-						eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": s_a, "to": s_b}, comp["id"])
-						var specs := GameData.get_available_vehicles("rail", int(eng.state["era"]))
-						if specs.size() > 0:
-							eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": [r1["station_id"], r2["station_id"]], "spec_id": specs[specs.size() - 1]["id"]}, comp["id"])
+static func _invest(eng: TycoonEngine, comp: Dictionary) -> void:
+	var best: Dictionary = {}
+	for ind: Dictionary in eng.state["industries"]:
+		var sold: int = 0
+		for k: String in ind["owner_shares"]:
+			sold += int(ind["owner_shares"][k])
+		if sold < 100 and int(ind["quarterly_profit"]) > 0 and (best.is_empty() or float(ind["quarterly_profit"]) / float(ind["valuation"]) > float(best["quarterly_profit"]) / float(best["valuation"])):
+			best = ind
+	if not best.is_empty():
+		eng.dispatch({"type": "INVEST_INDUSTRY", "industry_id": best["id"], "step": 25}, comp["id"])
+
+
+static func _open_line(eng: TycoonEngine, comp: Dictionary, level: Dictionary) -> void:
+	var budget: int = int(comp["cash"]) - 60000
+	if level["lend"]:
+		budget += maxi(0, FinanceSystem.loan_limit(eng, comp) - int(comp["loan"]))
+	if budget < 150000:
+		return
+	var mode: String = "rail"
+	if comp["persona"] == "aero_logistics" and int(eng.state["era"]) >= 2 and budget > 800000 and eng.rng.randf() < 0.6:
+		mode = "air"
+	var ranked: Array = rank_pairs(eng, comp["id"], mode)
+	if ranked.is_empty():
+		return
+	var pick: Dictionary = ranked[eng.rng.randi_range(0, mini(int(level["pool"]), ranked.size()) - 1)]
+	var opts: Dictionary = {"mode": mode, "from": pick["a"], "to": pick["b"]}
+	var q: Dictionary = LinePlanner.quote(eng, comp["id"], opts)
+	if not q["valid"] or float(q["payback"]) < 0.0 or float(q["payback"]) > float(level["payback"]) or int(q["total_cost"]) > budget:
+		return
+	if int(comp["cash"]) < int(q["total_cost"]) + 30000:
+		eng.dispatch({"type": "TAKE_LOAN", "amount": int(q["total_cost"]) + 30000 - int(comp["cash"])}, comp["id"])
+	opts.merge({"type": "BUILD_LINE", "spec_id": q["spec_id"], "count": q["count"]})
+	eng.dispatch(opts, comp["id"])
+
+
+# 도시·공장 짝을 대략적인 투자 대비 수익으로 줄 세운다.
+static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
+	var spots: Array = []
+	for town: Dictionary in eng.state["towns"]:
+		spots.append(Vector2i(town["x"], town["y"]))
+	if mode != "air":
+		for ind: Dictionary in eng.state["industries"]:
+			spots.append(Vector2i(ind["x"], ind["y"]))
+	var spec: Dictionary = LinePlanner._pick_spec(eng, mode, "")
+	if spec.is_empty():
+		return []
+	var linked: Dictionary = {}
+	for r: Dictionary in eng.state["routes"]:
+		if r["owner_id"] == cid:
+			var a: Dictionary = eng._find_station(r["station_ids"][0])
+			var b: Dictionary = eng._find_station(r["station_ids"][-1])
+			linked["%d,%d-%d,%d" % [a["x"] / 4, a["y"] / 4, b["x"] / 4, b["y"] / 4]] = true
+	var out: Array = []
+	for i: int in range(spots.size()):
+		for j: int in range(i + 1, spots.size()):
+			var a: Vector2i = spots[i]
+			var b: Vector2i = spots[j]
+			var dist: float = Vector2(a).distance_to(Vector2(b))
+			if dist < 5.0 or dist > (40.0 if mode == "air" else 20.0):
+				continue
+			if linked.has("%d,%d-%d,%d" % [a.x / 4, a.y / 4, b.x / 4, b.y / 4]) or linked.has("%d,%d-%d,%d" % [b.x / 4, b.y / 4, a.x / 4, a.y / 4]):
+				continue
+			var flows: Array = LinePlanner._flows(eng, cid, a, b, 3)
+			if flows.is_empty():
+				continue
+			var steps: int = roundi(dist * 1.25)
+			var est: Dictionary = LinePlanner.estimate(flows, steps, 0.85, spec, 1, a, b)
+			var cost: float = float(spec["cost"]) + float(GameData.COSTS["stations"][RouteSystem.STATION_KIND[mode]]) * 2.0 + (0.0 if mode == "air" else float(steps) * 8500.0)
+			var gain: float = float(est["rev"]) - float(spec["run"]) - float(steps) * 70.0
+			if gain > 0.0:
+				out.append({"a": a, "b": b, "score": gain / cost})
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] > y["score"] if x["score"] != y["score"] else x["a"] < y["a"])
+	return out

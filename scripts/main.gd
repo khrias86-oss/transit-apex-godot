@@ -626,6 +626,7 @@ func _start_cab_driving(vehicle_id: String) -> void:
 	vehicle_manager.set_hidden_route_vehicles(route["id"])
 	camera_rig.driving_locked = true
 	hud.set_driving_mode(true)
+	engine.dispatch({"type": "START_DRIVING", "vehicle_id": vehicle_id})
 	cab_driving.start_session(target_v, route, curve, camera_rig.camera)
 
 func _on_cab_driving_completed(cmd: Dictionary) -> void:

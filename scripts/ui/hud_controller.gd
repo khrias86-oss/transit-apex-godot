@@ -126,7 +126,7 @@ func _ready() -> void:
 func bind_engine(eng: TycoonEngine) -> void:
 	engine = eng
 	engine.dilemma_triggered.connect(_show_dilemma)
-	engine.news_posted.connect(func(item: Dictionary): show_toast("📰 %s" % item["title"]))
+	engine.news_posted.connect(func(item: Dictionary): show_toast(Msg.text(item["code"], item["args"])))
 	if minimap:
 		minimap.bind_engine(eng)
 	refresh_top_hud()
@@ -1035,8 +1035,8 @@ func _render_fleet_tab() -> void:
 		drawer_content.add_child(row)
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var c_str: String = "%d %s" % [int(v["qty"]), v["cargo"]] if v["cargo"] != "" else "Empty"
-		info.text = "%s · %s · Profit %s" % [v["name"], c_str, _fmt_money(int(v["total_profit"]))]
+		var c_str: String = "%d/%d" % [OpsSystem.load_total(v), int(v["capacity"])]
+		info.text = "%s · %s · Profit %s" % [Names.vehicle_spec(v["spec_id"]), c_str, _fmt_money(int(v["total_profit"]))]
 		row.add_child(info)
 		var vid: String = v["id"]
 		var b_drv := _btn("🎮 Drive 3D Cab", Color("#0284c7"), 38, 13)
@@ -1323,7 +1323,7 @@ func _render_world_tab() -> void:
 	drawer_content.add_child(gl)
 	for item in engine.state["news"].slice(0, 6):
 		var l := Label.new()
-		l.text = "[%s] %s — %s" % [item["date"], item["title"], item["body"]]
+		l.text = "[%s] %s" % [item["date"], Msg.text(item["code"], item["args"])]
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_font_size_override("font_size", 13)
 		drawer_content.add_child(l)

@@ -10,6 +10,10 @@ signal news_posted(item: Dictionary)
 signal dilemma_triggered(dilemma: Dictionary)
 signal weather_changed(weather: String)
 signal sfx_requested(sfx_name: String)
+signal routes_changed
+signal goal_completed(goal: Dictionary)
+signal game_ended(info: Dictionary)
+signal month_passed
 
 const TICKS_PER_DAY: int = 10
 const DAYS_PER_MONTH: int = 30
@@ -20,6 +24,10 @@ const LEGACY_SAVE_PATH: String = "user://transit_apex_save.json"
 var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var infra_version: int = 0
+
+# 선로 점유(저장하지 않고 차량 기록에서 다시 만든다). traffic.gd 참고
+var occ_body: Dictionary = {}
+var occ_run: Dictionary = {}
 
 var _index_dirty: bool = true
 var _station_index: Dictionary = {}
@@ -79,16 +87,18 @@ func new_game(partial: Dictionary = {}) -> void:
 		"subsidies": [],
 		"active_dilemma": {},
 		"undo_stack": [],
+		"modifiers": [],
+		"goal_index": 0,
+		"game_over": {},
+		"driving": {},
 		"next_id": 100
 	}
 
 	mark_index_dirty()
+	occ_body.clear()
+	occ_run.clear()
 	WorldGen.generate_world(self)
-	_push_news(
-		"%s Begins" % GameData.ERAS[start_era]["name"],
-		"%s has launched global operations. Build two stations, connect them with smart rail, and launch your first train!" % cfg["company_name"],
-		"era"
-	)
+	_push_news("NEWS_WELCOME", [], "era")
 	world_rebuilt.emit()
 
 func _make_company(id: String, cname: String, col: Color, is_human: bool, persona: String, diff: String, start_cash: int) -> Dictionary:
@@ -101,7 +111,6 @@ func _make_company(id: String, cname: String, col: Color, is_human: bool, person
 		"difficulty": diff,
 		"cash": start_cash,
 		"loan": 200000,
-		"max_loan": 1400000,
 		"bonds": [],
 		"credit_rating": "A",
 		"is_public": false,
@@ -117,7 +126,12 @@ func _make_company(id: String, cname: String, col: Color, is_human: bool, person
 		"lifetime_delivered": 0,
 		"cost_discount": 0.0,
 		"active": true,
-		"acquired_by": ""
+		"acquired_by": "",
+		"red_months": 0,
+		"report": {},
+		"worth_history": [],
+		"vehicles_bought": 0,
+		"freight_delivered": 0
 	}
 
 func _next_id() -> int:
@@ -169,14 +183,24 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return BuildSystem.cmd_undo(self, comp)
 		"REPAIR_TRACK":
 			return BuildSystem.cmd_repair_track(self, comp, Vector2i(cmd["x"], cmd["y"]))
+		"BUILD_LINE":
+			return LinePlanner.cmd_build_line(self, comp, cmd)
 		"CREATE_ROUTE":
-			return OpsSystem.cmd_create_route(self, comp, cmd)
+			return RouteSystem.cmd_create_route(self, comp, cmd)
+		"DELETE_ROUTE":
+			return RouteSystem.cmd_delete_route(self, comp, cmd["route_id"])
+		"SET_WAIT_FULL":
+			return RouteSystem.cmd_set_wait_full(self, comp, cmd["route_id"], cmd["on"])
 		"BUY_VEHICLE":
 			return OpsSystem.cmd_buy_vehicle(self, comp, cmd["route_id"], cmd["spec_id"])
 		"SELL_VEHICLE":
 			return OpsSystem.cmd_sell_vehicle(self, comp, cmd["vehicle_id"])
-		"COMPLETE_DRIVING_SESSION":
-			return OpsSystem.cmd_complete_driving(self, comp, cmd)
+		"START_DRIVING":
+			return DriveSystem.cmd_start(self, comp, cmd["vehicle_id"])
+		"DRIVE_CONTROL":
+			return DriveSystem.cmd_control(self, comp, cmd["throttle"], cmd["brake"])
+		"STOP_DRIVING":
+			return DriveSystem.cmd_stop(self, comp)
 		"TAKE_LOAN":
 			return FinanceSystem.cmd_take_loan(self, comp, cmd["amount"])
 		"REPAY_LOAN":
@@ -202,7 +226,7 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 		"RETROFIT_INDUSTRY":
 			return IndustrySystem.cmd_retrofit_industry(self, comp, cmd["industry_id"], cmd["target_kind"])
 		"FUND_INDUSTRY":
-			return IndustrySystem.cmd_fund_industry(self, comp, cmd["kind"])
+			return IndustrySystem.cmd_fund_industry(self, comp, cmd)
 		"RESOLVE_DILEMMA":
 			return EventSystem.cmd_resolve_dilemma(self, comp, cmd["choice_id"])
 		"ADVANCE_ERA":
@@ -212,11 +236,11 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 
 # ===== 시뮬레이션 한 틱 =====
 func step_tick() -> void:
-	if int(state["speed"]) == 0:
+	if int(state["speed"]) == 0 or not (state["game_over"] as Dictionary).is_empty():
 		return
 	state["tick"] = int(state["tick"]) + 1
 	OpsSystem.update_vehicles(self, 0.1)
-	AiSystem.run_ai_competitors(self)
+	AiSystem.run(self)
 	if int(state["tick"]) % TICKS_PER_DAY == 0:
 		CalendarSystem.on_new_day(self)
 
@@ -270,9 +294,15 @@ func _refresh_index() -> void:
 
 
 # 선로·역이 바뀐 뒤 한 번 부른다. 화면은 신호를 받아 바뀐 곳만 다시 그린다.
-func notify_infra_changed(_company_id: String = "") -> void:
+func notify_infra_changed(company_id: String = "") -> void:
+	RouteSystem.refresh(self, company_id)
 	infra_version += 1
 	infra_changed.emit()
+
+
+func notify_routes_changed() -> void:
+	infra_version += 1
+	routes_changed.emit()
 
 
 func _find_station(sid: String) -> Dictionary:
@@ -294,10 +324,10 @@ func _find_industry(iid: String) -> Dictionary:
 	return {}
 
 
-func _push_news(title: String, body: String, cat: String) -> void:
-	var item: Dictionary = {"date": "%d.%02d" % [state["year"], state["month"]], "title": title, "body": body, "cat": cat}
+func _push_news(code: String, args: Array = [], cat: String = "info") -> void:
+	var item: Dictionary = {"date": "%d.%02d" % [state["year"], state["month"]], "code": code, "args": args, "cat": cat}
 	state["news"].push_front(item)
-	if state["news"].size() > 30:
+	if (state["news"] as Array).size() > 30:
 		state["news"].pop_back()
 	news_posted.emit(item)
 

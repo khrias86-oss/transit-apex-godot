@@ -1,239 +1,346 @@
 class_name OpsSystem
 extends RefCounted
 
-# 노선·차량·운행·정차 처리. 상태는 TycoonEngine이 갖고, 여기에는 규칙만 둔다.
-
-
-static func cmd_create_route(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary) -> Dictionary:
-	var mode: String = String(cmd["mode"])
-	var st_ids: Array = cmd["station_ids"]
-	if st_ids.size() < 2:
-		return {"ok": false, "message": "Select at least 2 stations"}
-	var st_a: Dictionary = eng._find_station(st_ids[0])
-	var st_b: Dictionary = eng._find_station(st_ids[1])
-	if st_a.is_empty() or st_b.is_empty():
-		return {"ok": false, "message": "Stations not found"}
-
-	var path: Array[Vector2] = SmartPathfinder.find_operational_path(
-		eng.state, mode, Vector2i(st_a["x"], st_a["y"]), Vector2i(st_b["x"], st_b["y"]), comp["id"]
-	)
-	if path.size() < 2:
-		return {"ok": false, "message": "Stations are not connected by %s yet!" % mode}
-
-	var rid: String = "rt_%d" % eng._next_id()
-	var route: Dictionary = {
-		"id": rid,
-		"name": "%s ↔ %s" % [st_a["name"], st_b["name"]],
-		"owner_id": comp["id"],
-		"mode": mode,
-		"station_ids": [st_a["id"], st_b["id"]],
-		"path": path,
-		"total_profit": 0
-	}
-	eng.state["routes"].append(route)
-	eng.mark_index_dirty()
-	eng.notify_infra_changed(comp["id"])
-
-	var spec_id: String = String(cmd.get("spec_id", ""))
-	if spec_id != "":
-		var vres: Dictionary = cmd_buy_vehicle(eng, comp, rid, spec_id)
-		return {"ok": true, "message": "Route & vehicle launched!" if vres["ok"] else vres["message"], "route_id": rid}
-	return {"ok": true, "message": "Route created!", "route_id": rid}
+# 차량 구매·매각, 움직임, 정차와 운임. 상태는 TycoonEngine이 갖고, 여기에는 규칙만 둔다.
 
 
 static func cmd_buy_vehicle(eng: TycoonEngine, comp: Dictionary, route_id: String, spec_id: String) -> Dictionary:
 	var route: Dictionary = eng._find_route(route_id)
 	if route.is_empty() or route["owner_id"] != comp["id"]:
-		return {"ok": false, "message": "Route not found"}
+		return Msg.fail("ERR_ROUTE_GONE")
+	if not GameData.has_vehicle(spec_id):
+		return Msg.fail("ERR_UNKNOWN_VEHICLE")
 	var spec: Dictionary = GameData.get_vehicle_spec(spec_id)
+	if spec["mode"] != route["mode"]:
+		return Msg.fail("ERR_VEHICLE_MODE")
+	if int(spec["era"]) > int(eng.state["era"]):
+		return Msg.fail("ERR_ERA_LOCKED", [int(spec["era"])])
 	if int(comp["cash"]) < int(spec["cost"]):
-		return {"ok": false, "message": "Insufficient funds ($%dK)" % (int(spec["cost"]) / 1000)}
-
-	var start_pt: Vector2 = route["path"][0]
-	var vid: String = "veh_%d" % eng._next_id()
-	eng.state["vehicles"].append({
-		"id": vid,
-		"spec_id": spec_id,
-		"name": "%s #%d" % [spec["name"], eng.state["vehicles"].size() + 1],
-		"owner_id": comp["id"],
-		"mode": spec["mode"],
-		"route_id": route_id,
-		"x": start_pt.x, "y": start_pt.y,
-		"path_index": 0, "direction": 1,
-		"state": "loading", "timer": 10,
-		"cargo": "", "qty": 0,
-		"capacity": int(spec["cap"]),
-		"speed": float(spec["speed"]),
-		"run_cost": int(spec["run"]),
-		"trip_start": int(eng.state["tick"]),
-		"origin_ind": "",
-		"total_profit": 0
-	})
+		return Msg.fail("ERR_NEED_CASH", [Msg.money(int(spec["cost"]))])
+	var num: int = int(comp.get("vehicles_bought", 0)) + 1
+	comp["vehicles_bought"] = num
+	var v: Dictionary = {
+		"id": "veh_%d" % eng._next_id(), "spec_id": spec_id, "num": num, "owner_id": comp["id"],
+		"mode": spec["mode"], "route_id": route_id, "x": 0.0, "y": 0.0,
+		"path_index": 0, "next": -1, "direction": 1, "state": "loading", "timer": 10,
+		"v": 0.0, "loads": [], "capacity": int(spec["cap"]), "speed": float(spec["speed"]),
+		"run_cost": int(spec["run"]), "born": int(eng.state["tick"]), "waited": 0,
+		"body": [], "ahead": [], "run": [], "run_key": "", "total_profit": 0
+	}
+	place_at_stop(v, route, 0)
+	if route["status"] != "ok":
+		v["state"] = "stranded"
+	eng.state["vehicles"].append(v)
 	comp["cash"] -= int(spec["cost"])
 	comp["monthly_exp"] += int(spec["cost"])
-	return {"ok": true, "message": "Deployed %s!" % spec["name"], "vehicle_id": vid}
+	return Msg.ok("MSG_VEHICLE_BOUGHT", ["@" + String(spec["name"])], {"vehicle_id": v["id"]})
 
 
 static func cmd_sell_vehicle(eng: TycoonEngine, comp: Dictionary, vehicle_id: String) -> Dictionary:
-	for i in range(eng.state["vehicles"].size()):
+	for i: int in range((eng.state["vehicles"] as Array).size()):
 		var v: Dictionary = eng.state["vehicles"][i]
 		if v["id"] == vehicle_id and v["owner_id"] == comp["id"]:
-			var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
-			var refund: int = int(float(spec["cost"]) * 0.65)
+			var refund: int = resale_value(eng, v)
+			Traffic.release(eng, v)
 			comp["cash"] += refund
 			eng.state["vehicles"].remove_at(i)
 			if comp["is_human"]:
 				eng.sfx_requested.emit("cash")
-			return {"ok": true, "message": "Sold %s (+$%dK)" % [v["name"], refund / 1000]}
-	return {"ok": false, "message": "Vehicle not found"}
+			return Msg.ok("MSG_VEHICLE_SOLD", [Msg.money(refund)], {"refund": refund})
+	return Msg.fail("ERR_VEHICLE_GONE")
 
 
+# 나이를 반영한 현재 가치
+static func vehicle_value(eng: TycoonEngine, v: Dictionary) -> int:
+	var years: float = float(int(eng.state["tick"]) - int(v["born"])) / float(TycoonEngine.TICKS_PER_DAY * TycoonEngine.DAYS_PER_MONTH * 12)
+	var keep: float = maxf(Balance.VEHICLE_MIN_VALUE, 1.0 - Balance.VEHICLE_AGING * years)
+	return int(float(GameData.get_vehicle_spec(v["spec_id"])["cost"]) * keep)
+
+
+static func resale_value(eng: TycoonEngine, v: Dictionary) -> int:
+	return int(float(vehicle_value(eng, v)) * Balance.RESALE_RATE)
+
+
+static func place_at_stop(v: Dictionary, route: Dictionary, stop_index: int) -> void:
+	var p: Vector2 = route["path"][stop_index]
+	v["x"] = p.x
+	v["y"] = p.y
+	v["path_index"] = stop_index
+	v["next"] = -1
+	v["v"] = 0.0
+	v["state"] = "loading"
+	v["timer"] = Balance.LOAD_TICKS
+	v["waited"] = 0
+	if stop_index == 0:
+		v["direction"] = 1
+	elif stop_index == (route["path"] as Array).size() - 1:
+		v["direction"] = -1
+	var ids: Array = route["station_ids"]
+	v["loads"] = (v["loads"] as Array).filter(func(b: Dictionary) -> bool: return ids.has(b["to"]))
+
+
+static func load_total(v: Dictionary) -> int:
+	var n: int = 0
+	for b: Dictionary in v["loads"]:
+		n += int(b["qty"])
+	return n
+
+
+# ===== 움직임 =====
 static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
-	var w_mult: float = 0.72 if eng.state["weather"] == "storm" else (0.85 if eng.state["weather"] == "snow" else (0.92 if eng.state["weather"] == "rain" else 1.0))
-	for v in eng.state["vehicles"]:
+	var weather: float = Balance.WEATHER_SPEED.get(eng.state["weather"], 1.0)
+	var pace: Dictionary = {}
+	for comp: Dictionary in eng.state["companies"]:
+		pace[comp["id"]] = EventSystem.modifier(eng, comp["id"], "speed")
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["state"] == "stranded":
+			continue
 		var route: Dictionary = eng._find_route(v["route_id"])
-		if route.is_empty() or route["path"].size() < 2:
+		if route.is_empty():
 			continue
 		if v["state"] == "loading":
 			v["timer"] = int(v["timer"]) - 1
 			if int(v["timer"]) <= 0:
-				process_stop(eng, v, route)
-				v["state"] = "moving"
+				_finish_loading(eng, v, route)
 			continue
-
-		# Realistic station acceleration & braking inertia S-curve
-		var total_pts: int = maxi(1, route["path"].size() - 1)
-		var near_end: float = float(mini(int(v["path_index"]), total_pts - int(v["path_index"])))
-		var accel_zone: float = 2.4 if v["mode"] == "rail" else 1.6
-		var inertia: float = 1.0
-		if near_end < accel_zone:
-			var r: float = clampf(near_end / accel_zone, 0.25, 1.0)
-			inertia = 0.28 + 0.72 * (r * r * (3.0 - 2.0 * r))
-
-		var spd: float = float(v["speed"]) * inertia * (1.0 if v["mode"] == "hyperloop" else w_mult)
-		var step: float = spd * dt
-		var next_idx: int = int(v["path_index"]) + int(v["direction"])
-		if next_idx < 0 or next_idx >= route["path"].size():
-			v["direction"] = -int(v["direction"])
-			v["state"] = "loading"
-			v["timer"] = 8
-			continue
-
-		var target: Vector2 = route["path"][next_idx]
-		var cur := Vector2(float(v["x"]), float(v["y"]))
-		var dist: float = cur.distance_to(target)
-		if dist <= step:
-			v["x"] = target.x
-			v["y"] = target.y
-			v["path_index"] = next_idx
-			if next_idx == 0 or next_idx == route["path"].size() - 1:
-				v["direction"] = 1 if next_idx == 0 else -1
-				v["state"] = "loading"
-				v["timer"] = 8
-		else:
-			var next_pos: Vector2 = cur.move_toward(target, step)
-			v["x"] = next_pos.x
-			v["y"] = next_pos.y
+		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]))
 
 
-static func process_stop(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
-	var st: Dictionary = {}
-	for s in eng.state["stations"]:
-		if s["owner_id"] == v["owner_id"] and Vector2(s["x"], s["y"]).distance_to(Vector2(v["x"], v["y"])) <= 1.2:
-			st = s
+static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float, weather: float) -> void:
+	var path: Array = route["path"]
+	var dir: int = v["direction"]
+	var pos := Vector2(v["x"], v["y"])
+	if int(v["next"]) < 0 and not _enter_next(eng, v, route, dir):
+		return
+	var seg: int = mini(int(v["path_index"]), int(v["next"]))
+	var cruise: float = float(v["speed"]) * weather * float(route["pace"][seg])
+	var to_stop: float = float(absi(_next_stop(route, int(v["path_index"]), dir) - int(v["next"]))) + pos.distance_to(path[v["next"]])
+	var braking: float = sqrt(2.0 * Balance.BRAKE * to_stop) + Balance.CREEP
+	var speed: float = float(v["v"])
+	if DriveSystem.is_driven(eng, v):
+		speed = DriveSystem.next_speed(eng, v, cruise, braking, dt)
+	else:
+		var target: float = minf(cruise, braking)
+		speed = minf(target, speed + Balance.ACCEL * dt) if speed < target else maxf(target, speed - Balance.BRAKE * dt * 2.0)
+	v["v"] = speed
+
+	var step: float = speed * dt
+	while step > 0.0:
+		var goal: Vector2 = path[v["next"]]
+		var dist: float = pos.distance_to(goal)
+		if dist > step:
+			pos = pos.move_toward(goal, step)
 			break
-	if st.is_empty(): return
+		pos = goal
+		step -= dist
+		v["path_index"] = v["next"]
+		v["next"] = -1
+		if (route["stops"] as Array).has(v["path_index"]):
+			v["x"] = pos.x
+			v["y"] = pos.y
+			_arrive(eng, v, route)
+			return
+		if not _enter_next(eng, v, route, dir):
+			break
+	v["x"] = pos.x
+	v["y"] = pos.y
+
+
+# 다음 칸에 들어갈 자리를 잡는다. 막혀 있으면 멈춰서 기다린다.
+static func _enter_next(eng: TycoonEngine, v: Dictionary, route: Dictionary, dir: int) -> bool:
+	var j: int = int(v["path_index"]) + dir
+	if Traffic.applies_to(route) and not Traffic.request(eng, v, route, j, dir):
+		v["state"] = "waiting"
+		v["v"] = 0.0
+		v["waited"] = int(v["waited"]) + 1
+		route["waits"] = int(route["waits"]) + 1
+		return false
+	v["state"] = "moving"
+	v["waited"] = 0
+	v["next"] = j
+	return true
+
+
+static func _next_stop(route: Dictionary, from_index: int, dir: int) -> int:
+	var best: int = (route["path"] as Array).size() - 1 if dir > 0 else 0
+	for s: int in route["stops"]:
+		if dir > 0 and s > from_index and s < best:
+			best = s
+		elif dir < 0 and s < from_index and s > best:
+			best = s
+	return best
+
+
+# ===== 정차 =====
+static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
+	Traffic.release(eng, v)
+	var stop_no: int = (route["stops"] as Array).find(v["path_index"])
+	var st: Dictionary = eng._find_station(route["station_ids"][stop_no])
+	v["state"] = "loading"
+	v["v"] = 0.0
+	v["waited"] = 0
+	var last: int = (route["path"] as Array).size() - 1
+	if int(v["path_index"]) == 0:
+		v["direction"] = 1
+	elif int(v["path_index"]) == last:
+		v["direction"] = -1
+	var moved: int = 0 if st.is_empty() else _unload(eng, v, route, st)
+	v["timer"] = Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK
+	if not st.is_empty():
+		st["last_visit"] = int(eng.state["tick"])
+		st["last_speed"] = float(v["speed"])
+
+
+static func _unload(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dictionary) -> int:
 	var comp: Dictionary = eng.get_company(v["owner_id"])
-	if comp.is_empty(): return
-
-	# 1. Unload, Feed Supply-Chain Buffers, Apply Vertical Integration & Subsidies!
-	if v["cargo"] != "" and int(v["qty"]) > 0 and st["accepts"].has(v["cargo"]):
-		var cargo_id: String = v["cargo"]
-		var qty: int = int(v["qty"])
-		var cdef: Dictionary = GameData.CARGOS[cargo_id]
-		var m_mult: float = float(eng.state["market_mult"].get(cargo_id, 1.0))
-		var e_mult: float = 1.20 if eng.state["economy_phase"] == "boom" else (0.84 if eng.state["economy_phase"] == "recession" else (0.94 if eng.state["economy_phase"] == "tightening" else 1.0))
-		var dist: float = maxf(4.0, float(route["path"].size()))
-		var dist_f: float = pow(dist / 6.0, 1.12)
-		var carbon_f: float = (1.0 - float(cdef["carbon"]) * 0.9) if (int(eng.state["era"]) >= 4 and float(cdef["carbon"]) > 0.0) else 1.0
-
-		# Feed nearby accepting industry's input buffer + calculate vertical integration synergy
-		var vi_bonus: float = 1.0
-		var sp := Vector2(st["x"], st["y"])
-		for ind in eng.state["industries"]:
-			if Vector2(ind["x"], ind["y"]).distance_to(sp) <= float(st["radius"]) + 0.6:
-				if ind["accepts"].has(cargo_id):
-					ind["input_buffer"][cargo_id] = minf(300.0, float(ind["input_buffer"].get(cargo_id, 0.0)) + float(qty))
-					var own_pct: int = int(ind["owner_shares"].get(comp["id"], 0))
-					if own_pct > 0:
-						vi_bonus = maxf(vi_bonus, 1.0 + 0.35 * (float(own_pct) / 100.0))
-
-		if v.get("origin_ind", "") != "":
-			var oind: Dictionary = eng._find_industry(v["origin_ind"])
-			if not oind.is_empty():
-				var o_pct: int = int(oind["owner_shares"].get(comp["id"], 0))
-				if o_pct > 0:
-					vi_bonus = maxf(vi_bonus, 1.0 + 0.35 * (float(o_pct) / 100.0))
-
-		# Check active timed Subsidy Contracts (2x bonus!)
-		var sub_mult: float = 1.0
-		for sub in eng.state["subsidies"]:
-			if sub["cargo"] == cargo_id and (sub["awarded_to"] == "" or sub["awarded_to"] == comp["id"]):
-				sub["awarded_to"] = comp["id"]
-				sub_mult = 1.85
-				break
-
-		var rev: int = int(float(qty) * float(cdef["price"]) * m_mult * e_mult * dist_f * carbon_f * vi_bonus * sub_mult)
-		comp["cash"] += rev
-		comp["monthly_rev"] += rev
-		comp["lifetime_delivered"] += qty
-		route["total_profit"] += rev
-		v["total_profit"] += rev
-		st["rating"] = mini(100, int(st["rating"]) + 1)
-
-		if comp["is_human"]:
-			var tag: String = "+$%.1fK" % (float(rev) / 1000.0)
-			if sub_mult > 1.0:
-				tag += " ★SUBSIDY"
-			elif vi_bonus > 1.05:
-				tag += " ⚡VI"
-			eng.revenue_popup.emit(Vector2(st["x"], st["y"]), tag, Color("#fbbf24") if sub_mult > 1.0 else Color("#34d399"))
-			eng.sfx_requested.emit("cash")
-		v["cargo"] = ""
-		v["qty"] = 0
-		v["origin_ind"] = ""
-
-	# 2. Load cargo accepted at destination
-	var other_id: String = route["station_ids"][1] if route["station_ids"][0] == st["id"] else route["station_ids"][0]
-	var other: Dictionary = eng._find_station(other_id)
-	if other.is_empty(): return
-	var best_c: String = ""
-	var best_q: float = 0.0
-	for cid in st["waiting"].keys():
-		var q: float = float(st["waiting"][cid])
-		if q > best_q and other["accepts"].has(cid):
-			best_q = q
-			best_c = cid
-	if best_c != "" and best_q >= 1.0:
-		var take: int = mini(int(v["capacity"]), int(best_q))
-		v["cargo"] = best_c
-		v["qty"] = take
-		st["waiting"][best_c] = maxf(0.0, best_q - float(take))
-		v["trip_start"] = int(eng.state["tick"])
-		# Record origin industry for vertical integration bonus
-		v["origin_ind"] = ""
-		var sp2 := Vector2(st["x"], st["y"])
-		for ind in eng.state["industries"]:
-			if Vector2(ind["x"], ind["y"]).distance_to(sp2) <= float(st["radius"]) + 0.6 and ind["produces"].has(best_c):
-				v["origin_ind"] = ind["id"]
-				break
+	var rest: Array = []
+	var moved: int = 0
+	var earned: int = 0
+	var bonus_tag: String = ""
+	for b: Dictionary in v["loads"]:
+		if b["to"] != st["id"]:
+			rest.append(b)
+			continue
+		moved += int(b["qty"])
+		var pay: Dictionary = _settle_fare(eng, comp, b, st)
+		earned += int(pay["amount"])
+		if pay["tag"] != "":
+			bonus_tag = pay["tag"]
+	v["loads"] = rest
+	if moved == 0:
+		return 0
+	earned += DriveSystem.arrival_bonus(eng, v, earned)
+	comp["cash"] += earned
+	comp["monthly_rev"] += earned
+	comp["lifetime_delivered"] += moved
+	route["total_profit"] += earned
+	route["rev"] += earned
+	v["total_profit"] += earned
+	if comp["is_human"]:
+		eng.revenue_popup.emit(Vector2(st["x"], st["y"]), "+%s%s" % [Msg.money(earned), bonus_tag], Color("#fbbf24") if bonus_tag != "" else Color("#34d399"))
+		eng.sfx_requested.emit("cash")
+	return moved
 
 
-static func cmd_complete_driving(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary) -> Dictionary:
-	var bonus: int = clampi(int(cmd.get("bonus_revenue", 0)), 0, 250000)
-	comp["cash"] += bonus
-	comp["monthly_rev"] += bonus
-	for st in eng.state["stations"]:
-		if st["owner_id"] == comp["id"]:
-			st["rating"] = mini(100, int(st["rating"]) + clampi(int(cmd.get("rating_boost", 0)), 0, 12))
-	return {"ok": true, "message": String(cmd.get("summary", "Cab drive complete! +$%dK" % (bonus / 1000)))}
+# 화물 한 묶음의 운임을 계산하고, 받는 공장과 도시에 결과를 반영한다.
+static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st: Dictionary) -> Dictionary:
+	var cargo_id: String = b["cargo"]
+	var cdef: Dictionary = GameData.CARGOS[cargo_id]
+	var qty: int = b["qty"]
+	var days: float = float(int(eng.state["tick"]) - int(b["tick"])) / float(TycoonEngine.TICKS_PER_DAY)
+	var amount: float = Fare.quote(cargo_id, qty, float(b["dist"]), days)
+	amount *= float(eng.state["market_mult"].get(cargo_id, 1.0)) * float(Balance.ECONOMY_MULT.get(eng.state["economy_phase"], 1.0))
+	if int(eng.state["era"]) >= 4:
+		amount *= 1.0 - float(cdef["carbon"]) * 0.9
+
+	var is_freight: bool = cargo_id != "passengers" and cargo_id != "mail"
+	amount *= EventSystem.modifier(eng, comp["id"], "fare_freight" if is_freight else "fare_pax")
+	if is_freight:
+		comp["freight_delivered"] += qty
+
+	var synergy: float = 0.0
+	var here := Vector2(st["x"], st["y"])
+	for ind: Dictionary in eng.state["industries"]:
+		if ind["accepts"].has(cargo_id) and Vector2(ind["x"], ind["y"]).distance_to(here) <= float(st["radius"]) + 0.6:
+			ind["input_buffer"][cargo_id] = minf(300.0, float(ind["input_buffer"].get(cargo_id, 0.0)) + float(qty))
+			ind["fed_by"] = comp["id"]
+			synergy = maxf(synergy, float(ind["owner_shares"].get(comp["id"], 0)) / 100.0)
+	if b["from_ind"] != "":
+		var src: Dictionary = eng._find_industry(b["from_ind"])
+		if not src.is_empty():
+			synergy = maxf(synergy, float(src["owner_shares"].get(comp["id"], 0)) / 100.0)
+	amount *= 1.0 + Balance.VERTICAL_BONUS * synergy
+	SupplySystem.credit_town(eng, st, cargo_id, qty)
+
+	var tag: String = ""
+	for sub: Dictionary in eng.state["subsidies"]:
+		if sub["cargo"] == cargo_id and (sub["awarded_to"] == "" or sub["awarded_to"] == comp["id"]):
+			sub["awarded_to"] = comp["id"]
+			amount *= Balance.SUBSIDY_MULT
+			tag = " ★"
+			break
+	return {"amount": int(amount), "tag": tag}
+
+
+# 화물을 싣고 출발한다. 노선이 '가득 찰 때까지 대기'면 잠시 더 기다린다.
+static func _finish_loading(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
+	var stop_no: int = (route["stops"] as Array).find(v["path_index"])
+	if stop_no < 0:
+		v["state"] = "moving"
+		return
+	var st: Dictionary = eng._find_station(route["station_ids"][stop_no])
+	if not st.is_empty():
+		_load(eng, v, route, st, stop_no)
+		if route["wait_full"] and not (st["supplies"] as Array).is_empty() \
+				and load_total(v) < int(float(v["capacity"]) * Balance.WAIT_FULL_RATIO) \
+				and int(v["waited"]) < Balance.WAIT_FULL_LIMIT:
+			v["waited"] = int(v["waited"]) + 5
+			v["timer"] = 5
+			return
+	v["waited"] = 0
+	v["state"] = "moving"
+
+
+static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dictionary, stop_no: int) -> void:
+	var room: int = int(v["capacity"]) - load_total(v)
+	if room <= 0:
+		return
+	var ids: Array = route["station_ids"]
+	var ahead: Array = []
+	var k: int = stop_no + int(v["direction"])
+	while k >= 0 and k < ids.size():
+		var other: Dictionary = eng._find_station(ids[k])
+		if not other.is_empty() and other["id"] != st["id"]:
+			ahead.append(other)
+		k += int(v["direction"])
+	# 값나가는 화물부터 싣는다
+	var offers: Array = []
+	for cargo_id: String in (st["waiting"] as Dictionary).keys():
+		if float(st["waiting"][cargo_id]) < 1.0:
+			continue
+		var takers: Array = ahead.filter(func(o: Dictionary) -> bool: return (o["accepts"] as Array).has(cargo_id))
+		if not takers.is_empty():
+			offers.append({"cargo": cargo_id, "takers": takers, "price": int(GameData.CARGOS[cargo_id]["price"])})
+	offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["price"] > b["price"] if a["price"] != b["price"] else String(a["cargo"]) < String(b["cargo"]))
+	for offer: Dictionary in offers:
+		if room <= 0:
+			return
+		var cargo_id: String = offer["cargo"]
+		var take: int = mini(room, int(st["waiting"][cargo_id]))
+		# 승객·우편은 앞으로 설 역에 고루 내리고, 화물은 가장 멀리 있는 받는 역으로 간다
+		var dests: Array = offer["takers"]
+		if cargo_id != "passengers" and cargo_id != "mail":
+			dests = [_farthest(st, dests)]
+		var left: int = take
+		for i: int in range(dests.size()):
+			var part: int = left if i == dests.size() - 1 else take / dests.size()
+			if part <= 0:
+				continue
+			left -= part
+			v["loads"].append(_make_load(eng, st, dests[i], cargo_id, part))
+		st["waiting"][cargo_id] = float(st["waiting"][cargo_id]) - float(take)
+		room -= take
+
+
+static func _farthest(st: Dictionary, options: Array) -> Dictionary:
+	var here := Vector2(st["x"], st["y"])
+	var best: Dictionary = options[0]
+	for o: Dictionary in options:
+		if Vector2(o["x"], o["y"]).distance_to(here) > Vector2(best["x"], best["y"]).distance_to(here):
+			best = o
+	return best
+
+
+static func _make_load(eng: TycoonEngine, from: Dictionary, to: Dictionary, cargo_id: String, qty: int) -> Dictionary:
+	var here := Vector2(from["x"], from["y"])
+	var origin: String = ""
+	for ind: Dictionary in eng.state["industries"]:
+		if ind["produces"].has(cargo_id) and Vector2(ind["x"], ind["y"]).distance_to(here) <= float(from["radius"]) + 0.6:
+			origin = ind["id"]
+			break
+	SupplySystem.credit_town(eng, from, cargo_id, qty)
+	return {
+		"cargo": cargo_id, "qty": qty, "from": from["id"], "to": to["id"], "from_ind": origin,
+		"tick": int(eng.state["tick"]), "dist": here.distance_to(Vector2(to["x"], to["y"]))
+	}

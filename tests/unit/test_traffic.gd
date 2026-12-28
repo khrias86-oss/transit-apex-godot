@@ -1,0 +1,118 @@
+extends GutTest
+
+# 단선 점유와 교행 (S-02 1차): 부딪히지 않고, 멈춰 서지 않고, 복선이 수송량을 늘린다
+
+const A := Vector2i(3, 10)
+const B := Vector2i(23, 10)
+
+
+func _line(trains: int, loop_from: int = -1, loop_to: int = -1, all_double: bool = false) -> TycoonEngine:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(3, 9), Vector2i(23, 9)], [], 3)
+	var ids: Array = [WorldFixture.build_station(eng, A), WorldFixture.build_station(eng, B)]
+	eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": A, "to": B, "strategy": "manual", "double": all_double})
+	if loop_from >= 0:
+		eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": Vector2i(loop_from, 10), "to": Vector2i(loop_to, 10), "strategy": "manual", "double": true})
+	var rid: String = eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": ids})["route_id"]
+	for _i: int in range(trains):
+		assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": "rail_steam_1"})["ok"])
+		WorldFixture.run(eng, 45)
+	return eng
+
+
+# 같은 칸, 같은 선로에 두 열차가 있으면 실패
+func _assert_no_collision(eng: TycoonEngine) -> bool:
+	var used: Dictionary = {}
+	for v: Dictionary in eng.state["vehicles"]:
+		for key: int in v["body"]:
+			if used.has(key):
+				return false
+			used[key] = v["id"]
+	return true
+
+
+func test_no_collision_and_no_deadlock_over_10000_ticks() -> void:
+	var eng: TycoonEngine = _line(4, 11, 15)
+	var last_index: Dictionary = {}
+	var stuck: Dictionary = {}
+	var worst: int = 0
+	for _i: int in range(10000):
+		eng.step_tick()
+		if not _assert_no_collision(eng):
+			fail_test("열차 두 대가 같은 선로에 있다 (틱 %d)" % int(eng.state["tick"]))
+			return
+		for v: Dictionary in eng.state["vehicles"]:
+			var at: String = "%d/%s" % [v["path_index"], v["state"]]
+			stuck[v["id"]] = int(stuck.get(v["id"], 0)) + 1 if last_index.get(v["id"], "") == at else 0
+			last_index[v["id"]] = at
+			worst = maxi(worst, stuck[v["id"]])
+	assert_lt(worst, 900, "어떤 열차도 90일 넘게 멈춰 있지 않는다(최장 %d틱)" % worst)
+
+
+func test_opposing_trains_never_share_a_single_track_section() -> void:
+	var eng: TycoonEngine = _line(3)
+	for _i: int in range(4000):
+		eng.step_tick()
+		var dirs: Dictionary = {}
+		for v: Dictionary in eng.state["vehicles"]:
+			if not (v["body"] as Array).is_empty():
+				dirs[v["direction"]] = true
+		if dirs.size() > 1:
+			fail_test("단선에서 마주 달린다 (틱 %d)" % int(eng.state["tick"]))
+			return
+	pass_test("4,000틱 동안 마주 달린 적 없음")
+
+
+func test_passing_loop_and_double_track_raise_throughput() -> void:
+	var delivered: Array = []
+	for cfg: Array in [[4, -1, -1, false], [4, 10, 16, false], [4, -1, -1, true]]:
+		var eng: TycoonEngine = _line(cfg[0], cfg[1], cfg[2], cfg[3])
+		for t: Dictionary in eng.state["towns"]:
+			t["population"] = 40000
+		WorldFixture.run(eng, 6000)
+		delivered.append(int(eng.get_player()["lifetime_delivered"]))
+	gut.p("단선 %d · 교행 구간 %d · 복선 %d" % delivered)
+	assert_gt(delivered[1], delivered[0], "교행 구간이 있으면 더 나른다")
+	assert_gt(delivered[2], int(delivered[0] * 1.25), "복선은 단선보다 25%% 넘게 더 나른다")
+
+
+func test_upgrading_to_double_while_trains_run_keeps_them_moving() -> void:
+	var eng: TycoonEngine = _line(3)
+	WorldFixture.run(eng, 333)
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": A, "to": B, "strategy": "manual", "double": true})["ok"])
+	var before: int = eng.get_player()["lifetime_delivered"]
+	for _i: int in range(3000):
+		eng.step_tick()
+		if not _assert_no_collision(eng):
+			fail_test("확장 뒤 충돌")
+			return
+	assert_gt(int(eng.get_player()["lifetime_delivered"]), before + 100)
+
+
+# 노선 셋이 단선 간선을 함께 쓰는 복잡한 망에서도 모두 계속 움직인다
+func test_shared_trunk_with_three_lines_keeps_flowing() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(3, 4), Vector2i(3, 16), Vector2i(24, 4), Vector2i(24, 16)], [], 3, 0, 9000000)
+	var s: Dictionary = {}
+	for p: Vector2i in [Vector2i(3, 5), Vector2i(3, 15), Vector2i(24, 5), Vector2i(24, 15)]:
+		s[p] = WorldFixture.build_station(eng, p)
+	for leg: Array in [[Vector2i(3, 5), Vector2i(8, 5), Vector2i(8, 10)], [Vector2i(3, 15), Vector2i(8, 15), Vector2i(8, 10)], [Vector2i(8, 10), Vector2i(19, 10)], [Vector2i(19, 10), Vector2i(19, 5), Vector2i(24, 5)], [Vector2i(19, 10), Vector2i(19, 15), Vector2i(24, 15)]]:
+		assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "waypoints": leg, "strategy": "manual"})["ok"])
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": Vector2i(11, 10), "to": Vector2i(16, 10), "strategy": "manual", "double": true})["ok"])
+	for pair: Array in [[Vector2i(3, 5), Vector2i(24, 5)], [Vector2i(3, 15), Vector2i(24, 15)], [Vector2i(3, 5), Vector2i(24, 15)]]:
+		var rid: String = eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": [s[pair[0]], s[pair[1]]]})["route_id"]
+		for _i: int in range(3):
+			eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": "rail_steam_1"})
+			WorldFixture.run(eng, 37)
+	assert_eq((eng.state["vehicles"] as Array).size(), 9)
+	var arrivals: Dictionary = {}
+	for _i: int in range(8000):
+		eng.step_tick()
+		if not _assert_no_collision(eng):
+			fail_test("충돌 (틱 %d)" % int(eng.state["tick"]))
+			return
+	for v: Dictionary in eng.state["vehicles"]:
+		arrivals[v["id"]] = int(v["total_profit"])
+		assert_gt(int(v["total_profit"]), 0, "%s 가 멈춰 있다" % v["id"])
+	var before: Dictionary = arrivals.duplicate()
+	WorldFixture.run(eng, 3000)
+	for v: Dictionary in eng.state["vehicles"]:
+		assert_gt(int(v["total_profit"]), int(before[v["id"]]), "%s 가 나중에 멈췄다" % v["id"])

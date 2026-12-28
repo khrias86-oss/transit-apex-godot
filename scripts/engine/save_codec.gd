@@ -14,6 +14,7 @@ static func write(eng: TycoonEngine, path: String) -> Dictionary:
 		"rng_state": eng.rng.state
 	}
 	payload["state"]["undo_stack"] = []
+	payload["state"]["driving"] = {}
 	var tmp: String = path + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -47,6 +48,9 @@ static func read(eng: TycoonEngine, path: String) -> Dictionary:
 	if data.has("rng_state"):
 		eng.rng.state = int(data["rng_state"])
 	eng.mark_index_dirty()
+	Traffic.rebuild(eng)
+	if data.get("from_v1", false):
+		RouteSystem.refresh(eng)
 	eng.infra_version += 1
 	eng.world_rebuilt.emit()
 	eng.weather_changed.emit(String(eng.state.get("weather", "clear")))
@@ -122,10 +126,36 @@ static func _restore_ints(v: Variant) -> Variant:
 
 static func _migrate(payload: Dictionary, version: int) -> Dictionary:
 	if version < 2:
-		var st: Dictionary = payload["state"]
-		if not st.has("undo_stack"):
-			st["undo_stack"] = []
-		for s: Dictionary in st["stations"]:
-			s["base"] = s.get("base", s["name"])
-			s["cost"] = s.get("cost", int(GameData.COSTS["stations"][s["kind"]]))
+		_from_v1(payload["state"])
+		payload["from_v1"] = true
 	return payload
+
+
+# 버전 1에는 없던 값을 채운다. 돈·시설·노선은 그대로 두고, 차량은 첫 역에서 다시 출발한다.
+static func _from_v1(st: Dictionary) -> void:
+	st.merge({"undo_stack": [], "modifiers": [], "goal_index": 0, "game_over": {}, "driving": {}, "news": []}, true)
+	st["active_dilemma"] = {}
+	for c: Dictionary in st["companies"]:
+		c.erase("max_loan")
+		c.merge({"red_months": 0, "report": {}, "worth_history": [], "vehicles_bought": 0, "freight_delivered": 0})
+	for t: Dictionary in st["towns"]:
+		t.merge({"served": 0})
+	for i: Dictionary in st["industries"]:
+		i["name"] = GameData.INDUSTRIES[i["kind"]]["name"]
+	var town_names: Array = GameData.GLOBAL_TOWNS
+	for s: Dictionary in st["stations"]:
+		var base: String = "Central"
+		for n: String in town_names:
+			if String(s["name"]).begins_with(n):
+				base = n
+		s.merge({"base": base, "cost": int(GameData.COSTS["stations"][s["kind"]])})
+	for r: Dictionary in st["routes"]:
+		r.merge({"stops": [0, (r["path"] as Array).size() - 1], "status": "ok", "wait_full": false, "rev": 0, "cost": 0, "waits": 0, "last_rev": 0, "last_cost": 0, "last_waits": 0, "pace": PackedFloat32Array()})
+	var num: int = 0
+	for v: Dictionary in st["vehicles"]:
+		num += 1
+		v.merge({"num": num, "next": -1, "v": 0.0, "loads": [], "born": 0, "waited": 0, "body": [], "ahead": [], "run": [], "run_key": ""})
+		v["path_index"] = 0
+		v["direction"] = 1
+		v["state"] = "loading"
+		v["timer"] = 10

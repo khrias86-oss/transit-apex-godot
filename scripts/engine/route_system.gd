@@ -1,0 +1,173 @@
+class_name RouteSystem
+extends RefCounted
+
+# 노선 만들기·없애기와, 선로가 바뀔 때 노선 상태를 다시 맞추는 일.
+
+const STATION_KIND: Dictionary = {"rail": "rail", "road": "road", "sea": "port", "air": "airport", "hyperloop": "hyperloop"}
+
+
+static func cmd_create_route(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary) -> Dictionary:
+	var mode: String = cmd["mode"]
+	var ids: Array = cmd["station_ids"]
+	for i: int in range(ids.size()):
+		var st: Dictionary = eng._find_station(ids[i])
+		if st.is_empty():
+			return Msg.fail("ERR_STATION_GONE")
+		if st["owner_id"] != comp["id"]:
+			return Msg.fail("ERR_NOT_OWNER")
+		if st["kind"] != STATION_KIND[mode]:
+			return Msg.fail("ERR_STATION_KIND")
+		if i > 0 and ids[i] == ids[i - 1]:
+			return Msg.fail("ERR_SAME_STATION")
+	var route: Dictionary = {
+		"id": "rt_%d" % eng._next_id(), "owner_id": comp["id"], "mode": mode,
+		"station_ids": ids.duplicate(), "path": [], "stops": [], "status": "ok",
+		"wait_full": false, "total_profit": 0,
+		"rev": 0, "cost": 0, "waits": 0, "last_rev": 0, "last_cost": 0, "last_waits": 0
+	}
+	if not _trace(eng, route):
+		return Msg.fail("ERR_NOT_CONNECTED")
+	eng.state["routes"].append(route)
+	eng.mark_index_dirty()
+	eng.notify_routes_changed()
+
+	var spec_id: String = cmd.get("spec_id", "")
+	if spec_id != "":
+		var bought: Dictionary = OpsSystem.cmd_buy_vehicle(eng, comp, route["id"], spec_id)
+		if not bought["ok"]:
+			bought["route_id"] = route["id"]
+			return bought
+	return Msg.ok("MSG_LINE_OPENED", [], {"route_id": route["id"]})
+
+
+static func cmd_delete_route(eng: TycoonEngine, comp: Dictionary, route_id: String) -> Dictionary:
+	var route: Dictionary = eng._find_route(route_id)
+	if route.is_empty() or route["owner_id"] != comp["id"]:
+		return Msg.fail("ERR_ROUTE_GONE")
+	var refund: int = 0
+	var kept: Array = []
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["route_id"] == route_id:
+			refund += OpsSystem.resale_value(eng, v)
+			Traffic.release(eng, v)
+		else:
+			kept.append(v)
+	eng.state["vehicles"] = kept
+	eng.state["routes"] = eng.state["routes"].filter(func(r: Dictionary) -> bool: return r["id"] != route_id)
+	comp["cash"] += refund
+	eng.mark_index_dirty()
+	eng.notify_routes_changed()
+	return Msg.ok("MSG_LINE_CLOSED", [Msg.money(refund)], {"refund": refund})
+
+
+static func cmd_set_wait_full(eng: TycoonEngine, comp: Dictionary, route_id: String, on: bool) -> Dictionary:
+	var route: Dictionary = eng._find_route(route_id)
+	if route.is_empty() or route["owner_id"] != comp["id"]:
+		return Msg.fail("ERR_ROUTE_GONE")
+	route["wait_full"] = on
+	return Msg.ok("MSG_WAIT_FULL_ON" if on else "MSG_WAIT_FULL_OFF")
+
+
+# 역 순서대로 길을 찾아 path와 stops를 채운다. 끊겨 있으면 false.
+static func _trace(eng: TycoonEngine, route: Dictionary) -> bool:
+	var path: Array[Vector2] = []
+	var stops: Array = []
+	var ids: Array = route["station_ids"]
+	for i: int in range(ids.size()):
+		var st: Dictionary = eng._find_station(ids[i])
+		if st.is_empty():
+			return false
+		var here := Vector2i(st["x"], st["y"])
+		if i == 0:
+			path.append(Vector2(here))
+		else:
+			var prev: Dictionary = eng._find_station(ids[i - 1])
+			var leg: Array[Vector2] = SmartPathfinder.find_operational_path(
+				eng.state, route["mode"], Vector2i(prev["x"], prev["y"]), here, route["owner_id"])
+			if leg.size() < 2:
+				return false
+			leg.remove_at(0)
+			path.append_array(leg)
+		stops.append(path.size() - 1)
+	route["path"] = path
+	route["stops"] = stops
+	var slow := PackedFloat32Array()
+	for i: int in range(path.size() - 1):
+		slow.append(_segment_speed(eng, route["mode"], Vector2i(path[i].round()), Vector2i(path[i + 1].round())))
+	route["pace"] = slow
+	if Traffic.applies_to(route):
+		Traffic.describe_path(eng, route)
+	return true
+
+
+# 경사와 손상 때문에 느려지는 비율(칸과 칸 사이)
+static func _segment_speed(eng: TycoonEngine, mode: String, a: Vector2i, b: Vector2i) -> float:
+	if mode == "air" or mode == "sea":
+		return 1.0
+	var ta: Dictionary = eng.tile_at(a)
+	var tb: Dictionary = eng.tile_at(b)
+	var flat_a: bool = ta["bridge"] != "" or ta["tunnel"] != ""
+	var flat_b: bool = tb["bridge"] != "" or tb["tunnel"] != ""
+	var rise: int = 0 if flat_a or flat_b else absi(int(ta["elevation"]) - int(tb["elevation"]))
+	var pace: float = 1.0 / (1.0 + Balance.GRADE_PENALTY * float(rise))
+	if bool(ta["damaged"]) or bool(tb["damaged"]):
+		pace *= Balance.DAMAGED_SPEED
+	return pace
+
+
+# 선로·역이 바뀐 회사의 노선을 다시 잇는다. 끊긴 노선의 차량은 멈추고 돈을 벌지 못한다.
+static func refresh(eng: TycoonEngine, company_id: String = "") -> void:
+	for route: Dictionary in eng.state["routes"]:
+		if company_id != "" and route["owner_id"] != company_id:
+			continue
+		var old_path: Array = route["path"]
+		var old_kinds: PackedByteArray = route.get("kinds", PackedByteArray())
+		if not _trace(eng, route):
+			if route["status"] != "broken":
+				route["status"] = "broken"
+				_strand(eng, route)
+				if route["owner_id"] == "player":
+					eng._push_news("NEWS_LINE_BROKEN", [_end_name(eng, route, 0), _end_name(eng, route, -1)], "alert")
+			continue
+		if route["status"] == "broken" or old_path != route["path"]:
+			route["status"] = "ok"
+			_return_to_stops(eng, route)
+		elif route.has("kinds") and old_kinds != route["kinds"]:
+			for v: Dictionary in eng.state["vehicles"]:
+				if v["route_id"] == route["id"]:
+					Traffic.reseat(eng, v, route)
+
+
+static func _strand(eng: TycoonEngine, route: Dictionary) -> void:
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["route_id"] == route["id"]:
+			Traffic.release(eng, v)
+			v["state"] = "stranded"
+			v["v"] = 0.0
+			v["next"] = -1
+
+
+# 길이 달라지면 차량을 가장 가까운 정차역으로 보내 다시 출발시킨다.
+static func _return_to_stops(eng: TycoonEngine, route: Dictionary) -> void:
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["route_id"] != route["id"]:
+			continue
+		Traffic.release(eng, v)
+		var here := Vector2(v["x"], v["y"])
+		var best: int = route["stops"][0]
+		for s: int in route["stops"]:
+			if (route["path"][s] as Vector2).distance_to(here) < (route["path"][best] as Vector2).distance_to(here):
+				best = s
+		OpsSystem.place_at_stop(v, route, best)
+
+
+static func _end_name(eng: TycoonEngine, route: Dictionary, idx: int) -> String:
+	var ids: Array = route["station_ids"]
+	var st: Dictionary = eng._find_station(ids[idx])
+	return "" if st.is_empty() else "@" + String(st["base"])
+
+
+static func display_name(eng: TycoonEngine, route: Dictionary) -> String:
+	var a: String = Msg.text("%s", [_end_name(eng, route, 0)])
+	var b: String = Msg.text("%s", [_end_name(eng, route, -1)])
+	return "%s – %s" % [a, b]

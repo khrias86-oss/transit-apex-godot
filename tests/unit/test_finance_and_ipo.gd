@@ -7,9 +7,9 @@ extends GutTest
 func test_corporate_bond_issuance_increases_cash_and_records_bond() -> void:
 	var eng: TycoonEngine = WorldFixture.create_era3_world()
 	var cash_before: int = int(eng.get_player()["cash"])
-	var res: Dictionary = eng.dispatch({"type": "ISSUE_BOND", "principal": 500000})
+	var res: Dictionary = eng.dispatch({"type": "ISSUE_BOND", "principal": 300000})
 	assert_true(bool(res["ok"]), "Corporate bond issuance should succeed: %s" % String(res["message"]))
-	assert_eq(int(eng.get_player()["cash"]), cash_before + 500000, "Bond principal should be credited")
+	assert_eq(int(eng.get_player()["cash"]), cash_before + 300000, "Bond principal should be credited")
 	assert_eq((eng.get_player()["bonds"] as Array).size(), 1, "Bond should be recorded on player ledger")
 
 

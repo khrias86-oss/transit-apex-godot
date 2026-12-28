@@ -115,7 +115,7 @@ static func generate_world(eng: TycoonEngine) -> void:
 			"name": city_names[eng.state["towns"].size()],
 			"x": x, "y": y,
 			"population": eng.rng.randi_range(1600, 5200) + (start_era - 1) * 2000,
-			"service_score": 35,
+			"service_score": 0, "served": 0,
 			"era_style": start_era
 		})
 		t["town_id"] = tid
@@ -131,57 +131,46 @@ static func generate_world(eng: TycoonEngine) -> void:
 		try_place_industry(eng, kind)
 
 
+# 무작위로 빈 자리를 찾아 산업을 놓는다. 자리가 없으면 빈 Dictionary.
 static func try_place_industry(eng: TycoonEngine, kind: String) -> Dictionary:
 	var w: int = eng.state["width"]
 	var h: int = eng.state["height"]
-	var def: Dictionary = GameData.INDUSTRIES[kind]
-	for _a in range(220):
-		var x: int = eng.rng.randi_range(2, w - 3)
-		var y: int = eng.rng.randi_range(2, h - 3)
-		var t: Dictionary = eng.state["tiles"][y * w + x]
-		if t["terrain"] == "water" or t["terrain"] == "mountain" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or t["rail_owner"] != "" or t["road_owner"] != "":
-			continue
-		var ok_dist: bool = true
-		for town in eng.state["towns"]:
-			if Vector2(town["x"], town["y"]).distance_to(Vector2(x, y)) < 3.2:
-				ok_dist = false
-				break
-		if not ok_dist:
-			continue
-		for ind in eng.state["industries"]:
-			if Vector2(ind["x"], ind["y"]).distance_to(Vector2(x, y)) < 3.4:
-				ok_dist = false
-				break
-		if not ok_dist:
-			continue
-
-		var nearest_city: String = "Global"
-		var best_d: float = INF
-		for town in eng.state["towns"]:
-			var d: float = Vector2(town["x"], town["y"]).distance_to(Vector2(x, y))
-			if d < best_d:
-				best_d = d
-				nearest_city = town["name"]
-
-		var iid: String = "ind_%d" % eng._next_id()
-		var ind_obj: Dictionary = {
-			"id": iid,
-			"kind": kind,
-			"name": "%s %s" % [nearest_city, def["name"]],
-			"x": x, "y": y,
-			"level": 1,
-			"produces": def["produces"].duplicate(),
-			"accepts": def["accepts"].duplicate(),
-			"input_buffer": {},
-			"base_rate": float(def["rate"]),
-			"owner_shares": {},
-			"priority_company": "",
-			"valuation": int(def["val"]),
-			"quarterly_profit": 0
-		}
-		t["industry_id"] = iid
-		if t["terrain"] == "forest" and kind != "forest_camp":
-			t["terrain"] = "grass"
-		eng.state["industries"].append(ind_obj)
-		return ind_obj
+	for _a: int in range(220):
+		var pos := Vector2i(eng.rng.randi_range(2, w - 3), eng.rng.randi_range(2, h - 3))
+		if industry_site_ok(eng, pos):
+			return place_industry(eng, kind, pos)
 	return {}
+
+
+static func industry_site_ok(eng: TycoonEngine, pos: Vector2i) -> bool:
+	if pos.x < 1 or pos.y < 1 or pos.x >= int(eng.state["width"]) - 1 or pos.y >= int(eng.state["height"]) - 1:
+		return false
+	var t: Dictionary = eng.tile_at(pos)
+	if t["terrain"] == "water" or t["terrain"] == "mountain":
+		return false
+	if t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or t["rail_owner"] != "" or t["road_owner"] != "":
+		return false
+	for town: Dictionary in eng.state["towns"]:
+		if Vector2(town["x"], town["y"]).distance_to(Vector2(pos)) < 3.2:
+			return false
+	for ind: Dictionary in eng.state["industries"]:
+		if Vector2(ind["x"], ind["y"]).distance_to(Vector2(pos)) < 3.4:
+			return false
+	return true
+
+
+static func place_industry(eng: TycoonEngine, kind: String, pos: Vector2i) -> Dictionary:
+	var def: Dictionary = GameData.INDUSTRIES[kind]
+	var t: Dictionary = eng.tile_at(pos)
+	var ind: Dictionary = {
+		"id": "ind_%d" % eng._next_id(), "kind": kind, "name": def["name"],
+		"x": pos.x, "y": pos.y, "level": 1,
+		"produces": def["produces"].duplicate(), "accepts": def["accepts"].duplicate(),
+		"input_buffer": {}, "base_rate": float(def["rate"]), "owner_shares": {},
+		"priority_company": "", "valuation": int(def["val"]), "quarterly_profit": 0
+	}
+	t["industry_id"] = ind["id"]
+	if t["terrain"] == "forest" and kind != "forest_camp":
+		t["terrain"] = "grass"
+	eng.state["industries"].append(ind)
+	return ind

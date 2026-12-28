@@ -183,6 +183,17 @@ static func cmd_undo(eng: TycoonEngine, comp: Dictionary) -> Dictionary:
 	for s: Dictionary in rec["stations"]:
 		station_cost += int(s["cost"])
 	var refund: float = 0.0
+	if own_route != "" and not eng._find_route(own_route).is_empty():
+		var kept: Array = []
+		for v: Dictionary in eng.state["vehicles"]:
+			if v["route_id"] == own_route:
+				Traffic.release(eng, v)
+				refund += (float(GameData.get_vehicle_spec(v["spec_id"])["cost"]) if fresh else float(OpsSystem.resale_value(eng, v)) / rate)
+			else:
+				kept.append(v)
+		eng.state["vehicles"] = kept
+		eng.state["routes"] = eng.state["routes"].filter(func(r: Dictionary) -> bool: return r["id"] != own_route)
+		eng.mark_index_dirty()
 	if not (rec["tiles"] as Array).is_empty():
 		refund += float(int(rec["cost"]) - station_cost) * float(standing_tiles.size()) / float((rec["tiles"] as Array).size())
 	for snap: Dictionary in standing_tiles:

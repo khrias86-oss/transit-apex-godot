@@ -1,0 +1,116 @@
+class_name SupplySystem
+extends RefCounted
+
+# 하루 생산을 역에 나누고, 역 평점과 도시 성장을 계산한다.
+
+# 차량이 다니는 역만 화물을 모은다.
+static func _served_stations(eng: TycoonEngine) -> Dictionary:
+	var active: Dictionary = {}
+	for v: Dictionary in eng.state["vehicles"]:
+		active[v["route_id"]] = true
+	var served: Dictionary = {}
+	for r: Dictionary in eng.state["routes"]:
+		if active.has(r["id"]) and r["status"] == "ok":
+			for sid: String in r["station_ids"]:
+				served[sid] = true
+	return served
+
+
+static func produce_daily(eng: TycoonEngine) -> void:
+	var served: Dictionary = _served_stations(eng)
+	for ind: Dictionary in eng.state["industries"]:
+		var out: float = daily_output(ind)
+		_consume_inputs(ind)
+		var used: float = _share_out(eng, served, Vector2(ind["x"], ind["y"]), ind["produces"], out, ind["priority_company"])
+		ind["quarterly_profit"] += int(used * float(GameData.CARGOS[ind["produces"][0]]["price"]) * Balance.FARE_SCALE * Balance.INDUSTRY_MARGIN)
+	for town: Dictionary in eng.state["towns"]:
+		var pax: float = daily_passengers(town)
+		var at := Vector2(town["x"], town["y"])
+		_share_out(eng, served, at, ["passengers"], pax, "")
+		_share_out(eng, served, at, ["mail"], pax * Balance.TOWN_MAIL_RATIO, "")
+
+
+static func daily_passengers(town: Dictionary) -> float:
+	return maxf(3.0, float(town["population"]) / Balance.TOWN_PASSENGER_DIV)
+
+
+static func daily_output(ind: Dictionary) -> float:
+	var level_mult: float = [1.0, 1.0, 1.5, 2.2][int(ind["level"])]
+	var boost: float = 1.0
+	if not (ind["accepts"] as Array).is_empty():
+		boost = Balance.SUPPLIED_BOOST if is_supplied(ind) else Balance.STARVED_OUTPUT
+	return float(ind["base_rate"]) * level_mult * boost * Balance.INDUSTRY_OUTPUT
+
+
+static func is_supplied(ind: Dictionary) -> bool:
+	for cargo_id: String in ind["accepts"]:
+		if float(ind["input_buffer"].get(cargo_id, 0.0)) >= 1.5:
+			return true
+	return false
+
+
+static func _consume_inputs(ind: Dictionary) -> void:
+	for cargo_id: String in ind["accepts"]:
+		var have: float = float(ind["input_buffer"].get(cargo_id, 0.0))
+		if have >= 1.5:
+			ind["input_buffer"][cargo_id] = maxf(0.0, have - Balance.INPUT_USE * float(ind["level"]))
+
+
+# 생산량을 근처 역들이 평점에 비례해 나눠 갖는다. 역을 여러 개 지어도 총량은 늘지 않는다.
+static func _share_out(eng: TycoonEngine, served: Dictionary, at: Vector2, cargos: Array, amount: float, priority: String) -> float:
+	var near: Array = []
+	var total_w: float = 0.0
+	var best: float = 0.0
+	for st: Dictionary in eng.state["stations"]:
+		if not served.has(st["id"]) or Vector2(st["x"], st["y"]).distance_to(at) > float(st["radius"]) + 0.6:
+			continue
+		var w: float = float(st["rating"]) * (Balance.OWNER_PRIORITY if priority != "" and priority == st["owner_id"] else 1.0)
+		near.append([st, w])
+		total_w += w
+		best = maxf(best, float(st["rating"]) / 100.0)
+	if near.is_empty() or total_w <= 0.0:
+		return 0.0
+	var moved: float = amount * best
+	for pair: Array in near:
+		var waiting: Dictionary = pair[0]["waiting"]
+		for cargo_id: String in cargos:
+			waiting[cargo_id] = minf(Balance.WAITING_CAP, float(waiting.get(cargo_id, 0.0)) + moved * float(pair[1]) / total_w)
+	return moved
+
+
+# 평점: 자주 오고, 빠르고, 덜 쌓일수록 높다.
+static func rating_parts(eng: TycoonEngine, st: Dictionary) -> Dictionary:
+	var days: float = float(int(eng.state["tick"]) - int(st.get("last_visit", -100000))) / float(TycoonEngine.TICKS_PER_DAY)
+	var visit: int = 35 if days <= 4.0 else (26 if days <= 8.0 else (15 if days <= 15.0 else (5 if days <= 30.0 else 0)))
+	var speed: int = clampi(int(float(st.get("last_speed", 0.0)) * 4.0), 0, 22) if days <= 60.0 else 0
+	var piled: float = 0.0
+	for cargo_id: String in st["waiting"]:
+		piled = maxf(piled, float(st["waiting"][cargo_id]))
+	var crowd: int = 18 if piled < 60.0 else (8 if piled < 140.0 else (0 if piled < 240.0 else -10))
+	return {"base": 25, "visit": visit, "speed": speed, "crowd": crowd}
+
+
+static func update_ratings(eng: TycoonEngine) -> void:
+	for st: Dictionary in eng.state["stations"]:
+		var p: Dictionary = rating_parts(eng, st)
+		var target: int = clampi(int(p["base"]) + int(p["visit"]) + int(p["speed"]) + int(p["crowd"]), 5, 100)
+		st["rating"] = int(st["rating"]) + clampi(target - int(st["rating"]), -Balance.RATING_STEP, Balance.RATING_STEP)
+
+
+static func credit_town(eng: TycoonEngine, st: Dictionary, cargo_id: String, qty: int) -> void:
+	if not GameData.TOWN_ACCEPTED.has(cargo_id):
+		return
+	for town: Dictionary in eng.state["towns"]:
+		if Vector2(town["x"], town["y"]).distance_to(Vector2(st["x"], st["y"])) <= float(st["radius"]) + 0.6:
+			town["served"] = int(town.get("served", 0)) + (qty if cargo_id == "passengers" or cargo_id == "mail" else qty * 2)
+
+
+# 교통이 좋은 도시가 자란다.
+static func grow_towns(eng: TycoonEngine) -> void:
+	for town: Dictionary in eng.state["towns"]:
+		var need: float = maxf(40.0, float(town["population"]) * Balance.TOWN_SERVICE_NEED)
+		var score: float = clampf(float(town.get("served", 0)) / need, 0.0, 1.0)
+		town["service_score"] = roundi(lerpf(float(town["service_score"]), score * 100.0, 0.4))
+		var rate: float = Balance.TOWN_GROWTH_BASE + Balance.TOWN_GROWTH_SERVED * float(town["service_score"]) / 100.0
+		town["population"] = int(town["population"]) + int(float(town["population"]) * rate) + 2
+		town["served"] = 0

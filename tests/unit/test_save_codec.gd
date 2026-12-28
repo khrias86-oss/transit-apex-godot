@@ -28,26 +28,21 @@ func test_loaded_game_continues_exactly_like_the_original() -> void:
 	assert_eq(b.state_hash(), a.state_hash(), "이어서 3,000틱을 돌려도 같다(난수 상태 포함)")
 
 
+# 원본 엔진(커밋 12c5d38)이 실제로 저장한 파일을 읽는다.
 func test_legacy_json_save_is_migrated() -> void:
-	var a: TycoonEngine = WorldFixture.create_connected_rail_world()["engine"]
-	_run(a, 300)
-	var legacy: Dictionary = a.state.duplicate(true)
-	for c: Dictionary in legacy["companies"]:
-		c["color"] = (c["color"] as Color).to_html()
-	for r: Dictionary in legacy["routes"]:
-		var pts: Array = []
-		for p: Vector2 in r["path"]:
-			pts.append([p.x, p.y])
-		r["path"] = pts
-	var f: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify(legacy))
-	f.close()
-	var b := TycoonEngine.new({"seed": 1})
-	assert_true(b.load_from_file(PATH)["ok"], "버전 표시가 없던 JSON 저장을 읽는다")
-	assert_eq(int(b.get_player()["cash"]), int(a.get_player()["cash"]))
-	assert_eq(b.state["vehicles"].size(), a.state["vehicles"].size())
-	_run(b, 500)
-	assert_gt(int(b.get_player()["lifetime_delivered"]), int(a.get_player()["lifetime_delivered"]), "불러온 뒤 운행이 이어진다")
+	DirAccess.copy_absolute("res://tests/fixtures/save_v1.json", PATH)
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var eng := TycoonEngine.new({"seed": 1})
+	assert_true(eng.load_from_file(PATH)["ok"], "버전 표시가 없던 JSON 저장을 읽는다")
+	assert_eq(int(eng.get_player()["cash"]), int(raw["companies"][0]["cash"]), "현금 유지")
+	assert_eq(eng.state["vehicles"].size(), raw["vehicles"].size(), "차량 유지")
+	assert_eq(eng.state["stations"].size(), raw["stations"].size(), "역 유지")
+	assert_eq(int(eng.state["year"]), int(raw["year"]), "날짜 유지")
+	var delivered: int = eng.get_player()["lifetime_delivered"]
+	_run(eng, 1500)
+	assert_gt(int(eng.get_player()["lifetime_delivered"]), delivered, "불러온 뒤 운행이 이어진다")
+	assert_true(eng.save_to_file(PATH)["ok"], "새 형식으로 다시 저장된다")
+	assert_true(TycoonEngine.new({"seed": 1}).load_from_file(PATH)["ok"])
 
 
 func test_corrupted_save_falls_back_to_previous_one() -> void:

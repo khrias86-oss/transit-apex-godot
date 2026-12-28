@@ -29,6 +29,17 @@ const RULES: Dictionary = {
 		"station_ids": ["ids", true, [2, 8]],
 		"spec_id": ["str", false, []]
 	},
+	"BUILD_LINE": {
+		"mode": ["str", true, ALL_MODES],
+		"from": ["tile", true, []],
+		"to": ["tile", true, []],
+		"via": ["tiles", false, [0, 12]],
+		"double": ["bool", false, []],
+		"spec_id": ["str", false, []],
+		"count": ["int", false, [0, 8]]
+	},
+	"DELETE_ROUTE": {"route_id": ["str", true, []]},
+	"SET_WAIT_FULL": {"route_id": ["str", true, []], "on": ["bool", true, []]},
 	"BUY_VEHICLE": {"route_id": ["str", true, []], "spec_id": ["str", true, []]},
 	"SELL_VEHICLE": {"vehicle_id": ["str", true, []]},
 	"TAKE_LOAN": {"amount": ["int", true, [1, MAX_MONEY]]},
@@ -43,9 +54,11 @@ const RULES: Dictionary = {
 	"INVEST_INDUSTRY": {"industry_id": ["str", true, []], "step": ["int", true, [1, 100]]},
 	"UPGRADE_INDUSTRY": {"industry_id": ["str", true, []]},
 	"RETROFIT_INDUSTRY": {"industry_id": ["str", true, []], "target_kind": ["str", true, []]},
-	"FUND_INDUSTRY": {"kind": ["str", true, []]},
+	"FUND_INDUSTRY": {"kind": ["str", true, []], "x": ["coord", false, []], "y": ["coord", false, []]},
 	"REPAIR_TRACK": {"x": ["coord", true, []], "y": ["coord", true, []]},
-	"COMPLETE_DRIVING_SESSION": {"bonus_revenue": ["int", false, [0, 250000]], "rating_boost": ["int", false, [0, 12]]},
+	"START_DRIVING": {"vehicle_id": ["str", true, []]},
+	"DRIVE_CONTROL": {"throttle": ["float", true, [0.0, 1.0]], "brake": ["float", true, [0.0, 1.0]]},
+	"STOP_DRIVING": {},
 	"RESOLVE_DILEMMA": {"choice_id": ["str", true, []]},
 	"ADVANCE_ERA": {}
 }
