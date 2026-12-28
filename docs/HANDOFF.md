@@ -1,12 +1,13 @@
 # TRANSIT APEX 작업 인계 브리프 (타 AI용)
 
-Godot 4.3 기반 3D 교통 타이쿤(macOS / iPhone 17 Pro 대상). 2026-12-28 외부 심사 30/100점 → 34카드 개선 로드맵 진행 중.
+Godot 4.7.2 기반 3D 교통 타이쿤(macOS / iPhone 17 Pro 대상). 2026-12-28 외부 심사 30/100점 → 34카드 개선 로드맵 진행 중.
 
-## 현재 상태
-- 저장소: https://github.com/khrias86-oss/transit-apex-godot (Public)
-- `main` = `2607774` (평가 기준 커밋)
-- `f-01-test-runner` = 카드 F-01 완료, CI 초록(20/20). **main 병합은 사용자 승인 대기**
-- 완료: F-01 / 다음 후보: F-02(엔진 버전 고정·iPhone 실기기), F-03(상표·허위 문구 제거·번역 기반)
+## 현재 상태 (2026-12-29)
+- 저장소: https://github.com/khrias86-oss/transit-apex-godot (Public), 엔진 Godot 4.7.2
+- `main` = `2607774` 그대로. 병합은 사용자가 정한다
+- 브랜치는 차례로 쌓여 있다: `f-01-test-runner` → `f-02-engine-ios` → `q-03-command-validation` → `e-04-ownership-refund` → `s-03-lines-and-traffic` → `e-06-balance-sim` → `u-01-mobile-ui`(최신)
+- 사용자가 계획 승인을 위임해 여러 카드를 이어서 처리했다. 카드별 상태는 ROADMAP, 근거는 docs/plan/reports
+- 웹 버전은 비공개로 올려 두었다. iPhone 실기기 확인은 없다
 
 ## 먼저 읽을 문서 (순서대로)
 1. [AGENTS.md](../AGENTS.md) — 작업 규칙(카드 1개 단위, 계획 승인 후 구현, main 병합·force push 금지)
@@ -21,13 +22,14 @@ Godot 4.3 기반 3D 교통 타이쿤(macOS / iPhone 17 Pro 대상). 2026-12-28 �
 godot4 --headless --path . --import --quit   # 최초 1회
 godot4 --headless --path . -s addons/gut/gut_cmdln.gd -gconfig=.gutconfig.json -gexit
 ```
-GUT v9.4.0(MIT), 테스트: `tests/unit/`, 픽스처: `tests/fixtures/world_fixture.gd`. 실패 시 종료 코드 1.
+GUT 9.7.1(MIT), 테스트: `tests/unit/`, 픽스처: `tests/fixtures/world_fixture.gd`. 실패 시 종료 코드 1.
 
 ## CI 증적
 - 의도적 실패(빨강): https://github.com/khrias86-oss/transit-apex-godot/actions/runs/52245637905
 - 통과(초록): https://github.com/khrias86-oss/transit-apex-godot/actions/runs/52246210489
 
 ## 이어서 할 일
-1. 사용자에게 `f-01-test-runner` → `main` 병합 여부 확인
-2. 사용자가 고른 다음 카드의 Implementation Plan 작성 → 승인 후 구현
-3. 완료 시 `docs/plan/reports/<ID>.md` 작성, ROADMAP 해당 카드만 상태 갱신, 전후 스크린샷(1920x1080, 2622x1206) 첨부
+1. 사용자의 iPhone에서 웹 버전 확인(열림, 속도, 발열)
+2. 다른 AI에게 냉정한 채점을 맡긴다. 프롬프트: docs/prompts/01-quality.md의 4번
+3. 다음 카드 추천: S-01 선로 그래프 → S-02 신호, 그리고 E-06 200판
+4. iPhone 앱: docs/build-ios.md의 사용자 단계 → docs/prompts/02-mobile-publish.md (나)

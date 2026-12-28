@@ -68,12 +68,12 @@ func _draw() -> void:
 func _tag(taken: Array[Rect2], at: Vector2, title: String, sub: String, color: Color, big: bool) -> void:
 	if at.x < -40 or at.y < -20 or at.x > size.x + 40 or at.y > size.y + 20:
 		return
-	var fs: int = 14 if big else 12
+	var fs: int = 14 if big else 13
 	var f: Font = _bold if big else _font
 	var w1: float = f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w2: float = _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x if sub != "" else 0.0
+	var w2: float = _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x if sub != "" else 0.0
 	var w: float = maxf(w1, w2) + 14.0
-	var h: float = (fs + 8.0) + (13.0 if sub != "" else 0.0)
+	var h: float = (fs + 8.0) + (15.0 if sub != "" else 0.0)
 	var r := Rect2(at.x - w * 0.5, at.y - h, w, h)
 	for o: Rect2 in taken:
 		if o.intersects(r):
@@ -82,4 +82,4 @@ func _tag(taken: Array[Rect2], at: Vector2, title: String, sub: String, color: C
 	draw_style_box(UiKit.box(Color(UiKit.INK, 0.74), 7, 0), r)
 	draw_string(f, Vector2(at.x - w1 * 0.5, r.position.y + fs + 2.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
 	if sub != "":
-		draw_string(_font, Vector2(at.x - w2 * 0.5, r.position.y + fs + 15.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.DIM)
+		draw_string(_font, Vector2(at.x - w2 * 0.5, r.position.y + fs + 15.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.DIM)

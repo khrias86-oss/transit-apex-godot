@@ -72,13 +72,12 @@ func _rebuild_curves() -> void:
 		_route_curves[r["id"]] = _build_route_curve(r)
 	_last_infra_ver = engine.infra_version
 
-func _build_route_curve(route: Dictionary) -> Curve3D:
-	var curve := Curve3D.new()
+func _build_route_curve(route: Dictionary) -> PathCurve:
 	var pts: Array = route["path"]
 	var mode: String = String(route["mode"])
 	var n: int = pts.size()
 	if n < 2:
-		return curve
+		return PathCurve.new()
 
 	var world_pts: Array[Vector3] = []
 	for i in range(n):
@@ -96,15 +95,7 @@ func _build_route_curve(route: Dictionary) -> Curve3D:
 			wp.y = world.get_track_surface_y(wp.x, wp.z) + 0.24
 		world_pts.append(wp)
 
-	for i in range(n):
-		var p: Vector3 = world_pts[i]
-		var prev_p: Vector3 = world_pts[maxi(0, i - 1)]
-		var next_p: Vector3 = world_pts[mini(n - 1, i + 1)]
-		var tangent: Vector3 = (next_p - prev_p) * 0.24
-		if i == 0 or i == n - 1:
-			tangent = Vector3.ZERO
-		curve.add_point(p, -tangent, tangent)
-	return curve
+	return PathCurve.build(world_pts)
 
 func _make_clearcoat_metal(col: Color, riveted: bool = false, metal_amt: float = 0.72, rough: float = 0.24) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -606,7 +597,8 @@ func _process(delta: float) -> void:
 		var route: Dictionary = engine._find_route(v["route_id"])
 		if route.is_empty() or not _route_curves.has(route["id"]):
 			continue
-		var curve: Curve3D = _route_curves[route["id"]]
+		var shape: PathCurve = _route_curves[route["id"]]
+		var curve: Curve3D = shape.curve
 		var total_len: float = curve.get_baked_length()
 		if total_len < 0.2:
 			continue
@@ -625,7 +617,7 @@ func _process(delta: float) -> void:
 		var cur_d: float = p_a.distance_to(Vector2(float(v["x"]), float(v["y"])))
 		var frac_seg: float = clampf(cur_d / seg_d, 0.0, 1.0)
 		var f_idx: float = float(idx) + float(next_idx - idx) * frac_seg
-		var target_s: float = clampf((f_idx / float(max_idx)) * total_len, 0.0, total_len)
+		var target_s: float = clampf(shape.dist_at(f_idx), 0.0, total_len)
 
 		var prev_s: float = float(entry["s_smooth"])
 		if not entry["initialized"]:
@@ -641,7 +633,6 @@ func _process(delta: float) -> void:
 
 		var cars: Array = entry["cars"]
 		var spacing: float = (1.68 if (v["mode"] == "rail" or v["mode"] == "hyperloop") else 1.28) * CAR_SCALE
-		var sep_scale: float = float(max_idx) / total_len
 
 		for ci in range(cars.size()):
 			var car: Node3D = cars[ci]
@@ -652,7 +643,7 @@ func _process(delta: float) -> void:
 			var fwd: Vector3 = (curve.sample_baked(ahead_s) - curve.sample_baked(behind_s)).normalized()
 			if fwd.length_squared() < 0.001:
 				fwd = Vector3.FORWARD
-			var side: Vector3 = fwd.cross(Vector3.UP).normalized() * world.track_sep(route, s_car * sep_scale)
+			var side: Vector3 = fwd.cross(Vector3.UP).normalized() * world.track_sep(route, shape.index_at(s_car))
 			pos += side
 			if ci == 0:
 				entry["side"] = side
@@ -708,14 +699,9 @@ func _process(delta: float) -> void:
 			_fleet_nodes.erase(vid)
 
 func get_route_curve(route_id: String) -> Curve3D:
-	if _route_curves.has(route_id):
-		return _route_curves[route_id]
-	var r: Dictionary = engine._find_route(route_id)
-	if not r.is_empty():
-		var c: Curve3D = _build_route_curve(r)
-		_route_curves[route_id] = c
-		return c
-	return Curve3D.new()
+	if not _route_curves.has(route_id):
+		_rebuild_curves()
+	return (_route_curves[route_id] as PathCurve).curve
 
 
 # 이 차량 맨 앞이 노선 곡선 위 어디에 있는지(운전 화면용)

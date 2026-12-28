@@ -41,14 +41,13 @@ static func apply(main: Node3D, level: int) -> void:
 	env.ssao_enabled = rich
 	env.ssil_enabled = false
 	env.volumetric_fog_enabled = rich
-	env.fog_density = 0.0006
 	(main.get_node("WorldReflectionProbe") as ReflectionProbe).visible = rich
 	env.glow_enabled = level > 0
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	var pixels: float = float(main.get_window().size.x * main.get_window().size.y)
 	# 3D만 낮은 해상도로 그린다. 낮음 약 90만, 보통 약 220만 화소
-	vp.scaling_3d_scale = clampf(sqrt([900000.0, 2200000.0, 1.0e9][level] / maxf(1.0, pixels)), 0.4, 1.0)
+	vp.scaling_3d_scale = clampf(sqrt([1100000.0, 2200000.0, 1.0e9][level] / maxf(1.0, pixels)), 0.55, 1.0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = [70.0, 100.0, 150.0][level]

@@ -16,7 +16,7 @@ const SKY := Color("#6cc0ff")
 
 const TOUCH: int = 44
 const SIZE_BODY: int = 14
-const SIZE_SMALL: int = 12
+const SIZE_SMALL: int = 13
 const SIZE_TITLE: int = 17
 const SIZE_NUMBER: int = 20
 

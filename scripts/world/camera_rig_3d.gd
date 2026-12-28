@@ -59,6 +59,7 @@ func _apply_lighting_preset(mode: String) -> void:
 	if sun_light == null or world_env == null or world_env.environment == null:
 		return
 	var env: Environment = world_env.environment
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var sky_mat: PhysicalSkyMaterial = null
 	if env.sky and env.sky.sky_material is PhysicalSkyMaterial:
 		sky_mat = env.sky.sky_material
@@ -69,9 +70,10 @@ func _apply_lighting_preset(mode: String) -> void:
 			sun_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
 			sun_light.light_color = Color("#fff8eb")
 			sun_light.light_energy = 2.15
-			env.ambient_light_energy = 0.58
+			env.ambient_light_color = Color("#bcd6ee")
+			env.ambient_light_energy = 0.85
 			env.fog_light_color = Color("#aed4f2")
-			env.fog_density = 0.0016
+			env.fog_density = 0.0006
 			env.volumetric_fog_density = 0.0020
 			env.volumetric_fog_albedo = Color("#dceef9")
 			env.glow_intensity = 0.42
@@ -89,9 +91,10 @@ func _apply_lighting_preset(mode: String) -> void:
 			sun_light.rotation_degrees = Vector3(-14.0, 65.0, 0.0)
 			sun_light.light_color = Color("#ff9c54")
 			sun_light.light_energy = 2.15
-			env.ambient_light_energy = 0.42
+			env.ambient_light_color = Color("#d8b3a4")
+			env.ambient_light_energy = 0.75
 			env.fog_light_color = Color("#e09f7d")
-			env.fog_density = 0.0036
+			env.fog_density = 0.0012
 			env.volumetric_fog_density = 0.0068
 			env.volumetric_fog_albedo = Color("#f5b895")
 			env.glow_intensity = 0.55
@@ -108,10 +111,11 @@ func _apply_lighting_preset(mode: String) -> void:
 		"night":
 			sun_light.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
 			sun_light.light_color = Color("#7ca8e8")
-			sun_light.light_energy = 0.68
-			env.ambient_light_energy = 0.32
+			sun_light.light_energy = 1.05
+			env.ambient_light_color = Color("#6f93cf")
+			env.ambient_light_energy = 0.95
 			env.fog_light_color = Color("#112038")
-			env.fog_density = 0.0032
+			env.fog_density = 0.0010
 			env.volumetric_fog_density = 0.0046
 			env.volumetric_fog_albedo = Color("#1e3454")
 			env.glow_intensity = 0.60

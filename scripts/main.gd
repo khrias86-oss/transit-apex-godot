@@ -133,10 +133,10 @@ func _process(delta: float) -> void:
 			engine.step_tick()
 	world_builder.set_weather_anchor(camera_rig.target_pos)
 	# 40프레임 아래로 3초 이어지면 3D 해상도만 한 단계 낮춘다. 글자와 버튼은 그대로 선명하다.
-	_slow_time = _slow_time + delta if Engine.get_frames_per_second() < 40.0 and Engine.get_process_frames() > 300 else 0.0
-	if _slow_time > 3.0:
+	_slow_time = _slow_time + delta if Engine.get_frames_per_second() < 40.0 and Engine.get_process_frames() > 300 and not OS.has_feature("movie") else 0.0
+	if _slow_time > 3.0 and get_viewport().scaling_3d_scale > 0.55:
 		_slow_time = 0.0
-		get_viewport().scaling_3d_scale = maxf(0.4, get_viewport().scaling_3d_scale * 0.85)
+		get_viewport().scaling_3d_scale = maxf(0.55, get_viewport().scaling_3d_scale * 0.85)
 	_hud_accum += delta
 	if _hud_accum >= 0.25:
 		_hud_accum = 0.0

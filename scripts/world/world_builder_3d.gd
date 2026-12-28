@@ -346,8 +346,10 @@ func _load_assets() -> void:
 func bind_engine(eng: TycoonEngine) -> void:
 	engine = eng
 	engine.world_rebuilt.connect(rebuild_all)
-	engine.structures_changed.connect(rebuild_structures)
-	engine.infra_changed.connect(rebuild_infra)
+	# 한 번의 건설이 신호를 여러 번 보내므로 표시만 해 두고 프레임마다 한 가지씩 처리한다
+	engine.structures_changed.connect(func() -> void: _dirty_structures = true)
+	engine.infra_changed.connect(func() -> void: _dirty_infra = true)
+	engine.routes_changed.connect(func() -> void: _dirty_infra = true)
 	engine.weather_changed.connect(set_weather)
 	rebuild_all()
 
@@ -424,6 +426,7 @@ func rebuild_all() -> void:
 	_grid_h = int(engine.state["height"])
 	_build_height_cache()
 	_chunk_sig.clear()
+	_town_sig = 0
 	_build_terrain_and_ocean()
 	rebuild_structures()
 	rebuild_infra()
@@ -800,18 +803,56 @@ func _multi(root: Node3D, mesh: Mesh, mat: Material, items: Array, shadow: bool,
 	root.add_child(node)
 
 # ===== 3. High-Precision Global Cities, Architectural PBR Industries & 5 Station Types =====
+var _town_sig: int = 0
+var _station_nodes: Dictionary = {}  # 역 id -> {node, sig}
+var _towns_layer: Node3D
+var _dirty_structures: bool = false
+var _dirty_infra: bool = false
+
+
+# 도시·공장은 모양이 바뀔 때만, 역은 바뀐 것만 다시 만든다.
 func rebuild_structures() -> void:
+	_dirty_structures = false
 	if engine == null or engine.state.is_empty():
 		return
-	_clear_children(structures_root)
-	_animated_rotors.clear()
-	for town in engine.state["towns"]:
-		_spawn_global_city(town)
-	for ind in engine.state["industries"]:
-		_spawn_industry(ind)
-	for st in engine.state["stations"]:
-		_spawn_station(st)
-	MeshBaker.bake(structures_root, _animated_rotors)
+	var sig: Array = [engine.state["config"]["seed"]]
+	for t: Dictionary in engine.state["towns"]:
+		sig.append([t["id"], t["x"], t["y"], clampi(24 + int(int(t["population"]) / 800.0), 24, 34), t["era_style"]])
+	for ind: Dictionary in engine.state["industries"]:
+		sig.append([ind["id"], ind["x"], ind["y"], ind["kind"]])
+	var h: int = hash(sig)
+	if h != _town_sig or _towns_layer == null:
+		_town_sig = h
+		_animated_rotors.clear()
+		if _towns_layer != null:
+			_towns_layer.queue_free()
+		_towns_layer = Node3D.new()
+		structures_root.add_child(_towns_layer)
+		for town: Dictionary in engine.state["towns"]:
+			_spawn_global_city(town)
+		for ind: Dictionary in engine.state["industries"]:
+			_spawn_industry(ind)
+		MeshBaker.bake(_towns_layer, _animated_rotors)
+	var alive: Dictionary = {}
+	for st: Dictionary in engine.state["stations"]:
+		var key: String = st["id"]
+		var ssig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], engine.state["config"]["seed"]])
+		alive[key] = true
+		if _station_nodes.has(key):
+			if _station_nodes[key]["sig"] == ssig:
+				continue
+			_station_nodes[key]["node"].queue_free()
+		var root := Node3D.new()
+		structures_root.add_child(root)
+		_spawn_station(st, root)
+		MeshBaker.bake(root, _animated_rotors, 0.0)
+		_station_nodes[key] = {"node": root, "sig": ssig}
+	for key: String in _station_nodes.keys():
+		if not alive.has(key):
+			_station_nodes[key]["node"].queue_free()
+			_station_nodes.erase(key)
+	_animated_rotors = _animated_rotors.filter(func(n: Variant) -> bool: return is_instance_valid(n) and not (n as Node).is_queued_for_deletion())
+
 
 func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot_y: float = 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size
@@ -832,7 +873,7 @@ func _add_cyl(parent: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3
 func _spawn_global_city(town: Dictionary) -> void:
 	var root := Node3D.new()
 	var base: Vector3 = grid_to_world(float(town["x"]), float(town["y"]))
-	root.position = base; structures_root.add_child(root)
+	root.position = base; _towns_layer.add_child(root)
 
 	var pop: int = int(town["population"])
 	var era_style: int = int(town["era_style"])
@@ -882,7 +923,7 @@ func _spawn_global_city(town: Dictionary) -> void:
 func _spawn_industry(ind: Dictionary) -> void:
 	var root := Node3D.new()
 	var base: Vector3 = grid_to_world(float(ind["x"]), float(ind["y"]))
-	root.position = base; structures_root.add_child(root)
+	root.position = base; _towns_layer.add_child(root)
 
 	var kind: String = String(ind["kind"])
 	var def: Dictionary = GameData.INDUSTRIES[kind]
@@ -1005,11 +1046,10 @@ func _spawn_smoke_emitter(parent: Node3D, pos: Vector3, col: Color) -> void:
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	qm.material = mat; p.draw_pass_1 = qm; parent.add_child(p)
 
-func _spawn_station(st: Dictionary) -> void:
-	var root := Node3D.new()
+func _spawn_station(st: Dictionary, root: Node3D) -> void:
 	var base: Vector3 = grid_to_world(float(st["x"]), float(st["y"]))
 	base.y = maxf(0.42, base.y)
-	root.position = base; structures_root.add_child(root)
+	root.position = base
 
 	var comp: Dictionary = engine.get_company(st["owner_id"])
 	var team_col: Color = comp.get("color", Color("#0ea5e9"))
@@ -1086,6 +1126,7 @@ func _spawn_station(st: Dictionary) -> void:
 func rebuild_infra() -> void:
 	if engine == null or engine.state.is_empty():
 		return
+	_dirty_infra = false
 	_clear_children(infra_root)
 	_build_nature_multimeshes()
 
@@ -1148,23 +1189,13 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 	if n < 2:
 		return
 
-	var curve := Curve3D.new()
 	var wpts: Array[Vector3] = []
-	for i in range(n):
-		var gp: Vector2 = pts[i]
+	for gp: Vector2 in pts:
 		var wp: Vector3 = grid_to_world(gp.x, gp.y)
 		wp.y = get_track_surface_y(wp.x, wp.z)
 		wpts.append(wp)
-
-	for i in range(n):
-		var p: Vector3 = wpts[i]
-		var prev_p: Vector3 = wpts[maxi(0, i - 1)]
-		var next_p: Vector3 = wpts[mini(n - 1, i + 1)]
-		var tang: Vector3 = (next_p - prev_p) * 0.24
-		if i == 0 or i == n - 1:
-			tang = Vector3.ZERO
-		curve.add_point(p, -tang, tang)
-
+	var shape: PathCurve = PathCurve.build(wpts)
+	var curve: Curve3D = shape.curve
 	var total_len: float = curve.get_baked_length()
 	if total_len < 0.5:
 		return
@@ -1179,7 +1210,7 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 	var st_wire := SurfaceTool.new(); st_wire.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sleeper_xfs: Array[Transform3D] = []
 
-	var base_bed: float = 0.80
+	var base_bed: float = 0.74
 	var rail_gauge: float = 0.43
 	var rail_half_w: float = 0.05
 	var prev_sep: float = 0.0
@@ -1197,7 +1228,7 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 		if fwd.length_squared() < 0.001:
 			fwd = Vector3.FORWARD
 		var right: Vector3 = fwd.cross(Vector3.UP).normalized()
-		var sep: float = track_sep(route, s / total_len * float(n - 1))
+		var sep: float = track_sep(route, shape.index_at(s))
 		var half_bed: float = base_bed + sep
 
 		if i > 0:
@@ -1209,11 +1240,11 @@ func _build_smooth_spline_corridor(route: Dictionary) -> void:
 			var b11: Vector3 = p + right * half_bed + Vector3(0.0, 0.16, 0.0)
 			_emit_quad(st_bed, b00, b10, b11, b01, Vector3.UP, v0, v1)
 
-			var sk_l0: Vector3 = prev_pos - prev_right * (base_bed + prev_sep + 0.82) + Vector3(0.0, -1.65, 0.0)
-			var sk_l1: Vector3 = p - right * (half_bed + 0.82) + Vector3(0.0, -1.65, 0.0)
+			var sk_l0: Vector3 = prev_pos - prev_right * (base_bed + prev_sep + 0.45) + Vector3(0.0, -1.65, 0.0)
+			var sk_l1: Vector3 = p - right * (half_bed + 0.45) + Vector3(0.0, -1.65, 0.0)
 			_emit_quad(st_bed, sk_l0, b00, b01, sk_l1, -right, v0, v1)
-			var sk_r0: Vector3 = prev_pos + prev_right * (base_bed + prev_sep + 0.82) + Vector3(0.0, -1.65, 0.0)
-			var sk_r1: Vector3 = p + right * (half_bed + 0.82) + Vector3(0.0, -1.65, 0.0)
+			var sk_r0: Vector3 = prev_pos + prev_right * (base_bed + prev_sep + 0.45) + Vector3(0.0, -1.65, 0.0)
+			var sk_r1: Vector3 = p + right * (half_bed + 0.45) + Vector3(0.0, -1.65, 0.0)
 			_emit_quad(st_bed, b10, sk_r0, sk_r1, b11, right, v0, v1)
 
 			# Twin Raised Gleaming Metallic Steel Rails (Top + Side Web Profiles!)
@@ -1409,6 +1440,10 @@ func show_path_preview(prev: Dictionary, waypoints: Array = []) -> void:
 
 
 func _process(delta: float) -> void:
+	if _dirty_structures:
+		rebuild_structures()
+	elif _dirty_infra:
+		rebuild_infra()
 	for r in _animated_rotors:
 		if is_instance_valid(r):
 			if r.get_child_count() == 3:

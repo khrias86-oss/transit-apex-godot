@@ -62,6 +62,7 @@ var _modal_box: VBoxContainer
 var _drive: DriveOverlay
 var _perf: Label
 var _portrait: bool = false
+var _modal_is_dilemma: bool = false
 
 
 func _ready() -> void:
@@ -119,7 +120,6 @@ func bind_engine(eng: TycoonEngine) -> void:
 	labels.engine = eng
 	labels.covered = covered
 	_minimap.bind_engine(eng)
-	eng.dilemma_triggered.connect(func(_d: Dictionary) -> void: show_dilemma())
 	eng.news_posted.connect(func(n: Dictionary) -> void: toast(Msg.text(n["code"], n["args"]), n["cat"]))
 	eng.month_passed.connect(refresh_panel)
 	eng.game_ended.connect(func(_i: Dictionary) -> void: show_game_over())
@@ -229,7 +229,7 @@ func layout() -> void:
 	_portrait = s.y > s.x
 	_place(_status, m.x, m.y, 118, 0)
 	_rail_box.vertical = not _portrait
-	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), 4 * 60 + 24)
+	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(264.0, _rail_box.get_combined_minimum_size().y))
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
 		_place(_top, s.x - m.z - 298, m.y, 298, 0) if s.x > 440 else _place(_top, m.x, m.y + 62, s.x - m.x - m.z, 0)
@@ -242,12 +242,12 @@ func layout() -> void:
 		_place(_panel, m.x, s.y * 0.40, s.x - m.x - m.z, s.y * 0.60 - m.w - 70)
 		_place(_plan, m.x, s.y - m.w - 250, s.x - m.x - m.z, 0)
 	else:
-		_place(_rail_box, s.x - m.z - rail.x, (s.y - rail.y) * 0.5 + 6, rail.x, rail.y)
+		_place(_rail_box, s.x - m.z - rail.x, minf((s.y - rail.y) * 0.5 + 6, s.y - m.w - rail.y), rail.x, rail.y)
 		_place(_goal, m.x, m.y + 72, 190, 0)
 		_place(_map_btn, m.x, s.y - m.w - 44, 44, 44)
 		_place(_undo_btn, m.x + 52, s.y - m.w - 44, 44, 44)
 		_place(_map_card, m.x, s.y - m.w - 190, 138, 138)
-		var pw: float = clampf(s.x * 0.40, 300, 380)
+		var pw: float = clampf(s.x * 0.355, 290, 380)
 		_place(_panel, s.x - m.z - rail.x - 10 - pw, m.y, pw, s.y - m.y - m.w)
 		# 패널이 열리면 날짜와 배속이 가려지지 않게 왼쪽으로 비킨다
 		_place(_top, minf((s.x - tw) * 0.5, _panel.position.x - tw - 8) if _panel.visible else (s.x - tw) * 0.5, m.y, tw, 0)
@@ -296,6 +296,13 @@ func refresh() -> void:
 	_mood.text = "%s · %s" % [tr("UI_ECO_" + String(st["economy_phase"]).to_upper()), tr("UI_WX_" + String(st["weather"]).to_upper())]
 	for k: int in _speed_btns:
 		_speed_btns[k].theme_type_variation = "On" if int(st["speed"]) == k else "Ghost"
+	# 선택 사건은 운전이나 노선 계획 중에는 끼어들지 않고 끝난 뒤에 묻는다
+	var waiting: bool = not (st["active_dilemma"] as Dictionary).is_empty()
+	if waiting and not _modal.visible and not _drive.visible and not _plan.visible:
+		show_dilemma()
+	elif not waiting and _modal_is_dilemma:
+		_modal_is_dilemma = false
+		_modal.visible = false
 	_undo_btn.visible = not _drive.visible and not (st["undo_stack"] as Array).is_empty() and not _plan.visible
 	var g: Dictionary = GoalSystem.current(engine)
 	_goal.visible = not g.is_empty() and not _drive.visible and not _plan.visible and not (_portrait and _panel.visible)
@@ -499,6 +506,7 @@ func toast(text: String, cat: String = "info") -> void:
 
 
 func _open_modal(title: String, body: String, buttons: Array) -> void:
+	_modal_is_dilemma = false
 	UiKit.clear(_modal_box)
 	_modal_box.add_child(UiKit.label(title, "Title", true))
 	_modal_box.add_child(UiKit.label(body, "", true))
@@ -538,6 +546,7 @@ func show_dilemma() -> void:
 			if command({"type": "RESOLVE_DILEMMA", "choice_id": c["id"]})["ok"]:
 				_modal.visible = false))
 	_open_modal(tr("DIL_%s_T" % d["id"]), tr("DIL_%s_B" % d["id"]), buttons)
+	_modal_is_dilemma = true
 
 
 func show_game_over() -> void:
