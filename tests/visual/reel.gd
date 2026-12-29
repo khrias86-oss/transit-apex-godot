@@ -51,7 +51,7 @@ func _play() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			want = a.trim_prefix("--only=").split(",")
-	for scene: String in ["open", "first", "steam", "street", "sea", "air", "tunnel", "city", "biz", "cab", "moon", "end"]:
+	for scene: String in ["open", "first", "steam", "wait", "street", "land", "sea", "air", "tunnel", "city", "biz", "cab", "moon", "end"]:
 		if want.is_empty() or want.has(scene):
 			print("SCENE %s %d" % [scene, Engine.get_process_frames()])
 			await call("_s_" + scene)
@@ -240,6 +240,48 @@ func _s_steam() -> void:
 	await _new({"seed": 202604, "start_era": 1}, {"rail": 5}, "day", 160)
 	_say("기차는 비탈에서 느려지고, 외길에서는 서로 기다립니다")
 	await _follow(_ride("rail"), 9.0, 2.5, 0.46, 13.0, -0.7)
+	await _shut()
+
+
+func _s_wait() -> void:
+	await _new({"seed": 77, "start_era": 1}, {"rail": 4}, "day", 700, 2)
+	var best: Dictionary = {}
+	for st: Dictionary in main.engine.state["stations"]:
+		if st["kind"] == "rail" and (best.is_empty() or float(st["waiting"].get("passengers", 0.0)) > float(best["waiting"].get("passengers", 0.0))):
+			best = st
+	var node: Node3D = main.world_builder.stations_view._nodes[best["id"]]
+	var d: Vector3 = node.global_transform.basis * Vector3.LEFT
+	_cam(node.global_position + Vector3(0, 0.5, 0), atan2(d.x, d.z) - 0.10, 0.30, 8.2)
+	for _i: int in range(330):
+		await process_frame
+	_say("기다리는 손님이 승강장에 서 있다가, 열차가 오면 탑니다")
+	await _open_curtain()
+	await _drift(8.0, -0.45, 0.80)
+	await _shut()
+
+
+func _s_land() -> void:
+	await _new({"seed": 77, "start_era": 1}, {"rail": 4}, "day", 200)
+	var eng: TycoonEngine = main.engine
+	var at := Vector2i(-1, -1)
+	var near: float = 1e9
+	for y: int in range(150):
+		for x: int in range(150):
+			if main.world_builder._country_at(x, y, eng.tile_at(Vector2i(x, y))) == "windmill_a":
+				for r: Dictionary in eng.state["routes"]:
+					var path: Array = r.get("path", [])
+					for i: int in range(0, path.size(), 4):
+						var gap: float = Vector2(x, y).distance_to(Vector2(path[i][0], path[i][1]) if path[i] is Array else Vector2(path[i]))
+						if gap < near:
+							near = gap
+							at = Vector2i(x, y)
+	print("LOG 풍차 %s 철길까지 %.1f" % [at, near])
+	_cam(main.world_builder.grid_to_world(at.x, at.y) + Vector3(0, 1.5, 0), 2.4, 0.26, 24.0)
+	for _i: int in range(120):
+		await process_frame
+	_say("들에는 농가와 풍차, 바닷가에는 등대가 있습니다")
+	await _open_curtain()
+	await _drift(6.5, 0.6, 0.7)
 	await _shut()
 
 
