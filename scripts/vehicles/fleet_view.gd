@@ -330,8 +330,13 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	if rail:
 		# 방향을 바꾸는 순간 앞뒤로 밀리지 않게, 머리에서 가운데까지의 거리를 부드럽게 바꾼다
 		var off: float = _middle(route, lp, float(rec["s"]), dir, half) - float(rec["s"])
-		if int(rec.get("rail_dir", dir)) != dir or rec.has("cross"):
-			off = lerpf(float(rec.get("off", off)), off, clampf(delta * 2.5, 0.0, 1.0))
+		if int(rec.get("rail_dir", dir)) != dir:
+			rec["soft"] = true
+		if rec.has("soft"):
+			var was: float = float(rec.get("off", off))
+			if absf(was - off) < 0.03 and not rec.has("cross"):
+				rec.erase("soft")
+			off = lerpf(was, off, clampf(delta * (2.5 if rec.has("cross") else 5.0), 0.0, 1.0))
 		rec["off"] = off
 		mid = float(rec["s"]) + off
 	var far: float = lp.at(clampf(mid, 0.0, lp.length)).distance_to(eye)

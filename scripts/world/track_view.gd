@@ -198,21 +198,30 @@ func side_at(route: Dictionary, lp: LanePath, s: float, travel: float, slot_of: 
 	var i: int = clampi(floori(m), 0, n - 1)
 	var j: int = mini(i + 1, n - 1)
 	var line: float = lerpf(_sep(kinds[i]), _sep(kinds[j]), smoothstep(0.0, 1.0, clampf(m - float(i), 0.0, 1.0))) * travel
-	# 가장 가까운 역에서 부채꼴로 벌어진다
-	var best: float = 99.0
-	var at: int = -1
-	for k: int in range(maxi(0, i - 2), mini(n, j + 3)):
-		if kinds[k] == Traffic.STATION and absf(m - float(k)) < best:
-			best = absf(m - float(k))
-			at = k
-	if at < 0 and m > float(n - 1) and kinds[n - 1] == Traffic.STATION:
-		at = n - 1
-		best = 0.0
-	if at < 0 or best > 2.6:
-		return line
-	if m < 0.0 or m > float(n - 1):
-		best = 0.0
-	return lerpf(slot_offset(slot_of.call(at)) * _facing(route, lp, at), line, smoothstep(0.5, 2.6, best))
+	# 앞뒤에서 가장 가까운 역의 승강장 쪽으로 부채꼴로 벌어진다. 두 역이 가까우면 둘을 섞어 중간에서 튀지 않게 한다
+	var lo: int = -1
+	var hi: int = -1
+	for k: int in range(clampi(floori(m), 0, n - 1), maxi(-1, i - 3), -1):
+		if kinds[k] == Traffic.STATION:
+			lo = k
+			break
+	for k: int in range(clampi(ceili(m), 0, n - 1), mini(n, j + 3)):
+		if kinds[k] == Traffic.STATION:
+			hi = k
+			break
+	if lo >= 0 and hi >= 0 and hi - lo <= 1:
+		# 역 안
+		var at: int = lo if m - float(lo) < float(hi) - m else hi
+		return slot_offset(slot_of.call(at)) * _facing(route, lp, at)
+	var sum: float = 0.0
+	var pull: float = 0.0
+	for at: int in [lo, hi]:
+		if at < 0:
+			continue
+		var w: float = 1.0 - smoothstep(0.5, 2.6, absf(clampf(m, 0.0, float(n - 1)) - float(at)))
+		sum += w
+		pull += w * slot_offset(slot_of.call(at)) * _facing(route, lp, at)
+	return line if sum <= 0.0 else (pull + line * maxf(0.0, 1.0 - sum)) / maxf(1.0, sum)
 
 
 # 승강장 번호는 역에 붙어 있다. 노선이 반대쪽에서 들어오면 왼쪽과 오른쪽이 뒤바뀌므로 역 기준으로 맞춘다.
