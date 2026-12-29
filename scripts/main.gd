@@ -66,6 +66,10 @@ func _ready() -> void:
 		hud.is_muted = true
 		audio_mgr.muted = true
 	hud.option_changed.connect(_option)
+	hud.saves_out.connect(func() -> void:
+		_autosave()
+		SaveBundle.web_save())
+	hud.saves_in.connect(func() -> void: SaveBundle.web_load(_saves_loaded))
 	hud.restyle()
 	var had_save: bool = false
 	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
@@ -142,6 +146,18 @@ func _option(key: String) -> void:
 		Quality.apply_scale(get_window())
 	elif key == "quality":
 		Quality.apply(self, hud.quality)
+
+
+func _saves_loaded(ok: bool) -> void:
+	if ok:
+		Career.load_file()
+		audio_mgr.set_levels(Career.d.get("audio", {}))
+		Options.apply_global()
+		ok = not FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH) or bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
+		_focus_start()
+		hud.restyle()
+		hud.open_title("settings")
+	hud.toast(tr("UI_S_IMPORT_OK" if ok else "UI_S_IMPORT_BAD"), "info" if ok else "alert")
 
 
 func _blow_horn() -> void:

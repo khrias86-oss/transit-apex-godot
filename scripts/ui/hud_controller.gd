@@ -23,6 +23,8 @@ signal save_requested
 signal load_requested
 signal mute_toggled(is_muted: bool)
 signal option_changed(key: String)
+signal saves_out
+signal saves_in
 signal levels_changed(levels: Dictionary)
 signal line_focus_requested(route_id: String)
 signal command_done(res: Dictionary)

@@ -19,6 +19,13 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 		var name_l: Label = UiKit.label("%s  %d%%" % [_tr("UI_VOL_" + k.to_upper()), roundi(float(lv.get(k, 0.8)) * 100.0)], "")
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		out.add_child(UiKit.row([name_l, UiKit.button("", func() -> void: hud.step_level(k, -0.1), "", "minus"), UiKit.button("", func() -> void: hud.step_level(k, 0.1), "", "plus")]))
+	if OS.has_feature("web"):
+		out.add_child(UiKit.label(_tr("UI_S_MOVE"), "Head"))
+		out.add_child(UiKit.label(_tr("UI_S_MOVE_B"), "Dim", true))
+		out.add_child(UiKit.row([UiKit.button(_tr("UI_S_EXPORT"), func() -> void: hud.saves_out.emit(), "", "save", true), UiKit.button(_tr("UI_S_IMPORT"), func() -> void: hud.saves_in.emit(), "", "undo", true)]))
+	elif not OS.has_feature("mobile"):
+		out.add_child(UiKit.label(_tr("UI_S_MOVE"), "Head"))
+		out.add_child(UiKit.button(_tr("UI_S_FOLDER"), func() -> void: OS.shell_open(ProjectSettings.globalize_path("user://")), "", "save"))
 	out.add_child(UiKit.label(_tr("UI_S_MORE"), "Head"))
 	out.add_child(UiKit.button(_tr("UI_S_TIPS"), func() -> void: hud.tips_again()))
 	out.add_child(UiKit.button(_tr("UI_PERF"), func() -> void: hud.toggle_perf(), "On" if hud.perf_on else ""))
