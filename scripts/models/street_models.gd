@@ -1,29 +1,1327 @@
 class_name StreetModels
 extends RefCounted
 
-# 거리의 배경: 시대별 승용차와 걷는 사람. 회사 색 자리(livery 1)에 차 색·옷 색이 들어간다. 앞은 -Z.
+# 거리의 배경: 시대별 자동차, 오토바이, 걷는 사람.
+# 단위: 미터, 앞: -Z, 위: +Y, 원점: 지면(y=0) 가운데.
+# 차체 주색과 행인 윗도리 색은 livery(1)을 쓴다(택시는 고유 노란색). 실제 상표·글자 금지.
 
 static func names() -> Array:
-	return ["car_1950", "car_1950_van", "car_1975", "car_1975_taxi", "car_2000", "car_2000_suv", "car_2020", "walker_a", "walker_b"]
+	return [
+		"car_1950", "car_1950_van", "car_1950_pickup",
+		"car_1975", "car_1975_taxi",
+		"car_2000", "car_2000_suv", "car_2020",
+		"walker_a", "walker_b"
+	]
 
 
 static func build(id: String, lod: int) -> MeshKit:
 	var k := MeshKit.new(lod)
 	match id:
-		"car_1950": _car(k, 1.78, 4.6, 0.62, [[-2.30, 0.62], [-2.18, 0.92], [-0.95, 1.00], [-0.45, 1.52], [0.75, 1.56], [1.45, 1.05], [2.25, 0.92], [2.30, 0.60]], true, false)
-		"car_1950_van": _car(k, 1.85, 4.7, 0.62, [[-2.35, 0.62], [-2.25, 1.00], [-1.30, 1.08], [-0.95, 1.95], [2.25, 2.0], [2.35, 0.62]], true, false)
-		"car_1975": _car(k, 1.76, 4.4, 0.52, [[-2.20, 0.50], [-2.18, 0.80], [-0.85, 0.88], [-0.25, 1.36], [0.95, 1.36], [1.40, 0.92], [2.18, 0.88], [2.20, 0.50]], false, false)
-		"car_1975_taxi": _car(k, 1.76, 4.4, 0.52, [[-2.20, 0.50], [-2.18, 0.80], [-0.85, 0.88], [-0.25, 1.36], [0.95, 1.36], [1.40, 0.92], [2.18, 0.88], [2.20, 0.50]], false, true)
-		"car_2000": _car(k, 1.80, 4.4, 0.50, [[-2.20, 0.46], [-2.12, 0.72], [-1.05, 0.95], [-0.20, 1.44], [0.95, 1.44], [1.75, 1.05], [2.16, 0.98], [2.20, 0.46]], false, false)
-		"car_2000_suv": _car(k, 1.92, 4.7, 0.62, [[-2.35, 0.56], [-2.28, 0.98], [-1.10, 1.10], [-0.45, 1.74], [2.05, 1.74], [2.32, 1.10], [2.35, 0.56]], false, false)
-		"car_2020": _car(k, 1.86, 4.5, 0.48, [[-2.25, 0.44], [-2.10, 0.72], [-1.00, 1.02], [-0.10, 1.46], [0.90, 1.42], [2.05, 1.02], [2.25, 0.86], [2.25, 0.44]], false, false)
-		"walker_a": _walker(k, false)
-		"walker_b": _walker(k, true)
+		"car_1950": _car_1950(k)
+		"car_1950_van": _car_1950_van(k)
+		"car_1950_pickup": _car_1950_pickup(k)
+		"car_1975": _car_1975(k, false)
+		"car_1975_taxi": _car_1975(k, true)
+		"car_2000": _car_legacy(k, 1.80, 4.4, 0.50, [[-2.20, 0.46], [-2.12, 0.72], [-1.05, 0.95], [-0.20, 1.44], [0.95, 1.44], [1.75, 1.05], [2.16, 0.98], [2.20, 0.46]], false, false)
+		"car_2000_suv": _car_legacy(k, 1.92, 4.7, 0.62, [[-2.35, 0.56], [-2.28, 0.98], [-1.10, 1.10], [-0.45, 1.74], [2.05, 1.74], [2.32, 1.10], [2.35, 0.56]], false, false)
+		"car_2020": _car_legacy(k, 1.86, 4.5, 0.48, [[-2.25, 0.44], [-2.10, 0.72], [-1.00, 1.02], [-0.10, 1.46], [0.90, 1.42], [2.05, 1.02], [2.25, 0.86], [2.25, 0.44]], false, false)
+		"walker_a": _walker_legacy(k, false)
+		"walker_b": _walker_legacy(k, true)
 	return k
 
 
-# line: 옆에서 본 윗선 [z, 높이]. 차체를 세로로 잇고 유리와 바퀴를 붙인다
-static func _car(k: MeshKit, w: float, _l: float, sill: float, line: Array, chrome: bool, taxi: bool) -> void:
+# ===== 공통 기하·재질 도우미 =====
+
+# 바깥 방향(outward)에 맞춰 사각형을 추가해 법선 뒤집힘을 원천 방지한다.
+static func _quad_out(k: MeshKit, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+	var n: Vector3 = (c - a).cross(b - a)
+	if n.dot(outward) < 0.0:
+		k.quad(a, d, c, b)
+	else:
+		k.quad(a, b, c, d)
+
+
+# 두 점을 잇는 경사 기둥(와이퍼, 미러 대, 스포크, 팔다리 등). 오른손 좌표계를 유지한다.
+static func _strut(k: MeshKit, a: Vector3, b: Vector3, w: float, d: float, bevel: float = 0.0) -> void:
+	var diff: Vector3 = b - a
+	var length: float = diff.length()
+	if length < 0.001:
+		return
+	var dir: Vector3 = diff / length
+	var ref: Vector3 = Vector3.RIGHT if absf(dir.x) < 0.9 else Vector3.FORWARD
+	var sx: Vector3 = ref.cross(dir).normalized()
+	var sz: Vector3 = sx.cross(dir).normalized()
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(sx, dir, sz), (a + b) * 0.5)
+	k.box(Vector3(w, length, d), Vector3.ZERO, bevel)
+	k.xf = keep
+
+
+# 지붕과 벨트라인 사이를 틈 없이 매끄럽게 잇는 사다리꼴 필러(A/B/C/D 필러).
+# 끝단이 지붕이나 유리 밖으로 삐져나오지 않도록 상·하단 수평 단면을 직접 로프트한다.
+static func _pillar_loft(k: MeshKit, side: float, x_bot: float, y_bot: float, zb0: float, zb1: float, x_top: float, y_top: float, zt0: float, zt1: float, thick: float = 0.048) -> void:
+	var s: float = signf(side)
+	var xb_out: float = s * x_bot
+	var xb_in: float = s * (x_bot - thick)
+	var xt_out: float = s * x_top
+	var xt_in: float = s * (x_top - thick)
+	k.loft([
+		[Vector3(xb_in, y_bot, zb0), Vector3(xb_out, y_bot, zb0), Vector3(xb_out, y_bot, zb1), Vector3(xb_in, y_bot, zb1)],
+		[Vector3(xt_in, y_top, zt0), Vector3(xt_out, y_top, zt0), Vector3(xt_out, y_top, zt1), Vector3(xt_in, y_top, zt1)],
+	], true, true, true, 0.35)
+
+
+# 차체 주색(택시는 고유 따뜻한 노란색, 나머지는 livery 1)
+static func _paint_body(k: MeshKit, taxi: bool, rough: float = 0.28, metal: float = 0.14, grime: float = 0.12, shade: float = 1.0) -> void:
+	if taxi:
+		k.paint(Color("#d89412").darkened(1.0 - shade), rough, 0.05, grime)
+	else:
+		k.livery(1, rough, metal, grime, shade)
+
+
+# 차량 유리(깊은 청흑색 광택 유리 — 건물 창문 격자 분할 없이 매끄럽게 반사)
+static func _car_glass(k: MeshKit) -> void:
+	k.paint(Color("#0d1720"), 0.14, 0.28, 0.0)
+
+
+# 타이어 고무(지면 흙먼지 과다 혼합을 줄여 짙은 검정 고무 질감 유지)
+static func _tire_rubber(k: MeshKit) -> void:
+	k.paint(Color("#121316"), 0.84, 0.0, 0.12)
+
+
+# ===== 바퀴와 바퀴집 =====
+
+# 시대별 자동차 바퀴. style: "1950", "1975", "2000", "2020", "ev"
+static func _car_wheel(k: MeshKit, side: float, x_outer: float, z: float, r: float, w: float, style: String) -> void:
+	var s: float = signf(side)
+	var cx: float = s * (x_outer - w * 0.5)
+	if k.lod >= 2:
+		_tire_rubber(k)
+		k.box(Vector3(w, r * 1.92, r * 1.92), Vector3(cx, r, z), 0.0)
+		return
+	var seg_n: int = 14 if k.lod == 0 else 7
+	var rim_r: float = r * (0.50 if style == "1950" else (0.56 if style == "1975" else (0.63 if style == "2000" else 0.68)))
+	var hw: float = w * 0.5
+	var t_prof: Array = [
+		[cx - hw * 0.88, rim_r - 0.006],
+		[cx - hw * 1.02, rim_r + (r - rim_r) * 0.52],
+		[cx - hw * 0.68, r],
+		[cx + hw * 0.68, r],
+		[cx + hw * 1.02, rim_r + (r - rim_r) * 0.52],
+		[cx + hw * 0.88, rim_r - 0.006],
+	]
+	if k.lod == 1:
+		t_prof = [
+			[cx - hw * 0.92, rim_r],
+			[cx - hw * 0.72, r],
+			[cx + hw * 0.72, r],
+			[cx + hw * 0.92, rim_r],
+		]
+	_tire_rubber(k)
+	k.lathe(t_prof, Vector3(0, r, z), "x", seg_n, 0.72, false)
+
+	var rim_out: float = s * (x_outer - 0.010)
+	var rim_in: float = s * (x_outer - w + 0.03)
+	var dish_x: float = rim_out - s * 0.046
+	if style == "1950" and k.lod == 0:
+		# 화이트월 링: 림 바깥쪽(x_outer - 0.015)에 놓아 안쪽 림 디시와 크롬 허브캡이 앞으로 또렷이 드러나게 한다
+		k.paint(Color("#eae6dc"), 0.55, 0.0, 0.08)
+		k.cyl(rim_r + (r - rim_r) * 0.36, 0.008, Vector3(s * (x_outer - 0.014), r, z), "x", seg_n)
+
+	if style == "2020":
+		k.paint(Color("#22262d"), 0.24, 0.68, 0.10)
+	elif style == "ev":
+		k.paint(Color("#1c2028"), 0.22, 0.55, 0.06)
+	elif style == "1950":
+		k.livery(1, 0.30, 0.15, 0.12, 0.95)
+	else:
+		k.paint(Color("#bcc2c8"), 0.28, 0.84, 0.14)
+	var r_prof: Array = [
+		[rim_in, rim_r * 0.94],
+		[rim_out, rim_r * 0.96],
+		[dish_x, rim_r * 0.74],
+		[dish_x + s * 0.010, rim_r * 0.22],
+	]
+	if k.lod == 1:
+		r_prof = [[rim_in, rim_r * 0.94], [rim_out, rim_r * 0.94]]
+	if s < 0.0:
+		r_prof.reverse()
+	k.lathe(r_prof, Vector3(0, r, z), "x", seg_n, 0.55, true)
+
+	if k.lod > 0:
+		return
+
+	# 시대별 허브캡·스포크 세부
+	if style == "1950":
+		k.bright_steel()
+		var cap: Array = [
+			[rim_out - s * 0.008, rim_r * 0.64],
+			[rim_out + s * 0.018, rim_r * 0.48],
+			[rim_out + s * 0.034, 0.006],
+		]
+		if s < 0.0:
+			cap.reverse()
+		k.lathe(cap, Vector3(0, r, z), "x", 10, 0.85, false)
+	elif style == "1975":
+		k.bright_steel()
+		k.cyl(rim_r * 0.40, 0.028, Vector3(dish_x + s * 0.020, r, z), "x", 10)
+		k.iron()
+		for i: int in range(5):
+			var a: float = TAU * float(i) / 5.0
+			k.box(Vector3(0.020, 0.020, 0.020), Vector3(dish_x + s * 0.018, r + cos(a) * rim_r * 0.58, z + sin(a) * rim_r * 0.58), 0.0)
+	elif style == "2000":
+		k.bright_steel()
+		k.cyl(rim_r * 0.24, 0.030, Vector3(dish_x + s * 0.022, r, z), "x", 10)
+		k.paint(Color("#cfd5dc"), 0.22, 0.88, 0.10)
+		for i: int in range(5):
+			var a: float = TAU * float(i) / 5.0
+			var p0 := Vector3(dish_x + s * 0.020, r + cos(a) * rim_r * 0.20, z + sin(a) * rim_r * 0.20)
+			var p1 := Vector3(rim_out - s * 0.015, r + cos(a) * rim_r * 0.86, z + sin(a) * rim_r * 0.86)
+			_strut(k, p0, p1, 0.018, rim_r * 0.16)
+	elif style == "2020":
+		k.bright_steel()
+		k.cyl(rim_r * 0.22, 0.028, Vector3(rim_out - s * 0.022, r, z), "x", 10)
+		k.paint(Color("#d4dae0"), 0.18, 0.92, 0.08)
+		for i: int in range(5):
+			var a: float = TAU * float(i) / 5.0
+			for da: float in [-0.15, 0.15]:
+				var p0 := Vector3(dish_x + s * 0.022, r + cos(a) * rim_r * 0.18, z + sin(a) * rim_r * 0.18)
+				var p1 := Vector3(rim_out - s * 0.012, r + cos(a + da) * rim_r * 0.88, z + sin(a + da) * rim_r * 0.88)
+				_strut(k, p0, p1, 0.014, rim_r * 0.085)
+	else:
+		k.bright_steel()
+		k.cyl(rim_r * 0.24, 0.024, Vector3(rim_out - s * 0.018, r, z), "x", 10)
+		k.paint(Color("#c8d0d8"), 0.20, 0.86, 0.08)
+		for i: int in range(4):
+			var a: float = TAU * float(i) / 4.0
+			var p0 := Vector3(rim_out - s * 0.020, r + cos(a) * rim_r * 0.20, z + sin(a) * rim_r * 0.20)
+			var p1 := Vector3(rim_out - s * 0.010, r + cos(a + 0.28) * rim_r * 0.86, z + sin(a + 0.28) * rim_r * 0.86)
+			_strut(k, p0, p1, 0.015, rim_r * 0.22)
+
+
+# 어두운 바퀴집 내벽 + 틈새 없는 아치 스팬드럴 + 휠아치 립 몰딩
+static func _wheel_well(k: MeshKit, side: float, x_out: float, z_ax: float, arch_r: float, y_center: float, y_sill: float, y_top: float, depth: float, taxi: bool, lip_mode: String = "chrome") -> void:
+	var s: float = signf(side)
+	var steps: int = 10 if k.lod == 0 else 4
+	var x_in: float = x_out - depth
+	var a_min: float = asin(clampf((y_sill - y_center) / arch_r, -0.5, 0.25))
+	var a_max: float = PI - a_min
+	var z_span: float = cos(a_min) * arch_r
+
+	# 1. 어두운 바퀴집 내벽 + 뒤판(바퀴 뒤로 빈 틈이 보이지 않게)
+	k.paint(Color("#0a0b0e"), 0.94, 0.0, 0.55)
+	var in_pts: Array = []
+	var out_pts: Array = []
+	for i: int in range(steps + 1):
+		var a: float = lerpf(a_min, a_max, float(i) / float(steps))
+		var py: float = y_center + sin(a) * arch_r
+		var pz: float = z_ax - cos(a) * arch_r
+		in_pts.append(Vector3(s * x_in, py, pz))
+		out_pts.append(Vector3(s * x_out, py, pz))
+	for i: int in range(steps):
+		var mid: Vector3 = (in_pts[i] + in_pts[i + 1]) * 0.5
+		var to_c: Vector3 = (Vector3(s * x_in, y_center, z_ax) - mid).normalized()
+		_quad_out(k, in_pts[i], in_pts[i + 1], out_pts[i + 1], out_pts[i], to_c)
+	var c_in := Vector3(s * x_in, y_center, z_ax)
+	for i: int in range(steps):
+		var p0: Vector3 = in_pts[i]
+		var p1: Vector3 = in_pts[i + 1]
+		if (p1 - c_in).cross(p0 - c_in).dot(Vector3(s, 0, 0)) < 0.0:
+			k.tri(c_in, p1, p0)
+		else:
+			k.tri(c_in, p0, p1)
+
+	# 2. 아치 위쪽 차체 옆판(각 아치 꼭짓점에서 y_top까지 수직으로 막고, 양끝을 0.04m 겹쳐 틈새 원천 차단)
+	_paint_body(k, taxi)
+	for i: int in range(steps):
+		var p0: Vector3 = out_pts[i]
+		var p1: Vector3 = out_pts[i + 1]
+		_quad_out(k, p0, p1, Vector3(s * x_out, y_top, p1.z), Vector3(s * x_out, y_top, p0.z), Vector3(s, 0, 0))
+	var z_l: float = z_ax - z_span - 0.04
+	var z_r: float = z_ax + z_span + 0.04
+	_quad_out(k, Vector3(s * x_out, y_sill, z_l), out_pts[0], Vector3(s * x_out, y_top, out_pts[0].z), Vector3(s * x_out, y_top, z_l), Vector3(s, 0, 0))
+	_quad_out(k, out_pts[steps], Vector3(s * x_out, y_sill, z_r), Vector3(s * x_out, y_top, z_r), Vector3(s * x_out, y_top, out_pts[steps].z), Vector3(s, 0, 0))
+
+	# 3. 휠아치 립 몰딩(lod 0 전용)
+	if k.lod > 0 or lip_mode == "none":
+		return
+	var lip_out: float = 0.018 if lip_mode != "cladding" else 0.038
+	var lip_t: float = 0.024 if lip_mode != "cladding" else 0.052
+	if lip_mode == "chrome":
+		k.bright_steel()
+	elif lip_mode == "cladding":
+		k.paint(Color("#1c1e22"), 0.78, 0.05, 0.30)
+	else:
+		_paint_body(k, taxi, 0.28, 0.14, 0.12, 0.96)
+	var r_a: Array = []
+	var r_b: Array = []
+	var r_c: Array = []
+	for i: int in range(steps + 1):
+		var a: float = lerpf(a_min, a_max, float(i) / float(steps))
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		r_a.append(Vector3(s * x_out, y_center + sa * arch_r, z_ax - ca * arch_r))
+		r_b.append(Vector3(s * (x_out + lip_out), y_center + sa * (arch_r + 0.006), z_ax - ca * (arch_r + 0.006)))
+		r_c.append(Vector3(s * x_out, y_center + sa * (arch_r + lip_t), z_ax - ca * (arch_r + lip_t)))
+	for i: int in range(steps):
+		var am: float = lerpf(a_min, a_max, (float(i) + 0.5) / float(steps))
+		var rad := Vector3(0, sin(am), -cos(am))
+		_quad_out(k, r_a[i], r_a[i + 1], r_b[i + 1], r_b[i], -rad + Vector3(s * 0.3, 0, 0))
+		_quad_out(k, r_b[i], r_b[i + 1], r_c[i + 1], r_c[i], rad + Vector3(s * 0.6, 0, 0))
+
+
+# ===== 차체 단면 로프트 도우미 =====
+
+# 하부 차체 구간(바퀴집 앞·가운데·뒤): [z, w_bot, w_mid, w_top, y_bot, y_mid, y_top]
+static func _lower_loft(k: MeshKit, stations: Array) -> void:
+	var rings: Array = []
+	for st: Array in stations:
+		var z: float = st[0]
+		var wb: float = st[1]
+		var wm: float = st[2]
+		var wt: float = st[3]
+		var yb: float = st[4]
+		var ym: float = st[5]
+		var yt: float = st[6]
+		rings.append([
+			Vector3(-wb * 0.90, yb, z),
+			Vector3(wb * 0.90, yb, z),
+			Vector3(wb, yb + 0.04, z),
+			Vector3(wm, ym, z),
+			Vector3(wt, yt, z),
+			Vector3(-wt, yt, z),
+			Vector3(-wm, ym, z),
+			Vector3(-wb, yb + 0.04, z),
+		])
+	k.loft(rings, true, true, true, 0.58)
+
+
+# 상부 차체(펜더 어깨~보닛/트렁크 윗면, 둥근 크라운 포함): [z, w_base, w_shoulder, w_top, y_base, y_shoulder, y_edge, y_crown]
+static func _upper_loft(k: MeshKit, stations: Array) -> void:
+	var rings: Array = []
+	for st: Array in stations:
+		var z: float = st[0]
+		var wb: float = st[1]
+		var ws: float = st[2]
+		var wt: float = st[3]
+		var yb: float = st[4]
+		var ys: float = st[5]
+		var ye: float = st[6]
+		var yc: float = st[7]
+		rings.append([
+			Vector3(-wb, yb, z),
+			Vector3(wb, yb, z),
+			Vector3(ws, ys, z),
+			Vector3(wt, ye, z),
+			Vector3(wt * 0.48, lerpf(ye, yc, 0.72), z),
+			Vector3(0.0, yc, z),
+			Vector3(-wt * 0.48, lerpf(ye, yc, 0.72), z),
+			Vector3(-wt, ye, z),
+			Vector3(-ws, ys, z),
+		])
+	k.loft(rings, true, true, true, 0.52)
+
+
+# 곡면 그린하우스 유리(창틀 안쪽으로 오목하게 들어간 덩어리): [z, hw_bot, hw_top, y_bot, y_top]
+static func _glass_loft(k: MeshKit, stations: Array) -> void:
+	var rings: Array = []
+	for st: Array in stations:
+		var z: float = st[0]
+		var wb: float = st[1]
+		var wt: float = st[2]
+		var yb: float = st[3]
+		var yt: float = st[4]
+		var ym: float = lerpf(yb, yt, 0.52)
+		var wm: float = lerpf(wb, wt, 0.42)
+		rings.append([
+			Vector3(-wb, yb, z),
+			Vector3(wb, yb, z),
+			Vector3(wm, ym, z),
+			Vector3(wt, yt, z),
+			Vector3(0.0, yt + 0.015, z),
+			Vector3(-wt, yt, z),
+			Vector3(-wm, ym, z),
+		])
+	k.loft(rings, true, true, true, 0.45)
+
+
+# 곡면 지붕 판: [z, hw, y_edge, y_crown]
+static func _roof_loft(k: MeshKit, stations: Array, thickness: float = 0.044) -> void:
+	var rings: Array = []
+	for st: Array in stations:
+		var z: float = st[0]
+		var hw: float = st[1]
+		var ye: float = st[2]
+		var yc: float = st[3]
+		var yb: float = ye - thickness
+		rings.append([
+			Vector3(-hw * 0.96, yb, z),
+			Vector3(hw * 0.96, yb, z),
+			Vector3(hw, ye - 0.008, z),
+			Vector3(hw * 0.65, lerpf(ye, yc, 0.72), z),
+			Vector3(0.0, yc, z),
+			Vector3(-hw * 0.65, lerpf(ye, yc, 0.72), z),
+			Vector3(-hw, ye - 0.008, z),
+		])
+	k.loft(rings, true, true, true, 0.55)
+
+
+# 곡면 범퍼(크롬/고무/차체색)
+static func _bumper_bar(k: MeshKit, z_tip: float, dir: float, hw: float, y: float, h: float, depth: float, wrap: float, chrome: bool, rubber_strip: bool, overriders: bool) -> void:
+	if k.lod >= 2:
+		return
+	if k.lod == 1:
+		if chrome:
+			k.bright_steel()
+		else:
+			k.paint(Color("#22252b"), 0.55, 0.1, 0.22)
+		k.box(Vector3(hw * 2.02, h, depth * 1.8), Vector3(0, y, z_tip), 0.0)
+		return
+	var z_w: float = z_tip - dir * wrap
+	var z_m: float = z_tip - dir * (wrap * 0.16)
+	var pts: Array = [
+		Vector3(-hw - 0.012, y, z_w),
+		Vector3(-hw - 0.008, y, z_m),
+		Vector3(-hw * 0.74, y, z_tip),
+		Vector3(0.0, y, z_tip + dir * 0.032),
+		Vector3(hw * 0.74, y, z_tip),
+		Vector3(hw + 0.008, y, z_m),
+		Vector3(hw + 0.012, y, z_w),
+	]
+	if chrome:
+		k.bright_steel()
+	else:
+		k.paint(Color("#22252b"), 0.55, 0.1, 0.22)
+	var hh: float = h * 0.5
+	var rings: Array = []
+	for i: int in range(pts.size()):
+		var p: Vector3 = pts[i]
+		var prev: Vector3 = pts[maxi(0, i - 1)]
+		var next: Vector3 = pts[mini(pts.size() - 1, i + 1)]
+		var tang: Vector3 = (next - prev).normalized()
+		var out_v: Vector3 = tang.cross(Vector3.UP).normalized()
+		if out_v.dot(Vector3(p.x, 0.0, dir * 2.0)) < 0.0:
+			out_v = -out_v
+		rings.append([
+			p + Vector3(0, -hh, 0) - out_v * (depth * 0.35),
+			p + Vector3(0, -hh * 0.65, 0) + out_v * depth,
+			p + Vector3(0, hh * 0.65, 0) + out_v * depth,
+			p + Vector3(0, hh, 0) - out_v * (depth * 0.35),
+			p + Vector3(0, hh * 0.6, 0) - out_v * (depth * 0.65),
+			p + Vector3(0, -hh * 0.6, 0) - out_v * (depth * 0.65),
+		])
+	k.loft(rings, true, true, true, 0.6)
+	if rubber_strip and k.lod == 0:
+		_tire_rubber(k)
+		k.box(Vector3(hw * 1.54, h * 0.34, 0.028), Vector3(0, y, z_tip + dir * (depth + 0.010)), 0.0)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.032, h * 0.90, wrap * 0.58), Vector3(s * (hw + 0.012), y, z_tip - dir * (wrap * 0.55)), 0.0)
+	if overriders and k.lod == 0:
+		k.bright_steel()
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.052, h * 1.45, 0.072), Vector3(s * hw * 0.42, y + 0.01, z_tip + dir * (depth * 0.92)), 0.0)
+			if rubber_strip:
+				_tire_rubber(k)
+				k.box(Vector3(0.042, h * 1.24, 0.022), Vector3(s * hw * 0.42, y + 0.01, z_tip + dir * (depth * 0.92 + 0.038)), 0.0)
+				k.bright_steel()
+
+
+# 빈 번호판(글자 없음)
+static func _license_plate(k: MeshKit, pos: Vector3, facing_z: float, w: float = 0.38, h: float = 0.115) -> void:
+	if k.lod > 0:
+		return
+	k.paint(Color("#191b1e"), 0.55, 0.1, 0.2)
+	k.box(Vector3(w + 0.024, h + 0.020, 0.016), pos, 0.0)
+	k.paint(Color("#eeeae0"), 0.35, 0.0, 0.08)
+	k.box(Vector3(w, h, 0.010), pos + Vector3(0, 0, facing_z * 0.008), 0.0)
+
+
+# 문 이음선(얇은 어두운 틈) + 손잡이
+static func _door_seams_and_handles(k: MeshKit, hw: float, y_sill: float, y_belt: float, z_front_door: float, z_mid: float, z_rear_door: float, y_handle: float, chrome_trim: bool, taxi: bool) -> void:
+	if k.lod > 0:
+		return
+	var seam_h: float = y_belt - y_sill - 0.06
+	var seam_y: float = (y_belt + y_sill) * 0.5
+	k.paint(Color("#14161a"), 0.85, 0.0, 0.3)
+	for s: float in [-1.0, 1.0]:
+		var sx: float = s * (hw + 0.003)
+		for zd: float in [z_front_door, z_mid, z_rear_door]:
+			k.box(Vector3(0.008, seam_h, 0.010), Vector3(sx, seam_y, zd), 0.0)
+		k.box(Vector3(0.008, 0.010, z_rear_door - z_front_door), Vector3(sx, y_sill + 0.055, (z_front_door + z_rear_door) * 0.5), 0.0)
+	if chrome_trim:
+		k.bright_steel()
+	else:
+		_paint_body(k, taxi, 0.28, 0.14, 0.12, 0.94)
+	for s: float in [-1.0, 1.0]:
+		for zh: float in [z_mid - 0.14, z_rear_door - 0.14]:
+			k.box(Vector3(0.028, 0.026, 0.125), Vector3(s * (hw + 0.012), y_handle, zh), 0.0)
+
+
+# 사이드 미러 한 쌍
+static func _side_mirrors(k: MeshKit, x_mount: float, y_mount: float, z_mount: float, chrome: bool, taxi: bool, round_mirror: bool = false) -> void:
+	if k.lod > 0:
+		return
+	for s: float in [-1.0, 1.0]:
+		var base := Vector3(s * x_mount, y_mount, z_mount)
+		var tip := Vector3(s * (x_mount + 0.120), y_mount + 0.052, z_mount + 0.022)
+		if chrome:
+			k.bright_steel()
+		else:
+			k.paint(Color("#1c1e22"), 0.45, 0.1, 0.15)
+		_strut(k, base, tip, 0.020, 0.030)
+		if chrome:
+			k.bright_steel()
+		else:
+			_paint_body(k, taxi)
+		if round_mirror:
+			k.cyl(0.052, 0.038, tip, "z", 8)
+		else:
+			k.box(Vector3(0.120, 0.078, 0.060), tip + Vector3(s * 0.02, 0.01, 0.0), 0.0)
+		k.bright_steel()
+		k.box(Vector3(0.092, 0.058, 0.008), tip + Vector3(s * 0.02, 0.01, 0.030), 0.0)
+
+
+# 앞유리 와이퍼 한 쌍
+static func _wipers(k: MeshKit, z_base: float, y_base: float, z_top: float, y_top: float, x_list: Array) -> void:
+	if k.lod > 0:
+		return
+	k.paint(Color("#15171b"), 0.5, 0.2, 0.15)
+	var dz: float = z_top - z_base
+	var dy: float = y_top - y_base
+	for x0: float in x_list:
+		var p0 := Vector3(x0, y_base, z_base)
+		var p1 := Vector3(x0 + 0.28, y_base + dy * 0.20, z_base + dz * 0.20 - 0.010)
+		_strut(k, p0, p1, 0.014, 0.012)
+
+
+# =========================================================================
+# car_1950 : 1950년대 둥근 곡선 폰툰 세단 (4.70m)
+# =========================================================================
+static func _car_1950(k: MeshKit) -> void:
+	var hw: float = 0.91
+	var z_f: float = -2.34
+	var z_r: float = 2.36
+	var ax_f: float = -1.42
+	var ax_r: float = 1.34
+	var wheel_r: float = 0.32
+	var arch_r: float = 0.365
+	var y_sill: float = 0.23
+	var y_arch_top: float = 0.71
+	var y_belt: float = 0.96
+	var y_roof: float = 1.53
+
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.015, z_ax, wheel_r, 0.19, "1950")
+
+	if k.lod >= 2:
+		k.livery(1, 0.28, 0.12, 0.12)
+		var rings2: Array = []
+		for st: Array in [
+			[z_f, hw * 0.72, hw * 0.80, hw * 0.62, y_sill + 0.08, 0.62, 0.86],
+			[-1.02, hw, hw * 1.02, hw * 0.86, y_sill, 0.68, 0.96],
+			[1.48, hw, hw * 1.02, hw * 0.84, y_sill, 0.68, 0.92],
+			[z_r, hw * 0.74, hw * 0.80, hw * 0.66, y_sill + 0.10, 0.60, 0.82],
+		]:
+			rings2.append([
+				Vector3(-st[1], st[4], st[0]), Vector3(st[1], st[4], st[0]),
+				Vector3(st[2], st[5], st[0]), Vector3(st[3], st[6], st[0]),
+				Vector3(-st[3], st[6], st[0]), Vector3(-st[2], st[5], st[0]),
+			])
+		k.loft(rings2, true, true, true, 0.65)
+		k.livery(1, 0.28, 0.12, 0.12)
+		k.box(Vector3(1.26, 0.12, 1.18), Vector3(0, y_roof - 0.04, 0.22), 0.0)
+		_car_glass(k)
+		k.box(Vector3(1.38, 0.48, 1.92), Vector3(0, 1.20, 0.22), 0.0)
+		return
+
+	# 하부 섀시 + 배기관
+	k.iron()
+	k.box(Vector3(1.28, 0.12, 4.18), Vector3(0, y_sill + 0.05, 0.0), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.cyl(0.032, 0.48, Vector3(0.46, y_sill + 0.02, z_r - 0.14), "z", 7)
+
+	# 바퀴집 4개 + 아치 스팬드럴(1950년형 특유의 부드러운 크롬 아치 몰딩)
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.24, false, "chrome")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.24, false, "chrome")
+
+	# 하부 차체(볼록한 1950년대 곡면)
+	k.livery(1, 0.26, 0.12, 0.12)
+	if k.lod == 0:
+		_lower_loft(k, [
+			[z_f,        hw * 0.64, hw * 0.72, hw * 0.74, y_sill + 0.10, 0.48, y_arch_top],
+			[z_f + 0.24, hw * 0.88, hw * 0.96, hw * 0.96, y_sill + 0.03, 0.48, y_arch_top],
+			[fa0 - 0.01, hw * 0.94, hw * 1.02, hw,        y_sill,        0.48, y_arch_top],
+		])
+		_lower_loft(k, [
+			[fa1 + 0.01, hw * 0.94, hw * 1.02, hw, y_sill, 0.48, y_arch_top],
+			[0.0,        hw * 0.94, hw * 1.03, hw, y_sill, 0.48, y_arch_top],
+			[ra0 - 0.01, hw * 0.94, hw * 1.02, hw, y_sill, 0.48, y_arch_top],
+		])
+		_lower_loft(k, [
+			[ra1 + 0.01, hw * 0.94, hw * 1.02, hw,        y_sill,        0.48, y_arch_top],
+			[z_r - 0.22, hw * 0.88, hw * 0.95, hw * 0.95, y_sill + 0.04, 0.50, y_arch_top],
+			[z_r,        hw * 0.66, hw * 0.74, hw * 0.76, y_sill + 0.11, 0.52, y_arch_top],
+		])
+	else:
+		_lower_loft(k, [[z_f, hw * 0.70, hw * 0.78, hw * 0.78, y_sill + 0.08, 0.48, y_arch_top], [fa0, hw * 0.94, hw, hw, y_sill, 0.48, y_arch_top]])
+		_lower_loft(k, [[fa1, hw * 0.94, hw, hw, y_sill, 0.48, y_arch_top], [ra0, hw * 0.94, hw, hw, y_sill, 0.48, y_arch_top]])
+		_lower_loft(k, [[ra1, hw * 0.94, hw, hw, y_sill, 0.48, y_arch_top], [z_r, hw * 0.70, hw * 0.78, hw * 0.78, y_sill + 0.10, 0.50, y_arch_top]])
+
+	# 상부 차체(높게 솟은 둥근 보닛 크라운 + 완만하게 떨어지는 1950년대 둥근 트렁크)
+	var up_st: Array = [
+		[z_f - 0.02, hw * 0.72, hw * 0.72, hw * 0.58, y_arch_top - 0.01, 0.78, 0.84, 0.90],
+		[z_f + 0.22, hw * 0.95, hw * 0.94, hw * 0.80, y_arch_top - 0.01, 0.84, 0.91, 1.00],
+		[-1.50,      hw,        hw * 0.98, hw * 0.86, y_arch_top - 0.01, 0.87, 0.95, 1.03],
+		[-0.88,      hw,        hw * 0.98, hw * 0.88, y_arch_top - 0.01, 0.88, 0.96, 1.01],
+		[0.24,       hw,        hw * 0.98, hw * 0.88, y_arch_top - 0.01, 0.87, 0.95, 0.99],
+		[1.46,       hw,        hw * 0.98, hw * 0.86, y_arch_top - 0.01, 0.86, 0.93, 0.97],
+		[z_r - 0.26, hw * 0.95, hw * 0.93, hw * 0.80, y_arch_top - 0.01, 0.83, 0.88, 0.91],
+		[z_r + 0.02, hw * 0.74, hw * 0.74, hw * 0.62, y_arch_top - 0.01, 0.77, 0.81, 0.84],
+	]
+	if k.lod == 1:
+		up_st = [up_st[0], up_st[2], up_st[3], up_st[5], up_st[7]]
+	_upper_loft(k, up_st)
+
+	# 1950 특징: 완만한 좌우 리어 테일핀 능선 + 보닛 중앙 크롬 장식
+	if k.lod == 0:
+		k.livery(1, 0.26, 0.12, 0.12, 1.02)
+		for s: float in [-1.0, 1.0]:
+			k.loft([
+				[Vector3(s * 0.74, 0.90, 1.38), Vector3(s * 0.83, 0.90, 1.38), Vector3(s * 0.80, 0.95, 1.38), Vector3(s * 0.76, 0.95, 1.38)],
+				[Vector3(s * 0.68, 0.81, 2.28), Vector3(s * 0.78, 0.81, 2.28), Vector3(s * 0.75, 0.92, 2.28), Vector3(s * 0.71, 0.92, 2.28)],
+			], true, true, true, 0.4)
+		k.bright_steel()
+		_strut(k, Vector3(0, 0.92, z_f + 0.08), Vector3(0, 1.03, -1.62), 0.032, 0.024)
+		k.cyl(0.024, 0.16, Vector3(0, 0.97, z_f + 0.26), "z", 8)
+
+	# 둥근 1950년대 캐빈(돔형 지붕 + 둥근 앞뒤 유리)
+	var z_ws_b: float = -0.84
+	var z_ws_t: float = -0.34
+	var z_rw_t: float = 0.82
+	var z_rw_b: float = 1.46
+	var w_gb: float = 0.77
+	var w_gt: float = 0.62
+	var y_gb: float = 0.95
+	var y_gt: float = 1.44
+
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,        w_gb * 0.84, w_gb * 0.84, y_gb, y_gb + 0.02],
+		[z_ws_b + 0.14, w_gb,        w_gb * 0.94, y_gb, y_gb + 0.14],
+		[z_ws_t,        w_gb,        w_gt,        y_gb, y_gt],
+		[z_rw_t,        w_gb,        w_gt,        y_gb, y_gt],
+		[z_rw_b - 0.18, w_gb,        w_gb * 0.94, y_gb, y_gb + 0.16],
+		[z_rw_b,        w_gb * 0.84, w_gb * 0.84, y_gb, y_gb + 0.02],
+	])
+
+	# 투톤 느낌의 밝은 크림 지붕(livery 2) 또는 차체색 둥근 돔 지붕
+	k.livery(1, 0.26, 0.12, 0.12)
+	_roof_loft(k, [
+		[z_ws_t - 0.05, w_gt * 0.90, y_gt,        y_roof - 0.03],
+		[z_ws_t + 0.14, w_gt + 0.02, y_gt + 0.02, y_roof + 0.02],
+		[0.24,          w_gt + 0.03, y_gt + 0.03, y_roof + 0.045],
+		[z_rw_t - 0.12, w_gt + 0.02, y_gt + 0.02, y_roof + 0.01],
+		[z_rw_t + 0.05, w_gt * 0.90, y_gt,        y_roof - 0.03],
+	], 0.052)
+
+	# A / B / C 필러 + 1950년형 앞유리 중앙 분할 바
+	for s: float in [-1.0, 1.0]:
+		k.livery(1, 0.26, 0.12, 0.12)
+		_pillar_loft(k, s, w_gb + 0.015, y_gb, z_ws_b + 0.02, z_ws_b + 0.09, w_gt + 0.015, y_gt + 0.005, z_ws_t - 0.01, z_ws_t + 0.06, 0.048)
+		_pillar_loft(k, s, w_gb + 0.012, y_gb, 0.14, 0.22, w_gt + 0.015, y_gt + 0.005, 0.14, 0.22, 0.042)
+		_pillar_loft(k, s, w_gb + 0.015, y_gb, z_rw_b - 0.30, z_rw_b - 0.02, w_gt + 0.016, y_gt + 0.005, z_rw_t - 0.22, z_rw_t + 0.02, 0.056)
+
+	if k.lod == 0:
+		k.bright_steel()
+		# 앞유리 중앙 분할 크롬 바 + 창틀 크롬 몰딩
+		_strut(k, Vector3(0, y_gb + 0.02, z_ws_b - 0.005), Vector3(0, y_gt + 0.01, z_ws_t - 0.012), 0.022, 0.020)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.020, 0.020, z_rw_b - z_ws_b - 0.12), Vector3(s * (w_gb + 0.018), y_gb + 0.014, (z_ws_b + z_rw_b) * 0.5), 0.0)
+			# 1950 클래식 측면 크롬 창살(스피어) 몰딩
+			k.box(Vector3(0.022, 0.030, 3.65), Vector3(s * (hw + 0.010), 0.77, 0.02), 0.0)
+			k.box(Vector3(0.018, 0.026, 1.88), Vector3(s * (hw * 0.96), y_sill + 0.038, -0.02), 0.0)
+		_wipers(k, z_ws_b + 0.02, y_gb + 0.02, z_ws_t, y_gt, [-0.42, 0.10])
+
+	_door_seams_and_handles(k, hw, y_sill, y_belt - 0.04, -0.78, 0.18, 1.06, 0.83, true, false)
+	_side_mirrors(k, hw - 0.05, 0.93, -0.66, true, false, true)
+
+	# 1950 앞면: 둥근 크롬 후드형 원형 전조등 + 타원 크롬 이빨 그릴 + 굵은 크롬 범퍼
+	for s: float in [-1.0, 1.0]:
+		var hx: float = s * 0.64
+		if k.lod == 0:
+			k.livery(1, 0.26, 0.12, 0.12)
+			k.cyl(0.118, 0.20, Vector3(hx, 0.76, z_f + 0.08), "z", 12)
+			k.bright_steel()
+			k.cyl(0.112, 0.06, Vector3(hx, 0.76, z_f - 0.03), "z", 12)
+			k.glow(Color("#fff0c4"), 0.88, true)
+			k.cyl(0.095, 0.024, Vector3(hx, 0.76, z_f - 0.056), "z", 12)
+			# 하단 작은 원형 차폭/방향지시등
+			k.bright_steel()
+			k.cyl(0.045, 0.03, Vector3(hx * 0.90, 0.56, z_f - 0.02), "z", 8)
+			k.glow(Color("#d87810"), 0.14, false)
+			k.cyl(0.034, 0.016, Vector3(hx * 0.90, 0.56, z_f - 0.036), "z", 8)
+		else:
+			k.glow(Color("#fff0c4"), 0.88, true)
+			k.cyl(0.095, 0.03, Vector3(hx, 0.76, z_f - 0.04), "z", 8)
+
+	# 1950 그릴(어두운 타원 배경 + 굵은 수평 크롬 바 + 세로 크롬 치아)
+	k.paint(Color("#121316"), 0.85, 0.2, 0.35)
+	k.box(Vector3(0.96, 0.24, 0.05), Vector3(0, 0.58, z_f - 0.012), 0.0)
+	k.bright_steel()
+	k.box(Vector3(1.04, 0.036, 0.075), Vector3(0, 0.58, z_f - 0.028), 0.0)
+	if k.lod == 0:
+		k.box(Vector3(1.00, 0.026, 0.065), Vector3(0, 0.70, z_f - 0.018), 0.0)
+		k.box(Vector3(1.00, 0.026, 0.065), Vector3(0, 0.46, z_f - 0.018), 0.0)
+		for tx: float in [-0.36, -0.18, 0.0, 0.18, 0.36]:
+			k.box(Vector3(0.030, 0.21, 0.055), Vector3(tx, 0.58, z_f - 0.032), 0.0)
+
+	# 1950 뒤 테일핀 끝 세로 크롬 후미등 + 트렁크 손잡이
+	for s: float in [-1.0, 1.0]:
+		if k.lod == 0:
+			k.bright_steel()
+			k.cyl(0.052, 0.12, Vector3(s * 0.73, 0.83, z_r - 0.01), "z", 10)
+			k.glow(Color("#c40909"), 0.26, false)
+			k.cyl(0.040, 0.035, Vector3(s * 0.73, 0.83, z_r + 0.048), "z", 10)
+			k.cyl(0.036, 0.030, Vector3(s * 0.73, 0.73, z_r + 0.032), "z", 8)
+		else:
+			k.glow(Color("#c40909"), 0.26, false)
+			k.box(Vector3(0.10, 0.18, 0.04), Vector3(s * 0.73, 0.79, z_r + 0.02), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.box(Vector3(0.22, 0.032, 0.04), Vector3(0, 0.66, z_r + 0.016), 0.0)
+
+	_bumper_bar(k, z_f - 0.10, -1.0, hw * 0.94, 0.38, 0.145, 0.056, 0.38, true, false, true)
+	_bumper_bar(k, z_r + 0.10, 1.0, hw * 0.94, 0.39, 0.145, 0.056, 0.36, true, false, true)
+	_license_plate(k, Vector3(0, 0.34, z_f - 0.155), -1.0)
+	_license_plate(k, Vector3(0, 0.56, z_r + 0.022), 1.0)
+
+
+# =========================================================================
+# car_1950_van : 1950년대 둥근 캡오버 배달 밴 (4.56m)
+# =========================================================================
+static func _car_1950_van(k: MeshKit) -> void:
+	var hw: float = 0.91
+	var z_f: float = -2.28
+	var z_r: float = 2.28
+	var ax_f: float = -1.32
+	var ax_r: float = 1.32
+	var wheel_r: float = 0.33
+	var arch_r: float = 0.38
+	var y_sill: float = 0.25
+	var y_arch_top: float = 0.74
+	var y_belt: float = 1.18
+	var y_roof: float = 1.98
+
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.015, z_ax, wheel_r, 0.20, "1950")
+
+	if k.lod >= 2:
+		k.livery(1, 0.30, 0.08, 0.16)
+		var rings2: Array = []
+		for st: Array in [
+			[z_f, hw * 0.78, hw * 0.88, hw * 0.72, y_sill + 0.06, 1.10, 1.82],
+			[-1.65, hw, hw, hw * 0.84, y_sill, 1.18, y_roof],
+			[1.85, hw, hw, hw * 0.84, y_sill, 1.18, y_roof],
+			[z_r, hw * 0.82, hw * 0.88, hw * 0.76, y_sill + 0.06, 1.14, 1.88],
+		]:
+			rings2.append([
+				Vector3(-st[1], st[4], st[0]), Vector3(st[1], st[4], st[0]),
+				Vector3(st[2], st[5], st[0]), Vector3(st[3], st[6], st[0]),
+				Vector3(-st[3], st[6], st[0]), Vector3(-st[2], st[5], st[0]),
+			])
+		k.loft(rings2, true, true, true, 0.65)
+		_car_glass(k)
+		k.box(Vector3(1.56, 0.48, 0.92), Vector3(0, 1.46, -1.78), 0.0)
+		return
+
+	k.iron()
+	k.box(Vector3(1.30, 0.14, 4.10), Vector3(0, y_sill + 0.06, 0.0), 0.0)
+	if k.lod == 0:
+		k.steel()
+		k.cyl(0.032, 0.50, Vector3(0.48, y_sill + 0.02, z_r - 0.15), "z", 7)
+
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.25, false, "body")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.25, false, "body")
+
+	# 하부 차체
+	k.livery(1, 0.28, 0.08, 0.16)
+	_lower_loft(k, [
+		[z_f,        hw * 0.72, hw * 0.80, hw * 0.82, y_sill + 0.08, 0.50, y_arch_top],
+		[z_f + 0.20, hw * 0.90, hw * 0.97, hw * 0.97, y_sill + 0.02, 0.50, y_arch_top],
+		[fa0 - 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.50, y_arch_top],
+	])
+	_lower_loft(k, [
+		[fa1 + 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.50, y_arch_top],
+		[ra0 - 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.50, y_arch_top],
+	])
+	_lower_loft(k, [
+		[ra1 + 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.50, y_arch_top],
+		[z_r - 0.18, hw * 0.90, hw * 0.97, hw * 0.97, y_sill + 0.03, 0.50, y_arch_top],
+		[z_r,        hw * 0.76, hw * 0.84, hw * 0.84, y_sill + 0.08, 0.52, y_arch_top],
+	])
+
+	# 중부 차체(y_arch_top ~ y_belt, 둥근 캡오버 앞코)
+	_upper_loft(k, [
+		[z_f - 0.04, hw * 0.74, hw * 0.74, hw * 0.68, y_arch_top - 0.01, 0.96, 1.12, 1.15],
+		[z_f + 0.18, hw * 0.96, hw * 0.95, hw * 0.88, y_arch_top - 0.01, 1.00, 1.17, 1.19],
+		[-1.00,      hw,        hw * 0.99, hw * 0.94, y_arch_top - 0.01, 1.00, 1.18, 1.20],
+		[1.90,       hw,        hw * 0.99, hw * 0.94, y_arch_top - 0.01, 1.00, 1.18, 1.20],
+		[z_r - 0.16, hw * 0.96, hw * 0.95, hw * 0.88, y_arch_top - 0.01, 1.00, 1.17, 1.19],
+		[z_r,        hw * 0.80, hw * 0.80, hw * 0.74, y_arch_top - 0.01, 0.98, 1.15, 1.17],
+	])
+
+	# 화물칸 상부 본체(z = -0.92 ~ z_r, 둥근 1950 밴 지붕까지 일체형)
+	k.livery(1, 0.28, 0.08, 0.16)
+	_upper_loft(k, [
+		[-0.92,      hw * 0.94, hw * 0.89, hw * 0.74, y_belt - 0.02, 1.66, 1.88, y_roof],
+		[1.96,       hw * 0.94, hw * 0.89, hw * 0.74, y_belt - 0.02, 1.66, 1.88, y_roof],
+		[z_r - 0.14, hw * 0.90, hw * 0.85, hw * 0.70, y_belt - 0.02, 1.64, 1.85, y_roof - 0.03],
+		[z_r,        hw * 0.78, hw * 0.74, hw * 0.62, y_belt - 0.02, 1.62, 1.81, y_roof - 0.08],
+	])
+
+	# 앞 운전석 그린하우스(살짝 경사진 2분할 앞유리 + 운전석 옆창 + 둥근 지붕 이마)
+	var z_ws_b: float = z_f + 0.05
+	var z_ws_t: float = z_f + 0.36
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,        hw * 0.76, hw * 0.76, y_belt - 0.01, y_belt + 0.02],
+		[z_ws_t,        hw * 0.89, hw * 0.78, y_belt - 0.01, 1.78],
+		[-0.90,         hw * 0.89, hw * 0.78, y_belt - 0.01, 1.78],
+	])
+	# 앞 지붕 돔 덮개(화물칸 지붕과 매끄럽게 이어짐)
+	k.livery(1, 0.28, 0.08, 0.16)
+	_roof_loft(k, [
+		[z_ws_t - 0.05, hw * 0.74, 1.78, 1.88],
+		[z_ws_t + 0.18, hw * 0.82, 1.84, y_roof - 0.01],
+		[-0.86,         hw * 0.84, 1.86, y_roof],
+	], 0.05)
+
+	# 앞유리 좌우 A필러 + 중앙 분할 기둥 + B필러
+	for s: float in [-1.0, 1.0]:
+		_pillar_loft(k, s, hw * 0.92, y_belt - 0.01, z_ws_b + 0.05, z_ws_b + 0.14, hw * 0.81, 1.80, z_ws_t - 0.02, z_ws_t + 0.08, 0.055)
+	_strut(k, Vector3(0, y_belt, z_ws_b - 0.01), Vector3(0, 1.79, z_ws_t - 0.02), 0.042, 0.036)
+
+	# 1950 밴 세부: 옆면 엠보싱 리브, 화물칸 옆문·뒷문 이음선, 뒷문 작은 창 2개, 크롬 띠, 와이퍼
+	if k.lod == 0:
+		k.bright_steel()
+		# 앞코~옆면 크롬 벨트 띠
+		k.box(Vector3(hw * 1.56, 0.028, 0.032), Vector3(0, y_belt - 0.02, z_f - 0.04), 0.0)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.020, 0.026, 4.18), Vector3(s * (hw + 0.008), y_belt - 0.02, 0.02), 0.0)
+			# 화물칸 옆면 수평 프레스 주름(3줄)
+			k.livery(1, 0.28, 0.08, 0.16, 0.92)
+			for ry: float in [1.34, 1.52, 1.70]:
+				k.box(Vector3(0.022, 0.036, 2.74), Vector3(s * (hw * 0.94), ry, 0.56), 0.0)
+			# 운전석·화물칸 문 이음선 & 손잡이
+			k.paint(Color("#15171b"), 0.85, 0.0, 0.3)
+			for dz: float in [-1.88, -0.94, 0.38]:
+				k.box(Vector3(0.010, 0.90, 0.012), Vector3(s * (hw + 0.004), 0.72, dz), 0.0)
+			k.bright_steel()
+			k.box(Vector3(0.030, 0.026, 0.12), Vector3(s * (hw + 0.014), 1.05, -1.08), 0.0)
+			k.box(Vector3(0.030, 0.026, 0.12), Vector3(s * (hw + 0.014), 1.05, 0.24), 0.0)
+		# 뒷문(양문형) 이음선 + 경첩 + 작은 뒷창 2개
+		k.paint(Color("#15171b"), 0.85, 0.0, 0.3)
+		k.box(Vector3(0.014, 1.48, 0.012), Vector3(0, 1.06, z_r + 0.006), 0.0)
+		k.bright_steel()
+		for s: float in [-1.0, 1.0]:
+			for hy: float in [0.84, 1.56]:
+				k.box(Vector3(0.045, 0.035, 0.030), Vector3(s * 0.72, hy, z_r + 0.008), 0.0)
+			k.box(Vector3(0.028, 0.10, 0.032), Vector3(s * 0.06, 1.02, z_r + 0.012), 0.0)
+		_car_glass(k)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.46, 0.34, 0.030), Vector3(s * 0.34, 1.48, z_r - 0.01), 0.0)
+		_wipers(k, z_ws_b + 0.02, y_belt + 0.02, z_ws_t, 1.78, [-0.46, 0.12])
+
+	_side_mirrors(k, hw - 0.04, 1.24, -1.82, true, false, true)
+
+	# 앞 원형 전조등 + 1950 밴 흡기 그릴 슬롯
+	for s: float in [-1.0, 1.0]:
+		var hx: float = s * 0.60
+		if k.lod == 0:
+			k.bright_steel()
+			k.cyl(0.112, 0.055, Vector3(hx, 0.78, z_f - 0.01), "z", 12)
+			k.glow(Color("#fff0c4"), 0.88, true)
+			k.cyl(0.094, 0.022, Vector3(hx, 0.78, z_f - 0.036), "z", 12)
+			k.glow(Color("#d87810"), 0.14, false)
+			k.cyl(0.036, 0.018, Vector3(s * 0.64, 0.96, z_f - 0.01), "z", 8)
+		else:
+			k.glow(Color("#fff0c4"), 0.88, true)
+			k.cyl(0.094, 0.03, Vector3(hx, 0.78, z_f - 0.02), "z", 8)
+	k.paint(Color("#121316"), 0.85, 0.15, 0.35)
+	k.box(Vector3(0.76, 0.22, 0.04), Vector3(0, 0.64, z_f - 0.022), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		for gi: int in range(3):
+			k.box(Vector3(0.74, 0.018, 0.046), Vector3(0, 0.58 + float(gi) * 0.06, z_f - 0.028), 0.0)
+
+	# 뒤 원형 후미등 + 범퍼 + 빈 번호판
+	for s: float in [-1.0, 1.0]:
+		k.bright_steel()
+		k.cyl(0.056, 0.045, Vector3(s * 0.68, 0.72, z_r + 0.008), "z", 10 if k.lod == 0 else 6)
+		k.glow(Color("#c40909"), 0.26, false)
+		k.cyl(0.044, 0.024, Vector3(s * 0.68, 0.72, z_r + 0.030), "z", 10 if k.lod == 0 else 6)
+	_bumper_bar(k, z_f - 0.10, -1.0, hw * 0.94, 0.40, 0.145, 0.052, 0.34, true, false, true)
+	_bumper_bar(k, z_r + 0.09, 1.0, hw * 0.94, 0.40, 0.145, 0.052, 0.30, true, false, false)
+	_license_plate(k, Vector3(0, 0.36, z_f - 0.150), -1.0)
+	_license_plate(k, Vector3(-0.32, 0.72, z_r + 0.018), 1.0)
+
+
+# =========================================================================
+# car_1950_pickup : 1950년대 클래식 픽업트럭 (4.76m, 나무 적재함)
+# =========================================================================
+static func _car_1950_pickup(k: MeshKit) -> void:
+	var hw: float = 0.91
+	var z_f: float = -2.38
+	var z_r: float = 2.38
+	var ax_f: float = -1.44
+	var ax_r: float = 1.38
+	var wheel_r: float = 0.34
+	var arch_r: float = 0.395
+	var y_sill: float = 0.28
+	var y_arch_top: float = 0.78
+	var y_belt: float = 1.06
+	var y_roof: float = 1.72
+
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.015, z_ax, wheel_r, 0.21, "1950")
+
+	if k.lod >= 2:
+		k.livery(1, 0.28, 0.12, 0.16)
+		k.box(Vector3(1.72, 0.68, 4.66), Vector3(0, 0.66, 0.0), 0.0)
+		k.box(Vector3(1.52, 0.68, 1.24), Vector3(0, 1.36, -0.22), 0.0)
+		_car_glass(k)
+		k.box(Vector3(1.55, 0.44, 0.96), Vector3(0, 1.38, -0.22), 0.0)
+		k.wood(Color("#7d5734"))
+		k.box(Vector3(1.48, 0.06, 1.76), Vector3(0, 0.88, 1.40), 0.0)
+		return
+
+	# 프레임 섀시 + 배기관
+	k.iron()
+	k.box(Vector3(1.18, 0.14, 4.30), Vector3(0, y_sill + 0.06, 0.0), 0.0)
+	if k.lod == 0:
+		k.steel()
+		k.cyl(0.032, 0.52, Vector3(0.46, y_sill + 0.02, z_r - 0.14), "z", 7)
+
+	# 바퀴집 4개 + 아치 스팬드럴
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.26, false, "body")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.26, false, "body")
+
+	# 하부 차체(앞·운전석 옆 발판·적재함 하부)
+	k.livery(1, 0.28, 0.10, 0.16)
+	if k.lod == 0:
+		_lower_loft(k, [
+			[z_f,        hw * 0.66, hw * 0.74, hw * 0.76, y_sill + 0.10, 0.54, y_arch_top],
+			[z_f + 0.22, hw * 0.88, hw * 0.96, hw * 0.96, y_sill + 0.03, 0.54, y_arch_top],
+			[fa0 - 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.54, y_arch_top],
+		])
+	else:
+		_lower_loft(k, [[z_f, hw * 0.72, hw * 0.78, hw * 0.78, y_sill + 0.08, 0.54, y_arch_top], [fa0, hw * 0.94, hw, hw, y_sill, 0.54, y_arch_top]])
+	_lower_loft(k, [[fa1 + 0.01, hw * 0.94, hw * 1.00, hw, y_sill, 0.54, y_arch_top], [ra0 - 0.01, hw * 0.92, hw * 0.99, hw, y_sill + 0.03, 0.56, y_arch_top]])
+	_lower_loft(k, [[ra1 + 0.01, hw * 0.92, hw * 0.99, hw, y_sill + 0.04, 0.56, y_arch_top], [z_r, hw * 0.86, hw * 0.92, hw * 0.92, y_sill + 0.08, 0.58, y_arch_top]])
+	# 1950 픽업 클래식 측면 발판(러닝보드)
+	if k.lod == 0:
+		k.iron()
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.14, 0.045, 1.48), Vector3(s * (hw + 0.01), y_sill + 0.02, -0.28), 0.0)
+
+	# 앞 보닛 + 운전석 하부(높고 둥근 1950년대 보닛)
+	k.livery(1, 0.28, 0.10, 0.16)
+	var pk_up: Array = [
+		[z_f - 0.02, hw * 0.74, hw * 0.74, hw * 0.58, y_arch_top - 0.01, 0.88, 0.96, 1.04],
+		[z_f + 0.26, hw * 0.96, hw * 0.94, hw * 0.78, y_arch_top - 0.01, 0.95, 1.04, 1.15],
+		[-1.40,      hw,        hw * 0.98, hw * 0.84, y_arch_top - 0.01, 0.98, 1.07, 1.18],
+		[-0.86,      hw,        hw * 0.97, hw * 0.86, y_arch_top - 0.01, 0.98, 1.07, 1.14],
+		[0.44,       hw * 0.98, hw * 0.96, hw * 0.86, y_arch_top - 0.01, 0.98, 1.06, 1.08],
+	]
+	if k.lod == 1:
+		pk_up = [pk_up[0], pk_up[2], pk_up[4]]
+	_upper_loft(k, pk_up)
+
+	# 운전석 캐빈(2도어 둥근 돔 지붕 + 앞유리 + 뒤창)
+	var z_ws_b: float = -0.82
+	var z_ws_t: float = -0.44
+	var z_cab_r: float = 0.42
+	var w_gb: float = 0.78
+	var w_gt: float = 0.68
+	var y_gb: float = 1.05
+	var y_gt: float = 1.60
+
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,        w_gb * 0.86, w_gb * 0.86, y_gb, y_gb + 0.02],
+		[z_ws_t,        w_gb,        w_gt,        y_gb, y_gt],
+		[z_cab_r - 0.06, w_gb,       w_gt,        y_gb, y_gt],
+		[z_cab_r,       w_gb * 0.92, w_gt * 0.92, y_gb, y_gt - 0.02],
+	])
+	k.livery(1, 0.28, 0.10, 0.16)
+	_roof_loft(k, [
+		[z_ws_t - 0.05, w_gt * 0.92, y_gt,        y_roof - 0.03],
+		[z_ws_t + 0.16, w_gt + 0.03, y_gt + 0.03, y_roof + 0.02],
+		[z_cab_r - 0.12, w_gt + 0.03, y_gt + 0.03, y_roof + 0.01],
+		[z_cab_r + 0.04, w_gt * 0.92, y_gt,        y_roof - 0.03],
+	], 0.054)
+	for s: float in [-1.0, 1.0]:
+		_pillar_loft(k, s, w_gb + 0.016, y_gb, z_ws_b + 0.02, z_ws_b + 0.09, w_gt + 0.018, y_gt + 0.01, z_ws_t - 0.01, z_ws_t + 0.06, 0.052)
+		_pillar_loft(k, s, w_gb + 0.016, y_gb, z_cab_r - 0.22, z_cab_r + 0.02, w_gt + 0.018, y_gt + 0.01, z_cab_r - 0.20, z_cab_r + 0.02, 0.058)
+	# 캐빈 뒤벽(작은 직사각 뒤창 주위 감싸기)
+	if k.lod == 0:
+		k.box(Vector3(w_gb * 1.94, 0.14, 0.06), Vector3(0, y_gb + 0.07, z_cab_r + 0.01), 0.0)
+		k.box(Vector3(w_gt * 1.92, 0.10, 0.06), Vector3(0, y_gt - 0.04, z_cab_r + 0.01), 0.0)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.32, y_gt - y_gb, 0.06), Vector3(s * 0.58, (y_gt + y_gb) * 0.5, z_cab_r + 0.01), 0.0)
+
+	# 오픈 적재함(속이 파인 적재함 + 나무 바닥판 + 옆벽 + 뒤 테일게이트)
+	var bed_z0: float = 0.52
+	var bed_z1: float = z_r - 0.02
+	var bed_len: float = bed_z1 - bed_z0
+	var bed_zm: float = (bed_z0 + bed_z1) * 0.5
+	var y_bed_floor: float = 0.72
+	var y_bed_top: float = 1.12
+	# 나무 판자 바닥
+	k.wood(Color("#7c5633"))
+	k.box(Vector3(hw * 1.66, 0.06, bed_len - 0.08), Vector3(0, y_bed_floor, bed_zm), 0.0)
+	if k.lod == 0:
+		k.steel()
+		for sx: float in [-0.52, -0.26, 0.0, 0.26, 0.52]:
+			k.box(Vector3(0.018, 0.012, bed_len - 0.12), Vector3(sx, y_bed_floor + 0.032, bed_zm), 0.0)
+	# 적재함 앞벽·좌우 옆벽·테일게이트
+	k.livery(1, 0.28, 0.10, 0.16)
+	k.box(Vector3(hw * 1.88, y_bed_top - y_bed_floor, 0.08), Vector3(0, (y_bed_top + y_bed_floor) * 0.5, bed_z0 + 0.04), 0.0)
+	k.box(Vector3(hw * 1.86, y_bed_top - y_bed_floor + 0.02, 0.08), Vector3(0, (y_bed_top + y_bed_floor) * 0.5, bed_z1 - 0.04), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.11, y_bed_top - y_arch_top + 0.04, bed_len), Vector3(s * (hw - 0.055), (y_bed_top + y_arch_top) * 0.5, bed_zm), 0.0)
+		if k.lod == 0:
+			# 옆벽 윗 레일(둥근 롤드 엣지) + 안쪽 바퀴집 박스
+			k.cyl(0.036, bed_len, Vector3(s * (hw - 0.05), y_bed_top + 0.015, bed_zm), "z", 8)
+			k.box(Vector3(0.22, 0.20, 0.72), Vector3(s * (hw - 0.20), y_bed_floor + 0.12, ax_r), 0.0)
+	if k.lod == 0:
+		# 나무 보조 난간(클래식 픽업 스테이크 레일)
+		k.wood(Color("#8c623b"))
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.032, 0.085, bed_len - 0.12), Vector3(s * (hw - 0.06), y_bed_top + 0.15, bed_zm), 0.0)
+			for pz: float in [bed_z0 + 0.14, bed_zm, bed_z1 - 0.14]:
+				k.box(Vector3(0.036, 0.22, 0.048), Vector3(s * (hw - 0.06), y_bed_top + 0.10, pz), 0.0)
+		# 테일게이트 크롬 잠금쇠 + 운전석 문 이음선/손잡이 + 와이퍼
+		k.bright_steel()
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.04, 0.09, 0.03), Vector3(s * 0.78, y_bed_top - 0.06, bed_z1 + 0.012), 0.0)
+		_strut(k, Vector3(0, y_gb + 0.02, z_ws_b - 0.005), Vector3(0, y_gt + 0.01, z_ws_t - 0.012), 0.024, 0.022)
+		_wipers(k, z_ws_b + 0.02, y_gb + 0.02, z_ws_t, y_gt, [-0.42, 0.10])
+		k.paint(Color("#15171b"), 0.85, 0.0, 0.3)
+		for s: float in [-1.0, 1.0]:
+			for dz: float in [-0.76, 0.34]:
+				k.box(Vector3(0.008, 0.72, 0.010), Vector3(s * (hw + 0.003), 0.68, dz), 0.0)
+			k.bright_steel()
+			k.box(Vector3(0.028, 0.026, 0.12), Vector3(s * (hw + 0.012), 0.94, 0.18), 0.0)
+
+	_side_mirrors(k, hw - 0.04, 1.08, -0.68, true, false, true)
+
+	# 앞면 원형 전조등 + 굵은 수평 크롬 그릴 + 범퍼
+	for s: float in [-1.0, 1.0]:
+		var hx: float = s * 0.64
+		if k.lod == 0:
+			k.livery(1, 0.28, 0.10, 0.16)
+			k.cyl(0.115, 0.18, Vector3(hx, 0.84, z_f + 0.06), "z", 12)
+			k.bright_steel()
+			k.cyl(0.110, 0.055, Vector3(hx, 0.84, z_f - 0.035), "z", 12)
+			k.glow(Color("#fff0c4"), 0.88, true)
+			k.cyl(0.094, 0.022, Vector3(hx, 0.84, z_f - 0.060), "z", 12)
+			k.glow(Color("#d87810"), 0.14, false)
+			k.cyl(0.036, 0.018, Vector3(hx * 0.88, 0.64, z_f - 0.030), "z", 8)
+		else:
+			k.glow(Color("#fff0c4"), 0.88, true)
+			k.cyl(0.094, 0.03, Vector3(hx, 0.84, z_f - 0.04), "z", 8)
+	k.paint(Color("#121316"), 0.85, 0.15, 0.35)
+	k.box(Vector3(0.92, 0.32, 0.05), Vector3(0, 0.68, z_f - 0.014), 0.0)
+	k.bright_steel()
+	for gi: int in range(4 if k.lod == 0 else 2):
+		k.box(Vector3(0.96, 0.028, 0.062), Vector3(0, lerpf(0.56, 0.80, float(gi) / float(3 if k.lod == 0 else 1)), z_f - 0.026), 0.0)
+
+	# 뒤 원형 후미등 + 범퍼 + 빈 번호판
+	for s: float in [-1.0, 1.0]:
+		k.bright_steel()
+		k.cyl(0.052, 0.045, Vector3(s * 0.72, 0.68, z_r + 0.006), "z", 10 if k.lod == 0 else 6)
+		k.glow(Color("#c40909"), 0.26, false)
+		k.cyl(0.042, 0.024, Vector3(s * 0.72, 0.68, z_r + 0.028), "z", 10 if k.lod == 0 else 6)
+	_bumper_bar(k, z_f - 0.10, -1.0, hw * 0.94, 0.44, 0.145, 0.052, 0.32, true, false, true)
+	_bumper_bar(k, z_r + 0.09, 1.0, hw * 0.92, 0.44, 0.140, 0.055, 0.22, true, false, false)
+	_license_plate(k, Vector3(0, 0.39, z_f - 0.152), -1.0)
+	_license_plate(k, Vector3(0, 0.56, z_r + 0.020), 1.0)
+
+
+# =========================================================================
+# car_1975 / car_1975_taxi : 1975년형 각진 3박스 중형 세단 (4.56m)
+# =========================================================================
+static func _car_1975(k: MeshKit, taxi: bool) -> void:
+	var hw: float = 0.89
+	var z_f: float = -2.28
+	var z_r: float = 2.28
+	var ax_f: float = -1.36
+	var ax_r: float = 1.32
+	var wheel_r: float = 0.305
+	var arch_r: float = 0.355
+	var y_sill: float = 0.21
+	var y_arch_top: float = 0.68
+	var y_belt: float = 0.87
+	var y_roof: float = 1.39
+
+	# 바퀴 4개
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.012, z_ax, wheel_r, 0.195, "1975")
+
+	# LOD 2: 150 삼각형 이하의 깔끔한 3박스 실루엣
+	if k.lod >= 2:
+		_paint_body(k, taxi)
+		var r2: Array = [
+			[z_f, hw * 0.88, hw * 0.90, hw * 0.80, y_sill + 0.05, 0.58, 0.78],
+			[-0.86, hw, hw, hw * 0.90, y_sill, 0.64, 0.86],
+			[1.52, hw, hw, hw * 0.90, y_sill, 0.64, 0.85],
+			[z_r, hw * 0.88, hw * 0.90, hw * 0.82, y_sill + 0.06, 0.58, 0.80],
+		]
+		var rings2: Array = []
+		for st: Array in r2:
+			rings2.append([
+				Vector3(-st[1], st[4], st[0]),
+				Vector3(st[1], st[4], st[0]),
+				Vector3(st[2], st[5], st[0]),
+				Vector3(st[3], st[6], st[0]),
+				Vector3(-st[3], st[6], st[0]),
+				Vector3(-st[2], st[5], st[0]),
+			])
+		k.loft(rings2, true, true, true, 0.5)
+		_paint_body(k, taxi)
+		k.box(Vector3(1.34, 0.07, 1.24), Vector3(0, y_roof - 0.02, 0.33), 0.0)
+		_car_glass(k)
+		k.box(Vector3(1.42, 0.48, 1.98), Vector3(0, 1.11, 0.32), 0.0)
+		if taxi:
+			k.glow(Color("#ffda6a"), 0.85, true)
+			k.box(Vector3(0.52, 0.14, 0.18), Vector3(0, y_roof + 0.09, 0.12), 0.0)
+		return
+
+	# 하부 섀시 바닥판 + 배기관
+	k.iron()
+	k.box(Vector3(1.26, 0.11, 4.10), Vector3(0, y_sill + 0.05, 0.0), 0.0)
+	if k.lod == 0:
+		k.steel()
+		k.cyl(0.030, 0.52, Vector3(0.46, y_sill + 0.01, z_r - 0.18), "z", 7)
+		k.bright_steel()
+		k.cyl(0.034, 0.10, Vector3(0.46, y_sill + 0.01, z_r + 0.05), "z", 7)
+
+	# 바퀴집 4개 + 아치 스팬드럴 + 크롬 휠아치 립
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.25, taxi, "chrome")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.25, taxi, "chrome")
+
+	# 하부 차체(앞·중앙 도어·뒤) 곡면 로프트
+	_paint_body(k, taxi)
+	if k.lod == 0:
+		_lower_loft(k, [
+			[z_f,        hw * 0.78, hw * 0.85, hw * 0.85, y_sill + 0.07, 0.45, y_arch_top],
+			[z_f + 0.14, hw * 0.92, hw * 0.97, hw * 0.97, y_sill + 0.03, 0.45, y_arch_top],
+			[fa0 - 0.01, hw * 0.94, hw * 1.005, hw,       y_sill,        0.45, y_arch_top],
+		])
+		_lower_loft(k, [
+			[fa1 + 0.01, hw * 0.94, hw * 1.005, hw, y_sill, 0.45, y_arch_top],
+			[0.0,        hw * 0.94, hw * 1.012, hw, y_sill, 0.45, y_arch_top],
+			[ra0 - 0.01, hw * 0.94, hw * 1.005, hw, y_sill, 0.45, y_arch_top],
+		])
+		_lower_loft(k, [
+			[ra1 + 0.01, hw * 0.94, hw * 1.005, hw,       y_sill,        0.45, y_arch_top],
+			[z_r - 0.14, hw * 0.92, hw * 0.97, hw * 0.97, y_sill + 0.04, 0.46, y_arch_top],
+			[z_r,        hw * 0.78, hw * 0.85, hw * 0.85, y_sill + 0.09, 0.48, y_arch_top],
+		])
+	else:
+		_lower_loft(k, [[z_f, hw * 0.82, hw * 0.88, hw * 0.88, y_sill + 0.06, 0.45, y_arch_top], [fa0, hw * 0.94, hw, hw, y_sill, 0.45, y_arch_top]])
+		_lower_loft(k, [[fa1, hw * 0.94, hw, hw, y_sill, 0.45, y_arch_top], [ra0, hw * 0.94, hw, hw, y_sill, 0.45, y_arch_top]])
+		_lower_loft(k, [[ra1, hw * 0.94, hw, hw, y_sill, 0.45, y_arch_top], [z_r, hw * 0.82, hw * 0.88, hw * 0.88, y_sill + 0.08, 0.46, y_arch_top]])
+
+	# 상부 차체(보닛·벨트라인·트렁크 일체형 곡면 로프트)
+	var up_st: Array = [
+		[z_f - 0.01, hw * 0.85, hw * 0.84, hw * 0.75, y_arch_top - 0.01, 0.745, 0.785, 0.808],
+		[z_f + 0.14, hw * 0.97, hw * 0.96, hw * 0.87, y_arch_top - 0.01, 0.765, 0.812, 0.842],
+		[-1.60,      hw,        hw * 0.99, hw * 0.90, y_arch_top - 0.01, 0.785, 0.842, 0.872],
+		[-0.86,      hw,        hw * 0.99, hw * 0.90, y_arch_top - 0.01, 0.805, 0.865, 0.892],
+		[0.30,       hw,        hw * 0.99, hw * 0.90, y_arch_top - 0.01, 0.805, 0.870, 0.890],
+		[1.46,       hw,        hw * 0.99, hw * 0.90, y_arch_top - 0.01, 0.800, 0.860, 0.880],
+		[z_r - 0.14, hw * 0.97, hw * 0.96, hw * 0.88, y_arch_top - 0.01, 0.780, 0.828, 0.848],
+		[z_r + 0.01, hw * 0.85, hw * 0.84, hw * 0.76, y_arch_top - 0.01, 0.755, 0.802, 0.818],
+	]
+	if k.lod == 1:
+		up_st = [up_st[0], up_st[2], up_st[3], up_st[5], up_st[7]]
+	_upper_loft(k, up_st)
+
+	# 1975 특징: 보닛 경사 중앙 릿지 + 경사진 보닛/트렁크 이음선 + 어두운 카울 통풍구
+	if k.lod == 0:
+		_paint_body(k, taxi, 0.28, 0.14, 0.12, 1.03)
+		k.loft([
+			[Vector3(-0.36, 0.818, -2.08), Vector3(0.36, 0.818, -2.08), Vector3(0.32, 0.836, -2.08), Vector3(-0.32, 0.836, -2.08)],
+			[Vector3(-0.38, 0.866, -0.96), Vector3(0.38, 0.866, -0.96), Vector3(0.34, 0.888, -0.96), Vector3(-0.34, 0.888, -0.96)],
+		], true, true, true, 0.4)
+		k.paint(Color("#15171b"), 0.82, 0.1, 0.25)
+		k.box(Vector3(1.12, 0.012, 0.060), Vector3(0, 0.888, -0.875), 0.0)
+		# 경사를 정확히 따르는 보닛·트렁크 이음선
+		for s: float in [-1.0, 1.0]:
+			_strut(k, Vector3(s * 0.69, 0.822, -2.10), Vector3(s * 0.70, 0.874, -0.92), 0.008, 0.008)
+			_strut(k, Vector3(s * 0.69, 0.868, 1.50), Vector3(s * 0.68, 0.836, 2.12), 0.008, 0.008)
+
+	# 그린하우스(오목한 유리 + 매끄러운 A/B/C 필러 로프트 + 곡면 지붕)
+	var z_ws_b: float = -0.82
+	var z_ws_t: float = -0.26
+	var z_rw_t: float = 0.92
+	var z_rw_b: float = 1.44
+	var w_gb: float = 0.775
+	var w_gt: float = 0.645
+	var y_gb: float = 0.855
+	var y_gt: float = 1.355
+
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,       w_gb * 0.90, w_gb * 0.90, y_gb, y_gb + 0.015],
+		[z_ws_b + 0.16, w_gb,       w_gb * 0.95, y_gb, y_gb + 0.14],
+		[z_ws_t,       w_gb,        w_gt,        y_gb, y_gt],
+		[z_rw_t,       w_gb,        w_gt,        y_gb, y_gt],
+		[z_rw_b - 0.14, w_gb,       w_gb * 0.95, y_gb, y_gb + 0.14],
+		[z_rw_b,       w_gb * 0.90, w_gb * 0.90, y_gb, y_gb + 0.015],
+	])
+
+	# 곡면 지붕 판
+	_paint_body(k, taxi)
+	_roof_loft(k, [
+		[z_ws_t - 0.04, w_gt * 0.94, y_gt + 0.004, y_roof - 0.008],
+		[z_ws_t + 0.10, w_gt + 0.022, y_gt + 0.016, y_roof + 0.012],
+		[0.32,          w_gt + 0.026, y_gt + 0.018, y_roof + 0.020],
+		[z_rw_t - 0.10, w_gt + 0.022, y_gt + 0.016, y_roof + 0.010],
+		[z_rw_t + 0.04, w_gt * 0.94, y_gt + 0.004, y_roof - 0.010],
+	], 0.044)
+
+	# A / B / C 필러(지붕·벨트라인에 틈 없이 밀착되는 사다리꼴 로프트)
+	for s: float in [-1.0, 1.0]:
+		_paint_body(k, taxi)
+		_pillar_loft(k, s, w_gb + 0.016, y_gb, z_ws_b + 0.01, z_ws_b + 0.085, w_gt + 0.016, y_gt + 0.002, z_ws_t - 0.01, z_ws_t + 0.065, 0.052)
+		_pillar_loft(k, s, w_gb + 0.014, y_gb, 0.175, 0.265, w_gt + 0.016, y_gt + 0.002, 0.175, 0.265, 0.046)
+		_pillar_loft(k, s, w_gb + 0.016, y_gb, z_rw_b - 0.24, z_rw_b - 0.01, w_gt + 0.018, y_gt + 0.002, z_rw_t - 0.18, z_rw_t + 0.02, 0.056)
+
+	# 크롬 창틀·물받이·벨트 몰딩 + 와이퍼(lod 0)
+	if k.lod == 0:
+		k.bright_steel()
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.020, 0.020, z_rw_b - z_ws_b - 0.08), Vector3(s * (w_gb + 0.018), y_gb + 0.014, (z_ws_b + z_rw_b) * 0.5), 0.0)
+			k.box(Vector3(0.018, 0.016, z_rw_t - z_ws_t + 0.06), Vector3(s * (w_gt + 0.024), y_gt + 0.014, (z_ws_t + z_rw_t) * 0.5), 0.0)
+		k.box(Vector3(w_gb * 1.78, 0.018, 0.018), Vector3(0, y_gb + 0.012, z_ws_b + 0.01), 0.0)
+		k.box(Vector3(w_gt * 1.84, 0.018, 0.018), Vector3(0, y_gt + 0.002, z_ws_t - 0.012), 0.0)
+		k.box(Vector3(w_gb * 1.78, 0.018, 0.018), Vector3(0, y_gb + 0.012, z_rw_b - 0.01), 0.0)
+		k.box(Vector3(w_gt * 1.84, 0.018, 0.018), Vector3(0, y_gt + 0.002, z_rw_t + 0.012), 0.0)
+		# 옆면 몰딩(크롬 + 검은 고무 띠) + 하단 로커 크롬 띠
+		for s: float in [-1.0, 1.0]:
+			k.bright_steel()
+			k.box(Vector3(0.016, 0.034, 1.84), Vector3(s * (hw + 0.008), 0.56, 0.0), 0.0)
+			_tire_rubber(k)
+			k.box(Vector3(0.020, 0.016, 1.82), Vector3(s * (hw + 0.010), 0.56, 0.0), 0.0)
+			k.bright_steel()
+			k.box(Vector3(0.018, 0.026, 1.82), Vector3(s * (hw * 0.96), y_sill + 0.035, 0.0), 0.0)
+		_wipers(k, z_ws_b + 0.02, y_gb + 0.02, z_ws_t, y_gt, [-0.46, 0.08])
+
+	# 문 이음선, 손잡이, 크롬 사이드 미러
+	_door_seams_and_handles(k, hw, y_sill, y_belt - 0.02, -0.78, 0.22, 1.10, 0.755, true, taxi)
+	_side_mirrors(k, hw - 0.05, 0.855, -0.62, true, taxi, false)
+
+	# 앞 그릴 + 사각 베젤 속 트윈 원형 전조등 + 코너 주황 방향지시등
+	k.paint(Color("#121316"), 0.85, 0.15, 0.35)
+	k.box(Vector3(1.48, 0.24, 0.04), Vector3(0, 0.62, z_f - 0.006), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.box(Vector3(0.84, 0.020, 0.048), Vector3(0, 0.74, z_f - 0.012), 0.0)
+		k.box(Vector3(0.84, 0.020, 0.048), Vector3(0, 0.50, z_f - 0.012), 0.0)
+		for gx: float in [-0.41, 0.0, 0.41]:
+			k.box(Vector3(0.020, 0.25, 0.048), Vector3(gx, 0.62, z_f - 0.012), 0.0)
+		for gi: int in range(4):
+			k.box(Vector3(0.80, 0.012, 0.042), Vector3(0, lerpf(0.54, 0.70, float(gi) / 3.0), z_f - 0.016), 0.0)
+	for s: float in [-1.0, 1.0]:
+		if k.lod == 0:
+			k.bright_steel()
+			for hx: float in [0.51, 0.66]:
+				k.cyl(0.064, 0.032, Vector3(s * hx, 0.62, z_f - 0.012), "z", 10)
+			k.glow(Color("#fff3cf"), 0.88, true)
+			for hx: float in [0.51, 0.66]:
+				k.cyl(0.054, 0.018, Vector3(s * hx, 0.62, z_f - 0.024), "z", 10)
+			k.glow(Color("#d46d0c"), 0.14, false)
+			k.box(Vector3(0.052, 0.13, 0.055), Vector3(s * 0.755, 0.62, z_f + 0.010), 0.0)
+		else:
+			k.glow(Color("#fff3cf"), 0.88, true)
+			k.box(Vector3(0.28, 0.13, 0.024), Vector3(s * 0.59, 0.62, z_f - 0.020), 0.0)
+
+	# 뒤 후미등(진한 루비 빨강 + 주황 방향지시등 + 흰 후진등) + 트렁크 크롬 장식
+	k.paint(Color("#181a1d"), 0.55, 0.2, 0.25)
+	k.box(Vector3(1.50, 0.21, 0.036), Vector3(0, 0.65, z_r + 0.005), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.glow(Color("#c40909"), 0.26, false)
+		k.box(Vector3(0.26, 0.145, 0.022), Vector3(s * 0.58, 0.65, z_r + 0.018), 0.0)
+		if k.lod == 0:
+			k.paint(Color("#e08214"), 0.22, 0.0, 0.0)
+			k.box(Vector3(0.075, 0.145, 0.022), Vector3(s * 0.735, 0.65, z_r + 0.015), 0.0)
+			k.paint(Color("#dfe5ea"), 0.22, 0.0, 0.0)
+			k.box(Vector3(0.085, 0.145, 0.022), Vector3(s * 0.40, 0.65, z_r + 0.018), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.box(Vector3(1.54, 0.018, 0.038), Vector3(0, 0.76, z_r + 0.008), 0.0)
+		k.box(Vector3(1.54, 0.016, 0.038), Vector3(0, 0.54, z_r + 0.008), 0.0)
+		k.cyl(0.020, 0.022, Vector3(0, 0.785, z_r + 0.010), "z", 6)
+
+	# 앞·뒤 1975 중형 크롬/고무 범퍼 + 빈 번호판
+	_bumper_bar(k, z_f - 0.08, -1.0, hw * 0.96, 0.38, 0.135, 0.050, 0.32, true, true, true)
+	_bumper_bar(k, z_r + 0.08, 1.0, hw * 0.96, 0.39, 0.135, 0.050, 0.32, true, true, true)
+	_license_plate(k, Vector3(0, 0.35, z_f - 0.132), -1.0)
+	_license_plate(k, Vector3(0, 0.64, z_r + 0.022), 1.0)
+
+	# 택시 지붕 표시등 + 옆면 체커 띠
+	if taxi:
+		k.paint(Color("#1c1e22"), 0.45, 0.2, 0.15)
+		k.box(Vector3(0.54, 0.036, 0.19), Vector3(0, y_roof + 0.02, 0.12), 0.0)
+		k.glow(Color("#ffe078"), 0.85, true)
+		k.box(Vector3(0.46, 0.125, 0.145), Vector3(0, y_roof + 0.095, 0.12), 0.0)
+		if k.lod == 0:
+			for s: float in [-1.0, 1.0]:
+				for ci: int in range(10):
+					var cz: float = -0.78 + float(ci) * 0.175
+					k.paint(Color("#151618") if (ci % 2 == 0) else Color("#f2eee4"), 0.35, 0.0, 0.08)
+					k.box(Vector3(0.012, 0.040, 0.16), Vector3(s * (hw + 0.008), 0.69, cz), 0.0)
+
+
+# ===== 임시 구형 빌더 (나머지 차종 구현 전 호환용) =====
+
+static func _car_legacy(k: MeshKit, w: float, _l: float, sill: float, line: Array, chrome: bool, taxi: bool) -> void:
 	var h: float = w * 0.5
 	var rings: Array = []
 	for p: Array in line:
@@ -36,51 +1334,25 @@ static func _car(k: MeshKit, w: float, _l: float, sill: float, line: Array, chro
 	else:
 		k.livery(1, 0.28, 0.08, 0.15)
 	k.loft(rings, true, true, true, 0.75)
-	# 유리: 지붕 아래 옆창과 앞뒤창
 	var roof: Array = line.filter(func(p: Array) -> bool: return float(p[1]) > 1.2)
 	var z0: float = roof[0][0]
 	var z1: float = roof[-1][0]
 	var top: float = roof[0][1]
 	k.lit_glass()
 	k.box(Vector3(w * 0.90, top - 1.08, z1 - z0 - 0.05), Vector3(0, (top + 1.0) * 0.5 - 0.02, (z0 + z1) * 0.5), 0.0)
-	# 앞유리와 뒷유리: 지붕으로 올라가는 비탈에 얹는다
-	var first: int = line.find(roof[0])
-	var last: int = line.find(roof[-1])
-	for pair: Array in [[line[first - 1], line[first]], [line[last], line[mini(last + 1, line.size() - 1)]]]:
-		var dz: float = float(pair[1][0]) - float(pair[0][0])
-		var dy: float = float(pair[1][1]) - float(pair[0][1])
-		if absf(dy) < 0.2:
-			continue
-		var size: float = Vector2(dz, dy).length()
-		k.at(Vector3(0, (float(pair[0][1]) + float(pair[1][1])) * 0.5 + 0.012, (float(pair[0][0]) + float(pair[1][0])) * 0.5 - signf(dy) * absf(dy) / size * 0.012), Vector3(atan2(-dy, dz), 0, 0))
-		k.box(Vector3(w * 0.68, 0.03, minf(size * 0.84, 0.9)), Vector3.ZERO, 0.0)
-		k.home()
 	if k.lod >= 2:
 		return
 	k.rubber()
 	for z: float in [line[0][0] + 0.85, line[-1][0] - 0.85]:
 		for s: float in [-1.0, 1.0]:
 			k.cyl(0.32, 0.22, Vector3(s * (h - 0.06), 0.32, z), "x", 12)
-	if k.lod == 0:
-		k.paint(Color("#b9bfc3"), 0.25, 0.9, 0.1)
-		for z: float in [line[0][0] + 0.85, line[-1][0] - 0.85]:
-			for s: float in [-1.0, 1.0]:
-				k.cyl(0.18, 0.24, Vector3(s * (h - 0.055), 0.32, z), "x", 10)
-		if chrome:
-			k.box(Vector3(w * 0.96, 0.13, 0.14), Vector3(0, 0.48, float(line[0][0]) - 0.05), 0.03)
-			k.box(Vector3(w * 0.96, 0.13, 0.14), Vector3(0, 0.48, float(line[-1][0]) + 0.05), 0.03)
-	k.glow(Color("#fff2cf"), 0.9, true)
-	for s: float in [-1.0, 1.0]:
-		k.box(Vector3(0.3, 0.16, 0.06), Vector3(s * h * 0.68, 0.68, float(line[0][0]) - 0.01), 0.0)
-	k.glow(Color("#ff2a1c"), 0.7, true)
-	for s: float in [-1.0, 1.0]:
-		k.box(Vector3(0.28, 0.14, 0.06), Vector3(s * h * 0.7, 0.72, float(line[-1][0]) + 0.01), 0.0)
-	if taxi:
-		k.glow(Color("#ffe08a"), 0.8, true)
-		k.box(Vector3(0.6, 0.18, 0.22), Vector3(0, 1.46, 0.3), 0.0)
+	if k.lod == 0 and chrome:
+		k.bright_steel()
+		k.box(Vector3(w * 0.96, 0.13, 0.14), Vector3(0, 0.48, float(line[0][0]) - 0.05), 0.03)
+		k.box(Vector3(w * 0.96, 0.13, 0.14), Vector3(0, 0.48, float(line[-1][0]) + 0.05), 0.03)
 
 
-static func _walker(k: MeshKit, coat: bool) -> void:
+static func _walker_legacy(k: MeshKit, coat: bool) -> void:
 	k.paint(Color("#2c3140") if not coat else Color("#4a4038"), 0.85, 0.0, 0.1)
 	for s: float in [-1.0, 1.0]:
 		k.at(Vector3(s * 0.1, 0.42, 0), Vector3(s * 0.32, 0, 0))
