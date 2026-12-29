@@ -4,22 +4,22 @@ extends Node3D
 # 도시와 산업. 건물 칸마다 시대와 자리에 맞는 모형을 골라 놓는다. 고른 결과는 칸 번호에서 나오므로 다시 그려도 같다.
 
 const HOUSES: Dictionary = {
-	1: ["b1950_house_a", "b1950_house_b", "b1950_row_a", "b1950_row_b", "b1950_house_c"],
-	2: ["b1950_row_a", "b1975_slab_a", "b1950_house_b", "b1975_slab_b", "b1950_tenement_a"],
-	3: ["b1975_slab_a", "b2000_condo_a", "b1950_row_b", "b2000_condo_b", "b1950_house_a"],
-	4: ["b2020_eco_a", "b2000_condo_a", "b2020_eco_b", "b1975_slab_b", "b1950_row_a"]
+	1: ["b1950_house_a", "b1950_house_b", "b1950_row_a", "b1950_row_b", "b1950_house_c", "b1950_row_c"],
+	2: ["b1950_row_a", "b1975_slab_a", "b1950_house_b", "b1975_slab_b", "b1950_tenement_a", "b1975_house_a", "b1975_house_b", "b1975_house_a", "b1975_slab_c", "b1950_row_c"],
+	3: ["b1975_slab_a", "b2000_condo_a", "b1950_row_b", "b2000_condo_b", "b1975_house_a", "b2000_house_a", "b2000_villa_a", "b2000_house_a", "b2000_villa_a", "b2000_condo_c"],
+	4: ["b2020_eco_a", "b2000_condo_a", "b2020_eco_b", "b2000_villa_a", "b2020_house_a", "b2020_condo_a", "b2020_condo_b", "b2000_house_a", "b2020_house_a", "b2020_eco_c"]
 }
 const SHOPS: Dictionary = {
-	1: ["b1950_shop_a", "b1950_shop_b", "b1950_tenement_a", "b1950_cinema_a", "b1950_hotel_a", "b1950_shop_c"],
-	2: ["b1950_shop_a", "b1975_office_a", "b1950_tenement_b", "b1975_parking_a", "b1950_hotel_a"],
-	3: ["b1975_office_a", "b2000_office_a", "b1950_shop_b", "b1950_hotel_a", "b1975_parking_a"],
-	4: ["b2000_office_a", "b2020_lab_a", "b1950_shop_b", "b2020_eco_a", "b1950_hotel_a"]
+	1: ["b1950_shop_a", "b1950_shop_b", "b1950_tenement_a", "b1950_cinema_a", "b1950_hotel_a", "b1950_shop_c", "b1950_tenement_c", "b1950_hotel_b", "b1950_cinema_b"],
+	2: ["b1950_shop_a", "b1975_office_a", "b1950_tenement_b", "b1975_parking_a", "b1950_hotel_a", "b1975_shop_a", "b1975_mart_a", "b1975_shop_a"],
+	3: ["b1975_office_a", "b2000_shop_a", "b2000_shop_b", "b1950_shop_b", "b2000_hotel_a", "b1975_shop_a", "b1975_parking_a"],
+	4: ["b2020_shop_a", "b2020_lab_a", "b2020_shop_b", "b2000_shop_a", "b2000_hotel_a", "b2000_shop_b", "b1950_shop_b"]
 }
 const OFFICES: Dictionary = {
-	1: ["b1950_office_a", "b1950_office_b", "b1950_tenement_b", "b1950_hotel_a", "b1950_office_c"],
-	2: ["b1975_tower_a", "b1975_office_a", "b1950_office_a", "b1975_tower_b", "b1975_office_b"],
-	3: ["b2000_office_a", "b1975_tower_a", "b2000_office_b", "b1950_office_b", "b2000_condo_a"],
-	4: ["b2020_tower_a", "b2000_office_a", "b2020_tower_b", "b1975_tower_a", "b2000_office_b"]
+	1: ["b1950_office_a", "b1950_office_b", "b1950_tenement_b", "b1950_hotel_a", "b1950_office_c", "b1950_hotel_b"],
+	2: ["b1975_tower_a", "b1975_office_a", "b1950_office_a", "b1975_tower_b", "b1975_office_b", "b1975_office_c", "b1975_tower_c"],
+	3: ["b2000_office_a", "b1975_tower_a", "b2000_office_b", "b1975_office_c", "b2000_condo_a", "b2000_office_c", "b2000_condo_c"],
+	4: ["b2020_tower_a", "b2000_office_a", "b2020_tower_b", "b2020_tower_c", "b2000_office_b", "b2000_office_c", "b2020_condo_a"]
 }
 const PUBLIC: Array = ["b1950_townhall_a", "b1950_church_a", "b1950_school_a", "plaza_a", "b1950_warehouse_a", "b1950_gas_a"]
 
@@ -116,7 +116,7 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 			"shop": pool = SHOPS[era]
 			"office": pool = OFFICES[era]
 			"public":
-				pool = [PUBLIC[0]] if publics == 0 else [marks[(publics - 1) % marks.size()]]
+				pool = [PUBLIC[0] if hash(town["id"]) % 2 == 0 else "b1950_townhall_b"] if publics == 0 else [marks[(publics - 1) % marks.size()]]
 				publics += 1
 			_: pool = ["park_a", "park_b", "plaza_a"]
 		if Lands.world(world.engine) == "space":
