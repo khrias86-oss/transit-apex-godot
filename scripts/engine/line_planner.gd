@@ -50,7 +50,7 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 	if best.is_empty():
 		return fail
 	var pick: Dictionary = {}
-	var flows: Array = _flows(eng, cid, best["site_a"]["cells"], best["site_b"]["cells"], 4 if (mode == "air" or mode == "hyperloop") else 3)
+	var flows: Array = _flows(eng, cid, best["site_a"]["cells"], best["site_b"]["cells"], BuildSystem.reach_of(eng, kind))
 	for spec: Dictionary in specs:
 		var usable: Array = flows.filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
 		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable)
@@ -166,7 +166,7 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 	var center: Vector2i = target["pos"]
 	if target["kind"] == "station":
 		return [_own_site(eng._find_station(target["id"]))]
-	var reach: float = 4.6 if (kind == "airport" or kind == "hyperloop") else 3.6
+	var reach: float = float(BuildSystem.reach_of(eng, kind)) + 0.6
 	var town: Dictionary = {}
 	for t: Dictionary in eng.state["towns"]:
 		if target["kind"] in ["town", "stop"] and t["id"] == target.get("id", ""):
@@ -223,11 +223,11 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 				continue
 			var cover: float = 1.0
 			if town.has("lots"):
-				cover = TownSystem.cover(town, cells, 4.0 if kind == "airport" else 3.0, int(eng.state["width"]))
+				cover = TownSystem.cover(town, cells, reach - 0.6, int(eng.state["width"]))
 			elif target["kind"] == "industry":
 				cover = 0.0
 				for c: Vector2i in cells:
-					cover = 1.0 if Vector2(c).distance_to(Vector2(center)) <= 3.6 else cover
+					cover = 1.0 if Vector2(c).distance_to(Vector2(center)) <= reach else cover
 			if cover <= 0.0:
 				continue
 			var site: Dictionary = _new_site(kind, s[1], length, axes[i], cover, eng)

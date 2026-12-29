@@ -191,7 +191,7 @@ static func place_station(eng: TycoonEngine, comp: Dictionary, kind: String, pos
 	var st: Dictionary = {
 		"id": "st_%d" % eng._next_id(), "base": base, "name": "%s %s" % [base, kind.capitalize()],
 		"owner_id": comp["id"], "kind": kind, "x": pos.x, "y": pos.y,
-		"radius": 4 if (kind == "airport" or kind == "hyperloop") else 3,
+		"radius": reach_of(eng, kind),
 		"cost": cost, "waiting": {}, "accepts": [], "supplies": [], "rating": 60, "platforms": Balance.PLATFORMS_START,
 		"cells": cells, "axis": axis
 	}
@@ -404,6 +404,13 @@ static func refresh_station_catchment(eng: TycoonEngine, st: Dictionary) -> void
 	st["cover"] = covers
 	st["accepts"] = accepts.keys()
 	st["supplies"] = supplies.keys()
+
+
+# 역이 손님과 짐을 모으는 반경(칸). 항구는 뒤쪽 넓은 땅의 짐을 모은다.
+static func reach_of(eng: TycoonEngine, kind: String) -> int:
+	if kind == "port" and int(eng.state["width"]) > 60:
+		return 7
+	return 4 if kind == "airport" or kind == "hyperloop" else 3
 
 
 # 이 자리가 역의 반경 안인가. 긴 역은 어느 칸에서 재도 된다.
