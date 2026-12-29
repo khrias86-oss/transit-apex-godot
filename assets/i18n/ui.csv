@@ -312,3 +312,6 @@ UI_PICK_TRUCK,트럭,Truck
 UI_PICK_SEA,배,Ship
 UI_PICK_AIR,비행기,Plane
 UI_PICK_HYPERLOOP,진공관,Tube
+UI_WAY_DIRECT,곧게,Straight
+UI_N_BRIDGE,다리 %d칸,%d bridge tiles
+UI_N_TUNNEL,터널 %d칸,%d tunnel tiles

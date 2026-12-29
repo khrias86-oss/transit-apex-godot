@@ -38,7 +38,8 @@ const RULES: Dictionary = {
 		"double": ["bool", false, []],
 		"spec_id": ["str", false, []],
 		"count": ["int", false, [0, 8]],
-		"cars": ["int", false, [0, 12]]
+		"cars": ["int", false, [0, 12]],
+		"way": ["str", false, ["balanced", "direct"]]
 	},
 	"DELETE_ROUTE": {"route_id": ["str", true, []]},
 	"SET_WAIT_FULL": {"route_id": ["str", true, []], "on": ["bool", true, []]},

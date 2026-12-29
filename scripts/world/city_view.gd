@@ -28,11 +28,16 @@ var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
 
 
+# 건물 꼭대기 높이(칸 → y). 카메라가 건물 속으로 들어가지 않게 쓴다
+var tops: Dictionary = {}
+
+
 func setup(wb: WorldBuilder3D) -> void:
 	world = wb
 
 
 func clear() -> void:
+	tops.clear()
 	for c: Node in get_children():
 		c.queue_free()
 	_sig.clear()
@@ -117,6 +122,9 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 		(groups.get_or_add(pool[absi(roll) % pool.size()], []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * 0.25), c))
 	for id: String in groups:
 		ModelPlacer.place(root, id, groups[id])
+		var high: float = ModelLib.mesh(id, 1).get_aabb().end.y * 0.25
+		for x: Transform3D in groups[id]:
+			tops[world.world_to_grid(x.origin)] = x.origin.y + high
 
 
 func _industry(root: Node3D, ind: Dictionary) -> void:
@@ -129,6 +137,9 @@ func _industry(root: Node3D, ind: Dictionary) -> void:
 		id = "b1950_warehouse_a"
 	var at := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * small), c)
 	ModelPlacer.place(root, id, [at], [GameData.INDUSTRIES[ind["kind"]]["color"]])
+	var high: float = c.y + ModelLib.mesh(id, 1).get_aabb().end.y * small
+	for p: Vector2i in WorldGen.industry_cells(world.engine, Vector2i(ind["x"], ind["y"])):
+		tops[p] = high
 	var script: String = "res://scripts/models/industry_models.gd"
 	if ResourceLoader.exists(script) and (load(script) as GDScript).has_method("anchors"):
 		var marks: Dictionary = (load(script) as GDScript).call("anchors", id)

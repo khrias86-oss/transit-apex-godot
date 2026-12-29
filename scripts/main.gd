@@ -349,7 +349,7 @@ func _refresh_plan() -> void:
 		return
 	var pins: Array = [_from] + _via + [_to]
 	if tool == "line":
-		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"], "only": {"truck": "freight", "road": "pax"}.get(hud.line_mode, "")})
+		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"], "way": hud.plan_opts["way"], "only": {"truck": "freight", "road": "pax"}.get(hud.line_mode, "")})
 		hud.show_line_quote(_quote, "%s → %s" % [_place_name(_from), _place_name(_to)])
 	else:
 		_quote = BuildSystem.quote_path(engine, "player", _mode, pins, "balanced", tool.ends_with("rail2"))
@@ -367,7 +367,7 @@ func _confirm_plan() -> void:
 		return
 	var cmd: Dictionary
 	if tool == "line":
-		cmd = {"type": "BUILD_LINE", "mode": _mode, "from": _from, "to": _to, "via": _via.duplicate(), "double": _quote["double"], "spec_id": _quote["spec_id"], "count": _quote["count"], "cars": _quote["cars"]}
+		cmd = {"type": "BUILD_LINE", "mode": _mode, "from": _from, "to": _to, "via": _via.duplicate(), "double": _quote["double"], "spec_id": _quote["spec_id"], "count": _quote["count"], "cars": _quote["cars"], "way": hud.plan_opts["way"]}
 	else:
 		cmd = {"type": "BUILD_PATH", "mode": _mode, "waypoints": [_from] + _via + [_to], "double": tool.ends_with("rail2")}
 	var ends: Array = [world_builder.grid_to_world(_from.x, _from.y), world_builder.grid_to_world(_to.x, _to.y)]

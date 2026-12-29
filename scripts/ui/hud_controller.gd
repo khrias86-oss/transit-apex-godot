@@ -34,7 +34,7 @@ var perf_on: bool = false
 var quality: int = 1
 var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
-var plan_opts: Dictionary = {"double": false, "spec_id": "", "count": 0, "cars": 0}
+var plan_opts: Dictionary = {"double": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
 var biz_page: String = ""
 var title: TitleScreen
 var story: StoryBox
@@ -488,7 +488,7 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 		_open_plan()
 		return
 	var pay: String = tr("UI_PAYBACK") % roundi(q["payback"]) if float(q["payback"]) > 0.0 else tr("UI_NO_PAYBACK")
-	var facts: Label = UiKit.label("%s  ·  %s" % [tr("UI_EST") % Msg.money(int(q["net"])), pay], "Dim")
+	var facts: Label = UiKit.label("%s  ·  %s" % [tr("UI_EST") % Msg.money(int(q["net"])), pay + _way_facts(q)], "Dim")
 	facts.modulate = UiKit.BAD if int(q["net"]) <= 0 else (UiKit.GOLD if float(q["payback"]) > 60.0 else UiKit.GOOD)
 	var spec: String = q["spec_id"]
 	var n: int = q["count"]
@@ -499,6 +499,8 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	var tools: Array = []
 	if q["mode"] == "rail":
 		tools.append(UiKit.button(tr("UI_DOUBLE"), func() -> void: _plan_set("double", not plan_opts["double"]), "On" if q["double"] else ""))
+	if q["mode"] in ["rail", "road", "hyperloop"]:
+		tools.append(UiKit.button(tr("UI_WAY_DIRECT"), func() -> void: _plan_set("way", "balanced" if plan_opts["way"] == "direct" else "direct"), "On" if plan_opts["way"] == "direct" else ""))
 	var spec_name: String = Names.vehicle_spec(spec) + (" · %d" % int(q["cars"]) + tr("UI_CARS_SHORT") if int(GameData.get_vehicle_spec(spec).get("cars_max", 1)) > 1 else "")
 	tools.append(UiKit.button("%s ×%d" % [spec_name, n], func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS["truck" if line_mode == "truck" else q["mode"]], true))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", maxi(1, n - 1)), "", "minus"))
@@ -508,6 +510,18 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	_add_mode_row()
 	_plan_body.add_child(UiKit.row(tools, 6))
 	_open_plan()
+
+
+# 길이와 다리·터널 칸 수. 곧게 뚫을지 돌아갈지 견주게 한다
+func _way_facts(q: Dictionary) -> String:
+	if not q["mode"] in ["rail", "road", "hyperloop"]:
+		return ""
+	var out: String = "  ·  %.1f km" % (float(q["steps"]) * GameData.TILE_METERS / 1000.0)
+	if not (q["bridges"] as Array).is_empty():
+		out += "  ·  " + tr("UI_N_BRIDGE") % (q["bridges"] as Array).size()
+	if not (q["tunnels"] as Array).is_empty():
+		out += "  ·  " + tr("UI_N_TUNNEL") % (q["tunnels"] as Array).size()
+	return out
 
 
 func show_track_quote(q: Dictionary, title: String) -> void:
@@ -540,7 +554,7 @@ func _open_plan() -> void:
 func hide_plan() -> void:
 	_plan.visible = false
 	_map_btn.visible = true
-	plan_opts = {"double": false, "spec_id": "", "count": 0, "cars": 0}
+	plan_opts = {"double": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
 	refresh()
 
 

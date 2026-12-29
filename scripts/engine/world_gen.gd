@@ -27,6 +27,12 @@ static func generate_world(eng: TycoonEngine) -> void:
 		for e: int in range(2, start_era + 1):
 			kinds.append_array(GameData.get_new_era_industries(e))
 		want = kinds.size()
+	elif Lands.world(eng) == "earth":
+		# 한 바퀴 놓고 남는 자리는 최신 산업부터 채운다. 하나뿐이라 너무 먼 공장이 없게 한다
+		for _k: int in range(2):
+			for e: int in range(start_era, 0, -1):
+				kinds.append_array(GameData.get_new_era_industries(e))
+		want = mini(60, want + (start_era - 1) * 3)
 	for i: int in range(want):
 		try_place_industry(eng, kinds[i % kinds.size()])
 

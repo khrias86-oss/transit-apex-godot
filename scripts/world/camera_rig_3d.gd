@@ -125,8 +125,32 @@ func _process(delta: float) -> void:
 	var horiz: float = cos(pitch) * distance
 	var vert: float = sin(pitch) * distance
 	var cam_offset := Vector3(sin(yaw) * horiz, vert, cos(yaw) * horiz)
-	camera.global_position = target_pos + cam_offset
+	var eye: Vector3 = target_pos + cam_offset
+	_raise = lerpf(_raise, maxf(0.0, _floor_under(eye) - eye.y), clampf(delta * 6.0, 0.0, 1.0))
+	eye.y += _raise
+	camera.global_position = eye
 	camera.look_at(target_pos, Vector3.UP)
+
+
+var _raise: float = 0.0
+
+
+# 카메라가 있어도 되는 가장 낮은 높이. 땅과 둘레 건물 지붕보다 조금 위
+func _floor_under(eye: Vector3) -> float:
+	if world == null or world.cities == null:
+		return -100.0
+	var low: float = world.sample_height(eye.x, eye.z) + 0.7
+	for d: Vector2 in [Vector2.ZERO, Vector2(1.6, 0), Vector2(-1.6, 0), Vector2(0, 1.6), Vector2(0, -1.6)]:
+		low = maxf(low, float(world.cities.tops.get(world.world_to_grid(eye + Vector3(d.x, 0, d.y)), -100.0)) + 0.6)
+	# 보려는 곳과 카메라 사이를 건물이 막으면 그 지붕 너머로 보이는 높이까지 올라간다(너무 가파르지 않게)
+	if distance < 34.0:
+		var flat: float = Vector2(eye.x - target_pos.x, eye.z - target_pos.z).length()
+		for i: int in range(3, 10):
+			var f: float = float(i) / 10.0
+			var roof: float = float(world.cities.tops.get(world.world_to_grid(target_pos.lerp(eye, f)), -100.0))
+			if roof > target_pos.y + 0.5:
+				low = maxf(low, minf(target_pos.y + (roof + 0.3 - target_pos.y) / f, target_pos.y + flat * 2.6))
+	return low
 
 func _clamp_target() -> void:
 	var lim := Vector2(56.0, 56.0) if world == null else Vector2(world._grid_w, world._grid_h) * 2.0

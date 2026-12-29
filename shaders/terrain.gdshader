@@ -15,8 +15,8 @@ uniform sampler2D field_albedo : source_color, filter_linear_mipmap, repeat_enab
 uniform sampler2D tile_use : filter_linear, repeat_disable;       // r: 도시, g: 밭, b: 숲
 uniform vec3 ground_tint = vec3(0.98, 1.02, 0.86);
 uniform vec3 sand_color : source_color = vec3(0.70, 0.62, 0.46);
-uniform vec3 rock_tint = vec3(0.86, 0.82, 0.76);
-uniform float snow_line = 6.4;
+uniform vec3 rock_tint = vec3(0.56, 0.52, 0.47);
+uniform float snow_line = 8.2;
 uniform float dryness : hint_range(0.0, 1.0) = 0.25;
 uniform float airless = 0.0;                                       // 달·화성: 물가와 풀을 없앤다
 uniform float snow_cover = 0.0;                                    // 얼음 땅: 평지까지 눈

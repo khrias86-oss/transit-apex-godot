@@ -9,7 +9,8 @@ const MAX_AUTO_VEHICLES: int = 4
 
 
 # opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성),
-#       only("pax"면 승객 차량만, "freight"면 화물 차량만)
+#       only("pax"면 승객 차량만, "freight"면 화물 차량만),
+#       way("balanced" 싸게 돌아서, "direct" 다리와 터널로 곧게)
 static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionary:
 	var mode: String = opts["mode"]
 	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng))
@@ -42,7 +43,7 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		for sb: Dictionary in _sites(eng, cid, kind, b, toward_b, length):
 			if sa["pos"] == sb["pos"] or _overlap(sa["cells"], sb["cells"]):
 				continue
-			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double)
+			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double, String(opts.get("way", "balanced")))
 			if not way["valid"]:
 				fail = way
 				continue
@@ -103,7 +104,7 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var vehicles_cost: int = int(unit["cost"]) * int(chosen["count"])
 	var total: int = int(best["infra_cost"]) + vehicles_cost
 	return {
-		"valid": true, "code": "", "args": [], "mode": mode, "spec_id": spec["id"], "double": is_double,
+		"valid": true, "code": "", "args": [], "mode": mode, "spec_id": spec["id"], "double": is_double, "steps": steps,
 		"cars": int(unit["cars"]), "train_tiles": int(unit["tiles"]), "cap": int(unit["cap"]),
 		"site_a": sa, "site_b": sb, "target_a": a, "target_b": b,
 		"tiles": way["tiles"], "bridges": way["bridges"], "tunnels": way["tunnels"], "max_grade": way["max_grade"],
@@ -251,7 +252,7 @@ static func _new_site(kind: String, p: Vector2i, length: int, axis: String, cove
 	return {"pos": p, "cost": BuildSystem.station_cost(kind, length), "station_id": "", "cells": cells, "axis": axis, "length": length, "cover": cover}
 
 
-static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionary, sb: Dictionary, via: Array, is_double: bool) -> Dictionary:
+static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionary, sb: Dictionary, via: Array, is_double: bool, strategy: String = "balanced") -> Dictionary:
 	var a: Vector2i = sa["pos"]
 	var b: Vector2i = sb["pos"]
 	if mode == "air" or mode == "sea":
@@ -270,7 +271,7 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 				eng.tile_at(p)["st_axis"] = s["axis"]
 				eng.tile_at(p)["plan"] = true
 				marked.append(p)
-	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], "balanced", is_double)
+	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], strategy, is_double)
 	for p: Vector2i in marked:
 		eng.tile_at(p).erase("st_axis")
 		eng.tile_at(p).erase("plan")

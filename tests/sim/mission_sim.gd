@@ -74,7 +74,7 @@ func _think(eng: TycoonEngine, me: Dictionary, m: Dictionary) -> void:
 	for g: Dictionary in _left(eng, m):
 		_aim(eng, me, g)
 	for _k: int in range(3):
-		if not _best_line(eng, me, "rail", {}):
+		if not _best_any(eng, me):
 			break
 
 
@@ -88,7 +88,14 @@ func _aim(eng: TycoonEngine, me: Dictionary, g: Dictionary) -> void:
 		"fleet":
 			_city_bus(eng, me)
 			_best_line(eng, me, "road", {})
-		"double": _best_line(eng, me, "rail", {"double": true})
+		"double":
+			for r: Dictionary in eng.state["routes"]:
+				if r["owner_id"] == "player" and r["mode"] == "rail" and int(me["cash"]) > 400000:
+					var ends: Array = (r["station_ids"] as Array).map(func(sid: String) -> Vector2i: return Vector2i(eng._find_station(sid)["x"], eng._find_station(sid)["y"]))
+					if not _tried.has("dbl" + String(r["id"])):
+						_tried["dbl" + String(r["id"])] = true
+						eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "waypoints": ends, "double": true})
+						break
 		"airports", "all_modes":
 			for md: String in ["air", "sea", "road", "hyperloop"]:
 				_best_line(eng, me, md, {})
@@ -137,6 +144,24 @@ func _best_line(eng: TycoonEngine, me: Dictionary, mode: String, extra: Dictiona
 		if _open(eng, me, {"mode": mode, "from": p["a"], "to": p["b"]}.merged(extra)):
 			return true
 	return false
+
+
+# 모든 이동 수단을 통틀어 본전을 가장 빨리 뽑는 노선
+func _best_any(eng: TycoonEngine, me: Dictionary) -> bool:
+	var best: Dictionary = {}
+	var pay: float = 40.0
+	for mode: String in ["rail", "road", "sea", "air", "hyperloop"]:
+		if GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng)).is_empty():
+			continue
+		for p: Dictionary in AiSystem.rank_pairs(eng, "player", mode).slice(0, 4):
+			var o: Dictionary = {"mode": mode, "from": p["a"], "to": p["b"]}
+			if _tried.has("%s%s%s%d" % [mode, p["a"], p["b"], Ext.month_no(eng) / 6]):
+				continue
+			var q: Dictionary = LinePlanner.quote(eng, "player", o)
+			if q["valid"] and float(q["payback"]) > 0.0 and float(q["payback"]) < pay and int(q["total_cost"]) + 60000 <= int(me["cash"]):
+				pay = float(q["payback"])
+				best = o
+	return not best.is_empty() and _open(eng, me, best)
 
 
 # 큰 도시 안을 가로지르는 버스 노선
@@ -217,9 +242,10 @@ func _new_town(eng: TycoonEngine, me: Dictionary) -> void:
 
 
 func _tunnel(eng: TycoonEngine, me: Dictionary) -> void:
-	for p: Dictionary in AiSystem.rank_pairs(eng, "player", "rail").slice(0, 12):
-		var q: Dictionary = BuildSystem.quote_path(eng, "player", "rail", [p["a"], p["b"]], "balanced", false)
-		if q["valid"] and (q["tunnels"] as Array).size() >= 3 and _open(eng, me, {"mode": "rail", "from": p["a"], "to": p["b"]}, 90.0):
+	for p: Dictionary in AiSystem.rank_pairs(eng, "player", "rail").slice(0, 14):
+		var o: Dictionary = {"mode": "rail", "from": p["a"], "to": p["b"], "way": "direct"}
+		var q: Dictionary = LinePlanner.quote(eng, "player", o)
+		if q["valid"] and (q["tunnels"] as Array).size() >= 2 and _open(eng, me, o, 200.0):
 			return
 
 
