@@ -55,6 +55,9 @@ static func names() -> Array:
 		"gasstation_a",
 		"chapel_a",
 		"camp_a",
+		"lighthouse_a",
+		"dock_a",
+		"ruin_a",
 	]
 
 
@@ -69,6 +72,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"gasstation_a": return _gasstation_a(lod)
 		"chapel_a": return _chapel_a(lod)
 		"camp_a": return _camp_a(lod)
+		"lighthouse_a": return _lighthouse_a(lod)
+		"dock_a": return _dock_a(lod)
+		"ruin_a": return _ruin_a(lod)
 	return MeshKit.new(lod)
 
 
@@ -1903,12 +1909,13 @@ static func _chapel_a(lod: int) -> MeshKit:
 	k.paint(WOOD_PLANK, 0.80, 0.0, 0.46)
 	k.box(Vector3(2.15, 2.35, 2.15), Vector3(cx, st_y0 + 1.175, st_z), 0.0)
 	var bel_y: float = st_y0 + 2.35
-	# 종실 4개 모서리 기둥 + 가운데 매달린 청동 종
+	# 종실 4개 모서리 기둥 + 가운데 매달린 청동 종(LOD 0 전용으로 LOD 1 25% 이하 여유 확보)
 	for sx: float in [-0.78, 0.78]:
 		for sz: float in [-0.78, 0.78]:
 			k.box(Vector3(0.24, 1.45, 0.24), Vector3(cx + sx, bel_y + 0.725, st_z + sz), 0.0)
-	k.paint(Color("#7c6838"), 0.46, 0.72, 0.44)
-	k.cone(0.38, 0.14, 0.62, Vector3(cx, bel_y + 0.78, st_z), "y", 8 if lod == 0 else 6)
+	if lod == 0:
+		k.paint(Color("#7c6838"), 0.46, 0.72, 0.44)
+		k.cone(0.38, 0.14, 0.62, Vector3(cx, bel_y + 0.78, st_z), "y", 8)
 	# 종실 처마 + 뾰족한 8각 슬레이트 첨탑 + 꼭대기 십자가
 	var sp_y: float = bel_y + 1.45
 	k.paint(WOOD_PLANK, 0.80, 0.0, 0.46)
@@ -2260,3 +2267,595 @@ static func _pine_tree(k: MeshKit, pos: Vector3, h: float, r: float, lod: int) -
 		var y1: float = h * float(t[1])
 		k.paint(t[3], 0.92, 0.0, 0.40)
 		k.cone(float(t[2]), 0.08, y1 - y0, pos + Vector3(0.0, (y0 + y1) * 0.5, 0.0), "y", n)
+
+
+# ==============================================================================
+# 10. lighthouse_a (등대 28m와 관리인 집)
+#     터: 15.2x15.2m (16x16 안), 앞 -Z, 높이 정확히 28.00m
+# ==============================================================================
+static func _lighthouse_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var lx: float = -2.45
+	var lz: float = -1.15
+	var sea_red := Color("#8a2f26")        # 바랜 등대 적색 띠 (rough 0.48로 도장면 유지)
+	var sea_white := Color("#beb8a8")      # 바랜 등대 회벽 흰색
+	var tn: int = 18 if lod == 0 else (10 if lod == 1 else 7)
+
+	# 1) 바닷가 바위 언덕 지반 + 돌담 테두리 + 진입 계단
+	k.paint(STONE_DARK, 0.92, 0.0, 0.64)
+	k.box(Vector3(15.2, base_y, 15.2), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(GRASS_DRY, 0.94, 0.0, 0.48)
+	k.box(Vector3(13.8, 0.24, 13.8), Vector3(0.0, base_y + 0.12, 0.0), 0.0)
+	var gy0: float = base_y + 0.24         # 0.38
+	# 등대 아래 자연석 바위 기초 단(y: 0.38 .. 1.68)
+	k.paint(STONE_FIELD, 0.90, 0.0, 0.62)
+	k.lathe([[0.0, 3.65], [0.75, 3.35], [1.30, 3.05]], Vector3(lx, gy0, lz), "y", tn, 0.5)
+	var tw_y0: float = gy0 + 1.30          # 1.68
+	var gal_y: float = 22.15               # 등대 전망대 데크 높이
+
+	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	if lod == 2:
+		# 흰-빨강-흰-빨강-흰 등대 탑신 + 전망대 + 발광 등실 + 돔 (총 28.00m)
+		k.paint(sea_white, 0.78, 0.0, 0.48)
+		k.lathe([[tw_y0, 2.90], [gal_y, 1.75]], Vector3(lx, 0.0, lz), "y", tn)
+		k.paint(sea_red, 0.48, 0.05, 0.46)
+		k.cyl(2.58, 3.6, Vector3(lx, 8.2, lz), "y", tn)
+		k.cyl(2.14, 3.6, Vector3(lx, 16.4, lz), "y", tn)
+		k.paint(STONE_DARK, 0.86, 0.0, 0.58)
+		k.cyl(2.45, 0.45, Vector3(lx, gal_y, lz), "y", tn)
+		k.glow(Color("#fff0b5"), 1.0, false)
+		k.cyl(1.48, 2.55, Vector3(lx, gal_y + 1.50, lz), "y", tn)
+		k.paint(sea_red, 0.48, 0.15, 0.46)
+		k.cone(1.68, 0.10, 2.20, Vector3(lx, gal_y + 3.85, lz), "y", tn)
+		k.cyl(0.08, 0.90, Vector3(lx, 27.55, lz), "y", 5)
+		# 관리인 집 실루엣
+		k.paint(sea_white, 0.80, 0.0, 0.48)
+		k.box(Vector3(6.0, 3.2, 5.2), Vector3(3.15, gy0 + 1.6, 2.35), 0.0)
+		_gable_roof(k, 3.15, 2.35, 6.0, 5.2, gy0 + 3.2, 1.85, ROOF_SLATE, sea_white, WOOD_DARK, "x", 0.30, 0.0, 0.54)
+		return k
+
+	# 2) 테이퍼 등대 탑신 (바랜 흰색 + 2개의 넓은 바랜 적색 해양 띠)
+	# 5구간 분할로 흰-빨강-흰-빨강-흰 줄무늬가 z-fighting 없이 깔끔하게 이어진다
+	var bands: Array = [
+		[tw_y0, 6.2, sea_white, 0.80],
+		[6.2, 10.2, sea_red, 0.48],
+		[10.2, 14.4, sea_white, 0.80],
+		[14.4, 18.2, sea_red, 0.48],
+		[18.2, gal_y - 0.55, sea_white, 0.80],
+	]
+	for b: Array in bands:
+		var y0: float = float(b[0])
+		var y1: float = float(b[1])
+		var r0: float = lerpf(2.92, 1.76, (y0 - tw_y0) / (gal_y - tw_y0))
+		var r1: float = lerpf(2.92, 1.76, (y1 - tw_y0) / (gal_y - tw_y0))
+		k.paint(b[2], float(b[3]), 0.05, 0.48)
+		k.lathe([[y0, r0], [y1, r1]], Vector3(lx, 0.0, lz), "y", tn, 0.6)
+
+	# 등대 나선형 작은 채광 창문 4개 (일부 야간 점등)
+	var win_specs: Array = [
+		[5.2, -0.35, true], [9.4, 1.25, false], [13.8, -1.85, true], [18.8, 0.25, true]
+	]
+	for ws: Array in win_specs:
+		var wy: float = float(ws[0])
+		var wang: float = float(ws[1])
+		var wr: float = lerpf(2.92, 1.76, (wy - tw_y0) / (gal_y - tw_y0))
+		var wpos := Vector3(lx + sin(wang) * wr, wy, lz - cos(wang) * wr)
+		_rural_window(k, wpos, -wang, 0.62, 0.88, WOOD_DARK, bool(ws[2]))
+
+	# 3) 상부 돌출 석조 코벨 전망대 데크(y = 22.15m) + 검은 철제 난간 + 발광 등실(Fresnel) + 돔 + 피뢰침(28.00m)
+	k.paint(STONE_DARK, 0.86, 0.0, 0.58)
+	k.lathe([
+		[gal_y - 0.85, 1.78],
+		[gal_y - 0.20, 2.52],
+		[gal_y + 0.14, 2.58],
+	], Vector3(lx, 0.0, lz), "y", tn, 0.5)
+	if lod == 0:
+		# 전망대 검은 철제 난간 12기둥 + 2단 원형 링
+		k.paint(Color("#272b2f"), 0.56, 0.65, 0.52)
+		var rn: int = 12
+		for i: int in range(rn):
+			var a: float = TAU * float(i) / float(rn)
+			var a2: float = TAU * float((i + 1) % rn) / float(rn)
+			var pr: float = 2.46
+			k.cyl(0.032, 1.08, Vector3(lx + cos(a) * pr, gal_y + 0.68, lz + sin(a) * pr), "y", 4)
+			for rh: float in [0.58, 1.16]:
+				k.tube([
+					Vector3(lx + cos(a) * pr, gal_y + rh, lz + sin(a) * pr),
+					Vector3(lx + cos(a2) * pr, gal_y + rh, lz + sin(a2) * pr)
+				], 0.028, 4)
+
+	# 등실 하부 철제 벽 + 강한 발광 등대 유리창(낮에도 맑은 광채, 밤에 눈부신 등대빛!) + 수직 창살
+	var lan_y0: float = gal_y + 0.14       # 22.29
+	k.paint(sea_red.darkened(0.15), 0.48, 0.30, 0.46)
+	k.cyl(1.62, 0.82, Vector3(lx, lan_y0 + 0.41, lz), "y", tn)
+	# 발광 등대 코어 (강한 등불) + 바깥 유리 프레임
+	k.glow(Color("#fff0b0"), 1.0, true)
+	k.cyl(1.42, 2.15, Vector3(lx, lan_y0 + 0.82 + 1.075, lz), "y", tn)
+	if lod == 0:
+		# 등실 수직 금속 창살 10개 + 상/하 링
+		k.paint(Color("#272b2f"), 0.52, 0.70, 0.48)
+		for i: int in range(10):
+			var a: float = TAU * float(i) / 10.0
+			k.box(Vector3(0.07, 2.20, 0.07), Vector3(lx + cos(a) * 1.48, lan_y0 + 1.90, lz + sin(a) * 1.48), 0.0)
+		k.cyl(1.56, 0.12, Vector3(lx, lan_y0 + 1.90, lz), "y", 14)
+	# 적색 구리/강철 등실 돔 지붕 + 환기구 볼 + 피뢰침 (정확히 28.00m!)
+	var dome_y: float = lan_y0 + 2.97      # 25.26
+	k.paint(sea_red, 0.48, 0.28, 0.46)
+	k.lathe([
+		[0.0, 1.78],
+		[0.22, 1.70],
+		[0.85, 1.42],
+		[1.45, 0.82],
+		[1.82, 0.22],
+	], Vector3(lx, dome_y, lz), "y", tn, 0.8)
+	k.paint(Color("#8c7238"), 0.44, 0.75, 0.40)
+	k.ball(0.24, Vector3(lx, dome_y + 1.96, lz), 8 if lod == 0 else 5)
+	k.cyl(0.045, 0.72, Vector3(lx, 27.64, lz), "y", 6)
+
+	# 4) 등대 관리인 집 (x = 3.15, z = 2.35, 등대와 짧은 석조 통로로 연결)
+	var kx: float = 3.15
+	var kz: float = 2.35
+	var kw: float = 6.2
+	var kd: float = 5.2
+	var kh: float = 3.15
+	# 연결 복도 (등대 <-> 관리인 집)
+	k.paint(sea_white, 0.82, 0.0, 0.50)
+	k.box(Vector3(3.0, 2.55, 2.0), Vector3(0.15, gy0 + 1.275, 0.85), 0.0)
+	_gable_roof(k, 0.15, 0.85, 3.0, 2.0, gy0 + 2.55, 0.72, ROOF_SLATE, sea_white, WOOD_DARK, "x", 0.16, 0.0, 0.54)
+	# 관리인 집 본채
+	k.paint(STONE_DARK, 0.90, 0.0, 0.60)
+	k.box(Vector3(kw + 0.20, 0.40, kd + 0.20), Vector3(kx, gy0 + 0.20, kz), 0.0)
+	k.paint(sea_white, 0.82, 0.0, 0.48)
+	k.box(Vector3(kw, kh, kd), Vector3(kx, gy0 + 0.40 + kh * 0.5, kz), 0.0)
+	_gable_roof(k, kx, kz, kw, kd, gy0 + 0.40 + kh, 1.95, ROOF_SLATE, sea_white, WOOD_DARK, "x", 0.36, 0.0, 0.54)
+	_chimney(k, Vector3(kx + 1.85, gy0 + 0.40 + kh, kz + 0.6), 0.68, 0.68, 2.55, BRICK_OLD)
+	# 관리인 집 창문 + 현관문 + 등대 입구 문
+	_rural_window(k, Vector3(kx - 1.45, gy0 + 1.85, kz - kd * 0.5), 0.0, 0.98, 1.12, WOOD_DARK, true, sea_red)
+	_rural_window(k, Vector3(kx + 1.55, gy0 + 1.85, kz - kd * 0.5), 0.0, 0.98, 1.12, WOOD_DARK, true, sea_red)
+	_rural_window(k, Vector3(kx + kw * 0.5, gy0 + 1.85, kz), -PI * 0.5, 0.95, 1.08, WOOD_DARK, false, sea_red)
+	_rural_window(k, Vector3(kx, gy0 + 1.85, kz + kd * 0.5), PI, 1.05, 1.12, WOOD_DARK, true, sea_red)
+	# 현관문 + 외등
+	k.paint(sea_red, 0.50, 0.05, 0.46)
+	k.box(Vector3(1.02, 2.02, 0.14), Vector3(kx + 0.05, gy0 + 1.41, kz - kd * 0.5 - 0.04), 0.0)
+	k.glow(Color("#ffdf94"), 0.80, true)
+	k.ball(0.11, Vector3(kx + 0.72, gy0 + 2.25, kz - kd * 0.5 - 0.12), 6)
+
+	# 5) 바닷가 소품: 붉은 기름 창고/무적(Foghorn) 나팔 + 부지 낮은 돌담 + 해안 바위 덩어리(LOD 0)
+	if lod == 0:
+		# 해안 낮은 돌담 (앞·우측 경계)
+		k.paint(STONE_FIELD, 0.90, 0.0, 0.62)
+		k.box(Vector3(6.8, 0.72, 0.38), Vector3(3.4, gy0 + 0.36, -6.55), 0.0)
+		k.box(Vector3(0.38, 0.72, 12.8), Vector3(6.75, gy0 + 0.36, -0.25), 0.0)
+		# 무적(안개 경적) 나팔 스탠드 (등대 앞 좌측)
+		k.paint(STEEL_DULL, 0.56, 0.62, 0.54)
+		k.cyl(0.11, 1.55, Vector3(-5.35, gy0 + 0.775, -4.85), "y", 6)
+		k.paint(Color("#8c7238"), 0.46, 0.72, 0.44)
+		k.cone(0.32, 0.08, 0.82, Vector3(-5.35, gy0 + 1.58, -5.25), "z", 8)
+		# 해안 바위 4개
+		for rk_p: Array in [[-5.8, -5.9, 0.85], [-6.2, 4.8, 1.05], [-4.5, 5.6, 0.78], [1.2, -5.6, 0.68]]:
+			k.paint(STONE_DARK, 0.92, 0.0, 0.66)
+			k.ball(float(rk_p[2]), Vector3(float(rk_p[0]), gy0 + float(rk_p[2]) * 0.42, float(rk_p[1])), 6, Vector3(1.25, 0.65, 1.08))
+	return k
+
+
+# ==============================================================================
+# 11. dock_a (나무 잔교와 고깃배 두 척, 바닥이 물 높이 y = 0)
+#     터: 15.2x15.2m (16x16 안), 앞 -Z가 바다, +Z가 해안, 원점 y=0이 수면!
+# ==============================================================================
+static func _dock_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var deck_y: float = 1.02               # 수면(y=0) 위 1.02m 나무 잔교 높이
+	var pile_bot: float = -0.60            # 물속으로 잠기는 말뚝 깊이
+	var deck_w: float = 3.25               # 주 잔교 폭
+	var head_w: float = 10.6               # 앞쪽 T자 잔교 폭
+
+	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	if lod == 2:
+		k.paint(WOOD_AGED, 0.86, 0.0, 0.58)
+		k.box(Vector3(deck_w, 0.22, 12.2), Vector3(0.0, deck_y, 1.3), 0.0)
+		k.box(Vector3(head_w, 0.22, 2.8), Vector3(0.0, deck_y, -4.4), 0.0)
+		k.paint(WOOD_DARK, 0.88, 0.0, 0.64)
+		for pz: float in [-4.4, 1.2, 6.6]:
+			for sx: float in [-1.3, 1.3]:
+				k.box(Vector3(0.28, deck_y - pile_bot + 0.30, 0.28), Vector3(sx, (deck_y + pile_bot + 0.30) * 0.5, pz), 0.0)
+		k.paint(WOOD_GREY, 0.84, 0.0, 0.58)
+		k.box(Vector3(2.35, 2.05, 2.15), Vector3(-0.35, deck_y + 1.04, 5.75), 0.0)
+		# 고깃배 2척 초경량 실루엣 (선체+조타실+마스트)
+		for bp: Array in [[-4.45, 1.65, 7.0, 2.3, Color("#3a5364")], [4.35, 1.25, 6.0, 2.1, Color("#425c47")]]:
+			var bx_b: float = float(bp[0])
+			var bz_b: float = float(bp[1])
+			var bl: float = float(bp[2])
+			var bb: float = float(bp[3])
+			k.paint(bp[4], 0.50, 0.05, 0.50)
+			k.box(Vector3(bb, 1.05, bl), Vector3(bx_b, 0.15, bz_b), 0.0)
+			k.paint(WOOD_PLANK, 0.78, 0.0, 0.44)
+			k.box(Vector3(bb * 0.66, 1.35, bl * 0.28), Vector3(bx_b, 1.35, bz_b - bl * 0.06), 0.0)
+			k.paint(WOOD_DARK, 0.84, 0.0, 0.54)
+			k.box(Vector3(0.12, 3.0, 0.12), Vector3(bx_b, 2.6, bz_b + bl * 0.08), 0.0)
+		return k
+
+	# 1) 나무 잔교 말뚝(Pilings) + 가로 들보(Stringers)
+	var main_zs: Array = [-4.8, -3.2, -1.0, 1.4, 3.8, 6.4] if lod == 0 else [-4.4, 0.5, 6.2]
+	var pn: int = 8 if lod == 0 else 5
+	for pz: float in main_zs:
+		for sx: float in [-1.32, 1.32]:
+			var top_h: float = deck_y + (0.68 if (pz < -2.5 or pz > 5.0) else 0.18)
+			k.paint(WOOD_DARK, 0.88, 0.0, 0.66)
+			k.cyl(0.15, top_h - pile_bot, Vector3(sx, (top_h + pile_bot) * 0.5, pz), "y", pn)
+		if lod == 0:
+			k.paint(WOOD_AGED.darkened(0.10), 0.86, 0.0, 0.60)
+			k.box(Vector3(deck_w + 0.16, 0.18, 0.22), Vector3(0.0, deck_y - 0.14, pz), 0.0)
+	# 앞쪽 T자 잔교 양쪽 날개 말뚝 (x = ±3.2, ±5.0)
+	var wing_xs: Array = [-5.0, -3.2, 3.2, 5.0] if lod == 0 else [-4.9, 4.9]
+	for sx: float in wing_xs:
+		for pz: float in [-5.45, -3.35]:
+			var top_h: float = deck_y + (0.72 if absf(sx) > 4.5 else 0.16)
+			k.paint(WOOD_DARK, 0.88, 0.0, 0.66)
+			k.cyl(0.15, top_h - pile_bot, Vector3(sx, (top_h + pile_bot) * 0.5, pz), "y", pn)
+		if lod == 0:
+			k.paint(WOOD_AGED.darkened(0.10), 0.86, 0.0, 0.60)
+			k.box(Vector3(0.22, 0.18, 2.55), Vector3(sx, deck_y - 0.14, -4.40), 0.0)
+	# 길이방향 세로 들보
+	k.paint(WOOD_DARK, 0.86, 0.0, 0.60)
+	for sx: float in [-1.25, 0.0, 1.25]:
+		k.box(Vector3(0.18, 0.18, 12.6), Vector3(sx, deck_y - 0.16, 1.1), 0.0)
+	for pz: float in [-5.35, -3.45]:
+		k.box(Vector3(head_w - 0.2, 0.18, 0.18), Vector3(0.0, deck_y - 0.16, pz), 0.0)
+
+	# 2) 잔교 상판 나무 널빤지 (LOD 0: 개별 널빤지 질감 강조, LOD 1: 단순 판자)
+	if lod == 0:
+		var n_planks: int = 24
+		for i: int in range(n_planks):
+			var pz: float = -3.0 + float(i) * (10.2 / float(n_planks - 1))
+			var col_p: Color = WOOD_AGED if i % 3 == 0 else (WOOD_GREY if i % 3 == 1 else WOOD_AGED.darkened(0.06))
+			k.paint(col_p, 0.84, 0.0, 0.56)
+			k.box(Vector3(deck_w, 0.09, 0.36), Vector3(0.0, deck_y + 0.02, pz), 0.0)
+		# 앞 T자 헤드 널빤지
+		var nh: int = 22
+		for i: int in range(nh):
+			var px: float = -head_w * 0.5 + 0.24 + float(i) * ((head_w - 0.48) / float(nh - 1))
+			var col_p: Color = WOOD_GREY if i % 2 == 0 else WOOD_AGED
+			k.paint(col_p, 0.84, 0.0, 0.56)
+			k.box(Vector3(0.42, 0.09, 2.75), Vector3(px, deck_y + 0.02, -4.40), 0.0)
+		# 가장자리 목재 방충 턱(Curb) + 검은 타이어 방충재 + 주철 계류 볼라드 + 밧줄
+		k.paint(WOOD_DARK, 0.86, 0.0, 0.60)
+		k.box(Vector3(head_w + 0.08, 0.14, 0.16), Vector3(0.0, deck_y + 0.10, -5.72), 0.0)
+		for sx: float in [-1.58, 1.58]:
+			k.box(Vector3(0.14, 0.14, 10.2), Vector3(sx, deck_y + 0.10, 2.1), 0.0)
+		# 검은 폐타이어 방충재(잔교 옆면) + 주철 볼라드 4개
+		k.paint(Color("#202224"), 0.90, 0.0, 0.64)
+		for sz_t: float in [-1.4, 1.2, 3.6]:
+			k.cyl(0.26, 0.14, Vector3(-1.68, deck_y - 0.32, sz_t), "x", 8)
+			k.cyl(0.26, 0.14, Vector3(1.68, deck_y - 0.32, sz_t), "x", 8)
+		k.paint(RUST_IRON, 0.62, 0.60, 0.60)
+		for bp: Vector3 in [Vector3(-1.42, deck_y + 0.22, 0.2), Vector3(1.42, deck_y + 0.22, 0.6), Vector3(-4.6, deck_y + 0.22, -5.45), Vector3(4.6, deck_y + 0.22, -5.45)]:
+			k.cyl(0.11, 0.30, bp, "y", 7)
+			k.cyl(0.16, 0.07, bp + Vector3(0, 0.16, 0), "y", 7)
+		# 잔교 끝 나무 가로등 2개 (야간 포구 따뜻한 불빛)
+		for sx: float in [-4.95, 4.95]:
+			k.paint(WOOD_DARK, 0.84, 0.0, 0.56)
+			k.cyl(0.075, 2.65, Vector3(sx, deck_y + 1.32, -5.40), "y", 6)
+			k.box(Vector3(0.45, 0.08, 0.08), Vector3(sx + (-0.18 if sx > 0 else 0.18), deck_y + 2.55, -5.40), 0.0)
+			k.glow(Color("#ffda88"), 0.88, true)
+			k.ball(0.14, Vector3(sx + (-0.34 if sx > 0 else 0.34), deck_y + 2.38, -5.40), 6)
+		# 해안쪽 작은 어구 창고 오두막 + 생선 상자 + 나무 통 + 어망 더미
+		k.paint(WOOD_GREY, 0.84, 0.0, 0.58)
+		k.box(Vector3(2.35, 2.05, 2.15), Vector3(-0.35, deck_y + 1.04, 5.75), 0.0)
+		_gable_roof(k, -0.35, 5.75, 2.35, 2.15, deck_y + 2.06, 0.78, CORR_DARK, WOOD_GREY, WOOD_DARK, "z", 0.20, 0.22, 0.58)
+		_rural_window(k, Vector3(-0.35, deck_y + 1.18, 4.67), 0.0, 0.65, 0.62, WOOD_DARK, true)
+		# 어상자 3개 + 나무 통 2개 + 묶인 갈색 어망
+		k.paint(WOOD_PINE, 0.84, 0.0, 0.52)
+		k.box(Vector3(0.75, 0.42, 0.48), Vector3(-2.6, deck_y + 0.26, -4.3), 0.0)
+		k.box(Vector3(0.72, 0.42, 0.46), Vector3(-2.5, deck_y + 0.68, -4.35), 0.0)
+		k.box(Vector3(0.74, 0.42, 0.46), Vector3(2.8, deck_y + 0.26, -4.5), 0.0)
+		k.paint(WOOD_DARK, 0.84, 0.0, 0.58)
+		k.cyl(0.28, 0.78, Vector3(3.65, deck_y + 0.44, -4.15), "y", 8)
+		k.cyl(0.26, 0.72, Vector3(4.18, deck_y + 0.41, -4.45), "y", 8)
+		k.paint(Color("#5a523e"), 0.94, 0.0, 0.54)
+		k.ball(0.45, Vector3(-3.65, deck_y + 0.24, -4.15), 6, Vector3(1.35, 0.55, 1.15))
+	else:
+		k.paint(WOOD_AGED, 0.86, 0.0, 0.58)
+		k.box(Vector3(deck_w, 0.14, 12.2), Vector3(0.0, deck_y + 0.02, 1.3), 0.0)
+		k.box(Vector3(head_w, 0.14, 2.8), Vector3(0.0, deck_y + 0.02, -4.4), 0.0)
+		k.paint(WOOD_GREY, 0.84, 0.0, 0.58)
+		k.box(Vector3(2.35, 2.05, 2.15), Vector3(-0.35, deck_y + 1.04, 5.75), 0.0)
+
+	# 3) 나무 잔교 좌우에 정박된 고깃배 두 척 (수면 y = 0.0 기준 흘수선 배치!)
+	_fishing_boat(k, Vector3(-4.45, 0.0, 1.65), 0.08, 7.2, 2.38, Color("#3a5364"), lod)
+	_fishing_boat(k, Vector3(4.35, 0.0, 1.25), PI - 0.10, 6.2, 2.18, Color("#425c47"), lod)
+	return k
+
+
+# 소형 목조 연안 고깃배 도우미 (수면 y = 0.0, 앞 -Z, 곡선 loft 선체 + 조타실 + 마스트)
+static func _fishing_boat(k: MeshKit, pos: Vector3, rot_y: float, length: float, beam: float, hull_col: Color, lod: int) -> void:
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, rot_y), pos)
+	var hl: float = length * 0.5
+	var hb: float = beam * 0.5
+
+	# 곡선 선체 (LOD 0: 5단면 loft, LOD 1: 3단면 경량 loft로 25% 이하 확보)
+	var stations: Array = [
+		[-hl, 0.04, 0.08, 0.96],
+		[-hl * 0.55, hb * 0.68, 0.76, 0.84],
+		[0.0, hb * 1.00, 1.00, 0.72],
+		[hl * 0.62, hb * 0.94, 0.95, 0.70],
+		[hl, hb * 0.76, 0.80, 0.76],
+	] if lod == 0 else [
+		[-hl, 0.06, 0.08, 0.94],
+		[0.0, hb * 1.00, 1.00, 0.72],
+		[hl, hb * 0.78, 0.80, 0.76],
+	]
+	var rings_bot: Array = []
+	var rings_top: Array = []
+	for st: Array in stations:
+		var sz: float = float(st[0])
+		var hw: float = float(st[1])
+		var fb: float = float(st[3])
+		var keel_y: float = -0.42 if sz > -hl * 0.8 else -0.10
+		rings_bot.append([
+			Vector3(0.0, keel_y, sz),
+			Vector3(hw * 0.72, -0.22, sz),
+			Vector3(hw * 0.92, 0.05, sz),
+			Vector3(-hw * 0.92, 0.05, sz),
+			Vector3(-hw * 0.72, -0.22, sz),
+		])
+		rings_top.append([
+			Vector3(hw * 0.92, 0.05, sz),
+			Vector3(hw * 1.02, fb, sz),
+			Vector3(-hw * 1.02, fb, sz),
+			Vector3(-hw * 0.92, 0.05, sz),
+		])
+	# 방오도료 하부(rough 0.48로 벽돌 무늬 오인 방지!) + 도장 선체 상부
+	k.paint(Color("#6b2b24"), 0.48, 0.05, 0.62)
+	k.loft(rings_bot, true, true, true, 0.6)
+	k.paint(hull_col, 0.50, 0.05, 0.50)
+	k.loft(rings_top, true, true, true, 0.6)
+	# 갑판 목재 바닥
+	k.paint(WOOD_AGED, 0.84, 0.0, 0.54)
+	k.box(Vector3(beam * 0.82, 0.08, length * 0.76), Vector3(0.0, 0.68, 0.25), 0.0)
+
+	# 조타실(Wheelhouse) + 경사 유리창 + 지붕
+	var cab_w: float = beam * 0.66
+	var cab_d: float = length * 0.28
+	var cab_z: float = -length * 0.08
+	k.paint(WOOD_PLANK, 0.76, 0.0, 0.44)
+	k.box(Vector3(cab_w, 1.38, cab_d), Vector3(0.0, 0.72 + 0.69, cab_z), 0.0)
+	k.paint(hull_col.darkened(0.10), 0.72, 0.05, 0.46)
+	k.box(Vector3(cab_w + 0.22, 0.12, cab_d + 0.26), Vector3(0.0, 2.16, cab_z - 0.04), 0.0)
+	k.lit_glass()
+	k._uv2.x = 0.5 + 0.24
+	k.box(Vector3(cab_w * 0.76, 0.52, cab_d + 0.05), Vector3(0.0, 1.66, cab_z), 0.0)
+	k.box(Vector3(cab_w + 0.05, 0.52, cab_d * 0.68), Vector3(0.0, 1.66, cab_z), 0.0)
+
+	# 마스트 + 붐대 + 항해등 (LOD 0/1)
+	if lod < 2:
+		k.paint(WOOD_DARK, 0.84, 0.0, 0.54)
+		k.cyl(0.065, 3.15, Vector3(0.0, 2.65, cab_z + cab_d * 0.45), "y", 6)
+		k.tube([Vector3(0.0, 2.45, cab_z + cab_d * 0.45), Vector3(0.0, 3.55, hl * 0.78)], 0.045, 5)
+		k.glow(Color("#ffe29a"), 0.82, true)
+		k.ball(0.09, Vector3(0.0, 4.25, cab_z + cab_d * 0.45), 5)
+		if lod == 0:
+			# 갑판 위 어구 상자 + 구명부환(바랜 주황) + 현측 난간(Gunwale)
+			k.paint(WOOD_PINE, 0.84, 0.0, 0.52)
+			k.box(Vector3(0.75, 0.46, 0.56), Vector3(-0.28, 0.94, hl * 0.55), 0.0)
+			k.box(Vector3(0.58, 0.42, 0.48), Vector3(0.38, 0.92, hl * 0.48), 0.0)
+			k.paint(Color("#a84a28"), 0.62, 0.0, 0.42)
+			k.cyl(0.24, 0.09, Vector3(cab_w * 0.5 + 0.05, 1.25, cab_z), "x", 8)
+			k.paint(WOOD_PLANK, 0.80, 0.0, 0.46)
+			for sx: float in [-hb * 0.92, hb * 0.92]:
+				k.box(Vector3(0.10, 0.24, length * 0.70), Vector3(sx, 0.84, 0.25), 0.0)
+	k.xf = keep
+
+
+# ==============================================================================
+# 12. ruin_a (무너진 성벽과 탑)
+#     터: 15.2x15.2m (16x16 안), 앞 -Z, 높이 ~12.0m
+# ==============================================================================
+static func _ruin_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var tx: float = -3.35
+	var tz: float = 1.65
+	var r_stone_a := Color("#6a6458")      # 이끼·세월이 깃든 따뜻한 성벽 회갈석
+	var r_stone_b := Color("#545047")
+	var r_stone_c := Color("#7d7566")
+
+	# 1) 이끼 낀 야산 풀밭 + 성터 기단 언덕 + 오래된 돌길
+	k.paint(GRASS_MOSS, 0.94, 0.0, 0.50)
+	k.box(Vector3(15.2, base_y, 15.2), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(DIRT_PATH, 0.95, 0.0, 0.60)
+	k.box(Vector3(2.8, 0.04, 6.2), Vector3(0.85, base_y + 0.02, -3.8), 0.0)
+	# 낮은 자연석 폐허 기단
+	k.paint(r_stone_b, 0.92, 0.0, 0.66)
+	k.box(Vector3(11.6, 0.42, 10.4), Vector3(0.2, base_y + 0.21, 0.45), 0.0)
+	var gy0: float = base_y + 0.42
+
+	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	if lod == 2:
+		k.paint(r_stone_a, 0.90, 0.0, 0.64)
+		k.lathe([[0.0, 3.25], [1.4, 2.90], [8.8, 2.75]], Vector3(tx, gy0, tz), "y", 9)
+		k.box(Vector3(2.6, 2.6, 2.6), Vector3(tx - 0.9, gy0 + 9.8, tz + 0.9), 0.0)
+		k.box(Vector3(8.4, 4.8, 1.3), Vector3(1.6, gy0 + 2.4, 3.0), 0.0)
+		k.box(Vector3(2.6, 6.6, 2.6), Vector3(4.8, gy0 + 3.3, 2.6), 0.0)
+		k.box(Vector3(1.2, 3.6, 5.2), Vector3(-4.0, gy0 + 1.8, -2.2), 0.0)
+		_country_tree(k, Vector3(3.1, gy0, -0.7), 5.6, 1.9, 8401, LEAF_DARK, LEAF_MID)
+		return k
+
+	# 2) 중세 원형 석조 망루 (tx=-3.35, tz=1.65): 경사 원통 기단 + 속이 빈 상부 석벽(수평 계단식 무너짐!)
+	var tn: int = 16 if lod == 0 else 9
+	# 하부 온전한 경사(battered) 원통 기단 (y: 0 .. 5.2m) + 내부 어두운 돌바닥
+	k.paint(r_stone_b, 0.92, 0.0, 0.66)
+	k.lathe([[0.0, 3.35], [1.65, 2.96], [5.20, 2.86]], Vector3(tx, gy0, tz), "y", tn, 0.6)
+	k.paint(Color("#2d2b26"), 0.94, 0.0, 0.70)
+	k.cyl(2.22, 0.14, Vector3(tx, gy0 + 5.22, tz), "y", tn)
+	# 상부 속이 빈 원형 석벽: tn개 호 블록을 수평 윗면으로 층층이 무너뜨려 진짜 빈 석조 망루 표현!
+	var r_out: float = 2.85
+	var r_in: float = 2.18
+	for j: int in range(tn):
+		var a0: float = TAU * float(j) / float(tn)
+		var a1: float = TAU * float(j + 1) / float(tn)
+		var amid: float = (a0 + a1) * 0.5
+		# 뒤-좌측(amid ≈ 2.25)은 높이 10.6m까지 남고, 앞-우측(amid ≈ -0.89)은 5.6m까지 무너져 속이 보임!
+		var intact: float = 0.5 - 0.5 * cos(amid - 2.25)
+		var h_top: float = 5.45 + floor(intact * 6.0) * 0.88 + (0.28 if j % 2 == 0 else 0.0)
+		var seg_h: float = h_top - 5.15
+		if seg_h < 0.35:
+			continue
+		var col_s: Color = r_stone_a if j % 3 == 0 else (r_stone_c if j % 3 == 1 else r_stone_b)
+		k.paint(col_s, 0.92, 0.0, 0.66)
+		var q_bot: Array = [
+			Vector3(tx + cos(a0) * r_out, gy0 + 5.15, tz + sin(a0) * r_out),
+			Vector3(tx + cos(a1) * r_out, gy0 + 5.15, tz + sin(a1) * r_out),
+			Vector3(tx + cos(a1) * r_in, gy0 + 5.15, tz + sin(a1) * r_in),
+			Vector3(tx + cos(a0) * r_in, gy0 + 5.15, tz + sin(a0) * r_in),
+		]
+		var q_top: Array = [
+			Vector3(tx + cos(a0) * r_out, gy0 + h_top, tz + sin(a0) * r_out),
+			Vector3(tx + cos(a1) * r_out, gy0 + h_top, tz + sin(a1) * r_out),
+			Vector3(tx + cos(a1) * r_in, gy0 + h_top, tz + sin(a1) * r_in),
+			Vector3(tx + cos(a0) * r_in, gy0 + h_top, tz + sin(a0) * r_in),
+		]
+		k.loft([q_bot, q_top], true, true, true, 0.4)
+		# 온전한 상단 구간에만 흉벽 코벨 + 성가퀴 치형 돌(Merlons)
+		if lod == 0 and intact > 0.68 and j % 2 == 0:
+			var mk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, -amid), Vector3(tx + cos(amid) * 2.62, gy0 + h_top, tz + sin(amid) * 2.62))
+			k.paint(r_stone_c, 0.90, 0.0, 0.64)
+			k.box(Vector3(0.76, 0.30, 1.08), Vector3(0.0, 0.14, 0.0), 0.0)
+			k.box(Vector3(0.46, 0.86, 0.66), Vector3(0.14, 0.72, 0.0), 0.0)
+			k.xf = mk
+	if lod == 0:
+		# 망루 외벽 좁은 중세 화살구멍(Arrow Slit) 3개 + 석재 허리 돌림띠
+		k.paint(r_stone_c, 0.90, 0.0, 0.64)
+		k.cyl(2.94, 0.24, Vector3(tx, gy0 + 5.18, tz), "y", tn)
+		for ang_s: float in [-0.35, -1.65, 1.15]:
+			var sk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, -ang_s), Vector3(tx + cos(ang_s) * 2.86, gy0 + 3.25, tz + sin(ang_s) * 2.86))
+			k.paint(Color("#1e1d1a"), 0.94, 0.0, 0.68)
+			k.box(Vector3(0.18, 1.35, 0.24), Vector3.ZERO, 0.0)
+			k.box(Vector3(0.18, 0.20, 0.65), Vector3(0.0, 0.18, 0.0), 0.0)
+			k.xf = sk
+
+	# 3) 뒤쪽 주 성벽(수평 석재 단차 무너짐) + 우측 뒤 사각 포탑 + 정통 아치형 석조 성문!
+	var bsegs: Array = [
+		[-0.8, 0.4, 5.8, r_stone_a],
+		[0.4, 1.5, 4.4, r_stone_b],
+		[1.5, 2.7, 3.1, r_stone_a],
+		[2.7, 3.9, 4.8, r_stone_c],
+	]
+	for bs: Array in bsegs:
+		var x0_b: float = float(bs[0])
+		var x1_b: float = float(bs[1])
+		var bh: float = float(bs[2])
+		k.paint(bs[3], 0.90, 0.0, 0.66)
+		k.box(Vector3(x1_b - x0_b + 0.04, bh, 1.30), Vector3((x0_b + x1_b) * 0.5, gy0 + bh * 0.5, 3.05), 0.0)
+	if lod == 0:
+		k.paint(r_stone_c, 0.90, 0.0, 0.62)
+		for mx: float in [-0.45, 0.15, 3.45]:
+			var my_t: float = 5.8 if mx < 1.0 else 4.8
+			k.box(Vector3(0.64, 0.78, 0.46), Vector3(mx, gy0 + my_t + 0.39, 2.66), 0.0)
+	# 우측 뒤 작은 무너진 사각 포탑 (x = 4.75, z = 2.65, 높이 6.8m)
+	k.paint(r_stone_b, 0.90, 0.0, 0.66)
+	k.box(Vector3(2.55, 5.4, 2.55), Vector3(4.75, gy0 + 2.7, 2.65), 0.0)
+	k.paint(r_stone_a, 0.90, 0.0, 0.65)
+	k.box(Vector3(1.55, 1.65, 2.55), Vector3(5.25, gy0 + 6.0, 2.65), 0.0)
+	if lod == 0:
+		k.paint(r_stone_c, 0.90, 0.0, 0.64)
+		k.box(Vector3(0.65, 0.72, 0.65), Vector3(5.65, gy0 + 7.18, 3.55), 0.0)
+		k.box(Vector3(0.65, 0.72, 0.65), Vector3(5.65, gy0 + 7.18, 1.75), 0.0)
+
+	# 앞쪽 정통 중세 아치 성문 (x = 0.85, z = -3.65) — 수직 문주 + 수평 상단 볼록 스팬드럴(버섯 돌출 없음!)
+	var gx_a: float = 0.85
+	var gz_a: float = -3.65
+	var arch_r: float = 1.22
+	var arch_spring: float = 2.25
+	var gate_top: float = 4.15
+	var gmk: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis.IDENTITY, Vector3(gx_a, gy0, gz_a))
+	# 좌·우 수직 문주 (x: -2.35..-1.22, +1.22..+2.35, y: 0..gate_top)
+	k.paint(r_stone_a, 0.90, 0.0, 0.65)
+	k.box(Vector3(1.14, gate_top, 1.28), Vector3(-1.79, gate_top * 0.5, 0.0), 0.0)
+	k.box(Vector3(1.14, gate_top - 0.35, 1.28), Vector3(1.79, (gate_top - 0.35) * 0.5, 0.0), 0.0)
+	# 아치 개구부 상단 스팬드럴 (수직 X구간을 6등분한 볼록 사다리꼴 — 아래는 반원 아치, 위는 수평 성벽!)
+	var n_sp: int = 6 if lod == 0 else 4
+	for s: int in range(n_sp):
+		var a0: float = PI - float(s) * (PI / float(n_sp))
+		var a1: float = PI - float(s + 1) * (PI / float(n_sp))
+		var x0_s: float = cos(a0) * arch_r
+		var y0_s: float = arch_spring + sin(a0) * arch_r
+		var x1_s: float = cos(a1) * arch_r
+		var y1_s: float = arch_spring + sin(a1) * arch_r
+		k.paint(r_stone_a if s % 2 == 0 else r_stone_c, 0.90, 0.0, 0.65)
+		k.extrude([
+			Vector2(x0_s, y0_s), Vector2(x1_s, y1_s),
+			Vector2(x1_s, gate_top), Vector2(x0_s, gate_top)
+		], -0.64, 0.64, 0.4)
+	# 아치 위 수평 단차 성벽 잔해 (좌측이 더 높게 남음)
+	k.paint(r_stone_b, 0.90, 0.0, 0.66)
+	k.box(Vector3(2.25, 0.72, 1.22), Vector3(-1.15, gate_top + 0.36, 0.0), 0.0)
+	k.box(Vector3(1.25, 0.48, 1.20), Vector3(0.45, gate_top + 0.24, 0.0), 0.0)
+	if lod == 0:
+		k.paint(r_stone_c.lightened(0.04), 0.88, 0.0, 0.62)
+		k.box(Vector3(0.44, 0.58, 1.44), Vector3(0.0, arch_spring + arch_r + 0.22, 0.0), 0.0)
+		k.paint(r_stone_b, 0.92, 0.0, 0.68)
+		k.box(Vector3(1.28, 0.48, 1.46), Vector3(-1.80, 0.24, 0.0), 0.0)
+		k.box(Vector3(1.28, 0.48, 1.46), Vector3(1.80, 0.24, 0.0), 0.0)
+	k.xf = gmk
+
+	# 좌측 연결 성벽(수평 석재 계단식 3구간 무너짐) + 우측 무너진 낮은 성벽
+	k.paint(r_stone_a, 0.90, 0.0, 0.66)
+	k.box(Vector3(1.22, 4.85, 1.65), Vector3(-4.05, gy0 + 2.425, -0.75), 0.0)
+	k.paint(r_stone_b, 0.90, 0.0, 0.66)
+	k.box(Vector3(1.20, 3.45, 1.55), Vector3(-4.05, gy0 + 1.725, -2.25), 0.0)
+	k.paint(r_stone_c, 0.90, 0.0, 0.66)
+	k.box(Vector3(1.18, 2.05, 1.35), Vector3(-4.05, gy0 + 1.025, -3.55), 0.0)
+	k.box(Vector3(2.25, 1.65, 1.18), Vector3(-2.45, gy0 + 0.825, -3.65), 0.0)
+	k.paint(r_stone_b, 0.90, 0.0, 0.66)
+	k.box(Vector3(1.18, 2.55, 3.6), Vector3(5.05, gy0 + 1.275, -0.35), 0.0)
+	k.box(Vector3(1.95, 1.35, 1.15), Vector3(4.15, gy0 + 0.675, -3.65), 0.0)
+
+	# 4) 굴러떨어진 돌무더기 잔해 + 쓰러진 돌기둥 + 벽을 타고 자라는 이끼 덩굴 + 성터 고목 (LOD 0)
+	if lod == 0:
+		# 무너진 돌덩이·바위 잔해 16개 (부드러운 둥근 돌 + 각진 석재 혼합)
+		var rubble: Array = [
+			[-0.8, 0.4, 0.68, 0.42, 0.56, 0.3], [0.1, -0.3, 0.54, 0.36, 0.48, -0.4],
+			[-1.4, -1.8, 0.66, 0.44, 0.60, 0.5], [4.1, -2.4, 0.76, 0.50, 0.62, -0.2],
+			[4.7, -3.0, 0.50, 0.34, 0.46, 0.8], [2.4, 1.7, 0.62, 0.40, 0.54, -0.6],
+			[-5.4, -3.1, 0.64, 0.44, 0.52, 0.2], [5.8, 2.4, 0.68, 0.46, 0.58, -0.3],
+			[1.9, -4.5, 0.52, 0.34, 0.44, 0.4], [-1.8, 4.3, 0.72, 0.46, 0.56, -0.5],
+		]
+		for rb: Array in rubble:
+			var rbk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, float(rb[5])), Vector3(float(rb[0]), gy0 + float(rb[3]) * 0.42, float(rb[1])))
+			k.paint(r_stone_c if float(rb[5]) > 0.0 else r_stone_b, 0.92, 0.0, 0.68)
+			k.box(Vector3(float(rb[2]), float(rb[3]), float(rb[4])), Vector3.ZERO, 0.0)
+			k.xf = rbk
+		# 마당에 쓰러져 부러진 석조 원기둥 조각 2개 + 오래된 우물 흔적
+		k.paint(r_stone_c, 0.90, 0.0, 0.64)
+		k.cyl(0.38, 1.65, Vector3(-0.35, gy0 + 0.36, -1.25), "x", 10)
+		k.cyl(0.36, 0.95, Vector3(1.45, gy0 + 0.34, 0.65), "z", 10)
+		# 성벽과 망루 틈새를 타고 자라는 이끼·담쟁이 덤불 (14덩어리로 폐허 정취 극대화!)
+		var moss_pts: Array = [
+			[-5.6, 2.8, 0.85, 0.52], [-4.8, 3.8, 0.72, 0.48], [-1.4, 3.6, 0.68, 0.46],
+			[2.2, 2.8, 0.75, 3.15], [3.4, 2.5, 0.68, 0.45], [5.4, 1.1, 0.74, 0.46],
+			[5.2, -1.6, 0.66, 0.42], [3.9, -3.4, 0.62, 1.35], [-3.8, -3.8, 0.68, 0.45],
+			[-2.2, -3.5, 0.58, 0.42], [-0.9, 1.4, 0.65, 4.45], [-2.5, 4.2, 0.78, 0.50],
+			[0.4, 2.7, 0.62, 0.42], [4.6, 4.0, 0.70, 0.48],
+		]
+		for mp: Array in moss_pts:
+			k.paint(LEAF_DARK if float(mp[0]) < 0.0 else LEAF_MID, 0.94, 0.0, 0.48)
+			k.ball(float(mp[2]), Vector3(float(mp[0]), gy0 + float(mp[3]), float(mp[1])), 7, Vector3(1.25, 0.74, 1.15))
+		# 유적지 입구 소박한 야간 바닥 등 2개 + 나무 안내 말뚝
+		for lx_u: float in [-0.45, 2.15]:
+			k.paint(RUST_IRON, 0.62, 0.55, 0.56)
+			k.cyl(0.08, 0.55, Vector3(lx_u, base_y + 0.275, -5.65), "y", 6)
+			k.glow(Color("#ffcf80"), 0.72, true)
+			k.ball(0.11, Vector3(lx_u, base_y + 0.58, -5.65), 6)
+
+	# 성터 안쪽 오래된 나무 한 그루 + 바깥쪽 작은 나무 한 그루
+	_country_tree(k, Vector3(2.95, gy0, -0.75), 5.6, 1.88, 8401, LEAF_DARK, LEAF_MID)
+	if lod == 0:
+		_country_tree(k, Vector3(-5.65, base_y, -5.25), 4.2, 1.42, 8409, LEAF_MID, LEAF_WARM)
+	return k
+
