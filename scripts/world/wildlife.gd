@@ -12,6 +12,8 @@ var _spots: Array = []            # {kind, at, seed, …}
 var _sets: Dictionary = {}
 var _t: float = 0.0
 var _sig: int = 0
+var _pasture: Node3D             # 풀 뜯는 가축. 제자리에 있으므로 한 번만 놓는다
+var _skip: bool = false
 
 
 func setup(wb: WorldBuilder3D) -> void:
@@ -21,6 +23,9 @@ func setup(wb: WorldBuilder3D) -> void:
 func clear() -> void:
 	_spots.clear()
 	_sig = 0
+	if _pasture != null:
+		_pasture.queue_free()
+		_pasture = null
 	for id: String in _sets:
 		_sets[id].visible_instance_count = 0
 
@@ -28,6 +33,11 @@ func clear() -> void:
 # 땅의 생김새에서 자리를 정한다. 같은 지도면 언제나 같은 자리다
 func _scout() -> void:
 	_spots.clear()
+	if _pasture != null:
+		_pasture.queue_free()
+	_pasture = Node3D.new()
+	add_child(_pasture)
+	var herds: Dictionary = {}
 	var eng: TycoonEngine = world.engine
 	var w: int = world._grid_w
 	var h: int = world._grid_h
@@ -50,9 +60,11 @@ func _scout() -> void:
 			elif terr == "coast":
 				_spots.append({"kind": "gulls", "at": Vector3(c.x, 0.0, c.z), "n": rng.randi_range(4, 8), "u": rng.randf() * TAU, "seed": rng.randi() % 1000})
 			elif terr == "grass" and roll < 0.28:
-				_herd(p, rng)
-			elif terr == "grass" and roll > 0.965:
+				_herd(p, rng, herds)
+			elif terr == "grass" and roll > 0.98:
 				_spots.append({"kind": "balloon", "at": Vector3(c.x, world.sample_height(c.x, c.z) + 15.0, c.z), "u": rng.randf() * TAU})
+	for id: String in herds:
+		ModelPlacer.place(_pasture, id, herds[id], [], 90.0)
 
 
 func _open_sea(p: Vector2i, used: Dictionary) -> bool:
@@ -64,7 +76,7 @@ func _open_sea(p: Vector2i, used: Dictionary) -> bool:
 	return true
 
 
-func _herd(p: Vector2i, rng: RandomNumberGenerator) -> void:
+func _herd(p: Vector2i, rng: RandomNumberGenerator, herds: Dictionary) -> void:
 	var kind: Array = [["cow_a", "cow_b", "cow_a"], ["sheep_a", "sheep_a", "sheep_a"], ["horse_a", "horse_a", "horse_a"]][rng.randi() % 3]
 	var c: Vector3 = world.tile_center(p.x, p.y)
 	for _i: int in range(rng.randi_range(4, 9)):
@@ -72,7 +84,7 @@ func _herd(p: Vector2i, rng: RandomNumberGenerator) -> void:
 		var g: Vector2i = world.world_to_grid(Vector3(a.x, 0, a.y))
 		if not world.on_map(Vector2(g)) or world._occupied(g.x, g.y) or world.engine.tile_at(g)["terrain"] != "grass" or world._country_at(g.x, g.y, world.engine.tile_at(g)) != "":
 			continue
-		_spots.append({"kind": "graze", "id": kind[rng.randi() % 3], "at": Vector3(a.x, world.sample_height(a.x, a.y), a.y), "u": rng.randf() * TAU, "seed": rng.randf()})
+		(herds.get_or_add("%s" % kind[rng.randi() % 3], []) as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * 0.25), Vector3(a.x, world.sample_height(a.x, a.y), a.y)))
 
 
 func _process(delta: float) -> void:
@@ -86,12 +98,16 @@ func _process(delta: float) -> void:
 		_sig = sig
 		_scout()
 	_t += minf(delta, 0.05)
+	# 웹은 자리표를 보낼 때마다 메모리를 새로 쓰므로 두 화면에 한 번만 보낸다
+	_skip = not _skip
+	if _skip and OS.has_feature("web"):
+		return
 	var eye: Vector3 = cam.global_position
 	var put: Dictionary = {}
 	for s: Dictionary in _spots:
 		var at: Vector3 = s["at"]
 		var d: float = eye.distance_to(at)
-		if d > (REACH * 2.0 if s["kind"] == "balloon" else (70.0 if s["kind"] == "graze" else REACH)):
+		if d > (REACH * 2.0 if s["kind"] == "balloon" else REACH):
 			continue
 		match String(s["kind"]):
 			"boat":
@@ -110,10 +126,6 @@ func _process(delta: float) -> void:
 					var beat: bool = fposmod(_t * 0.45 + k, 1.0) < 0.45 and fposmod(_t * 3.6 + k, 1.0) < 0.5
 					var up: Vector3 = (Vector3.UP - Vector3(cos(u), 0, sin(u)) * 0.45).normalized()
 					_put(put, "gull_b" if beat else "gull_a", Transform3D(Basis.looking_at(fwd, up).scaled(Vector3.ONE * 0.36), pos))
-			"graze":
-				# 풀을 뜯다가 가끔 몸을 돌린다
-				var u: float = float(s["u"]) + 0.5 * sin(_t * 0.07 + float(s["seed"]) * 40.0)
-				_put(put, s["id"], Transform3D(Basis(Vector3.UP, u).scaled(Vector3.ONE * 0.25), at))
 			"balloon":
 				var u: float = float(s["u"]) + _t * 0.02
 				_put(put, "balloon_a", Transform3D(Basis(Vector3.UP, u).scaled(Vector3.ONE * 0.25), at + Vector3(cos(u) * 6.0, sin(_t * 0.2) * 0.8, sin(u) * 6.0)))
@@ -133,8 +145,8 @@ func _put(put: Dictionary, id: String, at: Transform3D) -> void:
 		mm.use_colors = true
 		mm.use_custom_data = true
 		mm.mesh = ModelLib.mesh(id, 1 if OS.has_feature("web") or id.begins_with("gull") else 0)
-		mm.instance_count = 96
-		for i: int in range(96):
+		mm.instance_count = 40
+		for i: int in range(40):
 			mm.set_instance_color(i, Color.WHITE)
 			mm.set_instance_custom_data(i, Color(0.55, 0.42, 0.34, float(i % 17) / 17.0))
 		var node := MultiMeshInstance3D.new()

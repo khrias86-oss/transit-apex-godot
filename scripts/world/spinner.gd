@@ -2,53 +2,38 @@ class_name Spinner
 extends Node3D
 
 # 풍차 날개, 풍력 발전기, 대관람차처럼 도는 부분. ModelPlacer가 본체를 놓을 때 함께 붙인다.
+# 하나하나를 따로 세우고 마디만 돌린다. 여럿을 묶어 자리표를 매번 다시 보내면 웹에서 메모리가 는다.
 
-const REACH: float = 260.0
+const REACH: float = 220.0
 
-var spin: Dictionary
-var at: Array = []
-var _mm: MultiMesh
+var _spin: Dictionary
+var _parts: Array = []            # [[마디, 처음 자리], …]
 var _a: float = 0.0
-var _center := Vector3.ZERO
 
 
 static func attach(root: Node3D, id: String, places: Array) -> void:
 	if not MotionModels.SPIN.has(id) or not ModelLib.names().has(MotionModels.SPIN[id]["part"]):
 		return
 	var s := Spinner.new()
-	s.spin = MotionModels.SPIN[id]
-	s.at = places.duplicate()
+	s._spin = MotionModels.SPIN[id]
 	root.add_child(s)
-
-
-func _ready() -> void:
-	_mm = MultiMesh.new()
-	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.use_colors = true
-	_mm.use_custom_data = true
-	_mm.mesh = ModelLib.mesh(spin["part"], 1)
-	_mm.instance_count = at.size()
-	for i: int in range(at.size()):
-		_mm.set_instance_color(i, Color.WHITE)
-		_mm.set_instance_custom_data(i, Color(0.62, 0.60, 0.56, 0.4))
-		_center += (at[i] as Transform3D).origin / float(at.size())
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = _mm
-	node.material_override = ModelLib.instanced_material()
-	add_child(node)
-	_turn()
-
-
-func _turn() -> void:
-	for i: int in range(at.size()):
-		var t: Transform3D = at[i]
-		var local := Transform3D(Basis.from_euler(spin["tilt"]) * Basis(Vector3.BACK, _a + float(i) * 1.3), spin["at"])
-		_mm.set_instance_transform(i, t * local)
+	for i: int in range(places.size()):
+		var node := MeshInstance3D.new()
+		node.mesh = ModelLib.mesh(s._spin["part"], 1)
+		node.material_override = ModelLib.material()
+		node.visibility_range_end = REACH
+		var base: Transform3D = (places[i] as Transform3D) * Transform3D(Basis.from_euler(s._spin["tilt"]), s._spin["at"])
+		node.transform = base * Transform3D(Basis(Vector3.BACK, float(i) * 1.3), Vector3.ZERO)
+		s.add_child(node)
+		s._parts.append([node, base, float(i) * 1.3])
 
 
 func _process(delta: float) -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d()
-	if cam == null or cam.global_position.distance_to(global_transform * _center) > REACH:
+	if cam == null:
 		return
-	_a = fposmod(_a + float(spin["rpm"]) / 60.0 * TAU * minf(delta, 0.05), TAU)
-	_turn()
+	_a = fposmod(_a + float(_spin["rpm"]) / 60.0 * TAU * minf(delta, 0.05), TAU)
+	for p: Array in _parts:
+		var node: MeshInstance3D = p[0]
+		if cam.global_position.distance_squared_to(node.global_position) < REACH * REACH:
+			node.transform = (p[1] as Transform3D) * Transform3D(Basis(Vector3.BACK, _a + float(p[2])), Vector3.ZERO)

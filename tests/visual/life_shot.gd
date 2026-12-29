@@ -21,7 +21,7 @@ func _walk() -> void:
 	for s: Dictionary in main.world_builder.wildlife._spots:
 		if not done.has(s["kind"]):
 			done[s["kind"]] = true
-			await _look(s["at"] + Vector3(0, 1.5 if s["kind"] == "gulls" else 0.3, 0), 0.8, 0.35, {"gulls": 14.0, "boat": 11.0, "graze": 7.0, "balloon": 16.0}[s["kind"]])
+			await _look(s["at"] + Vector3(0, 1.5 if s["kind"] == "gulls" else 0.3, 0), 0.8, 0.35, {"gulls": 14.0, "boat": 11.0, "balloon": 16.0}[s["kind"]])
 			await _shot(s["kind"])
 			RenderingServer.render_loop_enabled = false
 	for y: int in range(150):
