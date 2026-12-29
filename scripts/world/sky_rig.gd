@@ -345,7 +345,7 @@ func _ensure_nodes() -> void:
 	sky.sky_material = sky_material
 	# AT_CUBEMAP_PASS가 매우 가볍기 때문에 REALTIME 모드로 시간 변화 시 즉시 반사광이 동기화된다.
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.radiance_size = _radiance(1)
 
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -419,12 +419,7 @@ func _apply_quality() -> void:
 
 	# 웹/가벼움 단계에서는 번짐과 큐브맵 해상도를 낮춰 모바일·웹 GPU 부담을 줄인다.
 	environment.glow_enabled = (quality_level >= 1)
-	if quality_level == 0:
-		sky.radiance_size = Sky.RADIANCE_SIZE_64
-	elif quality_level == 1:
-		sky.radiance_size = Sky.RADIANCE_SIZE_128
-	else:
-		sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.radiance_size = _radiance(quality_level)
 
 	sky_material.set_shader_parameter("quality_mode", quality_level)
 
@@ -620,3 +615,10 @@ func _apply_weather_color(col: Color, desat: float, dark: float, tint: Color) ->
 
 static func mix_f(a: float, b: float, t: float) -> float:
 	return lerpf(a, b, t)
+
+
+# 앱 화면은 바로바로 바뀌는 하늘에 256만 쓸 수 있다(다른 값이면 경고가 쌓인다). 웹에서는 단계마다 줄인다
+func _radiance(level: int) -> Sky.RadianceSize:
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		return Sky.RADIANCE_SIZE_256
+	return [Sky.RADIANCE_SIZE_64, Sky.RADIANCE_SIZE_128, Sky.RADIANCE_SIZE_256][level]
