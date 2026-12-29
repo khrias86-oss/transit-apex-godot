@@ -57,8 +57,8 @@ static func make(n: int) -> Dictionary:
 
 # 시대마다 다른 목표치 [1950, 1975, 2000, 2020, 2035]
 const GOALS: Dictionary = {
-	"net_month": [45000, 130000, 380000, 600000, 900000],
-	"worth": [3200000, 7500000, 18000000, 30000000, 50000000],
+	"net_month": [80000, 220000, 600000, 950000, 1400000],
+	"worth": [2400000, 7000000, 18000000, 30000000, 50000000],
 	"towns": [4, 5, 6, 7, 6],
 	"fleet": [20, 28, 40, 50, 50],
 	"trains": [8, 11, 15, 18, 18],
@@ -101,7 +101,7 @@ static func _build(n: int) -> Dictionary:
 		rules["debt"] = int(size * 0.8)
 	var gold: int = 20 + era * 2 + (4 if rules.has("ban") else 0) + (6 if twist in ["slump", "debt", "tortoise"] else 0) + (4 if land in ["archipelago", "desert", "mars"] else 0)
 	for g: Array in goals:
-		gold += 10 if g[0] == "trade_done" else (5 if g[0] == "tunnels" or g[0] == "double" else 0)
+		gold += 10 if g[0] in ["trade_done", "worth"] else (5 if g[0] == "tunnels" or g[0] == "double" else 0)
 	return {
 		"id": id_of(n), "chapter": clampi(1 + deep / 6, 1, 5), "era": era, "map": land, "seed": 5000 + rng.randi() % 90000, "cash": int(size * rng.randf_range(0.9, 1.25)) / 10000 * 10000,
 		"rivals": int(tw.get("rivals", rng.randi() % 3)), "gold": gold, "silver": roundi(float(gold) * 1.6), "xp": 90 if is_daily(n) else 60 + mini(60, n * 2),
