@@ -5,6 +5,7 @@ extends RefCounted
 # 단위: 미터, 앞: -Z, 위: +Y, 원점: 지면(y=0) 가운데. 실제 회사·상표 금지.
 
 const _M2 = preload("res://scripts/models/road_models_2.gd")
+const _M3 = preload("res://scripts/models/road_models_3.gd")
 
 # ===== 공통 도우미 =====
 
@@ -1066,6 +1067,12 @@ static func names() -> Array:
 		"bus_2020",
 		"tram_1950",
 		"tram_2000",
+		"truck_1950_box",
+		"truck_1950_flat",
+		"truck_1975_tank",
+		"truck_1975_container",
+		"truck_2000_reefer",
+		"truck_2020_ev",
 	]
 
 
@@ -1077,4 +1084,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"bus_2020": return _M2.bus_2020(lod)
 		"tram_1950": return _M2.tram_1950(lod)
 		"tram_2000": return _M2.tram_2000(lod)
+		"truck_1950_box": return _M3.truck_1950_box(lod)
+		"truck_1950_flat": return _M3.truck_1950_flat(lod)
+		"truck_1975_tank": return _M3.truck_1975_tank(lod)
+		"truck_1975_container": return _M3.truck_1975_container(lod)
+		"truck_2000_reefer": return _M3.truck_2000_reefer(lod)
+		"truck_2020_ev": return _M3.truck_2020_ev(lod)
 	return MeshKit.new(lod)
