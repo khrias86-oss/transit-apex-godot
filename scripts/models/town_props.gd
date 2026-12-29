@@ -13,6 +13,7 @@ static func names() -> Array:
 		"food_cart_a", "barber_pole_a", "street_clock_a", "hydrant_a", "bin_a",
 		"manhole_steam_a",
 		"bus_shelter_ad_a", "kiosk_a", "traffic_light_a", "crossing_sign_a",
+		"playground_a", "tennis_a", "pool_a",
 	]
 
 
@@ -43,6 +44,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"kiosk_a": _kiosk_a(k)
 		"traffic_light_a": _traffic_light_a(k)
 		"crossing_sign_a": _crossing_sign_a(k)
+		"playground_a": _playground_a(k)
+		"tennis_a": _tennis_a(k)
+		"pool_a": _pool_a(k)
 	return k
 
 
@@ -1637,3 +1641,663 @@ static func _crossing_sign_a(k: MeshKit) -> void:
 	k.box(Vector3(0.24, 0.034, 0.010), Vector3(0.02, 1.66, -0.082), 0.0)
 	_strut(k, Vector3(-0.14, 1.66, -0.082), Vector3(-0.06, 1.72, -0.082), 0.026, 0.010)
 	_strut(k, Vector3(-0.14, 1.66, -0.082), Vector3(-0.06, 1.60, -0.082), 0.026, 0.010)
+
+
+# =========================================================================
+# 16. playground_a : 1975년대 동네 놀이터(미끄럼틀·그네·시소, 7.80 x 3.55 x 7.80m)
+# =========================================================================
+static func _playground_a(k: MeshKit) -> void:
+	var sand_col := Color("#c6ad84")
+	var wood_main := Color("#835834")
+	var wood_dark := Color("#5f3d22")
+	var red_enam := Color("#a82c22")
+	var blue_enam := Color("#245a86")
+	var yellow_enam := Color("#d49e1c")
+
+	# LOD 2 (<= 500 tris): 모래터 + 미끄럼틀 타워 + 그네 프레임 + 시소 + 벤치
+	if k.lod >= 2:
+		_stone(k, sand_col, 0.30)
+		k.box(Vector3(7.80, 0.14, 7.80), Vector3(0, 0.07, 0), 0.0)
+		k.wood(wood_main)
+		k.box(Vector3(1.65, 2.70, 1.65), Vector3(-1.60, 1.48, 1.15), 0.0)
+		_enamel(k, red_enam, 0.42, 0.18)
+		k.cone(1.30, 0.08, 0.80, Vector3(-1.60, 3.20, 1.15), "y", 4)
+		k.steel()
+		_strut(k, Vector3(-1.60, 1.56, 0.35), Vector3(-1.60, 0.24, -1.65), 0.62, 0.12)
+		_enamel(k, blue_enam, 0.42, 0.16)
+		k.box(Vector3(2.90, 0.14, 0.14), Vector3(1.85, 2.66, 0.70), 0.0)
+		for sx: float in [0.45, 3.25]:
+			k.box(Vector3(0.14, 2.66, 0.90), Vector3(sx, 1.38, 0.70), 0.0)
+		k.wood(wood_main)
+		k.at(Vector3(-1.75, 0.64, -2.35), Vector3(0, 0, 0.18))
+		k.box(Vector3(2.55, 0.10, 0.30), Vector3.ZERO, 0.0)
+		k.home()
+		return
+
+	# LOD 1 (<= 25% of LOD 0): 주요 놀이기구·울타리 구조 보존
+	if k.lod == 1:
+		_stone(k, sand_col, 0.30)
+		k.box(Vector3(7.60, 0.12, 7.60), Vector3(0, 0.06, 0), 0.0)
+		k.wood(wood_dark)
+		for s: float in [-3.82, 3.82]:
+			k.box(Vector3(7.80, 0.18, 0.18), Vector3(0, 0.09, s), 0.0)
+			k.box(Vector3(0.18, 0.18, 7.60), Vector3(s, 0.09, 0), 0.0)
+		# 미끄럼틀 타워 + 지붕 + 미끄럼판
+		k.wood(wood_main)
+		for sx: float in [-2.35, -0.85]:
+			for sz: float in [0.40, 1.90]:
+				k.box(Vector3(0.14, 2.72, 0.14), Vector3(sx, 1.48, sz), 0.0)
+		k.box(Vector3(1.66, 0.14, 1.66), Vector3(-1.60, 1.56, 1.15), 0.0)
+		_enamel(k, red_enam, 0.42, 0.18)
+		k.at(Vector3(-2.05, 3.12, 1.15), Vector3(0, 0, 0.56))
+		k.box(Vector3(1.16, 0.08, 1.96), Vector3.ZERO, 0.0)
+		k.home()
+		k.at(Vector3(-1.15, 3.12, 1.15), Vector3(0, 0, -0.56))
+		k.box(Vector3(1.16, 0.08, 1.96), Vector3.ZERO, 0.0)
+		k.home()
+		k.steel()
+		_strut(k, Vector3(-1.60, 1.52, 0.35), Vector3(-1.60, 0.24, -1.60), 0.58, 0.10)
+		# A자 2인용 그네
+		_enamel(k, blue_enam, 0.40, 0.16)
+		k.box(Vector3(2.90, 0.12, 0.12), Vector3(1.85, 2.68, 0.70), 0.0)
+		for sx: float in [0.45, 3.25]:
+			_strut(k, Vector3(sx, 0.12, -0.18), Vector3(sx, 2.68, 0.70), 0.09, 0.09)
+			_strut(k, Vector3(sx, 0.12, 1.58), Vector3(sx, 2.68, 0.70), 0.09, 0.09)
+		k.rubber()
+		k.box(Vector3(0.46, 0.06, 0.22), Vector3(1.30, 0.62, 0.70), 0.0)
+		k.box(Vector3(0.46, 0.06, 0.22), Vector3(2.40, 0.70, 0.48), 0.0)
+		# 시소 + 앞 벤치
+		_enamel(k, red_enam, 0.40, 0.16)
+		k.box(Vector3(0.24, 0.52, 0.34), Vector3(-1.65, 0.38, -2.55), 0.0)
+		_enamel(k, yellow_enam, 0.38, 0.14)
+		k.at(Vector3(-1.65, 0.64, -2.55), Vector3(0, 0, 0.16))
+		k.box(Vector3(2.50, 0.08, 0.28), Vector3.ZERO, 0.0)
+		k.home()
+		k.wood(wood_main)
+		k.box(Vector3(1.60, 0.10, 0.44), Vector3(1.95, 0.50, -2.75), 0.0)
+		k.box(Vector3(1.60, 0.34, 0.08), Vector3(1.95, 0.76, -2.50), 0.0)
+		# 외곽 낮은 울타리 레일
+		k.wood(wood_dark)
+		k.box(Vector3(7.60, 0.08, 0.08), Vector3(0, 0.72, 3.72), 0.0)
+		k.box(Vector3(0.08, 0.08, 7.40), Vector3(-3.72, 0.72, 0), 0.0)
+		k.box(Vector3(0.08, 0.08, 7.40), Vector3(3.72, 0.72, 0), 0.0)
+		k.box(Vector3(2.60, 0.08, 0.08), Vector3(-2.42, 0.72, -3.72), 0.0)
+		k.box(Vector3(2.60, 0.08, 0.08), Vector3(2.42, 0.72, -3.72), 0.0)
+		return
+
+	# === LOD 0 (2,000 ~ 5,000 tris) ===
+	# 1. 모래터 바닥(7.80 x 7.80m) + 목재 테두리 연석 + 입구 보도블록 패드
+	_stone(k, sand_col, 0.28)
+	k.box(Vector3(7.56, 0.12, 7.56), Vector3(0, 0.06, 0), 0.0)
+	k.wood(wood_dark)
+	for sz: float in [-3.81, 3.81]:
+		k.box(Vector3(7.80, 0.18, 0.18), Vector3(0, 0.09, sz), 0.02)
+	for sx: float in [-3.81, 3.81]:
+		k.box(Vector3(0.18, 0.18, 7.46), Vector3(sx, 0.09, 0), 0.02)
+	# 입구(-Z 중앙) 작은 화강암 디딤판
+	_stone(k, Color("#767974"), 0.26)
+	k.box(Vector3(1.90, 0.15, 0.85), Vector3(0, 0.075, -3.45), 0.015)
+
+	# 2. 낮은 목재 안전 울타리(4면 둘러싸고 앞쪽 중앙 출입구 2.1m 개방)
+	k.wood(wood_main)
+	var fence_posts: Array = [
+		Vector3(-3.72, 0, -3.72), Vector3(-2.40, 0, -3.72), Vector3(-1.10, 0, -3.72),
+		Vector3(1.10, 0, -3.72),  Vector3(2.40, 0, -3.72),  Vector3(3.72, 0, -3.72),
+		Vector3(-3.72, 0, -1.86), Vector3(-3.72, 0, 0.0),   Vector3(-3.72, 0, 1.86), Vector3(-3.72, 0, 3.72),
+		Vector3(3.72, 0, -1.86),  Vector3(3.72, 0, 0.0),    Vector3(3.72, 0, 1.86),  Vector3(3.72, 0, 3.72),
+		Vector3(-1.86, 0, 3.72),  Vector3(0.0, 0, 3.72),    Vector3(1.86, 0, 3.72),
+	]
+	for fp: Vector3 in fence_posts:
+		k.box(Vector3(0.11, 0.88, 0.11), fp + Vector3(0, 0.44, 0), 0.0)
+	for ry: float in [0.42, 0.78]:
+		k.box(Vector3(7.44, 0.065, 0.055), Vector3(0, ry, 3.72), 0.0)
+		k.box(Vector3(0.055, 0.065, 7.44), Vector3(-3.72, ry, 0), 0.0)
+		k.box(Vector3(0.055, 0.065, 7.44), Vector3(3.72, ry, 0), 0.0)
+		k.box(Vector3(2.62, 0.065, 0.055), Vector3(-2.41, ry, -3.72), 0.0)
+		k.box(Vector3(2.62, 0.065, 0.055), Vector3(2.41, ry, -3.72), 0.0)
+
+	# 3. 중앙-좌측 목재 미끄럼틀 타워(x=-1.60, z=1.15) + 지붕 + 뒤 사다리 + 앞 스테인리스 미끄럼틀
+	var tx: float = -1.60
+	var tz: float = 1.15
+	k.wood(wood_dark)
+	for sx: float in [-0.74, 0.74]:
+		for sz: float in [-0.74, 0.74]:
+			k.box(Vector3(0.13, 2.74, 0.13), Vector3(tx + sx, 1.48, tz + sz), 0.015)
+	# 데크 바닥 + 안전 난간(좌·우 막힘, 앞 미끄럼틀 출구·뒤 사다리 입구 개방)
+	k.wood(wood_main)
+	k.box(Vector3(1.66, 0.12, 1.66), Vector3(tx, 1.56, tz), 0.018)
+	for sx: float in [-0.75, 0.75]:
+		k.box(Vector3(0.07, 0.07, 1.48), Vector3(tx + sx, 2.34, tz), 0.0)
+		for bz: float in [-0.48, -0.16, 0.16, 0.48]:
+			k.box(Vector3(0.055, 0.72, 0.055), Vector3(tx + sx, 1.98, tz + bz), 0.0)
+	# 앞·뒤 안전 가로봉(어린이 머리 보호 바)
+	k.box(Vector3(1.48, 0.07, 0.07), Vector3(tx, 2.34, tz - 0.75), 0.0)
+	k.box(Vector3(1.48, 0.07, 0.07), Vector3(tx, 2.34, tz + 0.75), 0.0)
+	# 붉은 박공 지붕 + 용마루
+	_enamel(k, red_enam, 0.42, 0.18)
+	k.at(Vector3(tx - 0.48, 3.12, tz), Vector3(0, 0, 0.56))
+	k.box(Vector3(1.22, 0.085, 2.02), Vector3.ZERO, 0.015)
+	k.home()
+	k.at(Vector3(tx + 0.48, 3.12, tz), Vector3(0, 0, -0.56))
+	k.box(Vector3(1.22, 0.085, 2.02), Vector3.ZERO, 0.015)
+	k.home()
+	_enamel(k, yellow_enam, 0.38, 0.14)
+	k.box(Vector3(0.14, 0.12, 2.06), Vector3(tx, 3.44, tz), 0.0)
+	# 뒤쪽(+Z) 등반 사다리(2개 측목 + 6개 발판)
+	k.wood(wood_dark)
+	for lx: float in [-0.30, 0.30]:
+		_strut(k, Vector3(tx + lx, 0.10, tz + 1.56), Vector3(tx + lx, 1.62, tz + 0.76), 0.065, 0.085)
+	_enamel(k, yellow_enam, 0.38, 0.14)
+	for ri: int in range(6):
+		var t: float = float(ri + 1) / 7.0
+		k.cyl(0.024, 0.60, Vector3(tx, lerpf(0.14, 1.58, t), lerpf(tz + 1.54, tz + 0.78, t)), "x", 7)
+	# 앞쪽(-Z) 경사 스테인리스 미끄럼판 + 양쪽 붉은 안전 측벽 + 하단 착지 연장판
+	var s_top := Vector3(tx, 1.52, tz - 0.74)
+	var s_bot := Vector3(tx, 0.30, tz - 2.48)
+	k.bright_steel()
+	_strut(k, s_top, s_bot, 0.58, 0.045)
+	k.box(Vector3(0.58, 0.045, 0.48), Vector3(tx, 0.28, tz - 2.70), 0.0)
+	_enamel(k, red_enam, 0.38, 0.14)
+	for sx: float in [-0.31, 0.31]:
+		_strut(k, s_top + Vector3(sx, 0.11, 0), s_bot + Vector3(sx, 0.11, 0), 0.055, 0.19)
+		k.box(Vector3(0.055, 0.18, 0.48), Vector3(tx + sx, 0.36, tz - 2.70), 0.0)
+	k.iron()
+	for sx: float in [-0.26, 0.26]:
+		k.cyl(0.028, 0.24, Vector3(tx + sx, 0.18, tz - 2.86), "y", 7)
+
+	# 4. 우측 A자 2인용 철제 그네(x=+1.85, z=+0.70)
+	var sw_x: float = 1.85
+	var sw_z: float = 0.70
+	_enamel(k, blue_enam, 0.38, 0.16)
+	k.cyl(0.056, 3.04, Vector3(sw_x, 2.68, sw_z), "x", 10)
+	for sx: float in [-1.42, 1.42]:
+		var px: float = sw_x + sx
+		_stone(k, Color("#60635f"), 0.34)
+		k.cyl(0.14, 0.14, Vector3(px, 0.11, sw_z - 0.92), "y", 8)
+		k.cyl(0.14, 0.14, Vector3(px, 0.11, sw_z + 0.92), "y", 8)
+		_enamel(k, blue_enam, 0.38, 0.16)
+		_limb(k, Vector3(px, 0.14, sw_z - 0.92), Vector3(px, 2.68, sw_z), 0.048, 0.044, 8)
+		_limb(k, Vector3(px, 0.14, sw_z + 0.92), Vector3(px, 2.68, sw_z), 0.048, 0.044, 8)
+		# 중간 가로 보강 바
+		_strut(k, Vector3(px, 1.24, sw_z - 0.52), Vector3(px, 1.24, sw_z + 0.52), 0.042, 0.042)
+	# 그네 줄 2세트 + 고무 안장(하나는 정지, 하나는 살짝 흔들리는 생동감)
+	var seats: Array = [
+		[sw_x - 0.56, 0.62, sw_z, 0.0],
+		[sw_x + 0.56, 0.74, sw_z - 0.32, 0.18],
+	]
+	for st: Array in seats:
+		var cx: float = st[0]
+		var cy: float = st[1]
+		var cz: float = st[2]
+		var tilt: float = st[3]
+		k.steel()
+		for dx: float in [-0.21, 0.21]:
+			_strut(k, Vector3(cx + dx, 2.66, sw_z), Vector3(cx + dx, cy + 0.03, cz), 0.015, 0.015)
+		k.rubber()
+		k.at(Vector3(cx, cy, cz), Vector3(tilt, 0, 0))
+		k.box(Vector3(0.48, 0.042, 0.22), Vector3.ZERO, 0.008)
+		k.home()
+
+	# 5. 앞-왼쪽 시소(x=-1.65, z=-2.55)
+	var ss_x: float = -1.65
+	var ss_z: float = -2.55
+	_enamel(k, red_enam, 0.38, 0.16)
+	k.box(Vector3(0.44, 0.08, 0.44), Vector3(ss_x, 0.14, ss_z), 0.0)
+	for sz: float in [-0.14, 0.14]:
+		_strut(k, Vector3(ss_x - 0.16, 0.16, ss_z + sz), Vector3(ss_x, 0.62, ss_z + sz), 0.042, 0.042)
+		_strut(k, Vector3(ss_x + 0.16, 0.16, ss_z + sz), Vector3(ss_x, 0.62, ss_z + sz), 0.042, 0.042)
+	k.steel()
+	k.cyl(0.028, 0.38, Vector3(ss_x, 0.62, ss_z), "z", 8)
+	k.at(Vector3(ss_x, 0.66, ss_z), Vector3(0, 0, 0.16))
+	_enamel(k, yellow_enam, 0.36, 0.12)
+	k.box(Vector3(2.56, 0.075, 0.28), Vector3.ZERO, 0.012)
+	for ex: float in [-1.06, 1.06]:
+		_enamel(k, red_enam, 0.36, 0.12)
+		k.box(Vector3(0.32, 0.036, 0.30), Vector3(ex, 0.055, 0), 0.0)
+		k.steel()
+		var hx: float = ex * 0.72
+		k.cyl(0.016, 0.24, Vector3(hx, 0.15, 0), "y", 6)
+		k.cyl(0.016, 0.28, Vector3(hx, 0.26, 0), "z", 6)
+	k.home()
+
+	# 6. 앞-오른쪽 스프링 목마 + 보호자 벤치 + 입구 야간 볼라드 조명
+	var sp_x: float = 1.15
+	var sp_z: float = -1.75
+	k.steel()
+	k.cyl(0.075, 0.34, Vector3(sp_x, 0.28, sp_z), "y", 8)
+	_enamel(k, Color("#3a8248"), 0.38, 0.12)
+	k.box(Vector3(0.24, 0.22, 0.68), Vector3(sp_x, 0.56, sp_z), 0.014)
+	k.box(Vector3(0.18, 0.26, 0.20), Vector3(sp_x, 0.74, sp_z - 0.24), 0.012)
+	_enamel(k, yellow_enam, 0.36, 0.10)
+	k.cyl(0.018, 0.36, Vector3(sp_x, 0.76, sp_z - 0.24), "x", 6)
+	# 보호자 목재 벤치(x=+2.25, z=-2.78)
+	k.iron()
+	for bx: float in [1.62, 2.88]:
+		k.box(Vector3(0.06, 0.42, 0.46), Vector3(bx, 0.30, -2.78), 0.0)
+		k.box(Vector3(0.06, 0.42, 0.06), Vector3(bx, 0.68, -2.56), 0.0)
+	k.wood(wood_main)
+	for sz: float in [-2.92, -2.78, -2.64]:
+		k.box(Vector3(1.52, 0.04, 0.11), Vector3(2.25, 0.52, sz), 0.0)
+	for by: float in [0.66, 0.80]:
+		k.box(Vector3(1.52, 0.10, 0.036), Vector3(2.25, by, -2.54), 0.0)
+	# 입구 좌·우 야간 볼라드 등 2기
+	for lx: float in [-1.10, 1.10]:
+		k.iron()
+		k.cyl(0.068, 0.82, Vector3(lx, 0.53, -3.40), "y", 8)
+		k.glow(Color("#ffdf9a"), 0.72, true)
+		k.cyl(0.058, 0.16, Vector3(lx, 0.98, -3.40), "y", 8)
+		k.iron()
+		k.cone(0.082, 0.02, 0.07, Vector3(lx, 1.09, -3.40), "y", 8)
+
+
+# =========================================================================
+# 17. tennis_a : 1975년대 야외 테니스장(코트·네트·심판대·펜스·조명탑, 15.60 x 6.72 x 15.60m)
+# =========================================================================
+static func _tennis_a(k: MeshKit) -> void:
+	var apron_red := Color("#8e4334")
+	var court_green := Color("#2a5d42")
+	var line_white := Color("#eae8e0")
+	var fence_green := Color("#253a2e")
+	var pole_steel := Color("#7d858a")
+
+	# LOD 2 (<= 500 tris)
+	if k.lod >= 2:
+		_enamel(k, apron_red, 0.50, 0.18)
+		k.box(Vector3(15.60, 0.12, 15.60), Vector3(0, 0.06, 0), 0.0)
+		_enamel(k, court_green, 0.50, 0.14)
+		k.box(Vector3(9.40, 0.04, 12.60), Vector3(0, 0.14, 0), 0.0)
+		_enamel(k, line_white, 0.45, 0.04)
+		k.box(Vector3(9.80, 0.90, 0.08), Vector3(0, 0.60, 0), 0.0)
+		k.paint(pole_steel, 0.40, 0.76, 0.20)
+		for sx: float in [-7.30, 7.30]:
+			for sz: float in [-5.80, 5.80]:
+				k.cyl(0.11, 6.50, Vector3(sx, 3.32, sz), "y", 6)
+				k.glow(Color("#fff2d0"), 0.75, true)
+				k.box(Vector3(0.65, 0.24, 0.34), Vector3(sx * 0.95, 6.52, sz), 0.0)
+		return
+
+	# LOD 1 (<= 25% of LOD 0)
+	if k.lod == 1:
+		_stone(k, Color("#60635e"), 0.34)
+		k.box(Vector3(15.60, 0.10, 15.60), Vector3(0, 0.05, 0), 0.0)
+		_enamel(k, apron_red, 0.50, 0.18)
+		k.box(Vector3(15.20, 0.05, 15.20), Vector3(0, 0.12, 0), 0.0)
+		_enamel(k, court_green, 0.50, 0.14)
+		k.box(Vector3(9.20, 0.03, 12.40), Vector3(0, 0.155, 0), 0.0)
+		# 주요 코트 라인
+		_enamel(k, line_white, 0.45, 0.04)
+		for sz: float in [-6.20, -3.10, 3.10, 6.20]:
+			k.box(Vector3(9.20 if absf(sz) > 4.0 else 7.10, 0.012, 0.10), Vector3(0, 0.175, sz), 0.0)
+		for sx: float in [-4.60, 4.60]:
+			k.box(Vector3(0.10, 0.012, 12.40), Vector3(sx, 0.175, 0), 0.0)
+		k.box(Vector3(0.10, 0.012, 6.20), Vector3(0, 0.175, 0), 0.0)
+		# 네트
+		k.paint(fence_green, 0.46, 0.52, 0.20)
+		for sx: float in [-5.00, 5.00]:
+			k.cyl(0.055, 1.02, Vector3(sx, 0.65, 0), "y", 6)
+		k.box(Vector3(10.00, 0.78, 0.04), Vector3(0, 0.58, 0), 0.0)
+		_enamel(k, line_white, 0.44, 0.04)
+		k.box(Vector3(10.04, 0.08, 0.06), Vector3(0, 1.00, 0), 0.0)
+		# 외곽 펜스 뼈대 + 4개 조명탑 + 심판대
+		k.paint(fence_green, 0.48, 0.50, 0.22)
+		for sz: float in [-7.50, 7.50]:
+			k.box(Vector3(15.00, 0.08, 0.08), Vector3(0, 2.95, sz), 0.0)
+			for sx: float in [-7.50, -3.75, 0.0, 3.75, 7.50]:
+				k.box(Vector3(0.08, 2.86, 0.08), Vector3(sx, 1.54, sz), 0.0)
+		for sx: float in [-7.50, 7.50]:
+			k.box(Vector3(0.08, 0.08, 15.00), Vector3(sx, 2.95, 0), 0.0)
+			for sz: float in [-3.75, 0.0, 3.75]:
+				k.box(Vector3(0.08, 2.86, 0.08), Vector3(sx, 1.54, sz), 0.0)
+		k.wood(Color("#885d38"))
+		k.box(Vector3(0.76, 1.80, 0.80), Vector3(-5.90, 1.04, 0), 0.0)
+		k.paint(pole_steel, 0.40, 0.78, 0.20)
+		for sx: float in [-7.30, 7.30]:
+			for sz: float in [-5.80, 5.80]:
+				k.cyl(0.095, 6.50, Vector3(sx, 3.35, sz), "y", 6)
+				k.glow(Color("#fff2d0"), 0.80, true)
+				k.box(Vector3(0.68, 0.22, 0.34), Vector3(sx * 0.94, 6.56, sz), 0.0)
+		return
+
+	# === LOD 0 (2,000 ~ 5,000 tris) ===
+	# 1. 외곽 콘크리트 연석(15.60 x 15.60m) + 붉은 점토/아크릴 외곽 런오프 + 녹색 인플레이 코트
+	_stone(k, Color("#626560"), 0.34)
+	k.box(Vector3(15.60, 0.10, 15.60), Vector3(0, 0.05, 0), 0.02)
+	_enamel(k, apron_red, 0.50, 0.16)
+	k.box(Vector3(15.20, 0.045, 15.20), Vector3(0, 0.122, 0), 0.0)
+	_enamel(k, court_green, 0.50, 0.12)
+	k.box(Vector3(9.20, 0.028, 12.40), Vector3(0, 0.155, 0), 0.0)
+
+	# 2. 흰색 규격 코트 라인(복식/단식 사이드라인, 베이스라인, 서비스라인, 센터라인)
+	_enamel(k, line_white, 0.44, 0.04)
+	var ly: float = 0.174
+	# 베이스라인(앞·뒤) + 서비스라인
+	for sz: float in [-6.15, 6.15]:
+		k.box(Vector3(9.20, 0.012, 0.09), Vector3(0, ly, sz), 0.0)
+		k.box(Vector3(0.08, 0.012, 0.26), Vector3(0, ly, sz - signf(sz) * 0.14), 0.0)
+	for sz: float in [-3.10, 3.10]:
+		k.box(Vector3(7.10, 0.012, 0.08), Vector3(0, ly, sz), 0.0)
+	# 복식·단식 사이드라인 + 센터 서비스라인
+	for sx: float in [-4.55, 4.55]:
+		k.box(Vector3(0.09, 0.012, 12.39), Vector3(sx, ly, 0), 0.0)
+	for sx: float in [-3.52, 3.52]:
+		k.box(Vector3(0.08, 0.012, 12.30), Vector3(sx, ly, 0), 0.0)
+	k.box(Vector3(0.08, 0.012, 6.20), Vector3(0, ly, 0), 0.0)
+
+	# 3. 중앙 테니스 네트(좌·우 강철 지주 + 상단 흰 띠 + 촘촘한 격자 네트 줄 + 중앙 스트랩)
+	k.paint(fence_green, 0.44, 0.58, 0.20)
+	for sx: float in [-5.05, 5.05]:
+		k.cyl(0.065, 0.06, Vector3(sx, 0.17, 0), "y", 8)
+		k.cyl(0.048, 0.98, Vector3(sx, 0.65, 0), "y", 8)
+		k.brass()
+		k.cyl(0.052, 0.03, Vector3(sx, 1.14, 0), "y", 8)
+		k.paint(fence_green, 0.44, 0.58, 0.20)
+	# 네트 가로줄 5단 + 세로줄 21개(투과감 있는 실제 네트)
+	k.paint(Color("#1b1f1e"), 0.65, 0.05, 0.15)
+	for ny: float in [0.28, 0.44, 0.60, 0.76, 0.92]:
+		k.box(Vector3(10.06, 0.014, 0.016), Vector3(0, ny, 0), 0.0)
+	for ni: int in range(21):
+		var nx: float = lerpf(-4.85, 4.85, float(ni) / 20.0)
+		k.box(Vector3(0.014, 0.80, 0.014), Vector3(nx, 0.62, 0), 0.0)
+	# 상단 흰 네트 밴드 + 중앙 고정 스트랩
+	_enamel(k, line_white, 0.46, 0.06)
+	k.box(Vector3(10.12, 0.075, 0.042), Vector3(0, 1.04, 0), 0.0)
+	k.box(Vector3(0.065, 0.88, 0.032), Vector3(0, 0.58, 0), 0.0)
+
+	# 4. 왼쪽 높은 심판대 의자(x=-5.95, z=0.0) + 작은 차양
+	var ux: float = -5.95
+	k.paint(Color("#e8e4da"), 0.40, 0.35, 0.12)
+	for dz: float in [-0.34, 0.34]:
+		_strut(k, Vector3(ux - 0.38, 0.14, dz), Vector3(ux - 0.18, 1.72, dz), 0.042, 0.042)
+		_strut(k, Vector3(ux + 0.34, 0.14, dz), Vector3(ux + 0.24, 1.72, dz), 0.042, 0.042)
+		k.box(Vector3(0.04, 0.58, 0.04), Vector3(ux - 0.22, 2.02, dz), 0.0)
+		k.box(Vector3(0.46, 0.04, 0.04), Vector3(ux + 0.02, 1.98, dz), 0.0)
+	# 등반 사다리 발판 4단
+	for ri: int in range(4):
+		var ry: float = 0.42 + float(ri) * 0.34
+		k.box(Vector3(0.08, 0.03, 0.66), Vector3(ux + 0.32 - float(ri) * 0.02, ry, 0), 0.0)
+	_enamel(k, Color("#245238"), 0.42, 0.12)
+	k.box(Vector3(0.52, 0.06, 0.62), Vector3(ux + 0.02, 1.74, 0), 0.0)
+	k.box(Vector3(0.06, 0.48, 0.62), Vector3(ux - 0.24, 2.02, 0), 0.0)
+	k.wood(Color("#8c623a"))
+	k.box(Vector3(0.24, 0.03, 0.56), Vector3(ux + 0.28, 1.96, 0), 0.0)
+	# 심판대 차양
+	k.steel()
+	k.cyl(0.018, 1.08, Vector3(ux - 0.24, 2.48, 0), "y", 6)
+	_enamel(k, Color("#245238"), 0.46, 0.12)
+	k.cone(0.76, 0.06, 0.24, Vector3(ux - 0.14, 3.04, 0), "y", 8)
+
+	# 5. 오른쪽 선수 대기 벤치 2개(x=+6.15, z=±2.20) + 테니스공 바구니
+	for bz: float in [-2.20, 2.20]:
+		k.iron()
+		for dz: float in [-0.62, 0.62]:
+			k.box(Vector3(0.44, 0.40, 0.055), Vector3(6.15, 0.34, bz + dz), 0.0)
+		k.wood(Color("#865c36"))
+		k.box(Vector3(0.46, 0.05, 1.56), Vector3(6.15, 0.56, bz), 0.0)
+		k.box(Vector3(0.05, 0.32, 1.56), Vector3(6.38, 0.82, bz), 0.0)
+	# 공 바구니(중앙 x=6.15, z=0)
+	k.steel()
+	k.cyl(0.22, 0.46, Vector3(6.15, 0.37, 0.0), "y", 8)
+	_enamel(k, Color("#c8d624"), 0.42, 0.05)
+	k.cyl(0.19, 0.08, Vector3(6.15, 0.58, 0.0), "y", 8)
+
+	# 6. 4면 테니스장 외곽 철망 펜스(높이 3.0m, 앞-오른쪽 출입문 개방)
+	k.paint(fence_green, 0.46, 0.54, 0.22)
+	var fp_h: float = 2.92
+	# 뒤(+Z) 및 앞(-Z, x=+4.2..+6.2 출입구 개방) 기둥·가로대
+	for i: int in range(6):
+		var px: float = lerpf(-7.50, 7.50, float(i) / 5.0)
+		k.cyl(0.044, fp_h, Vector3(px, 0.14 + fp_h * 0.5, 7.50), "y", 6)
+		if absf(px - 4.50) > 0.8:
+			k.cyl(0.044, fp_h, Vector3(px, 0.14 + fp_h * 0.5, -7.50), "y", 6)
+	# 좌(-X)·우(+X) 기둥
+	for i: int in range(1, 5):
+		var pz: float = lerpf(-7.50, 7.50, float(i) / 5.0)
+		k.cyl(0.044, fp_h, Vector3(-7.50, 0.14 + fp_h * 0.5, pz), "y", 6)
+		k.cyl(0.044, fp_h, Vector3(7.50, 0.14 + fp_h * 0.5, pz), "y", 6)
+	# 상·중·하 가로 파이프 + 뒤·양측 바람막이 스크린 하단 띠
+	for ry: float in [0.24, 1.56, 3.02]:
+		k.box(Vector3(15.04, 0.055, 0.055), Vector3(0, ry, 7.50), 0.0)
+		k.box(Vector3(0.055, 0.055, 15.04), Vector3(-7.50, ry, 0), 0.0)
+		k.box(Vector3(0.055, 0.055, 15.04), Vector3(7.50, ry, 0), 0.0)
+		# 앞쪽(-Z) 출입구 제외 구간
+		k.box(Vector3(11.10, 0.055, 0.055), Vector3(-1.95, ry, -7.50), 0.0)
+		k.box(Vector3(1.80, 0.055, 0.055), Vector3(6.60, ry, -7.50), 0.0)
+	# 뒤·양측 하부 녹색 방풍망(코트 배경 시인성 + 입체감)
+	_cloth(k, Color("#1f4531"), 0.16)
+	k.box(Vector3(14.80, 1.24, 0.025), Vector3(0, 0.90, 7.46), 0.0)
+	k.box(Vector3(0.025, 1.24, 14.80), Vector3(-7.46, 0.90, 0), 0.0)
+	k.box(Vector3(0.025, 1.24, 14.80), Vector3(7.46, 0.90, 0), 0.0)
+	# 상부 와이어 리브(간결한 세로 철선 표현)
+	k.paint(Color("#2a3830"), 0.50, 0.55, 0.20)
+	for wi: int in range(1, 15):
+		var p: float = lerpf(-7.50, 7.50, float(wi) / 15.0)
+		k.box(Vector3(0.016, 1.46, 0.016), Vector3(p, 2.28, 7.50), 0.0)
+		k.box(Vector3(0.016, 1.46, 0.016), Vector3(-7.50, 2.28, p), 0.0)
+		k.box(Vector3(0.016, 1.46, 0.016), Vector3(7.50, 2.28, p), 0.0)
+
+	# 7. 네 모서리 야간 경기장 투광등 기둥 4기(높이 6.72m)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-5.80, 5.80]:
+			var fx: float = sx * 7.26
+			_stone(k, Color("#5a5d5a"), 0.34)
+			k.box(Vector3(0.46, 0.24, 0.46), Vector3(fx, 0.22, sz), 0.0)
+			k.paint(pole_steel, 0.36, 0.80, 0.22)
+			k.lathe([[0.34, 0.12], [6.56, 0.072]], Vector3(fx, 0, sz), "y", 8, 0.7)
+			# 상부 T자 크로스암 + 코트를 향해 기울어진 투광기 2기
+			k.box(Vector3(0.10, 0.10, 1.10), Vector3(fx - sx * 0.16, 6.56, sz), 0.0)
+			for dz: float in [-0.36, 0.36]:
+				k.at(Vector3(fx - sx * 0.26, 6.52, sz + dz), Vector3(0, 0, sx * 0.42))
+				k.iron()
+				k.box(Vector3(0.24, 0.16, 0.34), Vector3(0, 0.04, 0), 0.0)
+				k.glow(Color("#fff2d2"), 0.90, true)
+				k.box(Vector3(0.20, 0.03, 0.30), Vector3(0, -0.05, 0), 0.0)
+				k.home()
+
+
+# =========================================================================
+# 18. pool_a : 1975년대 야외 공동 수영장(수조·레인·다이빙대·선베드·파라솔, 15.60 x 3.80 x 15.60m)
+# =========================================================================
+static func _pool_a(k: MeshKit) -> void:
+	var deck_stone := Color("#c6c1b4")
+	var coping_white := Color("#e4e0d6")
+	var tile_blue := Color("#1b6f8c")
+	var water_col := Color("#22a6c4")
+	var hedge_col := Color("#2f5830")
+	var white_paint := Color("#e8e5dc")
+
+	# 수영장 수조 위치(좌측 중심 x=-1.40, z=0.20, 내경 8.40 x 11.20m)
+	var px: float = -1.40
+	var pz: float = 0.20
+	var pw: float = 8.40
+	var pd: float = 11.20
+	var deck_h: float = 0.38
+
+	# LOD 2 (<= 500 tris)
+	if k.lod >= 2:
+		_stone(k, deck_stone, 0.24)
+		k.box(Vector3(15.60, 0.36, 15.60), Vector3(0, 0.18, 0), 0.0)
+		k.paint(water_col, 0.08, 0.0, 0.0)
+		k.box(Vector3(pw, 0.06, pd), Vector3(px, 0.37, pz), 0.0)
+		_enamel(k, Color("#248296"), 0.44, 0.12)
+		k.cone(1.25, 0.08, 0.36, Vector3(5.20, 2.52, -2.80), "y", 6)
+		_enamel(k, Color("#c84c38"), 0.44, 0.12)
+		k.cone(1.25, 0.08, 0.36, Vector3(5.20, 2.52, 2.60), "y", 6)
+		k.paint(white_paint, 0.46, 0.0, 0.12)
+		k.box(Vector3(0.85, 2.30, 0.90), Vector3(3.85, 1.50, -0.10), 0.0)
+		return
+
+	# LOD 1 (<= 25% of LOD 0)
+	if k.lod == 1:
+		# 4면 데크 슬래브(수조 오목 파임 보존)
+		_stone(k, deck_stone, 0.24)
+		k.box(Vector3(2.20, deck_h, 15.60), Vector3(-6.70, deck_h * 0.5, 0), 0.0)
+		k.box(Vector3(5.00, deck_h, 15.60), Vector3(5.30, deck_h * 0.5, 0), 0.0)
+		k.box(Vector3(pw, deck_h, 2.40), Vector3(px, deck_h * 0.5, -6.60), 0.0)
+		k.box(Vector3(pw, deck_h, 2.00), Vector3(px, deck_h * 0.5, 6.80), 0.0)
+		k.paint(water_col, 0.08, 0.0, 0.0)
+		k.box(Vector3(pw, 0.26, pd), Vector3(px, 0.13, pz), 0.0)
+		# 레인 3줄 + 다이빙대 + 인명구조대 + 파라솔 2개 + 울타리 생울타리
+		_enamel(k, Color("#d43a2c"), 0.42, 0.06)
+		for lx: float in [px - 2.10, px, px + 2.10]:
+			k.box(Vector3(0.09, 0.08, pd - 0.4), Vector3(lx, 0.29, pz), 0.0)
+		k.paint(white_paint, 0.44, 0.0, 0.10)
+		k.box(Vector3(0.55, 0.10, 2.20), Vector3(px, 1.14, pz + pd * 0.5 + 0.10), 0.0)
+		k.box(Vector3(0.40, 0.72, 0.65), Vector3(px, 0.74, pz + pd * 0.5 + 0.75), 0.0)
+		k.box(Vector3(0.84, 2.15, 0.84), Vector3(3.95, 1.44, -0.10), 0.0)
+		for ui: int in range(2):
+			var uz: float = -2.90 if ui == 0 else 2.80
+			k.steel()
+			k.cyl(0.04, 2.20, Vector3(5.40, 1.48, uz), "y", 6)
+			_enamel(k, Color("#248296") if ui == 0 else Color("#c84c38"), 0.44, 0.12)
+			k.cone(1.30, 0.06, 0.36, Vector3(5.40, 2.62, uz), "y", 8)
+		k.paint(hedge_col, 0.94, 0.0, 0.22)
+		k.box(Vector3(15.20, 0.78, 0.46), Vector3(0, 0.74, 7.50), 0.0)
+		k.box(Vector3(0.46, 0.78, 15.00), Vector3(-7.50, 0.74, 0), 0.0)
+		k.box(Vector3(0.46, 0.78, 15.00), Vector3(7.50, 0.74, 0), 0.0)
+		return
+
+	# === LOD 0 (2,000 ~ 5,000 tris) ===
+	# 1. 지면 위로 0.38m 올라온 석재 데크 4변(가운데 8.4x11.2m 실제 오목 수조 공간 형성)
+	_stone(k, deck_stone, 0.24)
+	k.box(Vector3(2.20, deck_h, 15.60), Vector3(-6.70, deck_h * 0.5, 0), 0.015)      # 좌 데크(-7.8..-5.6)
+	k.box(Vector3(5.00, deck_h, 15.60), Vector3(5.30, deck_h * 0.5, 0), 0.015)       # 우 데크(+2.8..+7.8)
+	k.box(Vector3(pw, deck_h, 2.40), Vector3(px, deck_h * 0.5, -6.60), 0.015)        # 앞 데크(-7.8..-5.4)
+	k.box(Vector3(pw, deck_h, 2.00), Vector3(px, deck_h * 0.5, 6.80), 0.015)         # 뒤 데크(+5.8..+7.8)
+	# 입구(-Z 오른쪽) 완만한 계단 2단
+	_stone(k, coping_white, 0.20)
+	k.box(Vector3(2.40, 0.14, 0.40), Vector3(4.60, 0.07, -7.65), 0.0)
+	k.box(Vector3(2.40, 0.26, 0.36), Vector3(4.60, 0.13, -7.45), 0.0)
+
+	# 2. 수조 내부 타일 바닥·내벽 + 흰색 모따기 코핑 연석 + 반사 터쿼이즈 수면 + 야간 수중등
+	_enamel(k, tile_blue, 0.42, 0.06)
+	k.box(Vector3(pw, 0.05, pd), Vector3(px, 0.025, pz), 0.0)
+	for sx: float in [px - pw * 0.5, px + pw * 0.5]:
+		k.box(Vector3(0.08, 0.34, pd), Vector3(sx, 0.19, pz), 0.0)
+	for sz: float in [pz - pd * 0.5, pz + pd * 0.5]:
+		k.box(Vector3(pw, 0.34, 0.08), Vector3(px, 0.19, sz), 0.0)
+	# 수면(y=0.28, 데크보다 10cm 아래 — 유리 셰이더 반사 효과로 반짝이는 물결)
+	k.paint(water_col, 0.08, 0.0, 0.0)
+	k.box(Vector3(pw - 0.12, 0.04, pd - 0.12), Vector3(px, 0.26, pz), 0.0)
+	# 수조 4변 흰색 코핑 석재 테두리
+	_stone(k, coping_white, 0.16)
+	for sz: float in [pz - pd * 0.5 - 0.18, pz + pd * 0.5 + 0.18]:
+		k.box(Vector3(pw + 0.72, 0.05, 0.36), Vector3(px, deck_h + 0.022, sz), 0.0)
+	for sx: float in [px - pw * 0.5 - 0.18, px + pw * 0.5 + 0.18]:
+		k.box(Vector3(0.36, 0.05, pd), Vector3(sx, deck_h + 0.022, pz), 0.0)
+	# 수중 야간 조명 6개(좌·우 벽면 수면 바로 위/아래에서 에메랄드빛으로 빛남)
+	k.glow(Color("#6ee8ff"), 0.85, true)
+	for sx: float in [px - pw * 0.5 + 0.08, px + pw * 0.5 - 0.08]:
+		for lz: float in [pz - 3.6, pz, pz + 3.6]:
+			k.box(Vector3(0.06, 0.12, 0.42), Vector3(sx, 0.26, lz), 0.0)
+
+	# 3. 수영장 레인 부표 줄 3개(빨강·하양·파랑 번갈아 부표) + 출발대 3기 + 크롬 사다리 2기 + 다이빙대
+	var buoy_cols: Array = [Color("#c82c24"), Color("#f0ece4"), Color("#225a94")]
+	for li: int in range(3):
+		var lx: float = px - 2.10 + float(li) * 2.10
+		k.steel()
+		k.box(Vector3(0.025, 0.025, pd - 0.30), Vector3(lx, 0.285, pz), 0.0)
+		for bi: int in range(11):
+			var bz: float = lerpf(pz - 4.70, pz + 4.70, float(bi) / 10.0)
+			_enamel(k, buoy_cols[(bi + li) % 3], 0.36, 0.04)
+			k.cyl(0.058, 0.26, Vector3(lx, 0.295, bz), "z", 6)
+	# 앞쪽(-Z) 출발대 3기(레인 중앙마다)
+	for si: int in range(3):
+		var sx: float = px - 3.15 + float(si) * 2.10 + 1.05
+		var sz: float = pz - pd * 0.5 - 0.36
+		k.steel()
+		k.cyl(0.065, 0.44, Vector3(sx, deck_h + 0.22, sz), "y", 8)
+		_enamel(k, white_paint, 0.36, 0.08)
+		k.at(Vector3(sx, deck_h + 0.46, sz + 0.06), Vector3(-0.14, 0, 0))
+		k.box(Vector3(0.56, 0.065, 0.56), Vector3.ZERO, 0.01)
+		k.home()
+	# 뒤쪽(+Z) 깊은 수심 다이빙대(스프링 보드 + 계단 난간)
+	var dv_z: float = pz + pd * 0.5 + 0.65
+	_enamel(k, Color("#246894"), 0.40, 0.14)
+	k.box(Vector3(0.46, 0.74, 0.72), Vector3(px, deck_h + 0.37, dv_z), 0.014)
+	k.paint(white_paint, 0.36, 0.0, 0.08)
+	k.box(Vector3(0.54, 0.075, 2.40), Vector3(px, deck_h + 0.78, dv_z - 0.62), 0.01)
+	k.bright_steel()
+	for dx: float in [-0.28, 0.28]:
+		k.cyl(0.022, 0.84, Vector3(px + dx, deck_h + 1.18, dv_z + 0.26), "y", 6)
+		_strut(k, Vector3(px + dx, deck_h + 1.56, dv_z + 0.26), Vector3(px + dx, deck_h + 1.14, dv_z - 0.38), 0.022, 0.022)
+		_strut(k, Vector3(px + dx, deck_h + 0.02, dv_z + 0.88), Vector3(px + dx, deck_h + 0.78, dv_z + 0.36), 0.026, 0.026)
+	# 오른쪽 수조 벽면 스테인리스 입수 사다리 2기
+	k.bright_steel()
+	for lz: float in [pz - 3.90, pz + 3.90]:
+		for dz: float in [-0.24, 0.24]:
+			k.cyl(0.020, 0.86, Vector3(px + pw * 0.5 + 0.04, deck_h + 0.26, lz + dz), "y", 6)
+			k.cyl(0.020, 0.34, Vector3(px + pw * 0.5 + 0.20, deck_h + 0.68, lz + dz), "x", 6)
+			k.cyl(0.020, 0.68, Vector3(px + pw * 0.5 + 0.36, deck_h + 0.34, lz + dz), "y", 6)
+		k.box(Vector3(0.06, 0.024, 0.46), Vector3(px + pw * 0.5 - 0.02, 0.30, lz), 0.0)
+
+	# 4. 우측 데크: 인명구조대 높은 의자 + 구명튜브 + 선베드 4개 + 파라솔 2개 + 야외 샤워기
+	var lg_x: float = 3.95
+	var lg_z: float = -0.10
+	_enamel(k, white_paint, 0.42, 0.10)
+	for dx: float in [-0.36, 0.36]:
+		for dz: float in [-0.36, 0.36]:
+			_strut(k, Vector3(lg_x + dx * 1.25, deck_h, lg_z + dz * 1.25), Vector3(lg_x + dx, deck_h + 1.62, lg_z + dz), 0.05, 0.05)
+	for ri: int in range(4):
+		k.box(Vector3(0.06, 0.03, 0.72), Vector3(lg_x + 0.42 - float(ri) * 0.03, deck_h + 0.34 + float(ri) * 0.34, lg_z), 0.0)
+	k.box(Vector3(0.76, 0.07, 0.76), Vector3(lg_x, deck_h + 1.64, lg_z), 0.0)
+	k.box(Vector3(0.07, 0.56, 0.76), Vector3(lg_x + 0.34, deck_h + 1.94, lg_z), 0.0)
+	# 빨간 구명튜브(구조대 옆에 걸림) + 구조대 차양
+	_enamel(k, Color("#c8261e"), 0.38, 0.06)
+	k.cyl(0.24, 0.08, Vector3(lg_x, deck_h + 1.15, lg_z - 0.44), "z", 10)
+	_enamel(k, white_paint, 0.40, 0.06)
+	k.cyl(0.11, 0.09, Vector3(lg_x, deck_h + 1.15, lg_z - 0.44), "z", 8)
+	k.steel()
+	k.cyl(0.022, 1.25, Vector3(lg_x + 0.34, deck_h + 2.42, lg_z), "y", 6)
+	_enamel(k, Color("#c8261e"), 0.44, 0.10)
+	k.cone(0.92, 0.06, 0.28, Vector3(lg_x + 0.16, deck_h + 3.10, lg_z), "y", 8)
+
+	# 선베드 4개 + 줄무늬 파라솔 2개
+	var lounger_zs: Array = [-4.20, -2.50, 2.00, 3.70]
+	var towel_cols: Array = [Color("#287c96"), Color("#d4a428"), Color("#c84c38"), Color("#3e8656")]
+	for i: int in range(4):
+		var lz: float = lounger_zs[i]
+		var lx: float = 5.45
+		_enamel(k, white_paint, 0.40, 0.10)
+		k.box(Vector3(1.88, 0.06, 0.72), Vector3(lx, deck_h + 0.32, lz), 0.0)
+		for dx: float in [-0.72, 0.72]:
+			for dz: float in [-0.30, 0.30]:
+				k.box(Vector3(0.05, 0.32, 0.05), Vector3(lx + dx, deck_h + 0.16, lz + dz), 0.0)
+		# 등받이 살짝 일으켜 세움
+		k.at(Vector3(lx + 0.74, deck_h + 0.48, lz), Vector3(0, 0, 0.56))
+		k.box(Vector3(0.62, 0.055, 0.70), Vector3.ZERO, 0.0)
+		k.home()
+		_cloth(k, towel_cols[i], 0.06)
+		k.box(Vector3(1.16, 0.024, 0.58), Vector3(lx - 0.18, deck_h + 0.362, lz), 0.0)
+	for ui: int in range(2):
+		var uz: float = -3.35 if ui == 0 else 2.85
+		var ucol: Color = Color("#247c94") if ui == 0 else Color("#c84c38")
+		_stone(k, Color("#5a5c58"), 0.30)
+		k.cyl(0.26, 0.08, Vector3(5.55, deck_h + 0.04, uz), "y", 8)
+		k.steel()
+		k.cyl(0.032, 2.24, Vector3(5.55, deck_h + 1.18, uz), "y", 7)
+		_enamel(k, ucol, 0.46, 0.10)
+		k.cone(1.38, 0.08, 0.38, Vector3(5.55, deck_h + 2.40, uz), "y", 8)
+		k.brass()
+		k.ball(0.05, Vector3(5.55, deck_h + 2.61, uz), 6)
+
+	# 야외 샤워기(뒤-오른쪽 코너 x=6.35, z=5.80)
+	k.bright_steel()
+	k.cyl(0.032, 2.20, Vector3(6.35, deck_h + 1.10, 5.80), "y", 7)
+	k.cyl(0.024, 0.36, Vector3(6.18, deck_h + 2.16, 5.80), "x", 6)
+	k.cone(0.095, 0.025, 0.07, Vector3(6.00, deck_h + 2.09, 5.80), "y", 8)
+
+	# 5. 외곽 생울타리 + 흰 목재 울타리 + 야간 데크 볼라드 등 4기
+	k.paint(hedge_col, 0.94, 0.0, 0.20)
+	k.box(Vector3(15.20, 0.82, 0.48), Vector3(0, deck_h + 0.41, 7.50), 0.0)
+	k.box(Vector3(0.48, 0.82, 15.00), Vector3(-7.50, deck_h + 0.41, 0), 0.0)
+	k.box(Vector3(0.48, 0.82, 15.00), Vector3(7.50, deck_h + 0.41, 0), 0.0)
+	k.box(Vector3(10.60, 0.82, 0.48), Vector3(-2.30, deck_h + 0.41, -7.50), 0.0)
+	k.box(Vector3(1.60, 0.82, 0.48), Vector3(6.80, deck_h + 0.41, -7.50), 0.0)
+	# 데크 야간 볼라드 등 4기
+	for lp: Array in [[-6.50, -6.50], [-6.50, 6.50], [6.60, -6.50], [6.60, 6.50]]:
+		k.iron()
+		k.cyl(0.07, 0.78, Vector3(float(lp[0]), deck_h + 0.39, float(lp[1])), "y", 8)
+		k.glow(Color("#ffe2a0"), 0.78, true)
+		k.cyl(0.06, 0.16, Vector3(float(lp[0]), deck_h + 0.84, float(lp[1])), "y", 8)
+		k.iron()
+		k.cone(0.085, 0.02, 0.07, Vector3(float(lp[0]), deck_h + 0.95, float(lp[1])), "y", 8)
