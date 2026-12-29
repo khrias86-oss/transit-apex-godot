@@ -1,0 +1,12 @@
+# 카드 줄: ID 모델 시간제한. 위에서부터 차례로 시작한다. 이미 시작한 것은 건너뛴다
+R1 gemini-4-neon-high 60m
+V9 gemini-4-neon-high 120m
+M21 gemini-4-neon-high 80m
+D1 gemini-4-neon-high 120m
+L1 gemini-4-neon-medium 60m
+F1 gemini-4-neon-high 120m
+H1 gemini-4-neon-high 120m
+P10 gemini-4-neon-high 120m
+I5 gemini-4-neon-high 130m
+W1 gemini-4-neon-high 120m
+S4 gemini-4-neon-high 120m

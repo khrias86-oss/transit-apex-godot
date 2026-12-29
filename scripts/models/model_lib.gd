@@ -22,7 +22,17 @@ const PROVIDERS: Array = [
 	"res://scripts/models/street_models.gd",
 	"res://scripts/models/landmark_models.gd",
 	"res://scripts/models/country_models.gd",
-	"res://scripts/models/city_models.gd"
+	"res://scripts/models/city_models.gd",
+	# 아래는 카드로 만드는 중인 파일. 없으면 건너뛴다
+	"res://scripts/models/motion_models.gd",
+	"res://scripts/models/rolling_models.gd",
+	"res://scripts/models/forecourt_models.gd",
+	"res://scripts/models/industry_models_5.gd",
+	"res://scripts/models/flora_models.gd",
+	"res://scripts/models/future_models.gd",
+	"res://scripts/models/space_models_2.gd",
+	"res://scripts/models/harbor_props.gd",
+	"res://scripts/models/town_props.gd",
 ]
 
 static var _mat: ShaderMaterial = null
