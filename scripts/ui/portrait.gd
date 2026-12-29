@@ -10,6 +10,8 @@ const LOOK: Dictionary = {
 	"ines": {"hair": "#8a4b2a", "skin": "#edc6a6", "cloth": "#a0602f", "style": "wavy", "extra": "goggles"},
 	"maya": {"hair": "#17120f", "skin": "#8a5a3c", "cloth": "#6d4a92", "style": "afro", "extra": "earring"},
 	"crane": {"hair": "#b9bcc2", "skin": "#e6c0a2", "cloth": "#5a1f22", "style": "side", "extra": "beard"},
+	"volk": {"hair": "#d8c48e", "skin": "#efcbb0", "cloth": "#26304f", "style": "bun", "extra": "earring"},
+	"roe": {"hair": "#3a2c22", "skin": "#c99a74", "cloth": "#20242c", "style": "side", "extra": "glasses"},
 	"ora": {"hair": "#9af0e4", "skin": "#12343a", "cloth": "#0d2329", "style": "none", "extra": "orb"},
 	"letter": {"hair": "#000000", "skin": "#efe2c2", "cloth": "#c9b283", "style": "none", "extra": "letter"}
 }

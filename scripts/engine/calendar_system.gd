@@ -24,6 +24,7 @@ static func _on_new_month(eng: TycoonEngine) -> void:
 	SupplySystem.roll_month(eng)
 	SupplySystem.grow_towns(eng)
 	EventSystem.on_month(eng)
+	RivalSystem.on_month(eng)
 	Ext.month(eng)
 	if int(eng.state["month"]) % 3 == 1:
 		FinanceSystem.settle_quarter(eng)

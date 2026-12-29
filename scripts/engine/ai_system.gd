@@ -87,9 +87,7 @@ static func _open_line(eng: TycoonEngine, comp: Dictionary, level: Dictionary) -
 		budget += maxi(0, FinanceSystem.loan_limit(eng, comp) - int(comp["loan"]))
 	if budget < 150000:
 		return
-	var mode: String = "rail"
-	if comp["persona"] == "aero_logistics" and int(eng.state["era"]) >= 2 and budget > 800000 and eng.rng.randf() < 0.6:
-		mode = "air"
+	var mode: String = RivalSystem.pick_mode(eng, comp, budget)
 	var ranked: Array = rank_pairs(eng, comp["id"], mode)
 	if ranked.is_empty():
 		return

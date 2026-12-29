@@ -202,10 +202,10 @@ const DILEMMAS: Array[Dictionary] = [
 	{"id": "FUEL", "choices": [
 		{"id": "contract", "cash": -0.7, "mods": []},
 		{"id": "spot", "cash": 0.0, "mods": [["run", 1.35, 6]]}]},
-	{"id": "EXPO", "choices": [
+	{"id": "EXPO", "earth": true, "choices": [
 		{"id": "sponsor", "cash": -0.5, "mods": [["fare_pax", 1.4, 4]]},
 		{"id": "charter", "cash": 0.45, "mods": []}]},
-	{"id": "CANAL", "choices": [
+	{"id": "CANAL", "earth": true, "choices": [
 		{"id": "express", "cash": -0.3, "mods": [["fare_freight", 1.45, 5]]},
 		{"id": "storage", "cash": 0.6, "mods": []}]},
 	{"id": "DISPATCH", "choices": [
@@ -213,7 +213,59 @@ const DILEMMAS: Array[Dictionary] = [
 		{"id": "pilot", "cash": 0.6, "mods": []}]},
 	{"id": "HERITAGE", "choices": [
 		{"id": "restore", "cash": -0.6, "mods": [], "towns": 0.05},
-		{"id": "sell", "cash": 0.1, "mods": []}]}
+		{"id": "sell", "cash": 0.1, "mods": []}]},
+	# 아래는 나중에 더한 일. earth: 지구에서만, persona: 그 경쟁사가 거는 일, mood: 고르면 그 회사의 마음이 바뀐다
+	{"id": "SNOW", "earth": true, "choices": [
+		{"id": "plough", "cash": -0.6, "mods": []},
+		{"id": "wait", "cash": 0.0, "mods": [["speed", 0.6, 2]]}]},
+	{"id": "FILM", "earth": true, "choices": [
+		{"id": "rent", "cash": 0.5, "mods": []},
+		{"id": "poster", "cash": -0.3, "mods": [["fare_pax", 1.35, 4]]}]},
+	{"id": "SAFETY", "choices": [
+		{"id": "install", "cash": -0.9, "mods": [["run", 0.85, 18]]},
+		{"id": "later", "cash": 0.0, "mods": []}]},
+	{"id": "HARVEST", "earth": true, "choices": [
+		{"id": "extra", "cash": -0.2, "mods": [["fare_freight", 1.4, 4]]},
+		{"id": "lease", "cash": 0.4, "mods": []}]},
+	{"id": "SCHOOL", "choices": [
+		{"id": "open", "cash": -0.7, "mods": [["speed", 1.1, 12]]},
+		{"id": "skip", "cash": 0.0, "mods": []}]},
+	{"id": "NIGHT", "choices": [
+		{"id": "run", "cash": 0.0, "mods": [["fare_pax", 1.2, 6], ["run", 1.15, 6]]},
+		{"id": "rest", "cash": 0.4, "mods": []}]},
+	{"id": "RELIEF", "choices": [
+		{"id": "give", "cash": -0.5, "mods": [], "towns": 0.03},
+		{"id": "normal", "cash": 0.0, "mods": []}]},
+	{"id": "ANNIV", "choices": [
+		{"id": "free", "cash": -0.4, "mods": [], "towns": 0.04},
+		{"id": "ticket", "cash": 0.2, "mods": []}]},
+	{"id": "PRICEWAR", "persona": "rail_baron", "choices": [
+		{"id": "match", "cash": 0.0, "mods": [["fare_pax", 0.8, 5]], "mood": -1},
+		{"id": "service", "cash": -0.6, "mods": []}]},
+	{"id": "YARD", "persona": "rail_baron", "choices": [
+		{"id": "share", "cash": 0.6, "mods": [], "mood": 1},
+		{"id": "refuse", "cash": 0.0, "mods": [["speed", 1.15, 6]], "mood": -1}]},
+	{"id": "CREW", "persona": "rail_baron", "choices": [
+		{"id": "bonus", "cash": -0.5, "mods": [], "mood": -1},
+		{"id": "let", "cash": 0.0, "mods": [["speed", 0.75, 3]], "mood": 1}]},
+	{"id": "AIRMAIL", "persona": "aero_logistics", "choices": [
+		{"id": "join", "cash": -0.3, "mods": [["fare_freight", 1.3, 6]], "mood": 1},
+		{"id": "sell", "cash": 0.4, "mods": []}]},
+	{"id": "CHEAPFLY", "persona": "aero_logistics", "choices": [
+		{"id": "cut", "cash": 0.0, "mods": [["fare_pax", 0.85, 6]], "mood": -1},
+		{"id": "card", "cash": -0.5, "mods": []}]},
+	{"id": "AIRSHOW", "persona": "aero_logistics", "choices": [
+		{"id": "together", "cash": -0.4, "mods": [["fare_pax", 1.3, 5]], "mood": 1},
+		{"id": "seats", "cash": 0.45, "mods": []}]},
+	{"id": "ADVANCE", "persona": "apex_financier", "choices": [
+		{"id": "take", "cash": 1.5, "mods": [["run", 1.2, 20]], "mood": 1},
+		{"id": "decline", "cash": 0.1, "mods": []}]},
+	{"id": "RUMOR", "persona": "apex_financier", "choices": [
+		{"id": "audit", "cash": -0.5, "mods": [], "mood": -1},
+		{"id": "ignore", "cash": 0.0, "mods": [["fare_freight", 0.8, 6]]}]},
+	{"id": "FUTURES", "persona": "apex_financier", "choices": [
+		{"id": "sign", "cash": -0.6, "mods": [["run", 0.75, 14]], "mood": 1},
+		{"id": "sell", "cash": 0.6, "mods": [], "mood": -1}]}
 ]
 
 static func get_era_for_year(year: int) -> int:

@@ -8,6 +8,8 @@ const PEOPLE: Dictionary = {
 	"ines": {"name": {"ko": "이네스 모로", "en": "Ines Moreau"}, "role": {"ko": "수석 기술자", "en": "Chief engineer"}, "color": "#ffb36c"},
 	"maya": {"name": {"ko": "마야 오코예", "en": "Maya Okoye"}, "role": {"ko": "도시 계획가", "en": "City planner"}, "color": "#d79bff"},
 	"crane": {"name": {"ko": "빅터 크레인", "en": "Victor Crane"}, "role": {"ko": "콘티넨털 철도 회장", "en": "Chairman, Continental Rail"}, "color": "#ff8076"},
+	"volk": {"name": {"ko": "레나 볼크", "en": "Lena Volk"}, "role": {"ko": "스카이브리지 대표", "en": "CEO, SkyBridge Global"}, "color": "#b79bff"},
+	"roe": {"name": {"ko": "에이드리언 로", "en": "Adrian Roe"}, "role": {"ko": "메리디안 캐피털 회장", "en": "Chairman, Meridian Capital"}, "color": "#f7b955"},
 	"ora": {"name": {"ko": "오라", "en": "ORA"}, "role": {"ko": "관제 인공지능", "en": "Dispatch AI"}, "color": "#9af0e4"},
 	"letter": {"name": {"ko": "아버지의 편지", "en": "Father's letter"}, "role": {"ko": "1949년", "en": "1949"}, "color": "#ffc53d"}
 }

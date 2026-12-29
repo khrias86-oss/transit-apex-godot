@@ -105,3 +105,31 @@ func test_same_seed_and_commands_give_the_same_world() -> void:
 			WorldFixture.run(eng, 1500)
 			hashes.append(eng.state_hash())
 		assert_eq(hashes[0], hashes[1], "시드 %d" % (1000 + sd))
+
+
+# 경쟁사 성격: 살아 있는 경쟁사만 일을 걸고, 고른 답을 기억하며, 글자가 빠진 일이 없다
+func test_rivals_offer_remember_and_speak() -> void:
+	for d: Dictionary in GameData.DILEMMAS:
+		for key: String in ["DIL_%s_T" % d["id"], "DIL_%s_B" % d["id"]] + (d["choices"] as Array).map(func(c: Dictionary) -> String: return "DIL_%s_%s" % [d["id"], String(c["id"]).to_upper()]):
+			assert_ne(Msg.text(key), key, "번역 없음: " + key)
+	for p: String in RivalSystem.PERSONA:
+		var who: String = RivalSystem.PERSONA[p]["who"]
+		assert_true(Cast.PEOPLE.has(who) and Portrait.LOOK.has(who), who)
+		for line: String in ["PASSED", "BACK", "WARM", "COLD", "PLAIN"]:
+			var key: String = "RSAY_%s_%s" % [who.to_upper(), line]
+			assert_ne(Msg.text(key), key, "번역 없음: " + key)
+	var eng: TycoonEngine = WorldFixture.create_connected_rail_world()["engine"]
+	var crane: Dictionary = RivalSystem.active_rival(eng, "rail_baron")
+	assert_false(crane.is_empty(), "첫 경쟁사는 철도왕")
+	EventSystem.offer_dilemma(eng, "YARD")
+	eng.dispatch({"type": "RESOLVE_DILEMMA", "choice_id": "share"})
+	assert_eq(int(crane["mood"]), 1, "도와준 일을 기억한다")
+	crane["active"] = false
+	var seen: Dictionary = {}
+	for i: int in range(60):
+		eng.state["active_dilemma"] = {}
+		EventSystem._offer_next(eng)
+		var got: Dictionary = eng.state["active_dilemma"]
+		assert_ne(String(got.get("persona", "")), "rail_baron", "망한 회사는 말을 걸지 않는다")
+		seen[got["id"]] = true
+	assert_gte(seen.size(), 14, "여러 가지 일이 고루 나온다")

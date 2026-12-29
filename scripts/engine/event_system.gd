@@ -74,7 +74,31 @@ static func on_month(eng: TycoonEngine) -> void:
 	if alive.size() < 2 and eng.rng.randf() < 0.22:
 		_offer_subsidy(eng)
 	if (eng.state["active_dilemma"] as Dictionary).is_empty() and int(eng.state["tick"]) > 6 * TICKS_PER_MONTH and eng.rng.randf() < 0.13:
-		offer_dilemma(eng, GameData.DILEMMAS[eng.rng.randi_range(0, GameData.DILEMMAS.size() - 1)]["id"])
+		_offer_next(eng)
+
+
+# 지금 형편에 맞고 최근에 나오지 않은 일만 고른다. 경쟁사가 거는 일은 그 회사가 살아 있을 때만 나온다.
+static func _offer_next(eng: TycoonEngine) -> void:
+	var recent: Array = eng.state.get("recent_dilemmas", [])
+	var rivals: Array = []
+	var others: Array = []
+	for d: Dictionary in GameData.DILEMMAS:
+		if recent.has(d["id"]) or (d.has("earth") and Lands.world(eng) != "earth") or int(d.get("era", 1)) > int(eng.state["era"]):
+			continue
+		if d.has("persona"):
+			if not RivalSystem.active_rival(eng, d["persona"]).is_empty():
+				rivals.append(d["id"])
+		else:
+			others.append(d["id"])
+	var pool: Array = rivals if not rivals.is_empty() and (others.is_empty() or eng.rng.randf() < 0.4) else others
+	if pool.is_empty():
+		return
+	var id: String = pool[eng.rng.randi_range(0, pool.size() - 1)]
+	recent.append(id)
+	while recent.size() > 9:
+		recent.pop_front()
+	eng.state["recent_dilemmas"] = recent
+	offer_dilemma(eng, id)
 
 
 # 지금 지도에서 실제로 실을 수 있는 화물만 보조금 대상으로 고른다.
@@ -116,6 +140,8 @@ static func offer_dilemma(eng: TycoonEngine, id: String) -> void:
 		if d["id"] != id:
 			continue
 		eng.state["active_dilemma"] = {"id": id, "unit": company_unit(eng.get_player()), "choices": d["choices"].duplicate(true)}
+		if d.has("persona"):
+			eng.state["active_dilemma"]["persona"] = d["persona"]
 		eng.dilemma_triggered.emit(eng.state["active_dilemma"])
 		return
 
@@ -154,6 +180,9 @@ static func cmd_resolve_dilemma(eng: TycoonEngine, comp: Dictionary, choice_id: 
 		if ch.has("towns"):
 			for town: Dictionary in GoalSystem.connected_towns(eng, comp["id"]):
 				town["population"] = int(float(town["population"]) * (1.0 + float(ch["towns"])))
+		var rival: Dictionary = RivalSystem.active_rival(eng, d.get("persona", ""))
+		if not rival.is_empty():
+			RivalSystem.change_mood(rival, int(ch.get("mood", 0)))
 		eng.state["active_dilemma"] = {}
 		return Msg.ok("MSG_DILEMMA_DONE", [], {"cash": cash})
 	return Msg.fail("ERR_NO_DILEMMA")

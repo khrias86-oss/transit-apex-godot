@@ -138,7 +138,12 @@ static func _company(hud: HudController, out: VBoxContainer) -> void:
 		if c["is_human"]:
 			continue
 		var held: int = int(c["shareholders"].get("player", 0))
-		var items: Array = [UiKit.label(Names.company(c), "Strong"), UiKit.stat(_tr("UI_WORTH"), Msg.money(eng.get_valuation(c)) if c["active"] else _tr("UI_CLOSED"))]
+		var head: Control = UiKit.label(Names.company(c), "Strong")
+		if RivalSystem.PERSONA.has(c["persona"]):
+			var who: String = RivalSystem.PERSONA[c["persona"]]["who"]
+			var mood: int = int(c.get("mood", 0))
+			head = UiKit.row([Portrait.make(who, 54.0), UiKit.col([head, UiKit.label(Cast.t(Cast.PEOPLE[who]["name"]), "Dim"), UiKit.label(_tr("UI_MOOD_" + ("WARM" if mood > 0 else ("COLD" if mood < 0 else "PLAIN"))), "Dim")], 1)], 10)
+		var items: Array = [head, UiKit.stat(_tr("UI_WORTH"), Msg.money(eng.get_valuation(c)) if c["active"] else _tr("UI_CLOSED"))]
 		if c["active"] and c["is_public"]:
 			var cid: String = c["id"]
 			items.append(UiKit.stat(_tr("UI_MY_STAKE"), "%d%%" % held))

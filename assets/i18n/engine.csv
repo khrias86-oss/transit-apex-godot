@@ -133,7 +133,7 @@ Dubai,두바이,Dubai
 Milan,밀라노,Milan
 Montreal,몬트리올,Montreal
 Central,중앙,Central
-Continental Rail Group,대륙철도그룹,Continental Rail Group
+Continental Rail Group,콘티넨털 철도,Continental Rail Group
 SkyBridge Global,스카이브리지,SkyBridge Global
 Meridian Capital Freight,메리디안 캐피털,Meridian Capital Freight
 Passengers,여객,Passengers
@@ -340,3 +340,86 @@ Quarryman Dump Truck,쿼리맨 덤프트럭,Quarryman Dump Truck
 Silverline Tanker,실버라인 탱크로리,Silverline Tanker
 Titan Dump Truck,타이탄 대형 덤프,Titan Dump Truck
 ERR_PORT_SMALL_WATER,큰 배가 다닐 수 없는 작은 물입니다. 바다나 큰 호수에 지으세요,This water is too small for ships. Build on the sea or a large lake
+DIL_SNOW_T,폭설 예보,Blizzard warning
+DIL_SNOW_B,며칠 안에 큰눈이 내립니다. 제설차를 미리 부를까요?,Heavy snow is days away. Hire ploughs in advance?
+DIL_SNOW_PLOUGH,제설차를 부른다,Hire snow ploughs
+DIL_SNOW_WAIT,천천히 달린다,Run slowly
+DIL_FILM_T,영화 촬영 요청,Film crew
+DIL_FILM_B,감독이 우리 역에서 이별 장면을 찍고 싶답니다.,A director wants our station for a farewell scene.
+DIL_FILM_RENT,장소 사용료를 받는다,Charge for the location
+DIL_FILM_POSTER,우리 열차를 포스터에 싣는다,Put our train on the poster
+DIL_SAFETY_T,새 신호 장치,New signalling
+DIL_SAFETY_B,기술팀이 사고를 미리 막는 신호 장치를 시험해 보자고 합니다.,Engineering proposes a safer signalling system.
+DIL_SAFETY_INSTALL,모든 노선에 단다,Install it everywhere
+DIL_SAFETY_LATER,지금 것을 계속 쓴다,Keep the current one
+DIL_HARVEST_T,풍년,Bumper harvest
+DIL_HARVEST_B,들판마다 거둘 것이 넘칩니다. 농부들이 차를 찾습니다.,The fields are full and farmers need transport.
+DIL_HARVEST_EXTRA,화물편을 늘린다,Add freight runs
+DIL_HARVEST_LEASE,빈 창고를 빌려준다,Lease out our sheds
+DIL_SCHOOL_T,기관사 학교,Drivers' school
+DIL_SCHOOL_B,젊은 사람들이 운전을 배우고 싶어 합니다.,Young people want to learn to drive.
+DIL_SCHOOL_OPEN,학교를 연다,Open a school
+DIL_SCHOOL_SKIP,경력자만 뽑는다,Hire only experienced crews
+DIL_NIGHT_T,밤 손님,Night travellers
+DIL_NIGHT_B,막차가 끊긴 뒤에도 역에 사람이 남습니다.,People still wait after the last service.
+DIL_NIGHT_RUN,밤에도 다닌다,Run through the night
+DIL_NIGHT_REST,차고를 밤에 빌려준다,Rent out the depot at night
+DIL_RELIEF_T,구호 물자,Relief supplies
+DIL_RELIEF_B,큰물이 난 마을에서 도움을 청합니다.,A flooded town asks for help.
+DIL_RELIEF_GIVE,공짜로 나른다,Carry it for free
+DIL_RELIEF_NORMAL,평소처럼 영업한다,Business as usual
+DIL_ANNIV_T,창립 기념일,Company anniversary
+DIL_ANNIV_B,회사가 생긴 날입니다. 직원들이 무언가 해 보자고 합니다.,It is our founding day and the staff want to celebrate.
+DIL_ANNIV_FREE,하루 무료로 태운다,A day of free rides
+DIL_ANNIV_TICKET,기념 승차권을 판다,Sell souvenir tickets
+DIL_PRICEWAR_T,콘티넨털의 요금 인하,Continental cuts fares
+DIL_PRICEWAR_B,크레인 회장이 우리 역 앞에서 반값 표를 팝니다. “손님은 싼 쪽으로 간다네.”,"Crane is selling half-price tickets outside our stations. ""Passengers go where it is cheap."""
+DIL_PRICEWAR_MATCH,우리도 내린다,Match the price
+DIL_PRICEWAR_SERVICE,역을 새로 단장한다,Refurbish our stations
+DIL_YARD_T,차고를 함께 쓰자는 제안,Shared yard
+DIL_YARD_B,“우리 차고가 꽉 찼네. 자네 땅을 조금 빌려주겠나?” 크레인 회장이 물었습니다.,"""Our yard is full. Would you lend me a little of yours?"" Crane asks."
+DIL_YARD_SHARE,빌려준다,Lend it
+DIL_YARD_REFUSE,우리 열차를 위해 비워 둔다,Keep it for our trains
+DIL_CREW_T,기관사를 데려가려 합니다,Poached drivers
+DIL_CREW_B,콘티넨털이 우리 기관사들에게 더 높은 월급을 약속했습니다.,Continental has offered our drivers better pay.
+DIL_CREW_BONUS,상여금을 준다,Pay a bonus
+DIL_CREW_LET,가고 싶은 사람은 보낸다,Let them go
+DIL_AIRMAIL_T,항공 우편 동맹,Air mail alliance
+DIL_AIRMAIL_B,"“땅은 당신이, 하늘은 내가 맡죠.” 레나 볼크가 손을 내밀었습니다.","""You take the ground, I take the sky."" Lena Volk offers her hand."
+DIL_AIRMAIL_JOIN,함께 나른다,Join forces
+DIL_AIRMAIL_SELL,우편 계약을 판다,Sell the mail contract
+DIL_CHEAPFLY_T,스카이브리지의 싼 비행기표,Cheap flights
+DIL_CHEAPFLY_B,스카이브리지가 기차보다 싼 비행기표를 내놓았습니다.,SkyBridge is selling flights cheaper than rail.
+DIL_CHEAPFLY_CUT,우리도 값을 내린다,Cut our fares
+DIL_CHEAPFLY_CARD,단골 손님 카드를 만든다,Launch a loyalty card
+DIL_AIRSHOW_T,에어쇼 초대,Air show invitation
+DIL_AIRSHOW_B,레나 볼크가 하늘과 땅의 축제를 함께 열자고 합니다.,Lena Volk proposes a festival of sky and rail.
+DIL_AIRSHOW_TOGETHER,함께 연다,Host it together
+DIL_AIRSHOW_SEATS,관람석만 판다,Just sell the seats
+DIL_ADVANCE_T,메리디안의 선금,An advance from Meridian
+DIL_ADVANCE_B,“돈은 시간을 사는 도구입니다.” 에이드리언 로가 수표를 내밉니다. 대신 매달 몫을 떼어 갑니다.,"""Money buys time."" Adrian Roe offers a cheque, for a slice of every month."
+DIL_ADVANCE_TAKE,받는다,Take it
+DIL_ADVANCE_DECLINE,사양한다,Decline
+DIL_RUMOR_T,나쁜 소문,A bad rumour
+DIL_RUMOR_B,우리 회사가 어렵다는 소문이 돕니다. 메리디안 사무실에서 나온 말 같습니다.,Rumour says we are in trouble. It seems to come from Meridian's office.
+DIL_RUMOR_AUDIT,장부를 공개한다,Open our books
+DIL_RUMOR_IGNORE,그냥 둔다,Ignore it
+DIL_FUTURES_T,연료를 미리 사는 계약,Fuel futures
+DIL_FUTURES_B,에이드리언 로가 몇 달 치 연료를 지금 값에 묶어 두자고 합니다.,Adrian Roe suggests locking in today's fuel price.
+DIL_FUTURES_SIGN,함께 계약한다,Sign with him
+DIL_FUTURES_SELL,이 정보를 다른 곳에 판다,Sell the tip elsewhere
+RSAY_CRANE_PASSED,내 앞을 지나가는 열차가 자네 것이었군. 잘 봐 두겠네.,So that train passing me was yours. Noted.
+RSAY_CRANE_BACK,다시 뒤에서 보게 됐군. 선로는 길다네.,You are behind me again. It is a long track.
+RSAY_CRANE_WARM,요즘 자네 역에서 커피를 마신다네. 의자가 편하더군.,I take my coffee at your station these days. Good chairs.
+RSAY_CRANE_COLD,내 선로 옆에는 역을 짓지 않는 게 좋을 걸세.,I would not build beside my track if I were you.
+RSAY_CRANE_PLAIN,새벽 첫차를 직접 타 보게. 장부에 없는 것이 보인다네.,Ride the first train yourself. You will see what the books leave out.
+RSAY_VOLK_PASSED,축하해요. 위에서 내려다보니 당신 불빛이 제일 밝네요.,Congratulations. From up here your lights are the brightest.
+RSAY_VOLK_BACK,땅에 너무 오래 있었나 봐요. 저는 벌써 구름 위예요.,You stayed on the ground too long. I am above the clouds.
+RSAY_VOLK_WARM,조종사들이 당신 역을 보고 방향을 잡는대요.,My pilots navigate by your stations.
+RSAY_VOLK_COLD,하늘에는 신호등이 없어요. 비켜 주지 않을 거예요.,There are no signals in the sky. I will not give way.
+RSAY_VOLK_PLAIN,오늘 바람이 좋아요. 멀리 가기 좋은 날이에요.,Good wind today. A day for going far.
+RSAY_ROE_PASSED,숫자가 거짓말을 하지 않는군요. 당신이 앞섰습니다.,Numbers do not lie. You are ahead.
+RSAY_ROE_BACK,시장은 어제를 기억하지 않습니다.,The market does not remember yesterday.
+RSAY_ROE_WARM,당신 회사 주식은 팔지 않기로 했습니다. 드문 일이죠.,I have decided not to sell your shares. That is rare.
+RSAY_ROE_COLD,당신의 빚이 얼마인지 저는 알고 있습니다.,I know exactly how much you owe.
+RSAY_ROE_PLAIN,돈은 쉬게 두면 늙습니다. 일하게 하세요.,Idle money grows old. Put it to work.

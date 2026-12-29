@@ -74,6 +74,7 @@ var _plan_body: VBoxContainer
 var _toast: PanelContainer
 var _toast_text: Label
 var _toast_left: float = 0.0
+var _toast_face: HBoxContainer
 var _modal: ColorRect
 var _modal_box: VBoxContainer
 var _drive: DriveOverlay
@@ -102,7 +103,9 @@ func _ready() -> void:
 	_root.add_child(_plan)
 	_toast = PanelContainer.new()
 	_toast_text = UiKit.label("", "Strong")
-	_toast.add_child(_toast_text)
+	_toast_face = HBoxContainer.new()
+	_toast_face.visible = false
+	_toast.add_child(UiKit.row([_toast_face, _toast_text], 10))
 	_toast.visible = false
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_toast)
@@ -630,11 +633,17 @@ func show_info(title: String, body: String, actions: Array) -> void:
 
 # ===== 알림과 창 =====
 func toast(text: String, cat: String = "info") -> void:
+	var who: String = cat.trim_prefix("rival:") if cat.begins_with("rival:") else ""
+	UiKit.clear(_toast_face)
+	_toast_face.visible = who != ""
+	if who != "":
+		_toast_face.add_child(Portrait.make(who, 52.0))
+		text = "%s\n%s" % [Cast.t(Cast.PEOPLE[who]["name"]), text]
 	_toast_text.text = text
 	_toast_text.modulate = UiKit.BAD if cat == "alert" else (UiKit.GOLD if cat == "goal" else UiKit.TEXT)
 	_toast.visible = true
 	_toast.modulate.a = 1.0
-	_toast_left = 4.5 if cat in ["alert", "goal"] else 2.6
+	_toast_left = 6.5 if who != "" else (4.5 if cat in ["alert", "goal"] else 2.6)
 	_place_toast()
 
 
@@ -905,6 +914,12 @@ func show_dilemma() -> void:
 			if command({"type": "RESOLVE_DILEMMA", "choice_id": c["id"]})["ok"]:
 				_modal.visible = false))
 	_open_modal(tr("DIL_%s_T" % d["id"]), tr("DIL_%s_B" % d["id"]), buttons)
+	if d.has("persona"):
+		var who: String = RivalSystem.PERSONA[d["persona"]]["who"]
+		var person: Dictionary = Cast.PEOPLE[who]
+		var card: HBoxContainer = UiKit.row([Portrait.make(who, 72.0), UiKit.col([UiKit.label(Cast.t(person["name"]), "Strong"), UiKit.label(Cast.t(person["role"]), "Dim")], 2)], 12)
+		_modal_box.add_child(card)
+		_modal_box.move_child(card, 1)
 	_modal_is_dilemma = true
 
 

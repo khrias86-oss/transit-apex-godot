@@ -333,3 +333,6 @@ UI_AR_SPIN,돌리기,Rotate
 UI_AR_SEND,보내기,Send off
 UI_AR_NEXT,다음,Next
 UI_AR_CRASH,충돌!,Crash!
+UI_MOOD_WARM,우리를 존중합니다,Respects us
+UI_MOOD_COLD,우리를 벼르고 있습니다,Holds a grudge
+UI_MOOD_PLAIN,지켜보는 중입니다,Watching us
