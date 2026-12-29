@@ -7,6 +7,7 @@ extends RefCounted
 # 항공기 원점: 착륙 바퀴가 닿는 지면(Y = 0) 가운데.
 
 const PART2 = preload("res://scripts/models/sea_air_models_2.gd")
+const PART3 = preload("res://scripts/models/sea_air_models_3.gd")
 
 
 static func names() -> Array:
@@ -18,6 +19,11 @@ static func names() -> Array:
 		"ship_2035_h2",
 		"ferry_1950",
 		"ferry_2000",
+		"plane_1950_prop",
+		"plane_1975_narrow",
+		"plane_1975_wide",
+		"plane_2000_cargo",
+		"plane_2035_vtol",
 	]
 
 
@@ -30,6 +36,11 @@ static func build(id: String, lod: int) -> MeshKit:
 		"ship_2035_h2": return PART2.ship_2035_h2(lod)
 		"ferry_1950": return PART2.ferry_1950(lod)
 		"ferry_2000": return PART2.ferry_2000(lod)
+		"plane_1950_prop": return PART3.plane_1950_prop(lod)
+		"plane_1975_narrow": return PART3.plane_1975_narrow(lod)
+		"plane_1975_wide": return PART3.plane_1975_wide(lod)
+		"plane_2000_cargo": return PART3.plane_2000_cargo(lod)
+		"plane_2035_vtol": return PART3.plane_2035_vtol(lod)
 	return MeshKit.new(lod)
 
 
