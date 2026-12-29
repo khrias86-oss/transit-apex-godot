@@ -260,7 +260,12 @@ func layout() -> void:
 	_portrait = s.y > s.x
 	_place(_status, m.x, m.y, 118, 0)
 	_rail_box.vertical = not _portrait
-	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(328.0, _rail_box.get_combined_minimum_size().y))
+	var low: bool = not _portrait and s.y - m.y - m.w < 5.0 * 66.0 + 4.0 * 7.0
+	_rail_box.add_theme_constant_override("separation", 4 if low else 7)
+	for k: String in _rail_btns:
+		(_rail_btns[k] as Button).custom_minimum_size.y = floorf((s.y - m.y - m.w - 16.0) / 5.0) if low else 60.0
+		(_rail_btns[k] as Button).add_theme_constant_override("icon_max_width", 18 if low else 0)
+	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(0.0 if low else 328.0, _rail_box.get_combined_minimum_size().y))
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
 		_top.visible = not _drive.visible
@@ -380,7 +385,7 @@ func _guide_step(delta: float) -> void:
 		toast(tr("UI_GUIDE_DONE"), "goal")
 		return
 	var step: Dictionary = Guide.STEPS[guide_at]
-	_coach.visible = not busy() and not _drive.visible and not (_portrait and (_panel.visible or _plan.visible))
+	_coach.visible = not busy() and not _drive.visible and not ((_portrait or get_viewport().get_visible_rect().size.y < 480.0) and (_panel.visible or _plan.visible))
 	if _coach_step != guide_at:
 		_coach_step = guide_at
 		UiKit.clear(_coach)

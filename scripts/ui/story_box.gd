@@ -70,6 +70,9 @@ func _show() -> void:
 	var side: float = 118.0 if s.x > 560.0 else 76.0
 	_panel.add_child(UiKit.row([Portrait.make(line[0], side), UiKit.col([UiKit.row([name_l, UiKit.label(Cast.t(who["role"]), "Dim")]), _text, foot], 4)], 14))
 	add_child(_panel)
+	# 창 안 어디를 눌러도 다음 말로 넘어가야 한다(빈칸이 누름을 가로채던 문제)
+	for c: Node in _panel.find_children("*", "Control", true, false):
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w: float = minf(720.0, s.x - 24.0)
 	_panel.size = Vector2(w, 0)
 	_panel.position = Vector2((s.x - w) * 0.5, s.y - 176.0)
