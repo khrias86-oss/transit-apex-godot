@@ -67,14 +67,14 @@ func _choose_towns(cam: Camera3D) -> void:
 		var town: Dictionary = e[1]
 		var sig: int = hash([town["roads"], world.engine.state["era"], world.engine.infra_version])
 		if not _towns.has(town["id"]) or _towns[town["id"]]["sig"] != sig:
-			_towns[town["id"]] = _populate(town, sig)
+			_towns[town["id"]] = _populate(town, sig, _towns.get(town["id"], {}))
 		keep[town["id"]] = true
 	for id: String in _towns.keys():
 		if not keep.has(id):
 			_towns.erase(id)
 
 
-func _populate(town: Dictionary, sig: int) -> Dictionary:
+func _populate(town: Dictionary, sig: int, old: Dictionary) -> Dictionary:
 	var w: int = world._grid_w
 	var tiles: Array = []
 	for r: Variant in town["roads"]:
@@ -88,9 +88,19 @@ func _populate(town: Dictionary, sig: int) -> Dictionary:
 	rng.seed = hash([town["id"], tiles.size()])
 	var light: float = 0.5 if OS.has_feature("web") else 1.0
 	var kinds: Array = CARS[clampi(int(world.engine.state["era"]), 1, 4)]
-	for i: int in range(int(minf(tiles.size() * 0.75, 64.0) * light)):
-		out["cars"].append(_agent(rng, tiles, kinds[rng.randi() % kinds.size()], Color(PAINTS[rng.randi() % PAINTS.size()]), 1.0, 0.56, CAR_SPEED * rng.randf_range(0.8, 1.15)))
-	for i: int in range(int(minf(tiles.size() * 1.6, 110.0) * light)):
+	# 길이 바뀌어도 달리던 차와 사람은 그 자리에서 계속 간다
+	var used: Dictionary = {}
+	for kind: String in ["cars", "people"]:
+		for a: Dictionary in old.get(kind, []):
+			if tiles.has(a["tile"]) and _dirs(a["tile"]).has(a["out"]):
+				out[kind].append(a)
+				used[[a["tile"], a["in"]]] = true
+	for i: int in range(int(minf(tiles.size() * 0.75, 64.0) * light) - (out["cars"] as Array).size()):
+		var fresh: Dictionary = _agent(rng, tiles, kinds[rng.randi() % kinds.size()], Color(PAINTS[rng.randi() % PAINTS.size()]), 1.0, 0.56, CAR_SPEED * rng.randf_range(0.8, 1.15))
+		if not used.has([fresh["tile"], fresh["in"]]):
+			used[[fresh["tile"], fresh["in"]]] = true
+			out["cars"].append(fresh)
+	for i: int in range(int(minf(tiles.size() * 1.6, 110.0) * light) - (out["people"] as Array).size()):
 		out["people"].append(_agent(rng, tiles, ["walker_a", "walker_b"][rng.randi() % 2], Color(COATS[rng.randi() % COATS.size()]), 1.0 if rng.randf() < 0.5 else -1.0, rng.randf_range(1.42, 1.86), WALK_SPEED * rng.randf_range(0.75, 1.25)))
 	return out
 
@@ -145,6 +155,12 @@ func _drive(town: Dictionary, dt: float, put: Dictionary) -> void:
 		# 네거리 신호: 8초마다 바뀐다. 이미 들어선 차는 지나간다
 		if float(a["u"]) < 0.93 and _is_cross(next) and not _green(next, a["out"]):
 			room = minf(room, (0.95 - float(a["u"])) * 4.0 + 1.35)
+		# 네거리에서 꺾을 때는 이미 안에 있는 차를 먼저 보낸다
+		if float(a["u"]) < 0.95 and float(a["u"]) > 0.55 and _is_cross(next):
+			for d: Vector2i in SmartPathfinder.DIRS:
+				for b: Dictionary in lanes.get([next, d], []):
+					if d != a["out"] and float(b["u"]) < 0.8:
+						room = minf(room, (0.95 - float(a["u"])) * 4.0 + 1.35)
 		if a.has("at"):
 			var f: Vector3 = a["fwd"]
 			for b: Vector3 in buses:
@@ -187,7 +203,7 @@ func _buses() -> Array:
 func _step(a: Dictionary, dist: float, put: Dictionary, bob: float) -> void:
 	var din: Vector2i = a["in"]
 	var dout: Vector2i = a["out"]
-	var span: float = 4.0 if din == dout else 3.2
+	var span: float = 4.0 if din == dout else (8.4 if din == -dout else 3.2)
 	a["u"] = float(a["u"]) + dist / span
 	if float(a["u"]) >= 1.0:
 		a["u"] = float(a["u"]) - 1.0

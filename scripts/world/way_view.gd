@@ -84,7 +84,7 @@ func _mouths(t: Dictionary, lots: Dictionary, cuts: Array) -> void:
 		b.y = world.road_y(t)
 		var mid: Vector3 = a.lerp(b, 0.46) + Vector3(0, 0.05, 0)
 		_put(lots, id, mid, a - b)
-		cuts.append([mid, Vector2(d.x, d.y), float(WayModels.WIDE[id]) * 0.25 + 0.36, 3.1])
+		cuts.append([mid + (a - b).normalized() * 0.5, Vector2(d.x, d.y), float(WayModels.WIDE[id]) * 0.25 + 0.36, 4.1])
 
 
 func _bridge(t: Dictionary, lots: Dictionary) -> void:

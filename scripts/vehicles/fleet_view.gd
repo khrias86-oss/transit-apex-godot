@@ -41,6 +41,7 @@ var engine: TycoonEngine
 var world: WorldBuilder3D
 var hidden_vehicle: String = ""
 
+var _shape: int = -1
 var _lanes: Dictionary = {}           # 노선 id → LanePath(도로·바다·하늘)
 var _seen: Dictionary = {}            # 차량 id → 화면용 기록
 var _sets: Dictionary = {}            # "모형/단계" → {node, buf, n}
@@ -223,8 +224,10 @@ func _process(delta: float) -> void:
 	if engine == null or world == null or engine.state.is_empty() or world.tracks == null:
 		return
 	_t += delta
-	if _infra != engine.infra_version:
+	# 길 높이는 땅을 다시 고른 뒤에 정해진다. 그 전에 만든 곡선을 쓰면 굴 위 산등성이를 달린다
+	if _infra != engine.infra_version or _shape != world.shape_version:
 		_infra = engine.infra_version
+		_shape = world.shape_version
 		_lanes.clear()
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var eye: Vector3 = cam.global_position if cam != null else Vector3.ZERO

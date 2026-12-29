@@ -68,6 +68,28 @@ func start_session(vehicle: Dictionary, route: Dictionary, curve: LanePath, came
 	_max_kmh = float(spec.get("max_kmh", 140))
 
 	_build_3d_cockpit_interior()
+	if OS.has_feature("web"):
+		_lighten()
+
+
+# 웹에서는 처음 쓰는 재질마다 화면이 멈춘다(재질 조합을 그때 만들기 때문). 운전석 재질을 두 가지로 줄이고 전등을 뺀다
+func _lighten() -> void:
+	for l: Node in _cab_root.find_children("*", "Light3D", true, false):
+		(l as Light3D).visible = false
+	for n: Node in _cab_root.find_children("*", "MeshInstance3D", true, false):
+		var m := (n as MeshInstance3D).material_override as StandardMaterial3D
+		if m == null:
+			continue
+		m.clearcoat_enabled = false
+		m.anisotropy_enabled = false
+		m.normal_enabled = false
+		m.uv1_triplanar = false
+		m.roughness_texture = null
+		if m.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+			m.emission_enabled = true
+			if m.emission_texture == null and m.emission == Color.BLACK:
+				m.emission_energy_multiplier = 0.0
+
 
 func _build_3d_cockpit_interior() -> void:
 	_destroy_cockpit()

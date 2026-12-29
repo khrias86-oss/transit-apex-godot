@@ -914,6 +914,7 @@ func _multi(root: Node3D, mesh: Mesh, mat: Material, items: Array, shadow: bool,
 # ===== 3. 도시·산업·역·선로·도로 =====
 var _dirty_structures: bool = false
 var _dirty_infra: bool = false
+var shape_version: int = 0
 
 
 func rebuild_structures() -> void:
@@ -929,6 +930,7 @@ func rebuild_infra() -> void:
 	if engine == null or engine.state.is_empty():
 		return
 	_shape_ways()
+	shape_version += 1
 	roads.refresh()
 	tracks.refresh()
 	way_view.refresh()

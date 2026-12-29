@@ -1,5 +1,7 @@
 extends "res://tests/visual/ways_shot.gd"
 
+const FRAMES: int = 3600
+
 # 거리의 자동차, 고속도로와 터널을 지나는 차: 연속 화면과 숫자로 튐, 겹침을 잰다
 
 
@@ -23,7 +25,7 @@ func _walk() -> void:
 	var turn: float = 0.0
 	var close: int = 0
 	var still: Dictionary = {}
-	for f: int in range(3600):
+	for f: int in range(FRAMES):
 		await process_frame
 		for id: String in life._towns:
 			var cars: Array = life._towns[id]["cars"]
@@ -34,11 +36,13 @@ func _walk() -> void:
 				var key: String = id + str(i)
 				if old.has(key):
 					var step: float = (a["at"] as Vector3).distance_to(old[key][0])
+					if step > 0.2:
+						print("LOG 튐 ", f, " ", key, " ", snappedf(step, 0.001), " ", a["tile"], a["in"], a["out"], " u=", snappedf(a["u"], 0.001), " 앞 ", old[key][2])
 					if step > jump:
 						jump = step
 					turn = maxf(turn, (a["fwd"] as Vector3).angle_to(old[key][1]))
 					still[key] = int(still.get(key, 0)) + 1 if step < 0.0005 else 0
-				old[key] = [a["at"], a["fwd"]]
+				old[key] = [a["at"], a["fwd"], [a["tile"], a["in"], a["out"], a["u"]]]
 				if f % 60 == 0:
 					for j: int in range(i):
 						if cars[j].has("at") and (cars[j]["at"] as Vector3).distance_to(a["at"]) < 0.55:
@@ -61,7 +65,7 @@ func _walk() -> void:
 					break
 				var cmd: Dictionary = {"type": "BUILD_LINE", "mode": mode, "fast": true, "way": "direct", "from": Vector2i(towns[i]["x"], towns[i]["y"]), "to": Vector2i(towns[j]["x"], towns[j]["y"]), "count": 1}
 				var q: Dictionary = LinePlanner.quote(eng, "player", cmd)
-				if q["ok"] and (q["tunnels"] as Array).size() > 2 and (q["tunnels"] as Array).size() < 14:
+				if q.get("ok", q.get("code", "") == "") and (q["tunnels"] as Array).size() > 2 and (q["tunnels"] as Array).size() < 14:
 					var res: Dictionary = eng.dispatch(cmd)
 					if res["ok"]:
 						rid = res["route_id"]

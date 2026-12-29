@@ -39,17 +39,17 @@ static func _tunnel(k: MeshKit, w: float, stone: bool) -> void:
 		var x1: float = s * (h + 0.85)
 		var lo: float = minf(x0, x1)
 		var hi: float = maxf(x0, x1)
-		var a: Array = [Vector3(lo, -1.5, -6.6), Vector3(lo, 0.7, -6.6), Vector3(hi, 0.7, -6.6), Vector3(hi, -1.5, -6.6)]
+		var a: Array = [Vector3(lo, -1.5, -10.4), Vector3(lo, 0.7, -10.4), Vector3(hi, 0.7, -10.4), Vector3(hi, -1.5, -10.4)]
 		var b: Array = [Vector3(lo, -1.5, -2.4), Vector3(lo, 4.4, -2.4), Vector3(hi, 4.4, -2.4), Vector3(hi, -1.5, -2.4)]
 		k.loft([a, b], true, true, true, 0.2)
 		k.paint(face.lightened(0.12), 0.8, 0.0, 0.35)
-		k.loft([[Vector3(lo - 0.08, 0.7, -6.7), Vector3(lo - 0.08, 0.95, -6.7), Vector3(hi + 0.08, 0.95, -6.7), Vector3(hi + 0.08, 0.7, -6.7)], [Vector3(lo - 0.08, 4.4, -2.4), Vector3(lo - 0.08, 4.65, -2.4), Vector3(hi + 0.08, 4.65, -2.4), Vector3(hi + 0.08, 4.4, -2.4)]], true, true, true, 0.2)
+		k.loft([[Vector3(lo - 0.08, 0.7, -10.5), Vector3(lo - 0.08, 0.95, -10.5), Vector3(hi + 0.08, 0.95, -10.5), Vector3(hi + 0.08, 0.7, -10.5)], [Vector3(lo - 0.08, 4.4, -2.4), Vector3(lo - 0.08, 4.65, -2.4), Vector3(hi + 0.08, 4.65, -2.4), Vector3(hi + 0.08, 4.4, -2.4)]], true, true, true, 0.2)
 		# 굴 옆벽
 		k.paint(face.darkened(0.2), 0.88, 0.0, 0.6)
 		k.box(Vector3(1.0, 9.0, 8.8), Vector3(s * (h + 0.5), 2.9, 2.0), 0.0)
 	# 바닥
 	k.paint(Color("#6b665d") if stone else Color("#3b3d40"), 0.95, 0.0, 0.5)
-	k.box(Vector3(w + 0.2, 0.4, 13.0), Vector3(0, -0.62 if stone else -0.28, 0), 0.0)
+	k.box(Vector3(w + 1.6, 0.4, 17.2), Vector3(0, -0.62 if stone else -0.28, -2.1), 0.0)
 	# 앞벽: 아치(돌) 또는 네모(콘크리트) 구멍을 뺀 나머지를 세로 띠로 채운다
 	var steps: int = [18, 9, 5][k.lod]
 	var spring: float = 3.3 if stone else 5.9
@@ -72,6 +72,9 @@ static func _tunnel(k: MeshKit, w: float, stone: bool) -> void:
 	# 덮개 위는 흙과 풀
 	k.paint(Color("#56652f"), 0.95, 0.0, 0.4)
 	k.box(Vector3(w + 2.0, 0.6, 8.6), Vector3(0, top - 0.1, 2.2), 0.0)
+	# 덮개 뒤: 잘라 낸 산자락을 막는 돌담
+	k.paint(face.darkened(0.08), 0.9, 0.0, 0.7)
+	k.box(Vector3(w + 3.4, 2.4, 0.7), Vector3(0, top + 0.8, 6.0), 0.05)
 	# 안쪽 끝의 어둠
 	k.paint(DARKNESS, 1.0, 0.0, 0.0)
 	k.quad(Vector3(h, -1.0, 6.2), Vector3(h, top, 6.2), Vector3(-h, top, 6.2), Vector3(-h, -1.0, 6.2))
