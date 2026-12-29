@@ -780,7 +780,7 @@ func _mark_nature() -> void:
 
 
 func _nature_sig(key: Vector2i) -> int:
-	var sig: int = hash([engine.state["config"]["seed"], engine.state["config"].get("preset", ""), _detail])
+	var sig: int = hash([engine.state["config"]["seed"], engine.state["config"].get("preset", ""), _detail, int(engine.state["era"])])
 	for y: int in range(key.y * CHUNK_TILES - 1, (key.y + 1) * CHUNK_TILES + 1):
 		for x: int in range(key.x * CHUNK_TILES - 1, (key.x + 1) * CHUNK_TILES + 1):
 			sig = hash(sig * 2 + int(_occupied(x, y)))
@@ -808,6 +808,36 @@ func _stream_nature(budget_us: int) -> void:
 			return
 
 
+# 빈 땅 가운데 몇 곳에는 농가, 풍차, 등대 같은 시골 풍경을 놓는다. 보기만 하는 것이라 길이나 건물이 들어서면 비켜난다.
+# [모형, 땅, 나오는 시대, 사라지는 시대, 무게]
+const COUNTRY: Array = [
+	["farmhouse_a", "grass", 1, 9, 5], ["barn_a", "grass", 1, 9, 4], ["silo_a", "grass", 1, 9, 2], ["windmill_a", "grass", 1, 2, 2], ["greenhouse_a", "grass", 2, 9, 2], ["watertower_a", "grass", 1, 3, 1],
+	["chapel_a", "grass", 1, 9, 1], ["gasstation_a", "grass", 1, 4, 1], ["solar_a", "grass", 4, 9, 3], ["windturbine_a", "grass", 4, 9, 2], ["camp_a", "forest", 1, 9, 3], ["ruin_a", "hill", 1, 9, 3], ["windturbine_a", "hill", 3, 9, 4],
+	["lighthouse_a", "coast", 1, 9, 2], ["camp_a", "coast", 1, 9, 1]]
+
+
+func _country_at(x: int, y: int, t: Dictionary) -> String:
+	var roll: int = absi(hash([engine.state["config"]["seed"], x, y, "country"]))
+	if roll % 1000 >= {"grass": 16, "forest": 6, "hill": 8, "coast": 14}.get(t["terrain"], 0) or Lands.world(engine) != "earth" or _occupied(x, y):
+		return ""
+	var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
+	var low: float = 99.0
+	var high: float = -99.0
+	for d: Vector2 in [Vector2(-1.8, -1.8), Vector2(1.8, -1.8), Vector2(-1.8, 1.8), Vector2(1.8, 1.8), Vector2.ZERO]:
+		var h: float = sample_height(c.x + d.x, c.y + d.y)
+		low = minf(low, h)
+		high = maxf(high, h)
+	if high - low > (0.9 if t["terrain"] == "hill" else 0.45) or low < 0.4 or _is_blocked_by_infra(c.x, c.y, 3.2):
+		return ""
+	var era: int = int(engine.state["era"])
+	var bag: Array = []
+	for e: Array in COUNTRY:
+		if e[1] == t["terrain"] and era >= int(e[2]) and era <= int(e[3]) and ModelLib.names().has(e[0]):
+			for _i: int in range(int(e[4])):
+				bag.append(e[0])
+	return "" if bag.is_empty() else bag[(roll / 1000) % bag.size()]
+
+
 func _plant_chunk(key: Vector2i) -> void:
 	if _chunk_nodes.has(key):
 		(_chunk_nodes[key] as Node3D).queue_free()
@@ -821,6 +851,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	var pine: Array = []
 	var grass: Array = []
 	var rock: Array = []
+	var spots: Dictionary = {}
 	var tuft_n: int = 0
 	var wood: float = Lands.of(engine)["look"].get("trees", 1.0)
 	var rng := RandomNumberGenerator.new()
@@ -832,6 +863,12 @@ func _plant_chunk(key: Vector2i) -> void:
 				continue
 			rng.seed = hash([engine.state["config"]["seed"], x, y])  # 칸마다 고정된 씨앗이라 다시 심어도 같은 숲이 된다
 			var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
+			var spot: String = _country_at(x, y, t)
+			if spot != "":
+				var turn: float = float(rng.randi() % 4) * PI * 0.5 + rng.randf_range(-0.25, 0.25)
+				var ground: float = sample_height(c.x, c.y)
+				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, 0.33 if spot == "dock_a" else ground, c.y) - center))
+				continue
 			var trees: int = 10 if terr == "forest" else (3 if terr == "hill" else (2 if terr == "grass" and rng.randf() < 0.22 else 0))
 			trees = roundi(float(trees) * wood + rng.randf_range(-0.49, 0.49)) if wood < 1.0 else trees
 			for _i: int in range(trees):
@@ -865,6 +902,8 @@ func _plant_chunk(key: Vector2i) -> void:
 					if _is_blocked_by_infra(p.x, p.y, 2.5):
 						continue
 					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, sample_height(p.x, p.y) - 0.16, p.y) - center), Color.WHITE])
+	for id: String in spots:
+		ModelPlacer.place(root, id, spots[id])
 	var trunks: Array = []
 	for e: Array in oak + birch + pine:
 		var xf: Transform3D = e[0]
