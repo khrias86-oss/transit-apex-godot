@@ -1042,6 +1042,8 @@ func show_path_preview(prev: Dictionary, waypoints: Array = []) -> void:
 	show_grid(true)
 	var valid: bool = bool(prev.get("valid", false))
 	var col: Color = Color(0.02, 0.62, 0.36, 0.78) if valid else Color(0.85, 0.12, 0.12, 0.78)
+	if UiKit.safe:
+		col = Color(0.08, 0.40, 0.95, 0.78) if valid else Color(0.95, 0.42, 0.02, 0.78)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = col; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.emission_enabled = true; mat.emission = col; mat.emission_energy_multiplier = 0.35

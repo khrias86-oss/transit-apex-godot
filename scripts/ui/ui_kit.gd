@@ -10,8 +10,9 @@ const LINE := Color(1, 1, 1, 0.10)
 const TEXT := Color("#f2f5f9")
 const DIM := Color("#a9b8ca")
 const GOLD := Color("#ffc53d")
-const GOOD := Color("#4cd7a0")
-const BAD := Color("#ff8076")
+static var GOOD := Color("#4cd7a0")
+static var BAD := Color("#ff8076")
+static var safe: bool = false
 const SKY := Color("#6cc0ff")
 
 const TOUCH: int = 44
@@ -21,6 +22,13 @@ const SIZE_TITLE: int = 17
 const SIZE_NUMBER: int = 20
 
 static var _icons: Dictionary = {}
+
+
+# 초록과 빨강을 가리기 어려운 사람을 위해 파랑과 주황으로 바꾼다
+static func set_safe(on: bool) -> void:
+	safe = on
+	GOOD = Color("#59a9ff") if on else Color("#4cd7a0")
+	BAD = Color("#ff8a2b") if on else Color("#ff8076")
 
 
 static func theme() -> Theme:
@@ -38,7 +46,7 @@ static func theme() -> Theme:
 	th.set_stylebox("panel", "PanelContainer", box(PANEL, 14, 12, LINE))
 	th.set_type_variation("Card", "PanelContainer")
 	th.set_stylebox("panel", "Card", box(RAISED, 10, 10))
-	_button(th, "Button", RAISED, TEXT, medium)
+	_button(th, "Button", Color("#29425f"), TEXT, medium)   # 카드 바탕(RAISED) 위에서도 누르는 곳이 보이게
 	for v: Array in [["Primary", GOLD, INK], ["Danger", Color("#8f2f2b"), TEXT], ["On", Color("#2f6fa8"), TEXT], ["Ghost", Color(1, 1, 1, 0.0), TEXT]]:
 		th.set_type_variation(v[0], "Button")
 		_button(th, v[0], v[1], v[2], bold if v[0] == "Primary" else medium)
@@ -46,10 +54,12 @@ static func theme() -> Theme:
 	for v: Array in [["Rail", RAISED], ["RailOn", Color("#2f6fa8")]]:
 		th.set_type_variation(v[0], "Button")
 		_button(th, v[0], v[1], TEXT, medium)
-		for st: String in ["normal", "hover", "pressed"]:
+		for st: String in ["normal", "hover", "pressed", "disabled"]:
 			var sb: StyleBoxFlat = th.get_stylebox(st, v[0])
 			sb.content_margin_top = 5
 			sb.content_margin_bottom = 5
+			sb.content_margin_left = 4
+			sb.content_margin_right = 4
 		th.set_constant("v_separation", v[0], 2)
 	th.set_constant("separation", "HBoxContainer", 8)
 	th.set_constant("separation", "VBoxContainer", 8)

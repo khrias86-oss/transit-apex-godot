@@ -22,7 +22,7 @@ signal minimap_jump_requested(grid_pos: Vector2)
 signal save_requested
 signal load_requested
 signal mute_toggled(is_muted: bool)
-signal quality_changed(level: int)
+signal option_changed(key: String)
 signal levels_changed(levels: Dictionary)
 signal line_focus_requested(route_id: String)
 signal command_done(res: Dictionary)
@@ -268,10 +268,15 @@ func layout() -> void:
 	_place(_status, m.x, m.y, 118, 0)
 	_rail_box.vertical = not _portrait
 	var low: bool = not _portrait and s.y - m.y - m.w < 5.0 * 66.0 + 4.0 * 7.0
-	_rail_box.add_theme_constant_override("separation", 4 if low else 7)
+	_rail_box.add_theme_constant_override("separation", 4 if low or s.x < 380.0 else 7)
 	for k: String in _rail_btns:
 		(_rail_btns[k] as Button).custom_minimum_size.y = floorf((s.y - m.y - m.w - 16.0) / 5.0) if low else 60.0
 		(_rail_btns[k] as Button).add_theme_constant_override("icon_max_width", 18 if low else 0)
+		# 세로 화면에서는 다섯 단추가 폭을 똑같이 나눠 갖는다. 글자를 키워도 끝 단추가 잘리지 않는다
+		(_rail_btns[k] as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(_rail_btns[k] as Button).clip_text = _portrait
+		(_rail_btns[k] as Button).custom_minimum_size.x = 0.0 if _portrait else 62.0
+		(_rail_btns[k] as Button).add_theme_font_size_override("font_size", 12 if _portrait and s.x < 400.0 else UiKit.SIZE_SMALL)
 	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(0.0 if low else 328.0, _rail_box.get_combined_minimum_size().y))
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
@@ -303,6 +308,8 @@ func layout() -> void:
 	_place(_perf, m.x, s.y - m.w - 66)
 	_drive.layout(s, m)
 	_place_toast()
+	if title.visible:
+		_top.visible = false
 
 
 func _place_toast() -> void:
@@ -501,14 +508,15 @@ func focus_line(route_id: String) -> void:
 
 func toggle_mute() -> void:
 	is_muted = not is_muted
+	Options.write("mute", is_muted)
 	mute_toggled.emit(is_muted)
-	refresh_panel()
+	_again()
 
 
 func toggle_perf() -> void:
 	perf_on = not perf_on
 	_perf.visible = perf_on
-	refresh_panel()
+	_again()
 
 
 func step_level(key: String, by: float) -> void:
@@ -516,23 +524,39 @@ func step_level(key: String, by: float) -> void:
 	l[key] = clampf(snappedf(float(l.get(key, 0.8)) + by, 0.1), 0.0, 1.0)
 	Career.save_file()
 	levels_changed.emit(l)
-	refresh_panel()
+	_again()
 
 
-func cycle_quality() -> void:
-	quality = (quality + 1) % 3
-	quality_changed.emit(quality)
-	refresh_panel()
+func set_option(key: String, value: Variant) -> void:
+	Options.write(key, value)
+	if key == "quality":
+		quality = int(value)
+	option_changed.emit(key)
+	restyle()
+	_again()
 
 
-func toggle_language() -> void:
-	TranslationServer.set_locale("en" if TranslationServer.get_locale().begins_with("ko") else "ko")
+# 언어나 색이 바뀌면 이미 만들어 둔 단추와 글도 새로 쓴다
+func restyle() -> void:
 	for k: String in _rail_btns:
 		_rail_btns[k].text = tr("UI_TAB_" + k.to_upper())
 	_goal_sig = ""
 	refresh()
-	refresh_panel()
 	layout()
+
+
+func tips_again() -> void:
+	Career.d["seen"] = {}
+	Career.save_file()
+	toast(tr("UI_S_TIPS_OK"))
+
+
+# 설정은 시작 화면과 게임 안 두 곳에서 연다. 열린 쪽을 보던 자리 그대로 다시 그린다
+func _again() -> void:
+	if title.visible:
+		title.redraw()
+	else:
+		refresh_panel()
 
 
 func cycle_cfg(key: String, options: Array) -> void:
@@ -804,7 +828,9 @@ func open_title(page: String = "") -> void:
 func show_play_ui(on: bool) -> void:
 	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, _paper_btn, labels]:
 		c.visible = on
-	if not on:
+	if on:
+		layout.call_deferred()   # 숨은 동안에는 크기가 새로 재어지지 않는다
+	else:
 		_map_card.visible = false
 		_toast.visible = false
 	refresh()

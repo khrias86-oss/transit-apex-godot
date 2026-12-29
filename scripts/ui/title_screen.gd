@@ -19,6 +19,7 @@ var album_set: String = "vehicle"
 var cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced", "perks": []}
 
 var _root: MarginContainer
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -51,6 +52,24 @@ func close() -> void:
 func _go(p: String) -> void:
 	page = p
 	show_page()
+
+
+# 낮은 화면에서 아래쪽 메뉴를 골라도 고른 단추가 보이게 한다
+func _keep_picked(rail: ScrollContainer) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(rail) or rail.get_child_count() == 0:
+		return
+	for b: Node in rail.get_child(0).get_children():
+		if b is Button and (b as Button).theme_type_variation == "On":
+			rail.ensure_control_visible(b)
+
+
+# 보던 자리를 지키며 다시 그린다
+func redraw() -> void:
+	var at: int = _scroll.scroll_vertical
+	show_page()
+	await get_tree().process_frame
+	_scroll.scroll_vertical = at
 
 
 func show_page() -> void:
@@ -94,7 +113,9 @@ func show_page() -> void:
 		menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rail.add_child(menu)
 		split.add_child(rail)
+		_keep_picked.call_deferred(rail)
 	split.add_child(scroll)
+	_scroll = scroll
 	_root.add_child(split)
 	match page:
 		"campaign": _campaign(body, s)
@@ -104,6 +125,7 @@ func show_page() -> void:
 		"badges": _badges(body, s)
 		"album": _album(body, s)
 		"arcade": _arcade(body)
+		"settings": _settings(body)
 
 
 func _menu(s: Vector2) -> VBoxContainer:
@@ -124,7 +146,7 @@ func _menu(s: Vector2) -> VBoxContainer:
 			close()
 			resumed.emit(), "Primary", "play"))
 	var tabs: Array = []
-	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"]]:
+	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"], ["settings", "wrench"]]:
 		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "On" if page == t[0] else "", t[1] if s.x > s.y else "")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if s.x > s.y else HORIZONTAL_ALIGNMENT_CENTER
 		tabs.append(b)
@@ -424,6 +446,11 @@ func _arcade(body: VBoxContainer) -> void:
 		var b: Button = UiKit.button(tr("UI_BEGIN") if open_now else tr("UI_LEVEL_NEED") % int(g["level"]), func() -> void: hud.play_arcade(g["id"]), "Primary", "play")
 		b.disabled = not open_now
 		body.add_child(UiKit.card([UiKit.row([head, stars]), UiKit.label(Cast.t(g["text"]), "Dim", true), UiKit.stat(tr("UI_AR_BEST"), str(best)), b]))
+
+
+func _settings(body: VBoxContainer) -> void:
+	body.add_child(UiKit.label(tr("UI_T_SETTINGS"), "Title"))
+	SettingsView.fill(hud, body)
 
 
 func _notification(what: int) -> void:

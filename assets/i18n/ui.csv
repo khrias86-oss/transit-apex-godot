@@ -414,3 +414,21 @@ UI_PRESS_OLD,지난 호,Older
 UI_PRESS_NEW,다음 호,Newer
 UI_SIDE_STORY,외전,Side story
 UI_SIDE_LOCK,이 막의 임무를 두 편 마치면 열립니다,Finish two missions in this act to open
+UI_T_SETTINGS,설정,Settings
+UI_S_LANG,언어,Language
+UI_S_SIZE,글자와 단추 크기,Text and button size
+UI_S_SIZE_0,보통,Normal
+UI_S_SIZE_1,크게,Large
+UI_S_SIZE_2,더 크게,Larger
+UI_S_GFX,그래픽,Graphics
+UI_S_SAVER,배터리 아끼기,Battery saver
+UI_S_SAVER_B,움직임을 1초에 30번으로 줄여 열과 배터리를 아낍니다.,Caps motion at 30 frames a second to save heat and battery.
+UI_S_SAFE,색 구분 돕기,Colour-safe signals
+UI_S_SAFE_B,좋음과 나쁨을 초록·빨강 대신 파랑·주황으로 보여 줍니다.,Shows good and bad in blue and orange instead of green and red.
+UI_S_BUZZ,진동,Vibration
+UI_S_BUZZ_B,누르거나 목표를 이루면 손끝에 알려 줍니다.,Gives a light tap when you press or reach a goal.
+UI_S_ON,켬,On
+UI_S_OFF,끔,Off
+UI_S_MORE,그 밖에,More
+UI_S_TIPS,도움말 처음부터 다시 보기,Show all tips again
+UI_S_TIPS_OK,도움말을 다시 알려 드립니다,Tips will appear again

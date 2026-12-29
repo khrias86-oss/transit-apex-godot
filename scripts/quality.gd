@@ -17,7 +17,7 @@ static func apply_scale(win: Window) -> void:
 		return
 	# 기기 배율을 그대로 쓰되, 태블릿·큰 창에서는 짧은 변이 700pt를 넘지 않게 키우고 작은 창에서는 340pt 아래로 줄지 않게 한다
 	var short_side: float = minf(px.x, px.y)
-	var factor: float = clampf(screen_scale(), short_side / 700.0, short_side / 340.0)
+	var factor: float = clampf(maxf(screen_scale(), short_side / 700.0) * Options.size(), 0.0, short_side / 340.0)
 	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	win.content_scale_size = Vector2i((px / factor).round())

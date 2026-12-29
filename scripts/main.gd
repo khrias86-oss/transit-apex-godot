@@ -50,8 +50,6 @@ func _ready() -> void:
 	hud.labels.camera = camera_rig.camera
 	hud.bind_engine(engine)
 	_connect_signals()
-	hud.quality = Quality.default_level()
-	Quality.apply(self, hud.quality)
 	var soak: bool = Soak.wanted()
 	use_autosave = use_autosave and not soak and not OS.get_cmdline_user_args().has("--fresh")
 	if not use_autosave:
@@ -60,6 +58,15 @@ func _ready() -> void:
 	else:
 		Career.load_file()
 		audio_mgr.set_levels(Career.d.get("audio", {}))
+	Options.apply_global()
+	Quality.apply_scale(get_window())
+	hud.quality = Options.quality()
+	Quality.apply(self, hud.quality)
+	if bool(Options.read("mute")):
+		hud.is_muted = true
+		audio_mgr.muted = true
+	hud.option_changed.connect(_option)
+	hud.restyle()
 	var had_save: bool = false
 	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
@@ -110,7 +117,6 @@ func _connect_signals() -> void:
 		hud.refresh())
 	hud.mute_toggled.connect(func(m: bool) -> void: audio_mgr.muted = m)
 	hud.levels_changed.connect(audio_mgr.set_levels)
-	hud.quality_changed.connect(func(q: int) -> void: Quality.apply(self, q))
 	hud.command_done.connect(func(res: Dictionary) -> void:
 		audio_mgr.play("ui_click" if res["ok"] else "error")
 		_buzz(12 if res["ok"] else 30)
@@ -128,6 +134,14 @@ func _connect_signals() -> void:
 	hud.drive_horn.connect(func() -> void: cab_driving.trigger_horn())
 	hud.drive_exit.connect(_stop_driving)
 	cab_driving.horn_blasted.connect(_blow_horn)
+
+
+func _option(key: String) -> void:
+	Options.apply_global()
+	if key == "size":
+		Quality.apply_scale(get_window())
+	elif key == "quality":
+		Quality.apply(self, hud.quality)
 
 
 func _blow_horn() -> void:
@@ -204,7 +218,7 @@ func _advise() -> void:
 
 
 func _buzz(ms: int) -> void:
-	if OS.has_feature("mobile"):
+	if OS.has_feature("mobile") and bool(Options.read("buzz")):
 		Input.vibrate_handheld(ms)
 
 
@@ -245,7 +259,7 @@ func _process(delta: float) -> void:
 	camera_rig.advance_day(delta, float(speed) if not hud.title.visible else 1.0)
 	world_builder.set_weather_anchor(camera_rig.target_pos)
 	# 40프레임 아래로 3초 이어지면 3D 해상도만 한 단계 낮춘다. 글자와 버튼은 그대로 선명하다.
-	_slow_time = _slow_time + delta if Engine.get_frames_per_second() < 40.0 and Engine.get_process_frames() > 300 and not OS.has_feature("movie") else 0.0
+	_slow_time = _slow_time + delta if Engine.get_frames_per_second() < (24.0 if Engine.max_fps == 30 else 40.0) and Engine.get_process_frames() > 300 and not OS.has_feature("movie") else 0.0
 	if _slow_time > 3.0 and get_viewport().scaling_3d_scale > 0.55:
 		_slow_time = 0.0
 		get_viewport().scaling_3d_scale = maxf(0.55, get_viewport().scaling_3d_scale * 0.85)
