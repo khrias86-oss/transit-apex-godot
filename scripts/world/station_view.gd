@@ -13,6 +13,7 @@ func setup(wb: WorldBuilder3D) -> void:
 
 
 func clear() -> void:
+	_crowd.clear()
 	for c: Node in get_children():
 		c.queue_free()
 	_sig.clear()
@@ -35,11 +36,90 @@ func refresh() -> void:
 		add_child(root)
 		_nodes[key] = root
 		_build(root, st, axis)
+		_crowd.erase(key)
+		if st["kind"] in ["rail", "road"] and Lands.world(world.engine) != "space":
+			_seat_people(key, root, st)
 	for key: String in _nodes.keys():
 		if not alive.has(key):
 			_nodes[key].queue_free()
 			_nodes.erase(key)
 			_sig.erase(key)
+			_crowd.erase(key)
+
+
+# ===== 기다리는 사람들 =====
+# 역에 쌓인 승객 수만큼 승강장에 사람이 선다. 차가 와서 태우면 줄어든다. 보기만 하는 것이라 규칙에는 영향이 없다.
+const PEOPLE: Array = ["walker_a", "walker_b", "walker_d", "walker_e"]
+const HEADS: int = 32            # 한 역에 가장 많이 서는 사람 수
+const PAX_PER_HEAD: float = 5.0
+var _crowd: Dictionary = {}      # 역 → {"sets": [MultiMeshInstance3D…], "shown": 실수, "heads": 사람 수}
+var _wait: float = 0.0
+
+
+func _seat_people(key: String, root: Node3D, st: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([key, "people"])
+	var heads: int = HEADS if st["kind"] == "rail" else 12
+	if OS.has_feature("web"):
+		heads /= 2
+	var spots: Array = []
+	var long: float = float(BuildSystem.cells_of(st).size()) * 4.0
+	var xs: Array = platform_xs(Traffic.platform_count(st))
+	for i: int in range(heads):
+		var p: Vector3
+		if st["kind"] == "rail":
+			var x: float = xs[i % xs.size()]
+			# 가운데에 많이 몰리고, 선로 쪽 노란 줄 안으로는 들어가지 않는다
+			p = Vector3(x + rng.randf_range(-0.30, 0.30), 1.35 * 0.25, clampf(rng.randfn(0.0, long * 0.22), -long * 0.44, long * 0.44))
+		else:
+			var s: float = 1.0 if i % 2 == 0 else -1.0
+			p = Vector3(s * (1.52 + rng.randf_range(-0.12, 0.12)), 0.075, -s * 0.6 + rng.randf_range(-0.8, 0.8))
+		var turn: float = (PI * 0.5 if p.x > 0.0 else -PI * 0.5) + rng.randf_range(-0.9, 0.9)
+		spots.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), p))
+	var sets: Array = []
+	for k: int in range(PEOPLE.size()):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = ModelLib.mesh(PEOPLE[k], 1)
+		var mine: Array = range(k, heads, PEOPLE.size())
+		mm.instance_count = mine.size()
+		for j: int in range(mine.size()):
+			mm.set_instance_transform(j, spots[mine[j]])
+			mm.set_instance_color(j, Color.WHITE)
+			var c: Color = Color(StreetLife.COATS[rng.randi() % StreetLife.COATS.size()]).srgb_to_linear()
+			c.a = rng.randf()
+			mm.set_instance_custom_data(j, c)
+		mm.visible_instance_count = 0
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = ModelLib.instanced_material()
+		node.visibility_range_end = 90.0
+		root.add_child(node)
+		sets.append(node)
+	_crowd[key] = {"sets": sets, "shown": 0.0, "heads": heads}
+
+
+func _process(delta: float) -> void:
+	_wait += delta
+	if _wait < 0.25 or world == null or world.engine == null:
+		return
+	var dt: float = _wait
+	_wait = 0.0
+	for st: Dictionary in world.engine.state["stations"]:
+		if not _crowd.has(st["id"]):
+			continue
+		var c: Dictionary = _crowd[st["id"]]
+		var want: float = minf(float(c["heads"]), float((st["waiting"] as Dictionary).get("passengers", 0.0)) / PAX_PER_HEAD)
+		# 한 사람씩 모이고, 탈 때는 조금 더 빨리 준다
+		c["shown"] = move_toward(float(c["shown"]), want, dt * (3.0 if want > float(c["shown"]) else 9.0))
+		var n: int = floori(float(c["shown"]))
+		for k: int in range(PEOPLE.size()):
+			var mm: MultiMesh = (c["sets"][k] as MultiMeshInstance3D).multimesh
+			var now: int = mini(mm.instance_count, (n + PEOPLE.size() - 1 - k) / PEOPLE.size())
+			if mm.visible_instance_count != now:
+				mm.visible_instance_count = now
 
 
 # 한 칸짜리 옛 역은 이어진 선로 방향을 따른다
@@ -81,6 +161,28 @@ func _put(root: Node3D, id: String, pos: Vector3, turn: float, col: Color, fit: 
 	# ModelPlacer는 부모 좌표계에서 놓는다
 	ModelPlacer.place(root, id, [Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25 * fit), pos)], [col.srgb_to_linear()])
 	return true
+
+
+# 역 건물이 땅에서 차지하는 네모들(세계 좌표). 나무와 시골 풍경이 건물을 뚫고 자라지 않게 한다.
+func yards() -> Array:
+	var out: Array = []
+	for st: Dictionary in world.engine.state["stations"]:
+		if not _nodes.has(st["id"]):
+			continue
+		var r: Rect2
+		match String(st["kind"]):
+			"rail", "hyperloop":
+				var bx: float = 3.6 if Traffic.platform_count(st) <= 4 else 6.6
+				r = Rect2(-bx, -5.0, bx * 2.0 + 1.5, 10.0)
+			"port": r = Rect2(-5.75, -5.2, 11.5, 7.0)
+			"airport": r = Rect2(-10.0, -7.9, 20.0, 15.8)
+			_: r = Rect2(-2.4, -1.8, 4.8, 3.6)
+		var root: Node3D = _nodes[st["id"]]
+		var a: Vector3 = root.transform * Vector3(r.position.x, 0, r.position.y)
+		var b: Vector3 = root.transform * Vector3(r.end.x, 0, r.end.y)
+		var box := Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), Vector2(absf(a.x - b.x), absf(a.z - b.z)))
+		out.append(Rect2(box.position.snapped(Vector2.ONE * 0.01), box.size.snapped(Vector2.ONE * 0.01)))
+	return out
 
 
 # 승강장 가운데 자리: 선로 0·1 바깥, 2·3과 4·5 사이

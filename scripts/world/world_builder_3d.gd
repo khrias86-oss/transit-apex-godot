@@ -705,6 +705,9 @@ func _is_blocked_by_infra(wx: float, wz: float, clearance_r: float) -> bool:
 	var g: Vector2i = world_to_grid(Vector3(wx, 0.0, wz))
 	var tiles: Array = engine.state["tiles"]
 	var r2: float = clearance_r * clearance_r
+	for yard: Rect2 in _yards:
+		if yard.has_point(Vector2(wx, wz)):
+			return true
 	for dy in [-1, 0, 1]:
 		var ny: int = g.y + dy
 		if ny < 0 or ny >= _grid_h: continue
@@ -795,8 +798,16 @@ func _mark_nature() -> void:
 			_nature_dirty[Vector2i(cx, cy)] = true
 
 
+# 이 구역에 걸치는 역 건물 터. 나무 잎이 벽에 닿지 않게 조금 넓힌다.
+var _yards: Array = []
+
+func _yards_near(key: Vector2i) -> Array:
+	var here := Rect2(Vector2(key.x * CHUNK_TILES - _grid_w * 0.5, key.y * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE, Vector2.ONE * CHUNK_TILES * TILE_SIZE).grow(4.0)
+	return stations_view.yards().map(func(r: Rect2) -> Rect2: return r.grow(0.8)).filter(func(r: Rect2) -> bool: return r.intersects(here))
+
+
 func _nature_sig(key: Vector2i) -> int:
-	var sig: int = hash([engine.state["config"]["seed"], engine.state["config"].get("preset", ""), _detail, int(engine.state["era"])])
+	var sig: int = hash([engine.state["config"]["seed"], engine.state["config"].get("preset", ""), _detail, int(engine.state["era"]), _yards_near(key)])
 	for y: int in range(key.y * CHUNK_TILES - 1, (key.y + 1) * CHUNK_TILES + 1):
 		for x: int in range(key.x * CHUNK_TILES - 1, (key.x + 1) * CHUNK_TILES + 1):
 			sig = hash(sig * 4 + int(_occupied(x, y)) + 2 * int(_under_flight(x, y)))
@@ -829,12 +840,12 @@ func _stream_nature(budget_us: int) -> void:
 const COUNTRY: Array = [
 	["farmhouse_a", "grass", 1, 9, 5], ["barn_a", "grass", 1, 9, 4], ["silo_a", "grass", 1, 9, 2], ["windmill_a", "grass", 1, 2, 2], ["greenhouse_a", "grass", 2, 9, 2], ["watertower_a", "grass", 1, 3, 1],
 	["chapel_a", "grass", 1, 9, 1], ["gasstation_a", "grass", 1, 4, 1], ["solar_a", "grass", 4, 9, 3], ["windturbine_a", "grass", 4, 9, 2], ["camp_a", "forest", 1, 9, 3], ["ruin_a", "hill", 1, 9, 3], ["windturbine_a", "hill", 3, 9, 4],
-	["lighthouse_a", "coast", 1, 9, 2], ["camp_a", "coast", 1, 9, 1]]
+	["lighthouse_a", "coast", 1, 9, 5], ["camp_a", "coast", 1, 9, 1]]
 
 
 func _country_at(x: int, y: int, t: Dictionary) -> String:
 	var roll: int = absi(hash([engine.state["config"]["seed"], x, y, "country"]))
-	if roll % 1000 >= {"grass": 16, "forest": 6, "hill": 8, "coast": 14}.get(t["terrain"], 0) or Lands.world(engine) != "earth" or _occupied(x, y):
+	if roll % 1000 >= {"grass": 16, "forest": 6, "hill": 8, "coast": 30}.get(t["terrain"], 0) or Lands.world(engine) != "earth" or _occupied(x, y):
 		return ""
 	var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 	var low: float = 99.0
@@ -843,7 +854,7 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 		var h: float = sample_height(c.x + d.x, c.y + d.y)
 		low = minf(low, h)
 		high = maxf(high, h)
-	if high - low > (0.9 if t["terrain"] in ["hill", "coast"] else 0.45) or low < (-0.3 if t["terrain"] == "coast" else 0.4) or sample_height(c.x, c.y) < 0.3 or _is_blocked_by_infra(c.x, c.y, 3.2):
+	if high - low > {"hill": 0.9, "coast": 1.5}.get(t["terrain"], 0.45) or low < (-1.2 if t["terrain"] == "coast" else 0.4) or sample_height(c.x, c.y) < 0.3 or _is_blocked_by_infra(c.x, c.y, 3.2):
 		return ""
 	var era: int = int(engine.state["era"])
 	var bag: Array = []
@@ -868,6 +879,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	var grass: Array = []
 	var rock: Array = []
 	var spots: Dictionary = {}
+	_yards = _yards_near(key)
 	var flights: bool = (engine.state["stations"] as Array).any(func(st: Dictionary) -> bool: return st["kind"] == "airport")
 	var tuft_n: int = 0
 	var wood: float = Lands.of(engine)["look"].get("trees", 1.0)
@@ -919,6 +931,7 @@ func _plant_chunk(key: Vector2i) -> void:
 					if _is_blocked_by_infra(p.x, p.y, 2.5):
 						continue
 					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, sample_height(p.x, p.y) - 0.16, p.y) - center), Color.WHITE])
+	_yards = []
 	for id: String in spots:
 		ModelPlacer.place(root, id, spots[id])
 	var trunks: Array = []
