@@ -989,6 +989,10 @@ func show_game_over() -> void:
 			load_requested.emit())])
 
 
+func is_driving() -> bool:
+	return _drive.visible
+
+
 func set_driving(on: bool) -> void:
 	_drive.visible = on
 	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, _paper_btn, labels]:

@@ -7,6 +7,7 @@ extends RefCounted
 static func begin(eng: TycoonEngine) -> void:
 	var m: Dictionary = Campaign.find(eng.state["config"].get("mission", ""))
 	if m.is_empty():
+		eng.get_player()["cash"] = int(int(eng.get_player()["cash"]) * Perks.mult(eng, "player", "start_cash"))
 		return
 	eng.state["mission"] = {"id": m["id"], "done": [], "medal": "", "months": 0}
 	eng.get_player()["cash"] = int(int(m["cash"]) * Perks.mult(eng, "player", "start_cash"))

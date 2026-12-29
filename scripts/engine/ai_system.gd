@@ -50,8 +50,7 @@ static func _manage_lines(eng: TycoonEngine, comp: Dictionary) -> void:
 		if fleet.is_empty():
 			eng.dispatch({"type": "DELETE_ROUTE", "route_id": r["id"]}, comp["id"])
 			continue
-		r["bad_months"] = int(r.get("bad_months", 0)) + 1 if int(r["last_rev"]) < int(r["last_cost"]) else 0
-		if int(r["bad_months"]) >= 6 and int(eng.state["tick"]) - int(fleet[0]["born"]) > 3600:
+		if int(r.get("bad_months", 0)) >= 6 and int(eng.state["tick"]) - int(fleet[0]["born"]) > 3600:
 			eng.dispatch({"type": "DELETE_ROUTE", "route_id": r["id"]}, comp["id"])
 			continue
 		var spec: Dictionary = GameData.get_vehicle_spec(fleet[0]["spec_id"])

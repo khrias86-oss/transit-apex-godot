@@ -35,6 +35,17 @@ static func cmd_stop(eng: TycoonEngine, _comp: Dictionary) -> Dictionary:
 	return Msg.ok("MSG_DRIVE_DONE", [roundi(comfort(d) * 100.0), Msg.money(int(d["bonus"]))], {"bonus": int(d["bonus"]), "fares": int(d["fares"]), "comfort": comfort(d), "dist": float(d["dist"])})
 
 
+# 몰던 차가 팔리거나 길이 끊기면 운전도 끝난다
+static func check(eng: TycoonEngine) -> void:
+	var d: Dictionary = eng.state["driving"]
+	if d.is_empty():
+		return
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["id"] == d["vehicle_id"] and v["state"] != "stranded" and v["owner_id"] == "player":
+			return
+	eng.state["driving"] = {}
+
+
 static func is_driven(eng: TycoonEngine, v: Dictionary) -> bool:
 	return (eng.state["driving"] as Dictionary).get("vehicle_id", "") == v["id"]
 

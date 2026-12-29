@@ -70,6 +70,7 @@ static func cmd_retrofit_industry(eng: TycoonEngine, comp: Dictionary, ind_id: S
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(cost)])
 	comp["cash"] -= cost
 	comp["monthly_exp"] += cost
+	Ext.MODULES["mfg"].forget(eng, ind["id"])
 	ind["kind"] = target_kind
 	ind["name"] = def["name"]
 	ind["produces"] = def["produces"].duplicate()
@@ -90,6 +91,8 @@ static func cmd_fund_industry(eng: TycoonEngine, comp: Dictionary, cmd: Dictiona
 	var def: Dictionary = GameData.INDUSTRIES[kind]
 	if int(def["era"]) > int(eng.state["era"]):
 		return Msg.fail("ERR_ERA_LOCKED", [int(def["era"])])
+	if String(def.get("world", "earth")) != Lands.world(eng):
+		return Msg.fail("ERR_WRONG_WORLD")
 	var cost: int = int(def["fund"])
 	if int(comp["cash"]) < cost:
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(cost)])

@@ -16,10 +16,10 @@ static func hard_assets(eng: TycoonEngine, comp: Dictionary) -> int:
 			total += float(OpsSystem.vehicle_value(eng, v))
 	for t: Dictionary in eng.state["tiles"]:
 		if t["rail_owner"] == cid and t["station_id"] == "":
-			var unit: int = [0, int(GameData.COSTS["rail"]), int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]), int(GameData.COSTS["hyperloop"])][int(t["rail_level"])] + (Balance.UPKEEP_FAST if t.get("fast_rail", false) else 0)
+			var unit: int = [0, int(GameData.COSTS["rail"]), int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]), int(GameData.COSTS["hyperloop"])][int(t["rail_level"])] + (int(GameData.COSTS["rail_fast"]) - int(GameData.COSTS["rail"]) - int(GameData.COSTS["rail_double"]) if t.get("fast_rail", false) else 0)
 			total += float(unit) * Balance.TRACK_ASSET_RATE
 		if t["road_owner"] == cid:
-			total += float(GameData.COSTS["road"]) * Balance.TRACK_ASSET_RATE
+			total += float(GameData.COSTS["road_fast"] if t.get("fast_road", false) else GameData.COSTS["road"]) * Balance.TRACK_ASSET_RATE
 	for ind: Dictionary in eng.state["industries"]:
 		total += float(ind["valuation"]) * float(ind["owner_shares"].get(cid, 0)) / 100.0
 	return int(total)
@@ -231,13 +231,21 @@ static func cmd_hostile_takeover(eng: TycoonEngine, comp: Dictionary, target_id:
 		if stake > 0:
 			ind["owner_shares"].erase(target_id)
 			ind["owner_shares"][comp["id"]] = int(ind["owner_shares"].get(comp["id"], 0)) + stake
-		if ind["priority_company"] == target_id:
+		if ind["priority_company"] == target_id or (stake > 0 and int(ind["owner_shares"][comp["id"]]) >= 50):
 			ind["priority_company"] = comp["id"]
+	_hand_over_subsidies(eng, target_id, comp["id"])
 	_retire(target, comp["id"])
 	eng.structures_changed.emit()
 	eng.notify_infra_changed(comp["id"])
 	eng._push_news("NEWS_TAKEOVER", ["@" + String(comp["name"]), "@" + String(target["name"])], "corporate")
 	return Msg.ok("MSG_TAKEOVER_DONE", ["@" + String(target["name"])], {"cost": price})
+
+
+# 없어진 회사가 따낸 보조금은 인수한 회사로 넘기거나 다시 누구나 딸 수 있게 한다
+static func _hand_over_subsidies(eng: TycoonEngine, from: String, to: String) -> void:
+	for sub: Dictionary in eng.state["subsidies"]:
+		if sub["awarded_to"] == from:
+			sub["awarded_to"] = to
 
 
 static func _retire(target: Dictionary, acquired_by: String) -> void:
@@ -250,6 +258,7 @@ static func monthly_upkeep(eng: TycoonEngine, cid: String) -> int:
 	for t: Dictionary in eng.state["tiles"]:
 		if t["rail_owner"] == cid and t["station_id"] == "":
 			total += [0, Balance.UPKEEP_RAIL, Balance.UPKEEP_DOUBLE, Balance.UPKEEP_HYPERLOOP][int(t["rail_level"])]
+			total += Balance.UPKEEP_FAST if t.get("fast_rail", false) else 0
 			total += (Balance.UPKEEP_BRIDGE if t["bridge"] != "" else 0) + (Balance.UPKEEP_TUNNEL if t["tunnel"] != "" else 0)
 		if t["road_owner"] == cid:
 			total += Balance.UPKEEP_ROAD + (Balance.UPKEEP_FAST if t.get("fast_road", false) else 0)
@@ -302,6 +311,7 @@ static func settle_month(eng: TycoonEngine) -> void:
 			worth_log.pop_front()
 		_check_solvency(eng, comp)
 	for r: Dictionary in eng.state["routes"]:
+		r["bad_months"] = int(r.get("bad_months", 0)) + 1 if int(r["rev"]) < int(r["cost"]) else 0
 		r["last_rev"] = r["rev"]
 		r["last_cost"] = r["cost"]
 		r["last_waits"] = r["waits"]
@@ -332,13 +342,21 @@ static func _check_solvency(eng: TycoonEngine, comp: Dictionary) -> void:
 static func _liquidate(eng: TycoonEngine, comp: Dictionary) -> void:
 	var cid: String = comp["id"]
 	for t: Dictionary in eng.state["tiles"]:
+		var gone: bool = false
 		if t["rail_owner"] == cid:
-			t.merge({"rail_owner": "", "rail_level": 0, "bridge": "", "tunnel": "", "damaged": false, "fast_rail": false}, true)
+			t.merge({"rail_owner": "", "rail_level": 0, "damaged": false, "fast_rail": false}, true)
+			gone = true
 		if t["road_owner"] == cid:
-			t["road_owner"] = ""
+			t.merge({"road_owner": TownSystem.PUBLIC if t.get("lot", "") == "road" else "", "fast_road": false}, true)
+			gone = true
+		# 다리와 굴은 다른 회사 길이 함께 쓰고 있으면 남긴다
+		if gone and t["rail_owner"] == "" and t["road_owner"] == "":
+			t.merge({"bridge": "", "tunnel": ""}, true)
 	for s: Dictionary in eng.state["stations"]:
 		if s["owner_id"] == cid:
-			eng.tile_at(Vector2i(s["x"], s["y"]))["station_id"] = ""
+			for p: Vector2i in BuildSystem.cells_of(s):
+				eng.tile_at(p)["station_id"] = ""
+				eng.tile_at(p).erase("st_axis")
 	for v: Dictionary in eng.state["vehicles"]:
 		if v["owner_id"] == cid:
 			Traffic.release(eng, v)
@@ -348,10 +366,11 @@ static func _liquidate(eng: TycoonEngine, comp: Dictionary) -> void:
 		ind["owner_shares"].erase(cid)
 		if ind["priority_company"] == cid:
 			ind["priority_company"] = ""
+	_hand_over_subsidies(eng, cid, "")
 	_retire(comp, "")
 	eng.mark_index_dirty()
 	eng.structures_changed.emit()
-	eng.notify_infra_changed(cid)
+	eng.notify_infra_changed("")  # 남의 도로를 빌려 달리던 회사들도 길을 다시 본다
 	eng._push_news("NEWS_BANKRUPT", ["@" + String(comp["name"])], "corporate")
 
 
@@ -387,8 +406,10 @@ static func settle_quarter(eng: TycoonEngine) -> void:
 			var share: int = int(float(paid) * float(comp["shareholders"][holder]) / 100.0)
 			if holder == "self" or share <= 0:
 				continue
-			comp["cash"] -= share
 			var h: Dictionary = eng.get_company(holder)
+			if not h.is_empty() and not h["active"]:
+				continue
+			comp["cash"] -= share
 			if not h.is_empty():
 				h["cash"] += share
 		# 주가는 순자산과 연간 이익을 함께 본다. 배당을 많이 할수록 조금 더 쳐 준다.

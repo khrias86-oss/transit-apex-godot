@@ -50,6 +50,10 @@ static func read(eng: TycoonEngine, path: String) -> Dictionary:
 	eng.mark_index_dirty()
 	eng.water_size = PackedInt32Array()
 	Traffic.rebuild(eng)
+	# 옛 저장에는 역이 품는 도시와 받는 화물이 없으므로 새로 셈한다
+	if data.get("old", false):
+		for st: Dictionary in eng.state["stations"]:
+			BuildSystem.refresh_station_catchment(eng, st)
 	if data.get("from_v1", false):
 		RouteSystem.refresh(eng)
 	eng.infra_version += 1
@@ -131,6 +135,7 @@ static func _migrate(payload: Dictionary, version: int) -> Dictionary:
 		payload["from_v1"] = true
 	if version < 3:
 		_from_v2(payload["state"])
+		payload["old"] = true
 	return payload
 
 

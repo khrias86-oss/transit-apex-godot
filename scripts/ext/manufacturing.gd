@@ -71,8 +71,8 @@ static func _start(eng: TycoonEngine, comp: Dictionary, d: Dictionary, branch: S
 
 
 # 공장 하나가 앞 단계 우리 공장과 몇 단계까지 이어져 있나(0~3)
-static func chain(eng: TycoonEngine, ind: Dictionary, depth: int = 0) -> int:
-	if depth >= LINK_MAX or not owns(ind):
+static func chain(eng: TycoonEngine, ind: Dictionary, depth: int = 0, seen: Array = []) -> int:
+	if depth >= LINK_MAX or not owns(ind) or seen.has(ind["id"]):
 		return 0
 	var d: Dictionary = (eng.state.get("ext", {}) as Dictionary).get(ID, {})
 	var best: int = 0
@@ -80,9 +80,17 @@ static func chain(eng: TycoonEngine, ind: Dictionary, depth: int = 0) -> int:
 		if Ext.month_no(eng) - int(d["links"][ind["id"]][src]) > FRESH_MONTHS:
 			continue
 		var up: Dictionary = eng._find_industry(src)
-		if not up.is_empty() and owns(up):
-			best = maxi(best, 1 + chain(eng, up, depth + 1))
+		if not up.is_empty() and owns(up) and not seen.has(src) and src != ind["id"]:
+			best = maxi(best, 1 + chain(eng, up, depth + 1, seen + [ind["id"]]))
 	return best
+
+
+# 업종을 바꾼 공장은 앞뒤 이음을 처음부터 다시 쌓는다
+static func forget(eng: TycoonEngine, id: String) -> void:
+	var links: Dictionary = Ext.data(eng, ID)["links"]
+	links.erase(id)
+	for dst: String in links:
+		(links[dst] as Dictionary).erase(id)
 
 
 static func on_delivery(eng: TycoonEngine, src_id: String, dst: Dictionary) -> void:

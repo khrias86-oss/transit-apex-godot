@@ -102,7 +102,7 @@ const INDUSTRIES: Dictionary = {
 	"ev_plant": {"name": "Autonomous EV Assembly", "ko": "스마트 EV 공장", "produces": ["evs"], "accepts": ["batteries", "semiconductors", "steel", "machinery", "glass"], "rate": 3.4, "val": 1650000, "fund": 2100000, "era": 4, "retrofits": [], "color": Color("#0369a1")},
 	"ice_mine": {"place": "hill", "name": "Ice Mine", "ko": "얼음 광산", "produces": ["ice"], "accepts": [], "rate": 4.8, "val": 900000, "fund": 1100000, "era": 5, "world": "space", "retrofits": [], "color": Color("#9ccbe0")},
 	"regolith_mine": {"place": "", "name": "Regolith Strip Mine", "ko": "월면토 채굴장", "produces": ["regolith"], "accepts": [], "rate": 5.0, "val": 820000, "fund": 1000000, "era": 5, "world": "space", "retrofits": [], "color": Color("#8f8c86")},
-	"oxygen_plant": {"place": "", "name": "Oxygen Plant", "ko": "산소 공장", "produces": ["oxygen", "hydrogen"], "accepts": ["ice"], "rate": 4.0, "val": 1300000, "fund": 1650000, "era": 5, "world": "space", "retrofits": [], "color": Color("#5fb4d6")},
+	"oxygen_plant": {"place": "", "name": "Oxygen Plant", "ko": "산소 공장", "produces": ["oxygen"], "accepts": ["ice"], "rate": 4.0, "val": 1300000, "fund": 1650000, "era": 5, "world": "space", "retrofits": [], "color": Color("#5fb4d6")},
 	"moon_foundry": {"place": "", "name": "Solar Foundry", "ko": "태양로 제련소", "produces": ["steel", "machinery"], "accepts": ["regolith"], "rate": 3.4, "val": 1400000, "fund": 1800000, "era": 5, "world": "space", "retrofits": [], "color": Color("#c98a3a")},
 	"habitat_yard": {"place": "", "name": "Habitat Yard", "ko": "거주 모듈 조립장", "produces": ["habitat"], "accepts": ["steel", "regolith", "machinery"], "rate": 3.0, "val": 1700000, "fund": 2200000, "era": 5, "world": "space", "retrofits": [], "color": Color("#d7d3c4")},
 	"hydroponics": {"place": "", "name": "Hydroponic Farm", "ko": "수경 농장", "produces": ["food"], "accepts": ["ice"], "rate": 3.8, "val": 1000000, "fund": 1250000, "era": 5, "world": "space", "retrofits": [], "color": Color("#5a9b4c")},
@@ -445,11 +445,14 @@ static func get_vehicle_spec(spec_id: String) -> Dictionary:
 static func get_available_vehicles(mode: String, era: int, world: String = "earth") -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
 	for v: Dictionary in VEHICLES:
-		var home: String = v.get("world", "earth")
-		# 진공관은 어디서나 달린다
-		if v["mode"] == mode and int(v["era"]) <= era and (home == world or v["mode"] == "hyperloop"):
+		if v["mode"] == mode and int(v["era"]) <= era and at_home(v, world):
 			res.append(v)
 	return res
+
+
+# 이 땅에서 달릴 수 있는 탈것인가. 진공관은 어디서나 달린다
+static func at_home(spec: Dictionary, world: String) -> bool:
+	return spec["mode"] == "hyperloop" or String(spec.get("world", "earth")) == world
 
 
 static func accepted_by_towns(world: String) -> Array[String]:

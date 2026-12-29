@@ -15,6 +15,10 @@ static func cmd_buy_vehicle(eng: TycoonEngine, comp: Dictionary, route_id: Strin
 		return Msg.fail("ERR_VEHICLE_MODE")
 	if int(spec["era"]) > int(eng.state["era"]):
 		return Msg.fail("ERR_ERA_LOCKED", [int(spec["era"])])
+	if not GameData.at_home(spec, Lands.world(eng)):
+		return Msg.fail("ERR_WRONG_WORLD")
+	if Trials.banned(eng, comp["id"], spec["mode"]):
+		return Msg.fail("ERR_BANNED")
 	var set_up: Dictionary = GameData.consist(spec, cars)
 	if int(comp["cash"]) < int(set_up["cost"]):
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(int(set_up["cost"]))])

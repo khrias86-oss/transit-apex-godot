@@ -181,7 +181,9 @@ func dispatch(cmd: Dictionary, actor: String = "player") -> Dictionary:
 	var kind: String = String(checked["clean"].get("mode", {"rail": "rail", "road": "road", "port": "sea", "airport": "air", "hyperloop": "hyperloop"}.get(checked["clean"].get("kind", ""), "")))
 	if kind != "" and Trials.banned(self, actor, kind):
 		return Msg.fail("ERR_BANNED")
-	return _execute(comp, checked["clean"])
+	var res: Dictionary = _execute(comp, checked["clean"])
+	DriveSystem.check(self)
+	return res
 
 
 func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
@@ -261,6 +263,7 @@ func step_tick() -> void:
 	AiSystem.run(self)
 	if int(state["tick"]) % TICKS_PER_DAY == 0:
 		CalendarSystem.on_new_day(self)
+		DriveSystem.check(self)
 
 
 # ===== 저장 =====

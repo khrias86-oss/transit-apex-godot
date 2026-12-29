@@ -261,6 +261,8 @@ func _process(delta: float) -> void:
 		hud.refresh()
 	if not (engine.state["driving"] as Dictionary).is_empty():
 		_update_driving()
+	elif camera_rig.driving_locked and hud.is_driving():
+		_stop_driving()  # 몰던 차가 팔리거나 길이 끊겼다
 
 
 # ===== 도구 =====

@@ -24,7 +24,8 @@ static func on_day(eng: TycoonEngine) -> void:
 	var now: int = int(eng.state["tick"])
 	if not (eng.state["modifiers"] as Array).is_empty():
 		eng.state["modifiers"] = eng.state["modifiers"].filter(func(x: Dictionary) -> bool: return int(x["until"]) > now)
-	if now < int(eng.state["weather_until"]):
+	# 달과 화성에는 비도 눈도 없다
+	if now < int(eng.state["weather_until"]) or Lands.world(eng) == "space":
 		return
 	var roll: float = eng.rng.randf()
 	var next: String = "clear"
@@ -126,7 +127,9 @@ static func on_quarter(eng: TycoonEngine) -> void:
 		if next != eng.state["economy_phase"]:
 			eng.state["economy_phase"] = next
 			eng._push_news("NEWS_ECONOMY_" + next.to_upper(), [], "market")
-	for cid: String in eng.state["market_mult"].keys():
+	var goods: Array = (eng.state["market_mult"] as Dictionary).keys()
+	goods.sort()
+	for cid: String in goods:
 		var cur: float = float(eng.state["market_mult"][cid])
 		eng.state["market_mult"][cid] = snappedf(clampf(lerpf(cur, 1.0, 0.22) + eng.rng.randf_range(-0.08, 0.08), 0.75, 1.40), 0.01)
 

@@ -92,7 +92,7 @@ static func _build(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.label(_tr("UI_NEW_PLANT"), "Head"))
 	for kind: String in GameData.INDUSTRIES:
 		var def: Dictionary = GameData.INDUSTRIES[kind]
-		if int(def["era"]) <= era:
+		if int(def["era"]) <= era and String(def.get("world", "earth")) == Lands.world(hud.engine):
 			out.add_child(_tool(hud, "plant:" + kind, "%s  %s" % [Names.t(def["name"]), Msg.money(int(def["fund"]))], "plant", true))
 
 

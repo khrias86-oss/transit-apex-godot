@@ -308,13 +308,14 @@ static func cmd_bulldoze(eng: TycoonEngine, comp: Dictionary, pos: Vector2i) -> 
 		var st: Dictionary = eng._find_station(t["station_id"])
 		if st.is_empty() or st["owner_id"] != comp["id"]:
 			return Msg.fail("ERR_NOT_OWNER")
-		if not routes_using(eng, pos).is_empty():
-			return Msg.fail("ERR_IN_USE")
 		var sid: String = st["id"]
+		# 여러 칸짜리 역은 노선이 지나지 않는 칸을 눌러도 역 전체가 없어진다. 그래서 노선이 이 역에 서는지로 본다
+		if not routes_using(eng, pos).is_empty() or (eng.state["routes"] as Array).any(func(r: Dictionary) -> bool: return (r["station_ids"] as Array).has(sid)):
+			return Msg.fail("ERR_IN_USE")
 		eng.state["stations"] = eng.state["stations"].filter(func(s: Dictionary) -> bool: return s["id"] != sid)
 		for p: Vector2i in cells_of(st):
 			var c: Dictionary = eng.tile_at(p)
-			c.merge({"station_id": "", "rail_owner": "", "rail_level": 0, "road_owner": TownSystem.PUBLIC if c.get("lot", "") == "road" else ""}, true)
+			c.merge({"station_id": "", "rail_owner": "", "rail_level": 0, "road_owner": TownSystem.PUBLIC if c.get("lot", "") == "road" else "", "fast_rail": false, "fast_road": false, "damaged": false}, true)
 			c.erase("st_axis")
 		eng.mark_index_dirty()
 		eng.structures_changed.emit()

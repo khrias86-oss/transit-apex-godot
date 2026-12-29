@@ -64,8 +64,9 @@ static func handle(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary) -> Dict
 
 # 계약한 화물을 항구와 공항이 받게 한다
 static func refresh_gates(eng: TycoonEngine) -> void:
-	for st: Dictionary in gates(eng):
-		BuildSystem.refresh_station_catchment(eng, st)
+	for st: Dictionary in eng.state["stations"]:
+		if st["owner_id"] == "player":
+			BuildSystem.refresh_station_catchment(eng, st)
 
 
 static func extra_accepts(eng: TycoonEngine, st: Dictionary) -> Array:
@@ -122,6 +123,8 @@ static func _close(eng: TycoonEngine, d: Dictionary, o: Dictionary, good: bool) 
 
 
 static func month(eng: TycoonEngine) -> void:
+	if Lands.world(eng) == "space":
+		return
 	var d: Dictionary = Ext.data(eng, ID)
 	var now: int = Ext.month_no(eng)
 	for o: Dictionary in (d["active"] as Array).duplicate():

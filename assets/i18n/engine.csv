@@ -694,3 +694,4 @@ DIL_LOWGRAV_B,낮은 중력 탓에 급제동 시 화물이 뜨는 일이 잦습�
 DIL_LOWGRAV_MAGLOCK,자석 고정장치 도입,Magnetic locks
 DIL_LOWGRAV_STRAPS,기존 묶음 강화,Tighter straps
 NEWS_PRESS,새 신문이 나왔습니다,A new paper is out
+ERR_WRONG_WORLD,이 땅에서는 쓸 수 없습니다,Not usable on this world

@@ -333,6 +333,14 @@ static func reseat(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
 	_occupy(eng, v, route, at, dir)
 	var key: String = _run_key(route, at, dir)
 	v["run_key"] = key
+	# 아직 외길에 걸쳐 있는 꼬리도 자리를 지킨다. 그러지 않으면 맞은편 열차가 들어와 마주 선다
+	for k: int in range(1, tiles_of(v)):
+		var back: int = at - dir * k
+		if back < 0 or back >= route["kinds"].size() or route["kinds"][back] == STATION:
+			break
+		if route["kinds"][back] == SINGLE:
+			_add_run(eng, route["tile_ids"][back], key)
+			v["run"].append(route["tile_ids"][back])
 	var idx: int = at
 	while idx >= 0 and idx < route["kinds"].size() and route["kinds"][idx] == SINGLE:
 		_add_run(eng, route["tile_ids"][idx], key)
