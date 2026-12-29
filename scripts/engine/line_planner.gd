@@ -173,6 +173,11 @@ static func resolve_target(eng: TycoonEngine, cid: String, kind: String, tile: V
 			if d < best_d:
 				best_d = d
 				best = {"kind": "station", "pos": Vector2i(st["x"], st["y"]), "name": Names.station(st), "id": st["id"]}
+	# 기차나 트럭으로 우리 항구·공항을 누르면 그 부두 옆에 역을 둔다
+	if kind in ["road", "rail"] and best_d >= 1.2:
+		for st: Dictionary in eng.state["stations"]:
+			if st["owner_id"] == cid and st["kind"] in ["port", "airport"] and BuildSystem.cells_of(st).has(tile):
+				return {"kind": "gate", "pos": Vector2i(st["x"], st["y"]), "name": Names.station(st), "id": st["id"]}
 	# 버스와 트럭은 도시 안 아무 길가에나 선다. 같은 도시 안에서도 노선을 만들 수 있다
 	var here: Dictionary = TownSystem.at_tile(eng, tile)
 	if kind == "road":
@@ -204,7 +209,7 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 	var center: Vector2i = target["pos"]
 	if target["kind"] == "station":
 		return [_own_site(eng._find_station(target["id"]))]
-	var reach: float = float(BuildSystem.reach_of(eng, kind)) + 0.6
+	var reach: float = float(BuildSystem.reach_of(eng, kind)) + 0.6 if target["kind"] != "gate" else Ext.MODULES["trade"].WHARF
 	var town: Dictionary = {}
 	for t: Dictionary in eng.state["towns"]:
 		if target["kind"] in ["town", "stop"] and t["id"] == target.get("id", ""):
@@ -242,6 +247,8 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 		span = far + 6
 	elif kind == "port" and is_big(eng):
 		span = far + 6
+	if target["kind"] == "gate":
+		span = 9
 	var spots: Array = []
 	for dy: int in range(-span, span + 1):
 		for dx: int in range(-span, span + 1):
@@ -262,7 +269,7 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 			var cover: float = 1.0
 			if town.has("lots"):
 				cover = TownSystem.cover(town, cells, reach - 0.6, int(eng.state["width"]))
-			elif target["kind"] == "industry":
+			elif target["kind"] in ["industry", "gate"]:
 				cover = 0.0
 				for c: Vector2i in cells:
 					cover = 1.0 if Vector2(c).distance_to(Vector2(center)) <= reach else cover
@@ -351,7 +358,7 @@ static func _has_double(eng: TycoonEngine, tiles: Array) -> bool:
 # ===== 예상 수익 =====
 # 두 자리 사이에 오갈 수 있는 화물: [{cargo, per_day, dir(0: a→b, 1: b→a)}]
 static func _flows(eng: TycoonEngine, cid: String, a: Array, b: Array, radius: int) -> Array:
-	return match_flows([_accepts_at(eng, a, radius), _supplies_at(eng, cid, a, radius)], [_accepts_at(eng, b, radius), _supplies_at(eng, cid, b, radius)])
+	return match_flows([_accepts_at(eng, cid, a, radius), _supplies_at(eng, cid, a, radius)], [_accepts_at(eng, cid, b, radius), _supplies_at(eng, cid, b, radius)])
 
 
 # 두 곳의 [받는 것, 내는 것]을 맞춰 본다. 짝을 많이 따질 때 곳마다 한 번만 살피려고 나눠 두었다
@@ -377,7 +384,7 @@ static func _in_reach(x: Dictionary, cells: Array, radius: int) -> bool:
 	return false
 
 
-static func _accepts_at(eng: TycoonEngine, cells: Array, radius: int) -> Dictionary:
+static func _accepts_at(eng: TycoonEngine, cid: String, cells: Array, radius: int) -> Dictionary:
 	var out: Dictionary = {}
 	for town: Dictionary in eng.state["towns"]:
 		if TownSystem.cover(town, cells, float(radius), int(eng.state["width"])) > 0.0:
@@ -388,6 +395,9 @@ static func _accepts_at(eng: TycoonEngine, cells: Array, radius: int) -> Diction
 		if _in_reach(ind, cells, radius):
 			for c: String in ind["accepts"]:
 				out[c] = true
+	if cid == "player":
+		for c: String in Ext.MODULES["trade"].wanted_at(eng, cells):
+			out[c] = true
 	return out
 
 

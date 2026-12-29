@@ -18,6 +18,7 @@ signal drive_control(throttle: float, brake: float)
 signal drive_horn
 signal drive_exit
 signal new_game_requested(cfg: Dictionary)
+signal link_requested(from: Vector2i, to: Vector2i)  # 두 곳을 잇는 화물 노선의 견적을 바로 띄운다
 signal minimap_jump_requested(grid_pos: Vector2)
 signal save_requested
 signal load_requested

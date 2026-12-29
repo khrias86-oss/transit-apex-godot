@@ -4,6 +4,8 @@ extends RefCounted
 # 약속한 날까지 채우면 보상과 신용을 얻고, 신용이 쌓이면 더 크고 좋은 주문이 온다.
 
 const ID: String = "trade"
+# 항구·공항에서 이만큼(칸) 안에 있는 역은 부두로 옮겨 싣는다
+const WHARF: float = 6.0
 const RULES: Dictionary = {"TRADE_SIGN": {"offer": ["int", true, [0, 99999999]]}, "TRADE_DROP": {"offer": ["int", true, [0, 99999999]]}}
 # want: 즐겨 찾는 화물. tone: 값 배율. era: 이 시대부터 거래
 const PARTNERS: Dictionary = {
@@ -72,17 +74,35 @@ static func refresh_gates(eng: TycoonEngine) -> void:
 static func extra_accepts(eng: TycoonEngine, st: Dictionary) -> Array:
 	if st["owner_id"] != "player" or not st["kind"] in ["port", "airport", "rail", "road"]:
 		return []
+	return wanted_at(eng, BuildSystem.cells_of(st))
+
+
+# 이 자리에 역을 두면 받아 주는 계약 화물. 우리 항구·공항과 그 가까이(6칸 이내)의 역은 부두로 옮겨 싣는다.
+# 노선을 놓기 전 견적도 이것으로 셈한다
+static func wanted_at(eng: TycoonEngine, cells: Array) -> Array:
 	var active: Array = (eng.state.get("ext", {}).get(ID, {}) as Dictionary).get("active", [])
 	if active.is_empty():
 		return []
-	# 항구·공항과 붙어 있는 역(4칸 이내)도 부두로 옮겨 싣는다
-	if not st["kind"] in ["port", "airport"]:
-		var near: bool = false
+	for g: Dictionary in gates(eng):
+		for c: Vector2i in cells:
+			if Vector2(g["x"], g["y"]).distance_to(Vector2(c)) <= WHARF:
+				return active.map(func(o: Dictionary) -> String: return o["cargo"])
+	return []
+
+
+# 계약 화물을 내는 공장과 우리 항구·공항 가운데 가장 가까운 짝. 원료가 들어와 지금 돌아가는 공장을 먼저 고른다
+static func nearest_source(eng: TycoonEngine, cargo: String) -> Array:
+	var best: Array = []
+	var near: float = INF
+	for ind: Dictionary in eng.state["industries"]:
+		if not (ind["produces"] as Array).has(cargo):
+			continue
 		for g: Dictionary in gates(eng):
-			near = near or Vector2(g["x"], g["y"]).distance_to(Vector2(st["x"], st["y"])) <= 6.0
-		if not near:
-			return []
-	return active.map(func(o: Dictionary) -> String: return o["cargo"])
+			var d: float = Vector2(ind["x"], ind["y"]).distance_to(Vector2(g["x"], g["y"])) + (0.0 if SupplySystem.is_supplied(ind) else 60.0)
+			if d < near:
+				near = d
+				best = [ind, g]
+	return best
 
 
 # 화물이 내려졌을 때 부른다. 계약 물량이면 채우고 추가로 받는 돈을 돌려준다.

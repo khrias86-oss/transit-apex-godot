@@ -67,10 +67,19 @@ static func _trade(hud: HudController, out: VBoxContainer) -> void:
 		bar.value = o["got"]
 		bar.show_percentage = false
 		bar.custom_minimum_size.y = 6
-		out.add_child(UiKit.card([
+		var pair: Array = Ext.MODULES["trade"].nearest_source(eng, o["cargo"])
+		var rows: Array = [
 			UiKit.label("%s · %s" % [Names.t(Ext.MODULES["trade"].PARTNERS[o["who"]]["name"]), Names.cargo(o["cargo"])], "Strong"),
 			UiKit.stat("%d / %d" % [int(o["got"]), int(o["qty"])], _t("UI_MONTHS") % (int(o["until"]) - now), UiKit.BAD if int(o["until"]) - now <= 3 else UiKit.TEXT), bar,
-			UiKit.stat(_t("UI_REWARD"), Msg.money(int(o["reward"])), UiKit.GOLD)]))
+			UiKit.stat(_t("UI_REWARD"), Msg.money(int(o["reward"])), UiKit.GOLD)]
+		if not pair.is_empty():
+			var ind: Dictionary = pair[0]
+			var gate: Dictionary = pair[1]
+			rows.append(UiKit.stat(_t("UI_TRADE_FROM"), Names.industry(ind)))
+			if not SupplySystem.is_supplied(ind):
+				rows.append(UiKit.label(_t("UI_TRADE_IDLE") % ", ".join((ind["accepts"] as Array).map(func(c: String) -> String: return Names.cargo(c))), "Dim", true))
+			rows.append(UiKit.button(_t("UI_TRADE_LINK"), func() -> void: hud.link_requested.emit(Vector2i(ind["x"], ind["y"]), Vector2i(gate["x"], gate["y"])), "", "line"))
+		out.add_child(UiKit.card(rows))
 	out.add_child(UiKit.label(_t("UI_OFFERS"), "Head"))
 	if (d["offers"] as Array).is_empty():
 		out.add_child(UiKit.label(_t("UI_NO_OFFERS"), "Dim", true))

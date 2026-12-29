@@ -123,6 +123,14 @@ func _connect_signals() -> void:
 		hud.refresh())
 	hud.lighting_cycled.connect(func() -> void: hud.toast(tr("UI_LIGHT_" + camera_rig.cycle_lighting_mode().to_upper())))
 	hud.minimap_jump_requested.connect(func(p: Vector2) -> void: camera_rig.focus_world_pos(world_builder.grid_to_world(p.x, p.y), camera_rig.distance))
+	hud.link_requested.connect(func(from: Vector2i, to: Vector2i) -> void:
+		hud.close_panel()
+		_start_tool("line")
+		if not Trials.banned(engine, "player", "road"):
+			_set_line_mode("truck")
+		_pick_point(from)
+		_pick_point(to)
+		camera_rig.focus_pair(world_builder.grid_to_world(from.x, from.y), world_builder.grid_to_world(to.x, to.y)))
 	hud.save_requested.connect(func() -> void: hud.toast(engine.save_to_file()["message"]))
 	hud.load_requested.connect(func() -> void:
 		var res: Dictionary = engine.load_from_file()

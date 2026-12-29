@@ -95,6 +95,24 @@ func test_trade_contract_is_filled_by_real_delivery() -> void:
 	assert_gt(int(d["earned"]), 40000)
 
 
+# 계약을 맺은 뒤 산지에서 항구까지 견적을 내면 그 화물을 나를 수 있다고 나와야 한다
+func test_line_quote_knows_about_a_trade_contract() -> void:
+	var eng: TycoonEngine = _world()
+	eng.tile_at(Vector2i(20, 24))["terrain"] = "coast"
+	WorldFixture.build_station(eng, Vector2i(20, 24), "port")
+	var mine: Dictionary = (eng.state["industries"] as Array).filter(func(i: Dictionary) -> bool: return (i["produces"] as Array).has("coal"))[0]
+	assert_false(LinePlanner._accepts_at(eng, "player", [Vector2i(20, 23)], 3).has("coal"))
+	Ext.data(eng, "trade")["offers"].append({"id": 7, "who": "mumbai", "cargo": "coal", "qty": 60, "months": 20, "unit": 50.0, "reward": 40000, "gone": 99})
+	eng.dispatch({"type": "TRADE_SIGN", "offer": 7})
+	assert_true(LinePlanner._accepts_at(eng, "player", [Vector2i(20, 23)], 3).has("coal"))
+	assert_false(LinePlanner._accepts_at(eng, "ai_1", [Vector2i(20, 23)], 3).has("coal"), "경쟁사에게는 남의 계약이다")
+	var pair: Array = Ext.MODULES["trade"].nearest_source(eng, "coal")
+	assert_eq(String(pair[0]["id"]), String(mine["id"]))
+	var q: Dictionary = LinePlanner.quote(eng, "player", {"mode": "rail", "from": Vector2i(mine["x"], mine["y"]), "to": Vector2i(20, 24)})
+	assert_true(bool(q["valid"]), str(q))
+	assert_gt(int(q["net"]), 0, "나를 화물이 있으니 벌이가 있다")
+
+
 func test_missed_contract_costs_trust() -> void:
 	var eng: TycoonEngine = _world()
 	var d: Dictionary = Ext.data(eng, "trade")

@@ -147,7 +147,7 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 			var sa: Dictionary = eng._find_station(r["station_ids"][0])
 			var sb: Dictionary = eng._find_station(r["station_ids"][-1])
 			ends.append([Vector2(sa["x"], sa["y"]), Vector2(sb["x"], sb["y"])])
-	var wares: Array = spots.map(func(p: Vector2i) -> Array: return [LinePlanner._accepts_at(eng, [p], 3), LinePlanner._supplies_at(eng, cid, [p], 3)])
+	var wares: Array = spots.map(func(p: Vector2i) -> Array: return [LinePlanner._accepts_at(eng, cid, [p], 3), LinePlanner._supplies_at(eng, cid, [p], 3)])
 	var out: Array = []
 	for i: int in range(spots.size()):
 		for j: int in range(i + 1, spots.size()):
