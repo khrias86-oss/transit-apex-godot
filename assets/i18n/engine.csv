@@ -693,3 +693,4 @@ DIL_LOWGRAV_T,저중력 화물 고정,Low-g cargo lock
 DIL_LOWGRAV_B,낮은 중력 탓에 급제동 시 화물이 뜨는 일이 잦습니다. 새 고정 장치가 나왔습니다.,Cargo shifts under low gravity when braking. New locks are out.
 DIL_LOWGRAV_MAGLOCK,자석 고정장치 도입,Magnetic locks
 DIL_LOWGRAV_STRAPS,기존 묶음 강화,Tighter straps
+NEWS_PRESS,새 신문이 나왔습니다,A new paper is out

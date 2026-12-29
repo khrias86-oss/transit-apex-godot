@@ -185,7 +185,7 @@ var _advice_month: int = 0
 
 
 func _advise() -> void:
-	if hud.guide_at >= 0 or hud.story.visible or hud.title.visible or tool != "" or camera_rig.driving_locked or Soak.wanted():
+	if hud.guide_at >= 0 or hud.story.visible or hud.paper.visible or hud.title.visible or tool != "" or camera_rig.driving_locked or Soak.wanted():
 		return
 	var seen: Dictionary = Career.d["seen"]
 	_advice_month = mini(_advice_month, Ext.month_no(engine))

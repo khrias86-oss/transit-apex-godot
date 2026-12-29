@@ -13,7 +13,8 @@ const MODULES: Dictionary = {
 	"trade": preload("res://scripts/ext/foreign_trade.gd"),
 	"mfg": preload("res://scripts/ext/manufacturing.gd"),
 	"lab": preload("res://scripts/ext/lab.gd"),
-	"staff": preload("res://scripts/ext/staff.gd")
+	"staff": preload("res://scripts/ext/staff.gd"),
+	"press": preload("res://scripts/ext/press.gd")
 }
 
 

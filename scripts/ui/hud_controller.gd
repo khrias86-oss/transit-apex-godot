@@ -66,6 +66,8 @@ var _minimap: MinimapControl
 var _map_card: PanelContainer
 var _map_btn: Button
 var _undo_btn: Button
+var _paper_btn: Button
+var paper: Newspaper
 var _panel: PanelContainer
 var _panel_title: Label
 var _panel_body: VBoxContainer
@@ -134,6 +136,8 @@ func _ready() -> void:
 	_coach = PanelContainer.new()
 	_coach.visible = false
 	_root.add_child(_coach)
+	paper = Newspaper.new()
+	_root.add_child(paper)
 	title = TitleScreen.new()
 	title.hud = self
 	_root.add_child(title)
@@ -202,6 +206,9 @@ func _build_goal_and_map() -> void:
 	_root.add_child(_map_btn)
 	_undo_btn = UiKit.button("", func() -> void: command({"type": "UNDO"}), "", "undo")
 	_root.add_child(_undo_btn)
+	_paper_btn = UiKit.button("", func() -> void: open_paper(), "On", "paper")
+	_paper_btn.visible = false
+	_root.add_child(_paper_btn)
 
 
 func _build_rail() -> void:
@@ -275,6 +282,7 @@ func layout() -> void:
 		_place(_goal, m.x, top_y, 190, 0)
 		_place(_undo_btn, s.x - m.z - 44, s.y - m.w - 116, 44, 44)
 		_place(_map_btn, m.x, s.y - m.w - 116, 44, 44)
+		_place(_paper_btn, m.x + 52, s.y - m.w - 116, 44, 44)
 		_place(_map_card, m.x, s.y - m.w - 262, 138, 138)
 		_place(_panel, m.x, s.y * 0.40, s.x - m.x - m.z, s.y * 0.60 - m.w - 70)
 		_place(_plan, m.x, s.y - m.w - 250, s.x - m.x - m.z, 0)
@@ -283,6 +291,7 @@ func layout() -> void:
 		_place(_goal, m.x, m.y + 72, 236 if s.x > 1000.0 else 190, 0)
 		_place(_map_btn, m.x, s.y - m.w - 44, 44, 44)
 		_place(_undo_btn, m.x + 52, s.y - m.w - 44, 44, 44)
+		_place(_paper_btn, m.x + 104, s.y - m.w - 44, 44, 44)
 		_place(_map_card, m.x, s.y - m.w - 190, 138, 138)
 		var pw: float = clampf(s.x * 0.355, 290, 380)
 		_place(_panel, s.x - m.z - rail.x - 10 - pw, m.y, pw, s.y - m.y - m.w)
@@ -307,7 +316,7 @@ func _place_toast() -> void:
 # 지금 화면을 덮고 있는 요소들의 자리. 이름표가 그 밑에 깔리지 않게 쓴다.
 func covered() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for c: Control in [_status, _top, _goal, _coach, _rail_box, _panel, _plan, _toast, _map_card, _map_btn, _undo_btn]:
+	for c: Control in [_status, _top, _goal, _coach, _rail_box, _panel, _plan, _toast, _map_card, _map_btn, _undo_btn, _paper_btn]:
 		if c.visible:
 			out.append(c.get_global_rect())
 	return out
@@ -315,7 +324,7 @@ func covered() -> Array[Rect2]:
 
 # 지도 조작을 막아야 하는 영역인지(패널 위를 누를 때)
 func blocks(at: Vector2) -> bool:
-	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive, title, story]:
+	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _paper_btn, _modal, _drive, title, story, paper]:
 		if c.visible and c.get_global_rect().has_point(at):
 			return true
 	return false
@@ -337,11 +346,12 @@ func refresh() -> void:
 		_speed_btns[k].theme_type_variation = "On" if int(st["speed"]) == k else "Ghost"
 	# 선택 사건은 운전이나 노선 계획 중에는 끼어들지 않고 끝난 뒤에 묻는다
 	var waiting: bool = not (st["active_dilemma"] as Dictionary).is_empty()
-	if waiting and not _modal.visible and not title.visible and not story.visible and not _drive.visible and not _plan.visible:
+	if waiting and not _modal.visible and not title.visible and not story.visible and not paper.visible and not _drive.visible and not _plan.visible:
 		show_dilemma()
 	elif not waiting and _modal_is_dilemma:
 		_modal_is_dilemma = false
 		_modal.visible = false
+	_paper_btn.visible = not _drive.visible and not title.visible and not _plan.visible and Newspaper.unread(engine)
 	_undo_btn.visible = not _drive.visible and not title.visible and not (st["undo_stack"] as Array).is_empty() and not _plan.visible
 	var mission: Dictionary = MissionSystem.current(engine)
 	var on_mission: bool = not mission.is_empty() and engine.state["mission"]["medal"] == ""
@@ -791,7 +801,7 @@ func open_title(page: String = "") -> void:
 
 # 시작 화면이 떠 있는 동안 조작 단추를 감춘다
 func show_play_ui(on: bool) -> void:
-	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, labels]:
+	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, _paper_btn, labels]:
 		c.visible = on
 	if not on:
 		_map_card.visible = false
@@ -936,6 +946,11 @@ func ask_new_game() -> void:
 		new_game_requested.emit(new_game_cfg.duplicate()), "Primary"), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
 
 
+func open_paper(at: int = 0) -> void:
+	paper.open(engine, at)
+	_paper_btn.visible = false
+
+
 func show_dilemma() -> void:
 	var d: Dictionary = engine.state["active_dilemma"]
 	if d.is_empty():
@@ -976,7 +991,7 @@ func show_game_over() -> void:
 
 func set_driving(on: bool) -> void:
 	_drive.visible = on
-	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, labels]:
+	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, _paper_btn, labels]:
 		c.visible = not on
 	if on:
 		close_panel()

@@ -1,8 +1,8 @@
 #!/bin/bash
-# 카드 줄 세우기: 저장소의 docs/plan/cards/QUEUE를 읽어 동시에 SLOTS장까지 맡긴다. 끝낸 카드는 바로 가지(ag-<ID>)를 올린다.
+# 카드 줄 세우기: 저장소의 docs/plan/cards/QUEUE를 읽어 동시에 정한 장수(ag-work/SLOTS)까지 맡긴다. 끝낸 카드는 바로 가지(ag-<ID>)를 올린다.
 # 멈추기: touch ~/claude/ag-work/STOP
 source "$(dirname "$0")/env.sh"; cd "$ROOT" || exit 1
-W="$ROOT/../ag-work"; ST="$W/started"; SLOTS="${SLOTS:-4}"; touch "$ST"; rm -f "$W/STOP"
+W="$ROOT/../ag-work"; ST="$W/started"; touch "$ST"; rm -f "$W/STOP"
 push() { git -C "$W/$1" -c credential.helper= -c credential.helper="!$HOME/local_bin/gh auth git-credential" push -q origin "HEAD:refs/heads/ag-$1" 2>/dev/null; }
 one() {
   local id=$1 model=$2 limit=$3 t0=$SECONDS
@@ -17,7 +17,7 @@ BR="$(git branch --show-current)"
 while [ ! -f "$W/STOP" ]; do
   git fetch -q origin "$BR" 2>/dev/null; git merge -q --ff-only "origin/$BR" 2>/dev/null
   now=$(date +%s); cool=$(cat "$W/COOL" 2>/dev/null || echo 0)
-  run=$(pgrep -f "tools/ag/run.sh" | wc -l)
+  run=$(pgrep -f "^bash tools/ag/run.sh" | wc -l); SLOTS=$(cat "$W/SLOTS" 2>/dev/null || echo 4)
   if [ "$run" -lt "$SLOTS" ] && [ $((now - cool)) -gt 1200 ]; then
     while read -r id model limit; do
       case "$id" in ""|"#"*) continue;; esac

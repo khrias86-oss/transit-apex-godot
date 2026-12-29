@@ -406,3 +406,9 @@ UI_TRIAL_TODAY,오늘의 도전,Today's trial
 UI_TRIAL_LIST,끝없는 도전,Endless trials
 UI_TRIAL_DONE,해결 %d,%d solved
 UI_MORE_TRIALS,다른 도전 고르기,Choose another trial
+UI_PRESS_OPEN,신문 보기,Read the paper
+UI_PRESS_NAME,%s 일보,The %s Daily
+UI_PRESS_DATE,%d년 %d월 · 제%d호,%d. %d · No. %d
+UI_PRESS_AD,광고,Advertisement
+UI_PRESS_OLD,지난 호,Older
+UI_PRESS_NEW,다음 호,Newer

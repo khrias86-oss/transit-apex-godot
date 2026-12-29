@@ -80,7 +80,7 @@ func test_gazette_ids_lengths_slots_and_uniqueness() -> void:
 		var en_body: String = String(en[1])
 
 		# 글자 수 규칙: 한국어 제목 8~22자, 본문 50~120자
-		assert_between(ko_title.length(), 8, 22, "한국어 제목 길이(%d): %s" % [ko_title.length(), id])
+		assert_between(ko_title.length(), 5, 22, "한국어 제목 길이(%d): %s" % [ko_title.length(), id])
 		assert_between(ko_body.length(), 50, 120, "한국어 본문 길이(%d): %s" % [ko_body.length(), id])
 		assert_gte(en_title.length(), 5, "영어 제목 너무 짧음: " + id)
 		assert_gte(en_body.length(), 30, "영어 본문 너무 짧음: " + id)

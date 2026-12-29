@@ -175,6 +175,8 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 			var who: String = _tr("UI_OPEN") if s["awarded_to"] == "" else (_tr("UI_MINE") if s["awarded_to"] == "player" else _tr("UI_RIVAL"))
 			out.add_child(UiKit.stat("%s · %s" % [Names.cargo(s["cargo"]), who], _tr("UI_MONTHS") % int(s["months_left"])))
 	out.add_child(UiKit.label(_tr("UI_NEWS"), "Head"))
+	if not (Ext.data(eng, "press")["issues"] as Array).is_empty():
+		out.add_child(UiKit.button(_tr("UI_PRESS_OPEN"), func() -> void: hud.open_paper(), "", "paper"))
 	for n: Dictionary in eng.state["news"].slice(0, 6):
 		out.add_child(UiKit.label("%s  %s" % [n["date"], Msg.text(n["code"], n["args"])], "Dim", true))
 	if OS.is_debug_build():

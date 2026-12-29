@@ -52,7 +52,7 @@ func _play() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			want = a.trim_prefix("--only=").split(",")
-	for scene: String in ["open", "first", "steam", "wait", "street", "land", "sea", "air", "tunnel", "city", "biz", "cab", "moon", "end"]:
+	for scene: String in ["open", "first", "steam", "wait", "street", "land", "sea", "air", "tunnel", "city", "biz", "paper", "cab", "moon", "end"]:
 		if want.is_empty() or want.has(scene):
 			print("SCENE %s %d" % [scene, Engine.get_process_frames()])
 			await call("_s_" + scene)
@@ -408,6 +408,25 @@ func _scroll(sec: float, to: int) -> void:
 	for i: int in range(roundi(sec * 30.0)):
 		sc.scroll_vertical = int(float(to) * smoothstep(0.0, 1.0, float(i) / (sec * 30.0)))
 		await process_frame
+
+
+func _s_paper() -> void:
+	await _new({"seed": 77, "start_era": 1}, {"rail": 3}, "day", 960, 2)
+	_ui(true)
+	hud.refresh()
+	hud._modal.visible = false
+	_cam(_town_at(0), 0.7, 0.6, 46.0)
+	for _i: int in range(30):
+		await process_frame
+	hud.story.visible = false
+	hud.open_paper()
+	_place_cap(8.0)
+	_say("석 달마다 지역 신문이 나옵니다")
+	await _open_curtain()
+	await _wait(6.0)
+	await _shut()
+	hud.paper.visible = false
+	_place_cap()
 
 
 func _s_cab() -> void:
