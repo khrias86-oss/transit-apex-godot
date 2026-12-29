@@ -35,7 +35,7 @@ var perf_on: bool = false
 var quality: int = 1
 var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
-var plan_opts: Dictionary = {"double": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
+var plan_opts: Dictionary = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
 var biz_page: String = ""
 var title: TitleScreen
 var story: StoryBox
@@ -563,6 +563,8 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	var tools: Array = []
 	if q["mode"] == "rail":
 		tools.append(UiKit.button(tr("UI_DOUBLE"), func() -> void: _plan_set("double", not plan_opts["double"]), "On" if q["double"] else ""))
+	if GameData.FAST_ERA.has(q["mode"]) and int(engine.state["era"]) >= int(GameData.FAST_ERA[q["mode"]]) and Lands.world(engine) != "space":
+		tools.append(UiKit.button(tr("UI_FAST_" + String(q["mode"]).to_upper()), func() -> void: _plan_set("fast", not plan_opts["fast"]), "On" if q["fast"] else ""))
 	if q["mode"] in ["rail", "road", "hyperloop"]:
 		tools.append(UiKit.button(tr("UI_WAY_DIRECT"), func() -> void: _plan_set("way", "balanced" if plan_opts["way"] == "direct" else "direct"), "On" if plan_opts["way"] == "direct" else ""))
 	var spec_name: String = Names.vehicle_spec(spec) + (" · %d" % int(q["cars"]) + tr("UI_CARS_SHORT") if int(GameData.get_vehicle_spec(spec).get("cars_max", 1)) > 1 else "")
@@ -618,7 +620,7 @@ func _open_plan() -> void:
 func hide_plan() -> void:
 	_plan.visible = false
 	_map_btn.visible = true
-	plan_opts = {"double": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
+	plan_opts = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
 	refresh()
 
 

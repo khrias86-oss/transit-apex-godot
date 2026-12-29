@@ -154,13 +154,19 @@ const VEHICLES: Array[Dictionary] = [
 	{"id": "hyper_pod_5", "name": "Vacuum Tube Mach-1 Pod", "mode": "hyperloop", "era": 5, "cost": 760000, "run": 11000, "speed": 11.5, "cap": 180, "cars": 4, "cars_min": 1, "cars_max": 4, "car_m": 12.0, "loco_m": 14.0, "kw": 0, "carries": "all", "look": "pod", "max_kmh": 1100, "color": Color("#dce9ef"), "accent": Color("#2391a8")}
 ]
 
+# 빠른 길이 열리는 시대
+const FAST_ERA: Dictionary = {"road": 2, "rail": 3}
+
 const COSTS: Dictionary = {
 	"rail": 6500,
 	"rail_double": 9000,
 	"road": 3200,
+	"road_fast": 9800,          # 고속도로(왕복 4차로)
+	"rail_fast": 19000,         # 고속선로(복선 포함)
 	"hyperloop": 22000,
 	"bridge_extra": 18000,
 	"tunnel_extra": 24000,
+	"tunnel_hill": 15000,
 	"slope_extra": 2500,
 	"repair": 12000,
 	"platform": 22000,

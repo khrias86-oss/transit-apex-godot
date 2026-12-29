@@ -336,3 +336,9 @@ UI_AR_CRASH,충돌!,Crash!
 UI_MOOD_WARM,우리를 존중합니다,Respects us
 UI_MOOD_COLD,우리를 벼르고 있습니다,Holds a grudge
 UI_MOOD_PLAIN,지켜보는 중입니다,Watching us
+UI_ROAD_FAST,고속도로,Motorway
+UI_RAIL_FAST,고속선로,High-speed track
+UI_RAIL_TUNNEL,철도 터널,Rail tunnel
+UI_ROAD_TUNNEL,도로 터널,Road tunnel
+UI_FAST_ROAD,고속도로,Motorway
+UI_FAST_RAIL,고속선로,High-speed

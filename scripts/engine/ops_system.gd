@@ -122,7 +122,8 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 	if int(v["next"]) < 0 and not _enter_next(eng, v, route, dir):
 		return
 	var seg: int = mini(int(v["path_index"]), int(v["next"]))
-	var cruise: float = float(v["speed"]) * weather * float(route["pace"][seg])
+	var fast: PackedByteArray = route.get("fast", PackedByteArray())
+	var cruise: float = RouteSystem.cruise(v["mode"], float(v["speed"]), seg < fast.size() and fast[seg] == 1) * weather * float(route["pace"][seg])
 	var to_stop: float = float(absi(_next_stop(route, int(v["path_index"]), dir) - int(v["next"]))) + pos.distance_to(path[v["next"]])
 	var braking: float = sqrt(2.0 * Balance.BRAKE * to_stop) + Balance.CREEP
 	var speed: float = float(v["v"])

@@ -95,9 +95,23 @@ static func _trace(eng: TycoonEngine, route: Dictionary) -> bool:
 	for i: int in range(path.size() - 1):
 		slow.append(_segment_speed(eng, route["mode"], Vector2i(path[i].round()), Vector2i(path[i + 1].round())))
 	route["pace"] = slow
+	var fast := PackedByteArray()
+	var key: String = "fast_" + String(route["mode"])
+	for i: int in range(path.size() - 1):
+		fast.append(1 if eng.tile_at(Vector2i(path[i].round())).get(key, false) and eng.tile_at(Vector2i(path[i + 1].round())).get(key, false) else 0)
+	route["fast"] = fast
 	if Traffic.applies_to(route):
 		Traffic.describe_path(eng, route)
 	return true
+
+
+# 길의 종류에 따른 차의 순항 속도. 고속선로가 아니면 열차는 시속 200km까지만, 고속도로에서는 버스와 트럭이 더 빨리 달린다
+static func cruise(mode: String, speed: float, fast: bool) -> float:
+	if mode == "rail":
+		return speed if fast else minf(speed, Balance.RAIL_LIMIT)
+	if mode == "road" and fast:
+		return maxf(speed, minf(speed * Balance.ROAD_BOOST, Balance.ROAD_FAST_MAX))
+	return speed
 
 
 # 경사와 손상 때문에 느려지는 비율(칸과 칸 사이)

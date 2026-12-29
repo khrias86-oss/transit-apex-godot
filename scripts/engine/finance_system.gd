@@ -16,7 +16,7 @@ static func hard_assets(eng: TycoonEngine, comp: Dictionary) -> int:
 			total += float(OpsSystem.vehicle_value(eng, v))
 	for t: Dictionary in eng.state["tiles"]:
 		if t["rail_owner"] == cid and t["station_id"] == "":
-			var unit: int = [0, int(GameData.COSTS["rail"]), int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]), int(GameData.COSTS["hyperloop"])][int(t["rail_level"])]
+			var unit: int = [0, int(GameData.COSTS["rail"]), int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]), int(GameData.COSTS["hyperloop"])][int(t["rail_level"])] + (Balance.UPKEEP_FAST if t.get("fast_rail", false) else 0)
 			total += float(unit) * Balance.TRACK_ASSET_RATE
 		if t["road_owner"] == cid:
 			total += float(GameData.COSTS["road"]) * Balance.TRACK_ASSET_RATE
@@ -252,7 +252,7 @@ static func monthly_upkeep(eng: TycoonEngine, cid: String) -> int:
 			total += [0, Balance.UPKEEP_RAIL, Balance.UPKEEP_DOUBLE, Balance.UPKEEP_HYPERLOOP][int(t["rail_level"])]
 			total += (Balance.UPKEEP_BRIDGE if t["bridge"] != "" else 0) + (Balance.UPKEEP_TUNNEL if t["tunnel"] != "" else 0)
 		if t["road_owner"] == cid:
-			total += Balance.UPKEEP_ROAD
+			total += Balance.UPKEEP_ROAD + (Balance.UPKEEP_FAST if t.get("fast_road", false) else 0)
 	for s: Dictionary in eng.state["stations"]:
 		if s["owner_id"] == cid:
 			total += float(s["cost"]) * Balance.UPKEEP_STATION_RATE
@@ -333,7 +333,7 @@ static func _liquidate(eng: TycoonEngine, comp: Dictionary) -> void:
 	var cid: String = comp["id"]
 	for t: Dictionary in eng.state["tiles"]:
 		if t["rail_owner"] == cid:
-			t.merge({"rail_owner": "", "rail_level": 0, "bridge": "", "tunnel": "", "damaged": false}, true)
+			t.merge({"rail_owner": "", "rail_level": 0, "bridge": "", "tunnel": "", "damaged": false, "fast_rail": false}, true)
 		if t["road_owner"] == cid:
 			t["road_owner"] = ""
 	for s: Dictionary in eng.state["stations"]:

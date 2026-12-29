@@ -4,15 +4,17 @@ extends RefCounted
 # 선로·역 건설, 철거, 되돌리기, 수리. 상태는 TycoonEngine이 갖고, 여기에는 규칙만 둔다.
 
 # 되돌릴 때 복원하는 타일 필드
-const INFRA_FIELDS: Array = ["rail_owner", "rail_level", "road_owner", "bridge", "tunnel", "terrain"]
+const INFRA_FIELDS: Array = ["rail_owner", "rail_level", "road_owner", "bridge", "tunnel", "terrain", "fast_rail", "fast_road"]
 
 
 # 건설 전 견적. 화면 미리보기와 실제 건설이 같은 함수를 쓰므로 금액이 어긋나지 않는다.
-static func quote_path(eng: TycoonEngine, cid: String, mode: String, points: Array, strategy: String, is_double: bool) -> Dictionary:
-	var prev: Dictionary = SmartPathfinder.preview_build_chain(eng.state, mode, points, cid, strategy)
+static func quote_path(eng: TycoonEngine, cid: String, mode: String, points: Array, strategy: String, is_double: bool, fast: bool = false) -> Dictionary:
+	if fast and int(eng.state["era"]) < int(GameData.FAST_ERA.get(mode, 9)):
+		return {"valid": false, "code": "ERR_ERA_LOCKED", "args": [int(GameData.FAST_ERA.get(mode, 9))], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "total_cost": 0, "max_grade": 0}
+	var prev: Dictionary = SmartPathfinder.preview_build_chain(eng.state, mode + ("_fast" if fast else ""), points, cid, strategy)
 	prev["cost"] = int(float(prev["cost"]) * Perks.mult(eng, cid, "build"))
 	prev["total_cost"] = int(prev["cost"])
-	if not prev["valid"] or not is_double or mode != "rail":
+	if not prev["valid"] or not is_double or mode != "rail" or fast:
 		return prev
 	var paid: Dictionary = {}
 	for p: Vector2i in prev["tiles"]:
@@ -33,13 +35,14 @@ static func cmd_build_path(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 			return Msg.fail("ERR_MISSING_FIELD", ["from/to"])
 		points = [cmd["from"], cmd["to"]]
 	var is_double: bool = bool(cmd.get("double", false)) and mode == "rail"
-	var quote: Dictionary = quote_path(eng, comp["id"], mode, points, cmd.get("strategy", "balanced"), is_double)
+	var fast: bool = bool(cmd.get("fast", false)) and GameData.FAST_ERA.has(mode)
+	var quote: Dictionary = quote_path(eng, comp["id"], mode, points, cmd.get("strategy", "balanced"), is_double, fast)
 	if not quote["valid"]:
 		return Msg.fail(quote["code"], quote["args"])
 	var total: int = quote["total_cost"]
 	if int(comp["cash"]) < total:
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(total)])
-	var record: Dictionary = lay_tiles(eng, comp, mode, quote["tiles"], is_double, total)
+	var record: Dictionary = lay_tiles(eng, comp, mode, quote["tiles"], is_double, total, fast, quote["tunnels"])
 	if comp["is_human"] and total > 0:
 		push_undo(eng, record)
 		eng.sfx_requested.emit("build_rail")
@@ -48,7 +51,7 @@ static func cmd_build_path(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 
 
 # 타일에 선로·도로를 놓고 돈을 낸 뒤, 되돌리기에 쓸 기록을 돌려준다.
-static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: Array, is_double: bool, total: int) -> Dictionary:
+static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: Array, is_double: bool, total: int, fast: bool = false, tunnels: Array = []) -> Dictionary:
 	var snaps: Array = []
 	var seen: Dictionary = {}
 	for p: Vector2i in tiles:
@@ -60,15 +63,21 @@ static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: 
 		match mode:
 			"rail":
 				t["rail_owner"] = comp["id"]
-				t["rail_level"] = maxi(int(t["rail_level"]), 2 if is_double else 1)
+				t["rail_level"] = maxi(int(t["rail_level"]), 2 if is_double or fast else 1)
+				if fast:
+					t["fast_rail"] = true
 			"hyperloop":
 				t["rail_owner"] = comp["id"]
 				t["rail_level"] = 3
 			_:
-				t["road_owner"] = comp["id"]
+				# 도시 길은 시의 것이라 그대로 빌려 쓴다
+				if t["road_owner"] != TownSystem.PUBLIC:
+					t["road_owner"] = comp["id"]
+					if fast:
+						t["fast_road"] = true
 		if t["terrain"] == "water":
 			t["bridge"] = mode
-		elif t["terrain"] == "mountain":
+		elif t["terrain"] == "mountain" or tunnels.has(p):
 			t["tunnel"] = mode
 		elif t["terrain"] == "forest":
 			t["terrain"] = "grass"
@@ -312,15 +321,19 @@ static func cmd_bulldoze(eng: TycoonEngine, comp: Dictionary, pos: Vector2i) -> 
 		eng.notify_infra_changed(comp["id"])
 		return Msg.ok("MSG_STATION_DEMOLISHED")
 	if t["rail_owner"] == comp["id"]:
-		t.merge({"rail_owner": "", "rail_level": 0, "tunnel": "", "damaged": false}, true)
+		t.merge({"rail_owner": "", "rail_level": 0, "damaged": false, "fast_rail": false}, true)
+		if t["road_owner"] == "":
+			t["tunnel"] = ""
 		if t["road_owner"] == "":
 			t["bridge"] = ""
 		eng.notify_infra_changed(comp["id"])
 		return Msg.ok("MSG_TRACK_DEMOLISHED")
 	if t["road_owner"] == comp["id"]:
 		t["road_owner"] = ""
+		t["fast_road"] = false
 		if t["rail_owner"] == "":
 			t["bridge"] = ""
+			t["tunnel"] = ""
 		eng.notify_infra_changed(comp["id"])
 		return Msg.ok("MSG_ROAD_DEMOLISHED")
 	return Msg.fail("ERR_NOT_OWNER" if (t["rail_owner"] != "" or t["road_owner"] != "") else "ERR_NOTHING_HERE")
@@ -358,7 +371,7 @@ static func cells_of(st: Dictionary) -> Array:
 static func _infra_of(t: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for k: String in INFRA_FIELDS:
-		out[k] = t[k]
+		out[k] = t.get(k, false)
 	return out
 
 

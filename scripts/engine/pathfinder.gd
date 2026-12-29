@@ -62,7 +62,8 @@ static func preview_build_chain(
 		var prev_p: Vector2i = combined_tiles[maxi(0, i - 1)]
 		var t_cur: Dictionary = state["tiles"][p.y * w + p.x]
 		var t_prev: Dictionary = state["tiles"][prev_p.y * w + prev_p.x]
-		var sc: int = _tile_build_cost(state, t_prev, t_cur, mode, company_id)
+		var bore: bool = strategy == "direct"
+		var sc: int = _tile_build_cost(state, t_prev, t_cur, mode, company_id, bore)
 		if sc < 0:
 			return {"valid": false, "code": "ERR_PATH_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 		if not seen_paid.has(p):
@@ -70,7 +71,7 @@ static func preview_build_chain(
 			total_cost += sc
 			if t_cur["terrain"] == "water":
 				bridges.append(p)
-			elif t_cur["terrain"] == "mountain":
+			elif t_cur["terrain"] == "mountain" or (sc > 0 and bore and bored(t_cur)):
 				tunnels.append(p)
 		if i > 0:
 			max_grade = maxi(max_grade, abs(int(t_cur["elevation"]) - int(t_prev["elevation"])))
@@ -118,7 +119,7 @@ static func _find_segment(
 		return {"valid": false, "code": "ERR_MANUAL_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
 	# 목적지에서 멀수록 넓게 뒤지지 않도록 남은 거리에 무게를 둔다. 150칸 지도에서도 한 번에 수 밀리초로 끝난다
-	var h_weight: float = 5200.0 if strategy == "direct" else float(GameData.COSTS["rail" if mode == "rail" else ("hyperloop" if mode == "hyperloop" else "road")])
+	var h_weight: float = 5200.0 if strategy == "direct" else float(GameData.COSTS[mode])
 	var came := PackedInt32Array()
 	came.resize(w * h)
 	came.fill(-1)
@@ -152,13 +153,15 @@ static func _find_segment(
 			var n_tile: Dictionary = tiles[ni]
 			if not step_ok(cur_tile, n_tile, d):
 				continue
-			var step_money: int = _tile_build_cost(state, cur_tile, n_tile, mode, company_id)
+			var step_money: int = _tile_build_cost(state, cur_tile, n_tile, mode, company_id, strategy == "direct")
 			if step_money < 0:
 				continue
 			var step_weight: float = maxf(800.0, float(step_money))
 			var turn_pen: float = 0.0
 			if came[ci] >= 0 and ci - came[ci] != d.y * w + d.x:
 				turn_pen = 2600.0 if strategy == "direct" else (1100.0 if strategy == "flat" else 1500.0)
+				if mode.ends_with("_fast"):
+					turn_pen *= 3.5 # 빠른 길은 굽이를 싫어한다
 			if strategy == "direct":
 				# 다리와 터널을 써서라도 곧게
 				step_weight = 3800.0 + float(step_money) * 0.22
@@ -263,6 +266,8 @@ static func find_operational_path(
 			if done[ni] == 1 or not step_ok(tiles[ci], tile, d) or (ni != goal and not _can_traverse(state, tile, mode, company_id)):
 				continue
 			var step_cost: float = 5.0 if tile["damaged"] else (0.85 if mode == "rail" and int(tile["rail_level"]) >= 2 else 1.0)
+			if (mode == "rail" and tile.get("fast_rail", false)) or (mode == "road" and tile.get("fast_road", false)):
+				step_cost *= 0.62
 			if mode == "sea" and w > 60 and ni != goal:
 				# 뱃머리가 땅에 걸치지 않게 물가에서 떨어져 다닌다
 				for s: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
@@ -273,7 +278,7 @@ static func find_operational_path(
 			if tent < g[ni]:
 				came[ni] = ci
 				g[ni] = tent
-				heap.push(tent + 0.85 * float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)), ni)
+				heap.push(tent + (0.62 if mode in ["rail", "road"] else 0.85) * float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)), ni)
 	return []
 
 
@@ -294,7 +299,15 @@ static func step_ok(from: Dictionary, to: Dictionary, d: Vector2i) -> bool:
 	return (a == "" or a == axis) and (b == "" or b == axis)
 
 
-static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictionary, mode: String, company_id: String) -> int:
+# 곧게 뚫을 때는 산만이 아니라 언덕도 터널로 지난다
+static func bored(tile: Dictionary) -> bool:
+	return tile["terrain"] != "water" and int(tile["elevation"]) >= 2
+
+
+# mode에 _fast가 붙으면 고속도로·고속선로 값으로 센다
+static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictionary, kind: String, company_id: String, bore: bool = false) -> int:
+	var fast: bool = kind.ends_with("_fast")
+	var mode: String = kind.trim_suffix("_fast")
 	if tile["town_id"] != "" or tile["industry_id"] != "":
 		return -1
 	if tile.has("plan"):
@@ -312,23 +325,27 @@ static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictiona
 		if tile["rail_owner"] != "" and tile["rail_owner"] != company_id:
 			return -1
 		if tile["rail_owner"] == company_id and int(tile["rail_level"]) >= 1:
-			return 0
+			return int(GameData.COSTS["rail_fast"]) - int(GameData.COSTS["rail"]) if fast and not tile.get("fast_rail", false) else 0
 	elif mode == "hyperloop":
 		if tile["rail_owner"] != "" and tile["rail_owner"] != company_id:
 			return -1
 		if tile["rail_owner"] == company_id and int(tile["rail_level"]) >= 3:
 			return 0
 	else:
-		if tile["road_owner"] == company_id or tile["road_owner"] == TownSystem.PUBLIC:
+		if tile["road_owner"] == TownSystem.PUBLIC:
 			return 0
+		if tile["road_owner"] == company_id:
+			return int(GameData.COSTS["road_fast"]) - int(GameData.COSTS["road"]) if fast and not tile.get("fast_road", false) else 0
 		if tile["road_owner"] != "":
 			return -1
 
-	var cost: int = GameData.COSTS["hyperloop"] if mode == "hyperloop" else (GameData.COSTS["rail"] if mode == "rail" else GameData.COSTS["road"])
+	var cost: int = GameData.COSTS[kind]
 	if tile["terrain"] == "water":
 		cost += int(GameData.COSTS["bridge_extra"])
 	elif tile["terrain"] == "mountain":
 		cost += int(GameData.COSTS["tunnel_extra"])
+	elif bore and bored(tile):
+		return cost + int(GameData.COSTS["tunnel_hill"])
 	var elev_diff: int = abs(int(tile["elevation"]) - int(prev["elevation"]))
 	if elev_diff > 0 and tile["terrain"] != "water" and tile["terrain"] != "mountain":
 		cost += elev_diff * int(GameData.COSTS["slope_extra"])

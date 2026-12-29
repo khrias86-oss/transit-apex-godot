@@ -19,6 +19,7 @@ const RULES: Dictionary = {
 		"to": ["tile", false, []],
 		"waypoints": ["tiles", false, [2, 24]],
 		"double": ["bool", false, []],
+		"fast": ["bool", false, []],
 		"strategy": ["str", false, STRATEGIES]
 	},
 	"BUILD_STATION": {"kind": ["str", true, STATION_KINDS], "x": ["coord", true, []], "y": ["coord", true, []], "length": ["int", false, [1, 8]], "axis": ["str", false, ["h", "v"]]},
@@ -36,6 +37,7 @@ const RULES: Dictionary = {
 		"to": ["tile", true, []],
 		"via": ["tiles", false, [0, 12]],
 		"double": ["bool", false, []],
+		"fast": ["bool", false, []],
 		"spec_id": ["str", false, []],
 		"count": ["int", false, [0, 8]],
 		"cars": ["int", false, [0, 12]],

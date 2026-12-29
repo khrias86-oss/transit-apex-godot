@@ -67,6 +67,10 @@ static func measure(eng: TycoonEngine, kind: String, arg: String = "") -> int:
 					if kind == "track" or (kind == "tunnels" and t["tunnel"] != "") or (kind == "bridges" and t["bridge"] != "") or (kind == "double" and int(t["rail_level"]) == 2):
 						n += 1
 			return n
+		"highway", "fastrail":
+			var key: String = "fast_road" if kind == "highway" else "fast_rail"
+			var owner: String = "road_owner" if kind == "highway" else "rail_owner"
+			return (eng.state["tiles"] as Array).filter(func(t: Dictionary) -> bool: return t[owner] == "player" and t.get(key, false)).size()
 		"airports":
 			return (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == "player" and s["kind"] == "airport").size()
 		"stations":

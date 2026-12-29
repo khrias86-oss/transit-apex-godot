@@ -34,7 +34,8 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		for s: Dictionary in specs:
 			length = maxi(length, int(GameData.consist(s, cars)["tiles"]))
 	var via: Array = opts.get("via", [])
-	var is_double: bool = bool(opts.get("double", false)) and mode == "rail"
+	var fast: bool = bool(opts.get("fast", false)) and GameData.FAST_ERA.has(mode)
+	var is_double: bool = (bool(opts.get("double", false)) or fast) and mode == "rail"
 	var best: Dictionary = {}
 	var fail: Dictionary = _invalid("ERR_NO_SITE")
 	var toward_a: Vector2i = via[0] if not via.is_empty() else b["pos"]
@@ -43,7 +44,7 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		for sb: Dictionary in _sites(eng, cid, kind, b, toward_b, length):
 			if sa["pos"] == sb["pos"] or _overlap(sa["cells"], sb["cells"]):
 				continue
-			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double, String(opts.get("way", "balanced")))
+			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double, String(opts.get("way", "balanced")), fast)
 			if not way["valid"]:
 				fail = way
 				continue
@@ -83,6 +84,9 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var sb: Dictionary = best["site_b"]
 	var way: Dictionary = best["way"]
 	var unit: Dictionary = GameData.consist(spec, cars)
+	var share: float = float(way.get("fast_share", 0.0))
+	var own: float = unit["speed"]
+	unit["speed"] = 1.0 / (share / RouteSystem.cruise(mode, own, true) + (1.0 - share) / RouteSystem.cruise(mode, own, false))
 	var steps: int = maxi(1, int(way["steps"]))
 	var upkeep: int = int(way["upkeep"]) + int(float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE)
 	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
@@ -104,7 +108,7 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var vehicles_cost: int = int(unit["cost"]) * int(chosen["count"])
 	var total: int = int(best["infra_cost"]) + vehicles_cost
 	return {
-		"valid": true, "code": "", "args": [], "mode": mode, "spec_id": spec["id"], "double": is_double, "steps": steps,
+		"valid": true, "code": "", "args": [], "mode": mode, "spec_id": spec["id"], "double": is_double, "fast": bool(way.get("fast", false)), "steps": steps,
 		"cars": int(unit["cars"]), "train_tiles": int(unit["tiles"]), "cap": int(unit["cap"]),
 		"site_a": sa, "site_b": sb, "target_a": a, "target_b": b,
 		"tiles": way["tiles"], "bridges": way["bridges"], "tunnels": way["tunnels"], "max_grade": way["max_grade"],
@@ -252,7 +256,7 @@ static func _new_site(kind: String, p: Vector2i, length: int, axis: String, cove
 	return {"pos": p, "cost": BuildSystem.station_cost(kind, length), "station_id": "", "cells": cells, "axis": axis, "length": length, "cover": cover}
 
 
-static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionary, sb: Dictionary, via: Array, is_double: bool, strategy: String = "balanced") -> Dictionary:
+static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionary, sb: Dictionary, via: Array, is_double: bool, strategy: String = "balanced", fast: bool = false) -> Dictionary:
 	var a: Vector2i = sa["pos"]
 	var b: Vector2i = sb["pos"]
 	if mode == "air" or mode == "sea":
@@ -271,7 +275,7 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 				eng.tile_at(p)["st_axis"] = s["axis"]
 				eng.tile_at(p)["plan"] = true
 				marked.append(p)
-	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], strategy, is_double)
+	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], strategy, is_double, fast)
 	for p: Vector2i in marked:
 		eng.tile_at(p).erase("st_axis")
 		eng.tile_at(p).erase("plan")
@@ -280,20 +284,29 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 	var pace_sum: float = 0.0
 	var upkeep: int = 0
 	var tiles: Array = way["tiles"]
+	var holes: Dictionary = {}
+	for p: Vector2i in way["tunnels"]:
+		holes[p] = true
+	var quick: int = 0
 	for i: int in range(tiles.size()):
 		var t: Dictionary = eng.tile_at(tiles[i])
 		if i > 0:
 			var before: Dictionary = eng.tile_at(tiles[i - 1])
-			var level: bool = t["terrain"] in ["water", "mountain"] or before["terrain"] in ["water", "mountain"]
+			var level: bool = t["terrain"] == "water" or before["terrain"] == "water" or holes.has(tiles[i]) or holes.has(tiles[i - 1])
 			var rise: int = 0 if level else absi(int(t["elevation"]) - int(before["elevation"]))
 			pace_sum += 1.0 + Balance.GRADE_PENALTY * float(rise)
+		if t.get("fast_" + mode, false) or (fast and t["station_id"] == "" and t["road_owner"] != TownSystem.PUBLIC):
+			quick += 1
+			upkeep += Balance.UPKEEP_FAST
 		upkeep += Balance.UPKEEP_ROAD if mode == "road" else (Balance.UPKEEP_HYPERLOOP if mode == "hyperloop" else (Balance.UPKEEP_DOUBLE if is_double else Balance.UPKEEP_RAIL))
 		if mode != "road":
-			upkeep += (Balance.UPKEEP_BRIDGE if t["terrain"] == "water" else 0) + (Balance.UPKEEP_TUNNEL if t["terrain"] == "mountain" else 0)
+			upkeep += (Balance.UPKEEP_BRIDGE if t["terrain"] == "water" else 0) + (Balance.UPKEEP_TUNNEL if holes.has(tiles[i]) else 0)
 	way["cost"] = way["total_cost"]
 	way["steps"] = tiles.size() - 1
 	way["pace"] = float(tiles.size() - 1) / maxf(1.0, pace_sum)
 	way["upkeep"] = upkeep
+	way["fast"] = fast
+	way["fast_share"] = float(quick) / float(maxi(1, tiles.size()))
 	return way
 
 
@@ -413,7 +426,7 @@ static func cmd_build_line(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 		else:
 			ids.append(site["station_id"])
 	if q["mode"] != "air" and q["mode"] != "sea":
-		var laid: Dictionary = BuildSystem.lay_tiles(eng, comp, q["mode"], q["tiles"], q["double"], int(q["track_cost"]))
+		var laid: Dictionary = BuildSystem.lay_tiles(eng, comp, q["mode"], q["tiles"], q["double"], int(q["track_cost"]), q["fast"], q["tunnels"])
 		record["tiles"] = laid["tiles"]
 		record["cost"] += int(q["track_cost"])
 	eng.structures_changed.emit()

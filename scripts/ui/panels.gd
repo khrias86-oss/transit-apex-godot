@@ -77,7 +77,7 @@ static func _build(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.label(_tr("UI_TRACKS"), "Head"))
 	var g := GridContainer.new()
 	g.columns = 2
-	for t: Array in [["track:rail", "UI_RAIL", "track", 1, "rail"], ["track:rail2", "UI_RAIL2", "track", 1, "rail2"], ["track:road", "UI_ROAD", "truck", 1, "road"], ["track:hyperloop", "UI_TUBE", "tube", 5, "hyperloop"]]:
+	for t: Array in [["track:rail", "UI_RAIL", "track", 1, "rail"], ["track:rail2", "UI_RAIL2", "track", 1, "rail2"], ["track:road", "UI_ROAD", "truck", 1, "road"], ["track:road_fast", "UI_ROAD_FAST", "truck", 2, "road_fast"], ["track:rail_tunnel", "UI_RAIL_TUNNEL", "track", 1, "tunnel_extra"], ["track:road_tunnel", "UI_ROAD_TUNNEL", "truck", 1, "tunnel_extra"], ["track:rail_fast", "UI_RAIL_FAST", "track", 3, "rail_fast"], ["track:hyperloop", "UI_TUBE", "tube", 5, "hyperloop"]]:
 		var cost: int = int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]) if t[4] == "rail2" else int(GameData.COSTS[t[4]])
 		g.add_child(_tool(hud, t[0], "%s\n%s" % [_tr(t[1]), Msg.money(cost)], t[2], era >= int(t[3])))
 	out.add_child(g)
