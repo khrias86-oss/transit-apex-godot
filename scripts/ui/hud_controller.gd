@@ -25,6 +25,7 @@ signal mute_toggled(is_muted: bool)
 signal quality_changed(level: int)
 signal line_focus_requested(route_id: String)
 signal command_done(res: Dictionary)
+signal title_opened
 
 var engine: TycoonEngine
 var labels: MapLabels
@@ -33,7 +34,10 @@ var perf_on: bool = false
 var quality: int = 1
 var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
-var plan_opts: Dictionary = {"double": false, "spec": 0, "count": 0}
+var plan_opts: Dictionary = {"double": false, "spec_id": "", "count": 0, "cars": 0}
+var biz_page: String = ""
+var title: TitleScreen
+var story: StoryBox
 var line_mode: String = ""  # 노선을 만드는 중일 때만 채워진다
 
 var _root: Control
@@ -48,6 +52,9 @@ var _rail_box: BoxContainer
 var _rail_btns: Dictionary = {}
 var _goal: PanelContainer
 var _goal_text: Label
+var _goal_head: Label
+var _goal_list: VBoxContainer
+var _goal_sig: String = ""
 var _goal_bar: ProgressBar
 var _minimap: MinimapControl
 var _map_card: PanelContainer
@@ -115,6 +122,12 @@ func _ready() -> void:
 	center.add_child(box)
 	_modal.add_child(center)
 	_root.add_child(_modal)
+	title = TitleScreen.new()
+	title.hud = self
+	_root.add_child(title)
+	story = StoryBox.new()
+	_root.add_child(story)
+	_root.move_child(_modal, -1)
 	get_viewport().size_changed.connect(layout)
 	layout()
 
@@ -161,7 +174,9 @@ func _build_goal_and_map() -> void:
 	_goal_bar.show_percentage = false
 	_goal_bar.custom_minimum_size = Vector2(0, 6)
 	_goal = PanelContainer.new()
-	_goal.add_child(UiKit.col([UiKit.label(tr("UI_GOAL"), "Head"), _goal_text, _goal_bar], 4))
+	_goal_head = UiKit.label(tr("UI_GOAL"), "Head")
+	_goal_list = UiKit.col([], 4)
+	_goal.add_child(UiKit.col([_goal_head, _goal_list, _goal_text, _goal_bar], 4))
 	_goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_goal)
 	_minimap = MinimapControl.new()
@@ -180,7 +195,7 @@ func _build_goal_and_map() -> void:
 func _build_rail() -> void:
 	_rail_box = BoxContainer.new()
 	_rail_box.add_theme_constant_override("separation", 8)
-	for t: Array in [["lines", "line"], ["build", "build"], ["company", "company"], ["world", "world"]]:
+	for t: Array in [["lines", "line"], ["build", "build"], ["company", "company"], ["biz", "plant"], ["world", "world"]]:
 		var b: Button = UiKit.button(tr("UI_TAB_" + String(t[0]).to_upper()), func() -> void: toggle_panel(t[0]), "", t[1])
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -233,7 +248,7 @@ func layout() -> void:
 	_portrait = s.y > s.x
 	_place(_status, m.x, m.y, 118, 0)
 	_rail_box.vertical = not _portrait
-	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(264.0, _rail_box.get_combined_minimum_size().y))
+	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(332.0, _rail_box.get_combined_minimum_size().y))
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
 		_top.visible = not _drive.visible
@@ -248,7 +263,7 @@ func layout() -> void:
 		_place(_plan, m.x, s.y - m.w - 250, s.x - m.x - m.z, 0)
 	else:
 		_place(_rail_box, s.x - m.z - rail.x, minf((s.y - rail.y) * 0.5 + 6, s.y - m.w - rail.y), rail.x, rail.y)
-		_place(_goal, m.x, m.y + 72, 190, 0)
+		_place(_goal, m.x, m.y + 72, 236 if s.x > 1000.0 else 190, 0)
 		_place(_map_btn, m.x, s.y - m.w - 44, 44, 44)
 		_place(_undo_btn, m.x + 52, s.y - m.w - 44, 44, 44)
 		_place(_map_card, m.x, s.y - m.w - 190, 138, 138)
@@ -283,7 +298,7 @@ func covered() -> Array[Rect2]:
 
 # 지도 조작을 막아야 하는 영역인지(패널 위를 누를 때)
 func blocks(at: Vector2) -> bool:
-	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive]:
+	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive, title, story]:
 		if c.visible and c.get_global_rect().has_point(at):
 			return true
 	return false
@@ -305,15 +320,25 @@ func refresh() -> void:
 		_speed_btns[k].theme_type_variation = "On" if int(st["speed"]) == k else "Ghost"
 	# 선택 사건은 운전이나 노선 계획 중에는 끼어들지 않고 끝난 뒤에 묻는다
 	var waiting: bool = not (st["active_dilemma"] as Dictionary).is_empty()
-	if waiting and not _modal.visible and not _drive.visible and not _plan.visible:
+	if waiting and not _modal.visible and not title.visible and not story.visible and not _drive.visible and not _plan.visible:
 		show_dilemma()
 	elif not waiting and _modal_is_dilemma:
 		_modal_is_dilemma = false
 		_modal.visible = false
-	_undo_btn.visible = not _drive.visible and not (st["undo_stack"] as Array).is_empty() and not _plan.visible
+	_undo_btn.visible = not _drive.visible and not title.visible and not (st["undo_stack"] as Array).is_empty() and not _plan.visible
+	var mission: Dictionary = MissionSystem.current(engine)
+	var on_mission: bool = not mission.is_empty() and engine.state["mission"]["medal"] == ""
+	if on_mission:
+		_draw_mission(mission)
 	var g: Dictionary = GoalSystem.current(engine)
-	_goal.visible = not g.is_empty() and not _drive.visible and not _plan.visible and not (_portrait and _panel.visible)
-	if not g.is_empty():
+	_goal_text.visible = not on_mission
+	_goal_bar.visible = not on_mission
+	_goal_list.visible = on_mission
+	if not on_mission:
+		_goal_head.text = tr("UI_GOAL")
+		_goal_sig = ""
+	_goal.visible = (on_mission or not g.is_empty()) and not title.visible and not _drive.visible and not _plan.visible and not (_portrait and _panel.visible)
+	if not on_mission and not g.is_empty():
 		var now: int = GoalSystem.progress(engine, g)
 		var money: bool = g["kind"] in ["net_month", "worth"]
 		_goal_text.text = "%s  %s/%s" % [tr("GOAL_" + String(g["id"]).to_upper()), Msg.money(now) if money else str(now), Msg.money(int(g["target"])) if money else str(int(g["target"]))]
@@ -338,6 +363,7 @@ func toggle_panel(tab: String) -> void:
 	if _plan.visible:
 		plan_cancelled.emit()
 	open_tab = tab
+	biz_page = ""
 	_panel.visible = true
 	layout()
 	refresh_panel()
@@ -348,6 +374,12 @@ func close_panel() -> void:
 	_panel.visible = false
 	layout()
 	_style_rail()
+
+
+func open_business(page: String) -> void:
+	biz_page = page
+	refresh_panel()
+	(_panel_body.get_parent() as ScrollContainer).scroll_vertical = 0
 
 
 func refresh_panel() -> void:
@@ -409,7 +441,7 @@ func toggle_language() -> void:
 	TranslationServer.set_locale("en" if TranslationServer.get_locale().begins_with("ko") else "ko")
 	for k: String in _rail_btns:
 		_rail_btns[k].text = tr("UI_TAB_" + k.to_upper())
-	(_goal.get_child(0).get_child(0) as Label).text = tr("UI_GOAL")
+	_goal_sig = ""
 	refresh()
 	refresh_panel()
 	layout()
@@ -467,7 +499,8 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	var tools: Array = []
 	if q["mode"] == "rail":
 		tools.append(UiKit.button(tr("UI_DOUBLE"), func() -> void: _plan_set("double", not plan_opts["double"]), "On" if q["double"] else ""))
-	tools.append(UiKit.button("%s ×%d" % [Names.vehicle_spec(spec), n], func() -> void: _plan_set("spec", int(plan_opts["spec"]) + 1), "", "", true))
+	var spec_name: String = Names.vehicle_spec(spec) + (" · %d" % int(q["cars"]) + tr("UI_CARS_SHORT") if int(GameData.get_vehicle_spec(spec).get("cars_max", 1)) > 1 else "")
+	tools.append(UiKit.button("%s ×%d" % [spec_name, n], func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS[q["mode"]], true))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", maxi(1, n - 1)), "", "minus"))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus"))
 	tools.append(ok)
@@ -507,7 +540,7 @@ func _open_plan() -> void:
 func hide_plan() -> void:
 	_plan.visible = false
 	_map_btn.visible = true
-	plan_opts = {"double": false, "spec": 0, "count": 0}
+	plan_opts = {"double": false, "spec_id": "", "count": 0, "cars": 0}
 	refresh()
 
 
@@ -530,11 +563,15 @@ func toast(text: String, cat: String = "info") -> void:
 	_place_toast()
 
 
-func _open_modal(title: String, body: String, buttons: Array) -> void:
+func _open_modal(head: String, body: String, buttons: Array, width: float = 330.0) -> void:
 	_modal_is_dilemma = false
 	UiKit.clear(_modal_box)
-	_modal_box.add_child(UiKit.label(title, "Title", true))
-	_modal_box.add_child(UiKit.label(body, "", true))
+	var box: PanelContainer = _modal_box.get_parent()
+	box.custom_minimum_size.x = minf(width, get_viewport().get_visible_rect().size.x - 24.0)
+	box.size = Vector2.ZERO
+	_modal_box.add_child(UiKit.label(head, "Title", true))
+	if body != "":
+		_modal_box.add_child(UiKit.label(body, "", true))
 	for b: Control in buttons:
 		_modal_box.add_child(b)
 	_modal.visible = true
@@ -544,6 +581,187 @@ func ask(title: String, body: String, cmd: Dictionary) -> void:
 	_open_modal(title, body, [UiKit.button(title, func() -> void:
 		_modal.visible = false
 		command(cmd), "Danger"), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
+
+
+# 목표 한 줄을 사람 말로
+func goal_text(kind: String, target: int, arg: String = "") -> String:
+	var key: String = "MG_" + kind.to_upper()
+	var n: String = Msg.money(target) if kind in ["net_month", "worth", "stock_profit", "goods_profit", "bank_deposits"] else String.num_int64(target)
+	match kind:
+		"cargo": return tr(key) % [Names.cargo(arg), n]
+		"mode": return tr(key) % [tr("UI_MODE_" + arg.to_upper()), n]
+		"public", "takeover", "side": return tr(key)
+	return tr(key) % n
+
+
+# 임무판: 목표마다 한 줄, 걸린 시간에 따른 메달
+func _draw_mission(m: Dictionary) -> void:
+	var medal: String = MissionSystem.medal_now(engine, m)
+	var months: int = Ext.month_no(engine)
+	var states: Array = []
+	var sig: String = "%s%d%s" % [m["id"], months, TranslationServer.get_locale()]
+	for i: int in range((m["goals"] as Array).size()):
+		var g: Dictionary = MissionSystem.goal_state(engine, m, i)
+		states.append(g)
+		sig += "/%d" % int(g["now"])
+	if sig == _goal_sig:
+		return
+	_goal_sig = sig
+	_goal_head.text = Cast.t(m["title"])
+	UiKit.clear(_goal_list)
+	for g: Dictionary in states:
+		var l: Label = UiKit.label(("✓  " if g["done"] else "") + goal_text(g["kind"], int(g["target"]), g["arg"]), "Strong", true)
+		l.modulate = UiKit.GOOD if g["done"] else UiKit.TEXT
+		_goal_list.add_child(l)
+		if not g["done"]:
+			var bar := ProgressBar.new()
+			bar.show_percentage = false
+			bar.custom_minimum_size.y = 5
+			bar.max_value = float(g["target"])
+			bar.value = float(g["now"])
+			_goal_list.add_child(bar)
+	var left: int = int(m["gold"]) - months if medal == "gold" else (int(m["silver"]) - months if medal == "silver" else 0)
+	var t: Label = UiKit.label(tr("UI_MEDAL_" + medal.to_upper()) + ("  ·  " + tr("UI_MONTHS") % left if left > 0 else ""), "Dim")
+	t.modulate = TitleScreen.MEDALS[medal]
+	_goal_list.add_child(t)
+	_fit_goal.call_deferred()
+
+
+# 줄바꿈 글자의 높이는 폭이 정해진 다음에야 맞다
+func _fit_goal() -> void:
+	await get_tree().process_frame
+	_goal.size = Vector2(_goal.size.x, 0.0)
+
+
+# 임무를 마쳤을 때
+func show_result(info: Dictionary, gain: Dictionary) -> void:
+	var m: Dictionary = Campaign.find(info["id"])
+	var dot := MedalDot.new()
+	dot.tone = TitleScreen.MEDALS[info["medal"]]
+	dot.won = true
+	var name_l: Label = UiKit.label(tr("UI_MEDAL_" + String(info["medal"]).to_upper()), "Title")
+	name_l.modulate = dot.tone
+	var i: int = Campaign.MISSIONS.find(m)
+	var buttons: Array = [UiKit.row([dot, name_l], 10), UiKit.stat(tr("UI_TOOK"), tr("UI_MONTH_COUNT") % int(info["months"])), UiKit.stat(tr("UI_XP"), "+%d" % int(gain["xp"]), UiKit.GOLD)]
+	if int(gain["level_up"]) > 0:
+		buttons.append(UiKit.stat(tr("UI_LEVEL_UP"), "Lv.%d  %s" % [Career.level(), Career.rank()], UiKit.GOLD))
+	if i + 1 < Campaign.MISSIONS.size():
+		var nx: Dictionary = Campaign.MISSIONS[i + 1]
+		buttons.append(UiKit.button("%s: %s" % [tr("UI_NEXT_MISSION"), Cast.t(nx["title"])], func() -> void:
+			_modal.visible = false
+			title.picked = nx["id"]
+			title.chapter = int(nx["chapter"])
+			open_title("campaign"), "Primary"))
+	buttons.append(UiKit.button(tr("UI_KEEP_PLAYING"), func() -> void: _modal.visible = false))
+	_open_modal(Cast.t(m["title"]), "", buttons, 380.0)
+
+
+func open_title(page: String = "") -> void:
+	close_panel()
+	if _plan.visible:
+		plan_cancelled.emit()
+	title.open(not engine.state.is_empty() and (engine.state["game_over"] as Dictionary).is_empty(), page)
+	title_opened.emit()
+	refresh()
+
+
+# 시작 화면이 떠 있는 동안 조작 단추를 감춘다
+func show_play_ui(on: bool) -> void:
+	for c: Control in [_status, _top, _rail_box, _goal, _map_btn, _undo_btn, labels]:
+		c.visible = on
+	if not on:
+		_map_card.visible = false
+		_toast.visible = false
+	refresh()
+
+
+func busy() -> bool:
+	return title.visible or story.visible or _modal.visible
+
+
+# ===== 차량 =====
+func _spec_rows(spec: Dictionary, cars: int) -> Array:
+	var u: Dictionary = GameData.consist(spec, cars)
+	var rows: Array = [
+		[tr("UI_V_SPEED"), "%d km/h" % roundi(float(spec["max_kmh"]) * float(u["speed"]) / float(spec["speed"]))],
+		[tr("UI_V_CAP"), str(int(u["cap"]))],
+		[tr("UI_V_LEN"), "%d m" % roundi(float(u["meters"]))]
+	]
+	if int(spec.get("kw", 0)) > 0:
+		rows.append([tr("UI_V_POWER"), "%s kW" % str(int(spec["kw"]))])
+	rows.append([tr("UI_V_CARRY"), tr("UI_CARRY_" + String(spec.get("carries", "all")).to_upper())])
+	rows.append([tr("UI_V_RUN"), tr("UI_PER_MONTH") % Msg.money(int(u["run"]))])
+	rows.append([tr("UI_V_COST"), Msg.money(int(u["cost"]))])
+	return rows.map(func(r: Array) -> HBoxContainer: return UiKit.stat(r[0], r[1]))
+
+
+func _photo_and_specs(spec_id: String, cars: int, extra: Array = []) -> Control:
+	var w: float = get_viewport().get_visible_rect().size.x
+	var side: bool = w > 640.0
+	var photo: VehiclePhoto = VehiclePhoto.of_spec(spec_id, Vector2(290, 214) if side else Vector2(260, 128))
+	var col: VBoxContainer = UiKit.col(_spec_rows(GameData.get_vehicle_spec(spec_id), cars) + extra, 3)
+	return UiKit.row([photo, col], 16) if side else UiKit.col([photo, col])
+
+
+# 차고: 사진과 제원을 보며 차량과 편성을 고른다. pick = {mode, spec_id, cars, (선택) route_id}
+func open_garage(pick: Dictionary) -> void:
+	var specs: Array = GameData.get_available_vehicles(pick["mode"], int(engine.state["era"]), Lands.world(engine))
+	var ids: Array = specs.map(func(x: Dictionary) -> String: return x["id"])
+	var at: int = maxi(0, ids.find(pick["spec_id"]))
+	var spec: Dictionary = specs[at]
+	var cars: int = int(GameData.consist(spec, int(pick["cars"]))["cars"])
+	var go: Callable = func(step: int) -> void: open_garage(pick.merged({"spec_id": ids[posmod(at + step, ids.size())], "cars": 0}, true))
+	var count: Label = UiKit.label("%d / %d" % [at + 1, ids.size()], "Dim")
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var items: Array = [_photo_and_specs(spec["id"], cars), UiKit.row([UiKit.button("‹", func() -> void: go.call(-1)), count, UiKit.button("›", func() -> void: go.call(1))])]
+	if int(spec["cars_max"]) > int(spec["cars_min"]):
+		var n: Label = UiKit.label(tr("UI_CARS") % cars, "Strong")
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		items.append(UiKit.row([UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": maxi(int(spec["cars_min"]), cars - 1)}, true)), "", "minus"), n, UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": mini(int(spec["cars_max"]), cars + 1)}, true)), "", "plus")]))
+	var label: String = tr("UI_BUY_FOR") % Msg.money(int(GameData.consist(spec, cars)["cost"])) if pick.has("route_id") else tr("UI_CHOOSE")
+	items.append(UiKit.row([UiKit.button(label, func() -> void:
+		_modal.visible = false
+		if pick.has("route_id"):
+			command({"type": "BUY_VEHICLE", "route_id": pick["route_id"], "spec_id": spec["id"], "cars": cars})
+		else:
+			plan_opts["spec_id"] = spec["id"]
+			plan_opts["cars"] = cars
+			plan_changed.emit(plan_opts), "Primary", "", true), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)]))
+	_open_modal(Names.vehicle_spec(spec["id"]), "", items, 620.0)
+
+
+# 수집첩에서 여는 사진과 제원
+func show_spec(spec_id: String) -> void:
+	_open_modal(Names.vehicle_spec(spec_id), "", [_photo_and_specs(spec_id, 0), UiKit.button(tr("UI_CLOSE"), func() -> void: _modal.visible = false)], 620.0)
+
+
+# 달리는 차량을 눌렀을 때
+func show_vehicle(v: Dictionary) -> void:
+	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+	var route: Dictionary = engine._find_route(v["route_id"])
+	var load_n: int = 0
+	var what: String = "–"
+	for l: Dictionary in v["loads"]:
+		load_n += int(l["qty"])
+		what = Names.cargo(l["cargo"])
+	var years: float = float(int(engine.state["tick"]) - int(v["born"])) / float(TycoonEngine.TICKS_PER_DAY * TycoonEngine.DAYS_PER_MONTH * 12)
+	var mine: bool = v["owner_id"] == "player"
+	var extra: Array = [UiKit.stat(tr("UI_V_LOAD"), "%s %d / %d" % [what, load_n, int(v["capacity"])], UiKit.SKY), UiKit.stat(tr("UI_V_AGE"), tr("UI_YEARS") % years)]
+	if mine:
+		extra.append(UiKit.stat(tr("UI_V_PROFIT"), Msg.money(int(v["total_profit"])), UiKit.GOOD if int(v["total_profit"]) >= 0 else UiKit.BAD))
+	var buttons: Array = []
+	if mine:
+		if v["mode"] in ["rail", "hyperloop"]:
+			buttons.append(UiKit.button(tr("UI_DRIVE"), func() -> void:
+				_modal.visible = false
+				start_drive(v["route_id"]), "Primary", "drive", true))
+		buttons.append(UiKit.button(tr("UI_SELL_ONE") % Msg.money(OpsSystem.resale_value(engine, v)), func() -> void:
+			_modal.visible = false
+			command({"type": "SELL_VEHICLE", "vehicle_id": v["id"]}), "", "", true))
+	buttons.append(UiKit.button(tr("UI_CLOSE"), func() -> void: _modal.visible = false))
+	_open_modal("%s %d" % [Names.vehicle_spec(v["spec_id"]), int(v["num"])], RouteSystem.display_name(engine, route) if not route.is_empty() else "", [_photo_and_specs(v["spec_id"], int(v.get("cars", 0)), extra), UiKit.row(buttons)], 620.0)
 
 
 func ask_new_game() -> void:

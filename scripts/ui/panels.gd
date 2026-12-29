@@ -15,6 +15,7 @@ static func fill(hud: HudController, tab: String, out: VBoxContainer) -> void:
 		"lines": _lines(hud, out)
 		"build": _build(hud, out)
 		"company": _company(hud, out)
+		"biz": BusinessPanel.fill(hud, out)
 		"world": _world(hud, out)
 
 
@@ -50,9 +51,8 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 				items.append(UiKit.label(_tr("UI_WAIT_HINT"), "Dim", true))
 		var rid: String = r["id"]
 		var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]), Lands.world(eng))
-		var spec: Dictionary = specs[specs.size() - 1]
 		items.append(UiKit.row([
-			UiKit.button("+1 %s" % Msg.money(int(spec["cost"])), _act(hud, {"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec["id"]}), "", "", true),
+			UiKit.button(_tr("UI_ADD_VEHICLE"), func() -> void: hud.open_garage({"mode": r["mode"], "spec_id": fleet[0]["spec_id"] if not fleet.is_empty() else specs[-1]["id"], "cars": int(fleet[0].get("cars", 0)) if not fleet.is_empty() else 0, "route_id": rid}), "", "plus", true),
 			UiKit.button("", func() -> void: hud.focus_line(rid), "", "map"),
 			UiKit.button("", func() -> void: hud.start_drive(rid), "", "drive"),
 			UiKit.button("", func() -> void: hud.ask(_tr("UI_CLOSE_LINE"), _tr("UI_CLOSE_LINE_B") % Msg.money(_resale(eng, fleet)), {"type": "DELETE_ROUTE", "route_id": rid}), "Danger", "bulldoze")
@@ -153,6 +153,7 @@ static func _company(hud: HudController, out: VBoxContainer) -> void:
 # ===== 세계 =====
 static func _world(hud: HudController, out: VBoxContainer) -> void:
 	var eng: TycoonEngine = hud.engine
+	out.add_child(UiKit.button(_tr("UI_MAIN_MENU"), func() -> void: hud.open_title(), "Primary", "goal"))
 	out.add_child(UiKit.row([UiKit.button(_tr("UI_SAVE"), func() -> void: hud.save_requested.emit(), "", "save", true), UiKit.button(_tr("UI_LOAD"), func() -> void: hud.load_requested.emit(), "", "undo", true)]))
 	out.add_child(UiKit.row([UiKit.button(_tr("UI_SOUND_OFF") if hud.is_muted else _tr("UI_SOUND_ON"), func() -> void: hud.toggle_mute(), "", "sound", true), UiKit.button(_tr("UI_LIGHT"), func() -> void: hud.lighting_cycled.emit(), "", "sun", true)]))
 	out.add_child(UiKit.row([UiKit.button(_tr("UI_LANG"), func() -> void: hud.toggle_language(), "", "world", true), UiKit.button(_tr("UI_PERF"), func() -> void: hud.toggle_perf(), "On" if hud.perf_on else "", "", true)]))
@@ -165,14 +166,5 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.label(_tr("UI_NEWS"), "Head"))
 	for n: Dictionary in eng.state["news"].slice(0, 6):
 		out.add_child(UiKit.label("%s  %s" % [n["date"], Msg.text(n["code"], n["args"])], "Dim", true))
-	out.add_child(UiKit.label(_tr("UI_NEW_GAME"), "Head"))
-	var ng: Dictionary = hud.new_game_cfg
-	out.add_child(UiKit.row([
-		UiKit.button(_tr("UI_MAP_" + String(ng["preset"]).to_upper()), func() -> void: hud.cycle_cfg("preset", ["balanced", "highland", "archipelago"]), "", "", true),
-		UiKit.button(_tr("UI_ERA_N") % int(ng["start_era"]), func() -> void: hud.cycle_cfg("start_era", [1, 2, 3, 4, 5]), "", "", true)]))
-	out.add_child(UiKit.row([
-		UiKit.button(_tr("UI_AI_N") % int(ng["ai_count"]), func() -> void: hud.cycle_cfg("ai_count", [0, 1, 2, 3]), "", "", true),
-		UiKit.button(_tr("UI_DIFF_" + String(ng["ai_difficulty"]).to_upper()), func() -> void: hud.cycle_cfg("ai_difficulty", ["passive", "balanced", "aggressive", "cutthroat"]), "", "", true)]))
-	out.add_child(UiKit.button(_tr("UI_START"), func() -> void: hud.ask_new_game(), "Primary"))
 	if OS.is_debug_build():
 		out.add_child(UiKit.button("DEBUG: next era", _act(hud, {"type": "ADVANCE_ERA"})))

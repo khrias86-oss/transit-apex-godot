@@ -5,6 +5,9 @@ signal map_jump_requested(grid_pos: Vector2)
 
 var engine: TycoonEngine
 var _refresh_accum: float = 0.0
+var _ground: ImageTexture
+var _ground_at: int = -1
+var _ground_of: int = -1
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(140, 140)
@@ -46,26 +49,10 @@ func _draw() -> void:
 	var ch: float = size.y / float(gh)
 	var tiles: Array = engine.state["tiles"]
 
-	# 1. Terrain & Infrastructure Base
-	for y in range(gh):
-		for x in range(gw):
-			var t: Dictionary = tiles[y * gw + x]
-			var col := Color("#3d6e43")
-			match String(t["terrain"]):
-				"water": col = Color("#12395b")
-				"coast": col = Color("#757153")
-				"forest": col = Color("#244f2c")
-				"hill": col = Color("#58674b")
-				"mountain": col = Color("#7c7974")
-
-			if t["rail_owner"] != "":
-				col = Color("#38bdf8") if t["rail_owner"] == "player" else Color("#f87171")
-			elif t["road_owner"] != "":
-				col = Color("#94a3b8")
-			if bool(t["damaged"]):
-				col = Color("#ef4444")
-
-			draw_rect(Rect2(float(x) * cw, float(y) * ch, cw + 0.6, ch + 0.6), col)
+	# 땅은 그림 한 장으로 구워 두고 선로가 바뀔 때만 다시 만든다
+	if _ground == null or _ground_at != engine.infra_version or _ground_of != int(engine.state["config"]["seed"]):
+		_bake(gw, gh, tiles)
+	draw_texture_rect(_ground, Rect2(Vector2.ZERO, size), false)
 
 	# 2. Industries (Amber Markers)
 	for ind in engine.state["industries"]:
@@ -87,3 +74,27 @@ func _draw() -> void:
 		var py: float = (float(v["y"]) + 0.5) * ch
 		var vcol: Color = Color("#fde047") if v["owner_id"] == "player" else Color("#fb7185")
 		draw_circle(Vector2(px, py), 2.5, vcol)
+
+
+func _bake(gw: int, gh: int, tiles: Array) -> void:
+	var img := Image.create(gw, gh, false, Image.FORMAT_RGB8)
+	for y: int in range(gh):
+		for x: int in range(gw):
+			var t: Dictionary = tiles[y * gw + x]
+			var col := Color("#3d6e43")
+			match String(t["terrain"]):
+				"water": col = Color("#12395b")
+				"coast": col = Color("#757153")
+				"forest": col = Color("#244f2c")
+				"hill": col = Color("#58674b")
+				"mountain": col = Color("#7c7974")
+			if t["rail_owner"] != "":
+				col = Color("#38bdf8") if t["rail_owner"] == "player" else Color("#f87171")
+			elif t["road_owner"] != "":
+				col = Color("#94a3b8")
+			if bool(t["damaged"]):
+				col = Color("#ef4444")
+			img.set_pixel(x, y, col)
+	_ground = ImageTexture.create_from_image(img)
+	_ground_at = engine.infra_version
+	_ground_of = int(engine.state["config"]["seed"])

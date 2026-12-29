@@ -42,9 +42,11 @@ func _draw() -> void:
 	if engine == null or camera == null or world == null:
 		return
 	var taken: Array[Rect2] = covered.call() if covered.is_valid() else [] as Array[Rect2]
-	var dist: float = camera.global_position.distance_to(world.grid_to_world(14, 14))
+	var dist: float = camera.global_position.y
 	for t: Dictionary in engine.state["towns"]:
 		var sub: String = "%s%d" % [tr("UI_POP"), int(t["population"])]
+		if dist < 9.0:
+			continue  # 거리 높이에서는 이름표가 건물을 가린다
 		_tag(taken, _screen(Vector2(t["x"], t["y"]), 8.5), Names.t(t["name"]), sub, UiKit.TEXT, true)
 	for s: Dictionary in engine.state["stations"]:
 		if s["owner_id"] != "player":
@@ -53,7 +55,7 @@ func _draw() -> void:
 		for c: String in s["waiting"]:
 			n += int(s["waiting"][c])
 		_tag(taken, _screen(Vector2(s["x"], s["y"]), 3.2), Names.station(s), "%s %d" % [tr("UI_WAITING"), n], UiKit.SKY, false)
-	if dist < 95.0:
+	if dist < 70.0:
 		for i: Dictionary in engine.state["industries"]:
 			_tag(taken, _screen(Vector2(i["x"], i["y"]), 4.2), Names.industry(i), "", UiKit.GOLD if int(i["owner_shares"].get("player", 0)) > 0 else UiKit.DIM, false)
 	for p: Dictionary in _popups:

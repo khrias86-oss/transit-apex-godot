@@ -28,7 +28,7 @@ const MISSIONS: Array = [
 		"title": {"ko": "검은 다이아몬드", "en": "Black Diamonds"},
 		"brief": {"ko": "탄광과 철광산, 제철소가 따로 논다. 원료를 이어 강철을 뽑아낸다.", "en": "Coal, iron and the steelworks stand apart. Join them and make steel."},
 		"goals": [["cargo", 400, "coal"], ["cargo", 300, "iron"], ["cargo", 200, "steel"]],
-		"talk": [["ines", {"ko": "이네스 모로, 오늘부터 수석 기술자예요. 화차를 보여 주세요. 석탄은 호퍼차, 강철은 평판차. 아무거나 실으면 안 됩니다.", "en": "Inès Moreau, your new chief engineer. Show me the wagons. Hoppers for coal, flats for steel. Never mix them up."}], ["kang", {"ko": "원료가 끊기지 않으면 제철소 생산이 두 배가 됩니다. 돈은 거기서 나옵니다.", "en": "Feed the mill without a gap and output doubles. That is where the money is."}]],
+		"talk": [["ines", {"ko": "이네스 모로, 오늘부터 수석 기술자예요. 화차를 보여 주세요. 석탄은 호퍼차, 강철은 평판차. 아무거나 실으면 안 됩니다.", "en": "Ines Moreau, your new chief engineer. Show me the wagons. Hoppers for coal, flats for steel. Never mix them up."}], ["kang", {"ko": "원료가 끊기지 않으면 제철소 생산이 두 배가 됩니다. 돈은 거기서 나옵니다.", "en": "Feed the mill without a gap and output doubles. That is where the money is."}]],
 		"mid": [["ines", {"ko": "용광로가 숨을 쉬기 시작했어요.", "en": "The furnace is breathing."}]],
 		"done": [["ines", {"ko": "첫 강철이에요. 다음 선로는 우리 강철로 깔죠.", "en": "First steel. Our next rails will be our own."}]]},
 	{"id": "m03", "chapter": 1, "era": 1, "map": "balanced", "seed": 118, "cash": 700000, "rivals": 1, "gold": 22, "silver": 34, "xp": 130,

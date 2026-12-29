@@ -48,9 +48,17 @@ func _ready() -> void:
 	hud.quality = Quality.default_level()
 	Quality.apply(self, hud.quality)
 	use_autosave = use_autosave and not OS.get_cmdline_user_args().has("--fresh")
+	if not use_autosave:
+		Career.path = "user://career_test.save"
+		Career.d = Career.FRESH.duplicate(true)
+	else:
+		Career.load_file()
+	var had_save: bool = false
 	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
-		engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)
+		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
 	_focus_start()
+	if use_autosave:
+		hud.title.open(had_save)
 
 
 func _connect_signals() -> void:
@@ -60,6 +68,11 @@ func _connect_signals() -> void:
 	engine.weather_changed.connect(func(w: String) -> void: cab_driving.set_rain_mode(w == "rain" or w == "storm"))
 	engine.goal_completed.connect(func(_g: Dictionary) -> void: _buzz(40))
 	engine.month_passed.connect(_autosave)
+	engine.month_passed.connect(_observe)
+	engine.mission_step.connect(func(info: Dictionary) -> void: _talk(info["talk"]))
+	engine.mission_done.connect(_mission_done)
+	hud.title.play_requested.connect(_new_game)
+	hud.title.resumed.connect(func() -> void: hud.refresh())
 	camera_rig.tile_clicked.connect(_on_tile)
 	camera_rig.drag_claim = _claim_drag
 	camera_rig.drag_moved.connect(_on_drag_moved)
@@ -90,13 +103,7 @@ func _connect_signals() -> void:
 		_buzz(12 if res["ok"] else 30)
 		if res["ok"]:
 			_save_in = 1.0 if use_autosave else 0.0)
-	hud.new_game_requested.connect(func(cfg: Dictionary) -> void:
-		cfg["seed"] = randi() % 900000 + 100000
-		_cancel_tool()
-		cfg.merge({"width": MAP_SIDE, "height": MAP_SIDE})
-		engine.new_game(cfg)
-		_focus_start()
-		hud.refresh())
+	hud.new_game_requested.connect(func(_cfg: Dictionary) -> void: hud.open_title("free"))
 	hud.line_focus_requested.connect(func(rid: String) -> void:
 		var path: Array = engine._find_route(rid)["path"]
 		var mid: Vector2 = path[path.size() / 2]
@@ -115,6 +122,41 @@ func _fit_sky() -> void:
 	camera_rig._apply_lighting_preset(camera_rig.lighting_mode)
 
 
+func _new_game(cfg: Dictionary) -> void:
+	_cancel_tool()
+	hud.title.close()
+	engine.new_game(cfg.merged({"width": MAP_SIDE, "height": MAP_SIDE}))
+	Career.d["games"] = int(Career.d["games"]) + 1
+	_focus_start()
+	hud.refresh()
+	var m: Dictionary = MissionSystem.current(engine)
+	if not m.is_empty():
+		_talk(m["talk"])
+	_save_in = 1.0 if use_autosave else 0.0
+
+
+func _talk(lines: Array) -> void:
+	if not lines.is_empty():
+		hud.story.play(lines)
+
+
+func _mission_done(info: Dictionary) -> void:
+	var gain: Dictionary = Career.finish_mission(info["id"], info["medal"])
+	_observe()
+	hud.story.finished.connect(func() -> void: hud.show_result(info, gain), CONNECT_ONE_SHOT)
+	hud.story.play(info["talk"])
+
+
+# 달마다 업적과 수집 카드를 살핀다
+func _observe() -> void:
+	var got: Dictionary = Career.observe(engine)
+	if not (got["badges"] as Array).is_empty():
+		hud.toast(tr("UI_NEW_BADGE") % Cast.t(got["badges"][0]["name"]), "goal")
+		audio_mgr.play("fanfare")
+	elif not (got["cards"] as Array).is_empty():
+		hud.toast(tr("UI_NEW_CARD") % Album.title(got["cards"][0]), "info")
+
+
 func _buzz(ms: int) -> void:
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms)
@@ -123,6 +165,7 @@ func _buzz(ms: int) -> void:
 func _autosave() -> void:
 	if (engine.state["game_over"] as Dictionary).is_empty():
 		if use_autosave:
+			Career.save_file()
 			engine.save_to_file(TycoonEngine.AUTOSAVE_PATH)
 
 
@@ -143,6 +186,10 @@ func _focus_start() -> void:
 
 func _process(delta: float) -> void:
 	var speed: int = int(engine.state["speed"])
+	if not hud.busy():
+		Career.d["seconds"] = float(Career.d["seconds"]) + minf(delta, 1.0)
+	if hud.story.visible:
+		speed = 0  # 대화를 읽는 동안은 시간이 멈춘다
 	if speed > 0:
 		_accum += minf(delta, 0.25) * TICK_RATE * float(speed)
 		var steps: int = int(_accum)
@@ -203,7 +250,7 @@ func _set_line_mode(mode: String) -> void:
 		return
 	_mode = mode
 	hud.line_mode = mode
-	hud.plan_opts = {"double": false, "spec": 0, "count": 0}
+	hud.plan_opts.merge({"spec_id": "", "cars": 0, "count": 0}, true)
 	_via.clear()
 	audio_mgr.play("ui_click")
 	if _to.x >= 0:
@@ -302,9 +349,7 @@ func _refresh_plan() -> void:
 		return
 	var pins: Array = [_from] + _via + [_to]
 	if tool == "line":
-		var specs: Array = GameData.get_available_vehicles(_mode, int(engine.state["era"]), Lands.world(engine))
-		var pick: Dictionary = specs[posmod(specs.size() - 1 - int(hud.plan_opts["spec"]), specs.size())]
-		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": pick["id"], "count": hud.plan_opts["count"]})
+		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"]})
 		hud.show_line_quote(_quote, "%s → %s" % [_place_name(_from), _place_name(_to)])
 	else:
 		_quote = BuildSystem.quote_path(engine, "player", _mode, pins, "balanced", tool.ends_with("rail2"))
@@ -322,7 +367,7 @@ func _confirm_plan() -> void:
 		return
 	var cmd: Dictionary
 	if tool == "line":
-		cmd = {"type": "BUILD_LINE", "mode": _mode, "from": _from, "to": _to, "via": _via.duplicate(), "double": _quote["double"], "spec_id": _quote["spec_id"], "count": _quote["count"]}
+		cmd = {"type": "BUILD_LINE", "mode": _mode, "from": _from, "to": _to, "via": _via.duplicate(), "double": _quote["double"], "spec_id": _quote["spec_id"], "count": _quote["count"], "cars": _quote["cars"]}
 	else:
 		cmd = {"type": "BUILD_PATH", "mode": _mode, "waypoints": [_from] + _via + [_to], "double": tool.ends_with("rail2")}
 	var ends: Array = [world_builder.grid_to_world(_from.x, _from.y), world_builder.grid_to_world(_to.x, _to.y)]
@@ -334,6 +379,10 @@ func _confirm_plan() -> void:
 # ===== 살펴보기 =====
 func _inspect(tile: Vector2i) -> void:
 	var t: Dictionary = engine.tile_at(tile)
+	var car: Dictionary = _vehicle_at(tile)
+	if not car.is_empty():
+		hud.show_vehicle(car)
+		return
 	if bool(t["damaged"]) and t["rail_owner"] == "player":
 		hud.show_info(tr("UI_DAMAGED"), tr("UI_DAMAGED_B"), [UiKit.button(tr("UI_REPAIR") % Msg.money(int(GameData.COSTS["repair"])), func() -> void:
 			hud.command({"type": "REPAIR_TRACK", "x": tile.x, "y": tile.y})
@@ -370,6 +419,20 @@ func _inspect(tile: Vector2i) -> void:
 			hud.show_info(Names.station(st), tr("UI_STATION_B") % [int(st["rating"]), int(rp["visit"]), int(rp["speed"]), int(rp["crowd"]), ", ".join(parts) if not parts.is_empty() else "–"] + extra, actions)
 		_:
 			hud.hide_plan()
+
+
+# 누른 곳 가까이에서 달리는 차량. 긴 열차는 몸통 어디를 눌러도 된다
+func _vehicle_at(tile: Vector2i) -> Dictionary:
+	var best: Dictionary = {}
+	var near: float = 1.3
+	for v: Dictionary in engine.state["vehicles"]:
+		if engine.tile_at(tile)["station_id"] != "" and v["state"] == "loading":
+			continue
+		var d: float = Vector2(float(v["x"]), float(v["y"])).distance_to(Vector2(tile))
+		if d < near:
+			near = d
+			best = v
+	return best
 
 
 func _show_plant(ind: Dictionary, from_here: Button) -> void:

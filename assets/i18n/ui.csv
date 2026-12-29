@@ -144,3 +144,163 @@ UI_PLATFORMS_B,승강장 %d / %d 사용 중,Platforms in use %d / %d
 UI_ADD_PLATFORM,승강장 추가 %s,Add platform %s
 UI_PLATFORM_WAIT,승강장 대기,Waiting for a platform
 UI_PLATFORM_HINT,역이 꽉 차서 열차가 밖에서 기다립니다. 지도에서 역을 눌러 승강장을 늘리세요.,Stations are full. Tap a station on the map to add platforms.
+UI_TAB_BIZ,사업,Business
+UI_ADD_VEHICLE,차량 추가,Add vehicle
+UI_BANK_ADD,자본 +$500K,Capital +$500K
+UI_BANK_TAKE,자본 -$500K,Capital -$500K
+UI_BANK_BAD,떼인 돈,Bad loans
+UI_BANK_CAP,은행 자본,Bank capital
+UI_BANK_DEP,맡은 예금,Deposits
+UI_BANK_LOANS,빌려준 돈,Loans out
+UI_BANK_INC,이자 수입,Interest income
+UI_BANK_HELP,노선이 닿는 도시의 돈을 맡아 빌려줍니다. 태도만 정하면 나머지는 은행장이 합니다.,Take deposits in the cities you serve and lend them out. Set the stance and the manager does the rest.
+UI_BANK_NEED,필요한 순자산,Net worth needed
+UI_BANK_NONE,아직 은행이 없습니다,No bank yet
+UI_BANK_OPEN,은행 열기 %s,Open a bank %s
+UI_BANK_STANCE,대출 태도,Lending stance
+UI_BEGIN,시작하기,Start
+UI_BEST_WORTH,최고 순자산,Best net worth
+UI_BIZ_BACK,사업 목록,All businesses
+UI_BIZ_INTRO,운송이 본업입니다. 여기는 맡겨 두어도 됩니다.,Transport comes first. These can run themselves.
+UI_BIZ_TRADE,무역,Foreign trade
+UI_BIZ_MFG,제조와 기술,Manufacturing
+UI_BIZ_BANK,은행,Bank
+UI_BIZ_STOCK,주식,Stocks
+UI_BIZ_GOODS,상품 거래,Goods trading
+UI_BUY_FOR,구입 %s,Buy %s
+UI_CARS,%d량 편성,%d cars
+UI_CARS_SHORT,량, cars
+UI_CHAIN,가치사슬,Value chain
+UI_CHAIN_0,이어진 공장 없음,No linked plants
+UI_CHAIN_N,%d단계 · 이익 +%d%%,%d links · profit +%d%%
+UI_CHOOSE,이 차량으로,Use this one
+UI_CLOSE,닫기,Close
+UI_DEADLINE,기한,Deadline
+UI_DRIVE,직접 운전,Drive
+UI_FOUND_IN,%d년에 얻음,Found in %d
+UI_FREE_ERA,시작 시대,Starting year
+UI_FREE_LAND,땅 고르기,Choose a land
+UI_FREE_RIVALS,경쟁사,Rivals
+UI_GOLD_IN,금메달 %d개월 · 은메달 %d개월 안,Gold within %d months · silver within %d
+UI_GOODS_HELP,쌀 때 사서 창고에 두었다가 비쌀 때 팝니다. 보관비가 듭니다.,"Buy low, store, sell high. Storage costs money."
+UI_GOODS_LEVEL,평소 값과 비교,Against normal price
+UI_GOODS_MORE,창고 늘리기 %s,More storage %s
+UI_GOODS_STORE,창고,Storage
+UI_GOODS_SUM,보관 %d / %d,Stored %d / %d
+UI_HOLD,보유 %d,Holding %d
+UI_HOURS,%.1f시간,%.1f h
+UI_KEEP_PLAYING,이 판에서 계속 경영하기,Keep playing this map
+UI_LEVEL_NEED,경력 %d단계에 열립니다,Opens at career level %d
+UI_LEVEL_UP,경력 상승,Career up
+UI_LOCKED,앞 편을 끝내면 열립니다,Finish the earlier missions first
+UI_MAIN_MENU,처음 화면,Main menu
+UI_MFG_HELP,지분 절반 이상인 공장이 내 공장입니다. 원료를 내 노선으로 이으면 이익이 늘어납니다.,Plants you own half of are yours. Feeding them on your own lines raises profit.
+UI_MFG_NONE,아직 내 공장이 없습니다. 지도에서 공장을 눌러 지분을 사 보세요.,You own no plants yet. Tap a plant on the map to buy a share.
+UI_MFG_SUM,내 공장 %d곳,%d plants
+UI_NEW_BADGE,업적 달성: %s,Achievement: %s
+UI_NEW_CARD,수집첩에 추가: %s,Added to the album: %s
+UI_NEXT_MISSION,다음 편,Next
+UI_NO_OFFERS,지금은 새 주문이 없습니다. 달마다 새로 들어옵니다.,No orders now. New ones arrive monthly.
+UI_OFFERS,들어온 주문,Orders on offer
+UI_PERKS,경영 철학,Philosophies
+UI_PERKS_B,고른 효과는 다음에 시작하는 판부터 적용됩니다.,Your choice applies from the next game you start.
+UI_PLAYTIME,경영한 시간,Time played
+UI_RESUME,이어서 하기,Resume
+UI_REWARD,완료 보상,Reward
+UI_RND,기술 개발,Research
+UI_RND_AUTO_OFF,맡겨 두기 꺼짐,Automatic research off
+UI_RND_AUTO_ON,맡겨 두기 켜짐,Automatic research on
+UI_RND_NOW,개발 중,In progress
+UI_RND_START,개발 시작 %s,Research %s
+UI_SHOW,지도에서 보기,Show on map
+UI_SIDE_INCOME,지난달 부사업 이익,Side income last month
+UI_SIGN,계약하기,Sign
+UI_SPACE_LOCK,4막을 끝내면 열림,Finish Act IV
+UI_STOCK_PROFIT,실현한 이익,Realised profit
+UI_STOCK_ROOM,투자할 수 있는 돈,Room to invest
+UI_STOCK_VALUE,가진 주식,Shares held
+UI_TAP_NEXT,눌러서 계속,Tap to continue
+UI_TITLE_SUB,세기의 노선,Line of the Century
+UI_TOOK,걸린 시간,Time taken
+UI_TRADE_HELP,지도 밖 나라에서 온 주문입니다. 내 항구나 공항까지 실어 오면 배와 비행기가 가져갑니다.,Orders from abroad. Bring the goods to your port or airport and they ship out.
+UI_TRADE_SUM,진행 %d건 · 완료 %d건,%d active · %d done
+UI_TRUST,신뢰,Trust
+UI_T_CAMPAIGN,캠페인,Campaign
+UI_T_FREE,자유 경영,Free play
+UI_T_CAREER,경력,Career
+UI_T_BADGES,업적,Achievements
+UI_T_ALBUM,수집첩,Album
+UI_V_AGE,나이,Age
+UI_V_CAP,정원 · 적재량,Capacity
+UI_V_CARRY,싣는 것,Carries
+UI_V_COST,값,Price
+UI_V_LEN,길이,Length
+UI_V_LOAD,지금 실은 것,On board
+UI_V_POWER,출력,Power
+UI_V_PROFIT,지금까지 번 돈,Earned so far
+UI_V_RUN,운영비,Running cost
+UI_V_SPEED,최고 속도,Top speed
+UI_CARRY_ALL,승객과 화물,Passengers and freight
+UI_CARRY_PAX,승객과 우편,Passengers and mail
+UI_CARRY_FREIGHT,화물,Freight
+UI_XP,경험,Experience
+UI_YEARS,%.1f년,%.1f years
+UI_MEDAL_GOLD,금메달,Gold medal
+UI_MEDAL_SILVER,은메달,Silver medal
+UI_MEDAL_BRONZE,동메달,Bronze medal
+UI_HINT_VEHICLE,굴려 보면 채워집니다,Run one to fill this card
+UI_HINT_CARGO,100을 나르면 채워집니다,Carry 100 to fill this card
+UI_HINT_TOWN,노선을 이으면 채워집니다,Link the city to fill this card
+UI_HINT_PLANT,지분 절반을 사면 채워집니다,Own half to fill this card
+UI_HINT_LAND,그 땅에서 나르면 채워집니다,Deliver there to fill this card
+UI_LAND_BALANCED,"들과 강, 낮은 산이 고루 있습니다. 처음이라면 여기가 좋습니다.","Plains, rivers and low hills. A good first map."
+UI_LAND_ARCHIPELAGO,섬이 흩어져 있습니다. 배와 다리가 중요합니다.,Scattered islands. Ships and bridges matter.
+UI_LAND_HIGHLAND,산이 높고 평지가 좁습니다. 터널을 뚫을지 돌아갈지 정해야 합니다.,"High mountains, little flat land. Tunnel or go around."
+UI_LAND_DESERT,도시 사이가 텅 비어 있습니다. 모래 때문에 차가 빨리 낡습니다.,Wide empty ground. Sand wears vehicles faster.
+UI_LAND_ARCTIC,눈과 얼음의 땅입니다. 건설비가 12% 더 듭니다.,Snow and ice. Building costs 12% more.
+UI_LAND_DELTA,강 줄기가 갈라집니다. 다리가 많이 필요합니다.,A river splits into many arms. Bring bridges.
+UI_LAND_MOON,"공기가 없는 회색 땅입니다. 얼음과 산소, 헬륨을 나릅니다.","Airless grey ground. Haul ice, oxygen and helium."
+UI_LAND_MARS,붉은 먼지의 땅입니다. 거주 모듈과 물이 생명입니다.,Red dust. Habitats and water mean life.
+MG_LINES,노선 %s개 운행,Run %s lines
+MG_DELIVERED,승객·화물 %s 수송,Deliver %s units
+MG_FREIGHT,공장 화물 %s 수송,Carry %s freight
+MG_CARGO,%s %s 수송,Carry %s: %s
+MG_MODE,%s 수송량 %s,%s volume %s
+MG_NET_MONTH,한 달 순이익 %s,Earn %s net in a month
+MG_WORTH,순자산 %s,Net worth %s
+MG_FLEET,차량 %s대 보유,Own %s vehicles
+MG_TRAINS,열차 %s편성 보유,Own %s trains
+MG_HSR,고속열차 %s편성 보유,Own %s high-speed trains
+MG_ELECTRIC,전기 차량 %s대 보유,Own %s electric vehicles
+MG_TOWNS,도시 %s곳 연결,Link %s cities
+MG_CITY,연결된 도시 하나를 %s명으로 키우기,Grow a linked city to %s
+MG_TUNNELS,터널 %s칸 뚫기,Dig %s tiles of tunnel
+MG_BRIDGES,다리 %s칸 놓기,Build %s tiles of bridge
+MG_DOUBLE,복선 %s칸 깔기,Lay %s tiles of double track
+MG_TRACK,철길 %s칸 깔기,Lay %s tiles of track
+MG_AIRPORTS,공항 %s곳 운영,Run %s airports
+MG_STATIONS,역 %s곳 운영,Run %s stations
+MG_PUBLIC,주식 상장하기,Go public
+MG_TAKEOVER,경쟁사 인수하기,Take over a rival
+MG_PLANTS,내 공장 %s곳,Own %s plants
+MG_CHAIN,가치사슬 %s단계 잇기,Link %s value chain stages
+MG_RND,기술 %s단계 개발,Research %s levels
+MG_TRADE_DONE,수출 계약 %s건 완료,Complete %s export contracts
+MG_SIDE,부사업에서 이익 내기,Make a profit from a side business
+MG_STOCK_PROFIT,주식으로 %s 벌기,Make %s in stocks
+MG_GOODS_PROFIT,상품 거래로 %s 벌기,Make %s trading goods
+MG_BANK_DEPOSITS,은행 예금 %s,Hold %s in deposits
+MG_SURVIVE,%s개월 버티기,Survive %s months
+MG_ALL_MODES,운송 수단 %s가지 운행,Run %s transport modes
+RND_YIELD_B,내 공장이 단계마다 %d%% 더 만듭니다,Your plants make %d%% more per level
+RND_QUALITY_B,내 공장 제품의 운임이 단계마다 %d%% 오릅니다,Your products earn %d%% more per level
+RND_GREEN_B,탄소 부담이 단계마다 %d%% 줄어듭니다,Carbon cost falls %d%% per level
+SEC_AUTO,자동차,Automotive
+SEC_CHEM,화학,Chemicals
+SEC_FOOD,식품,Food
+SEC_PHARMA,제약,Pharma
+SEC_SHIP,조선,Shipbuilding
+SEC_STEEL,철강,Steel
+SEC_TECH,전자,Electronics
+SEC_UTILITY,전력,Power
+UI_MONTH_COUNT,%d개월,%d months

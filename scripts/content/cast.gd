@@ -5,7 +5,7 @@ extends RefCounted
 const PEOPLE: Dictionary = {
 	"yoon": {"name": {"ko": "한서윤", "en": "Han Seo-yun"}, "role": {"ko": "선로 감독", "en": "Track superintendent"}, "color": "#6cc0ff"},
 	"kang": {"name": {"ko": "강도현", "en": "Kang Do-hyun"}, "role": {"ko": "재무 이사", "en": "Finance director"}, "color": "#4cd7a0"},
-	"ines": {"name": {"ko": "이네스 모로", "en": "Inès Moreau"}, "role": {"ko": "수석 기술자", "en": "Chief engineer"}, "color": "#ffb36c"},
+	"ines": {"name": {"ko": "이네스 모로", "en": "Ines Moreau"}, "role": {"ko": "수석 기술자", "en": "Chief engineer"}, "color": "#ffb36c"},
 	"maya": {"name": {"ko": "마야 오코예", "en": "Maya Okoye"}, "role": {"ko": "도시 계획가", "en": "City planner"}, "color": "#d79bff"},
 	"crane": {"name": {"ko": "빅터 크레인", "en": "Victor Crane"}, "role": {"ko": "콘티넨털 철도 회장", "en": "Chairman, Continental Rail"}, "color": "#ff8076"},
 	"ora": {"name": {"ko": "오라", "en": "ORA"}, "role": {"ko": "관제 인공지능", "en": "Dispatch AI"}, "color": "#9af0e4"},
