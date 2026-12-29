@@ -33,7 +33,7 @@ static func debt(comp: Dictionary) -> int:
 
 
 static func get_valuation(eng: TycoonEngine, comp: Dictionary) -> int:
-	return int(comp["cash"]) + hard_assets(eng, comp) - debt(comp)
+	return int(comp["cash"]) + hard_assets(eng, comp) - debt(comp) + Ext.worth(eng, comp)
 
 
 static func loan_limit(eng: TycoonEngine, comp: Dictionary) -> int:
@@ -290,7 +290,8 @@ static func settle_month(eng: TycoonEngine) -> void:
 		comp["bonds"] = active_bonds
 		comp["cash"] -= run + upkeep + interest + due
 		var operating: int = int(comp["monthly_rev"]) - run - upkeep - interest
-		comp["report"] = {"rev": int(comp["monthly_rev"]), "run": run, "upkeep": upkeep, "interest": interest, "build": int(comp["monthly_exp"]), "net": operating}
+		comp["report"] = {"rev": int(comp["monthly_rev"]), "run": run, "upkeep": upkeep, "interest": interest, "build": int(comp["monthly_exp"]), "net": operating, "side": int(comp.get("side_income", 0))}
+		comp["side_income"] = 0
 		comp["quarterly_profit"] += operating
 		comp["monthly_rev"] = 0
 		comp["monthly_exp"] = 0
@@ -361,6 +362,7 @@ static func settle_quarter(eng: TycoonEngine) -> void:
 		ind["quarterly_profit"] = 0
 		if profit <= 0:
 			continue
+		profit = int(float(profit) * Ext.MODULES["mfg"].profit_mult(eng, ind))
 		for cid: String in ind["owner_shares"]:
 			var owner: Dictionary = eng.get_company(cid)
 			var payout: int = int(float(profit) * float(ind["owner_shares"][cid]) / 100.0)

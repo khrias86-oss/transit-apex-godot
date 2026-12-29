@@ -248,7 +248,7 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 	var amount: float = Fare.quote(cargo_id, qty, float(b["dist"]), days)
 	amount *= float(eng.state["market_mult"].get(cargo_id, 1.0)) * float(Balance.ECONOMY_MULT.get(eng.state["economy_phase"], 1.0))
 	if int(eng.state["era"]) >= 4:
-		amount *= 1.0 - float(cdef["carbon"]) * 0.9
+		amount *= 1.0 - float(cdef["carbon"]) * 0.9 * (Ext.MODULES["mfg"].carbon_mult(eng) if comp["is_human"] else 1.0)
 
 	var is_freight: bool = cargo_id != "passengers" and cargo_id != "mail"
 	amount *= EventSystem.modifier(eng, comp["id"], "fare_freight" if is_freight else "fare_pax")
@@ -260,11 +260,17 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 		if ind["accepts"].has(cargo_id) and BuildSystem.reaches(st, Vector2(ind["x"], ind["y"])):
 			ind["input_buffer"][cargo_id] = minf(300.0, float(ind["input_buffer"].get(cargo_id, 0.0)) + float(qty))
 			ind["fed_by"] = comp["id"]
+			if comp["is_human"]:
+				Ext.MODULES["mfg"].on_delivery(eng, b["from_ind"], ind)
 			synergy = maxf(synergy, float(ind["owner_shares"].get(comp["id"], 0)) / 100.0)
 	if b["from_ind"] != "":
 		var src: Dictionary = eng._find_industry(b["from_ind"])
 		if not src.is_empty():
 			synergy = maxf(synergy, float(src["owner_shares"].get(comp["id"], 0)) / 100.0)
+			if comp["is_human"]:
+				amount *= Ext.MODULES["mfg"].fare_mult(eng, src)
+	if comp["is_human"]:
+		amount += float(Ext.MODULES["trade"].on_delivery(eng, st, cargo_id, qty))
 	amount *= 1.0 + Balance.VERTICAL_BONUS * synergy
 	SupplySystem.credit_town(eng, st, cargo_id, qty)
 

@@ -69,9 +69,12 @@ const RULES: Dictionary = {
 # 성공하면 {"ok": true, "clean": 정리된 명령}, 실패하면 Msg.fail 형식을 돌려준다.
 static func check(cmd: Dictionary, width: int, height: int) -> Dictionary:
 	var type: Variant = cmd.get("type")
-	if not (type is String) or not RULES.has(type):
+	if not (type is String):
 		return Msg.fail("ERR_UNKNOWN_COMMAND")
-	var rules: Dictionary = RULES[type]
+	var found: Variant = RULES.get(type, Ext.rule_for(type))
+	if found == null:
+		return Msg.fail("ERR_UNKNOWN_COMMAND")
+	var rules: Dictionary = found
 	var clean: Dictionary = {"type": type}
 	for field: String in rules:
 		var rule: Array = rules[field]

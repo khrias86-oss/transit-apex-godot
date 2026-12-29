@@ -19,7 +19,7 @@ static func _served_stations(eng: TycoonEngine) -> Dictionary:
 static func produce_daily(eng: TycoonEngine) -> void:
 	var served: Dictionary = _served_stations(eng)
 	for ind: Dictionary in eng.state["industries"]:
-		var out: float = daily_output(ind)
+		var out: float = daily_output(ind, eng)
 		_consume_inputs(ind)
 		var used: float = _share_out(eng, served, func(st: Dictionary) -> float: return 1.0 if BuildSystem.reaches(st, Vector2(ind["x"], ind["y"])) else 0.0, ind["produces"], out, ind["priority_company"])
 		ind["quarterly_profit"] += int(used * Fare.unit_price(ind["produces"][0]) * Balance.INDUSTRY_MARGIN)
@@ -34,12 +34,12 @@ static func daily_passengers(town: Dictionary) -> float:
 	return maxf(3.0, float(town["population"]) / Balance.TOWN_PASSENGER_DIV)
 
 
-static func daily_output(ind: Dictionary) -> float:
+static func daily_output(ind: Dictionary, eng: TycoonEngine = null) -> float:
 	var level_mult: float = [1.0, 1.0, 1.5, 2.2][int(ind["level"])]
 	var boost: float = 1.0
 	if not (ind["accepts"] as Array).is_empty():
 		boost = Balance.SUPPLIED_BOOST if is_supplied(ind) else Balance.STARVED_OUTPUT
-	return float(ind["base_rate"]) * level_mult * boost * Balance.INDUSTRY_OUTPUT
+	return float(ind["base_rate"]) * level_mult * boost * Balance.INDUSTRY_OUTPUT * Ext.MODULES["mfg"].output_mult(eng, ind) if eng != null else float(ind["base_rate"]) * level_mult * boost * Balance.INDUSTRY_OUTPUT
 
 
 static func is_supplied(ind: Dictionary) -> bool:

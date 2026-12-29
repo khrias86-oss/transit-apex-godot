@@ -398,6 +398,8 @@ static func refresh_station_catchment(eng: TycoonEngine, st: Dictionary) -> void
 				supplies[c] = true
 			for c: String in ind["accepts"]:
 				accepts[c] = true
+	for c: String in Ext.MODULES["trade"].extra_accepts(eng, st):
+		accepts[c] = true
 	st["cover"] = covers
 	st["accepts"] = accepts.keys()
 	st["supplies"] = supplies.keys()

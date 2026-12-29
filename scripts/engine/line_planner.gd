@@ -355,7 +355,7 @@ static func _supplies_at(eng: TycoonEngine, cid: String, cells: Array, radius: i
 	for ind: Dictionary in eng.state["industries"]:
 		if _in_reach(ind, cells, radius):
 			for c: String in ind["produces"]:
-				out[c] = float(out.get(c, 0.0)) + SupplySystem.daily_output(ind) * _share(eng, ind, cells) * spare
+				out[c] = float(out.get(c, 0.0)) + SupplySystem.daily_output(ind, eng) * _share(eng, ind, cells) * spare
 	return out
 
 

@@ -94,6 +94,7 @@ func new_game(partial: Dictionary = {}) -> void:
 		"goal_index": 0,
 		"game_over": {},
 		"driving": {},
+		"ext": {},
 		"next_id": 100
 	}
 
@@ -238,7 +239,7 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return EventSystem.cmd_resolve_dilemma(self, comp, cmd["choice_id"])
 		"ADVANCE_ERA":
 			return CalendarSystem.cmd_advance_era(self)
-	return Msg.fail("ERR_UNKNOWN_COMMAND")
+	return Ext.handle(self, comp, cmd)
 
 
 # ===== 시뮬레이션 한 틱 =====
