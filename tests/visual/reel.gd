@@ -16,6 +16,7 @@ func _play() -> void:
 	main.use_autosave = false
 	RenderingServer.render_loop_enabled = not OS.has_environment("REEL_DRY") # --fixed-fps로만 쓴다
 	hud = main.hud
+	print("LOG 창 %s 보이는 크기 %s 그림 %s 배율 %s" % [root.size, root.get_visible_rect().size, root.get_texture().get_size(), root.content_scale_factor])
 	_overlay()
 	_cap.add_theme_font_size_override("font_size", 24)
 	_cap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -58,6 +59,16 @@ func _play() -> void:
 
 
 # ===== 도우미 =====
+# 화면 단추가 있는 장면에서는 글을 비켜 놓는다. at: 가로 위치(0~1), y: 위에서부터
+func _place_cap(top: float = -1.0, at: float = 0.5) -> void:
+	_cap.anchor_left = at
+	_cap.anchor_right = at
+	_cap.anchor_top = 0.0 if top >= 0.0 else 1.0
+	_cap.anchor_bottom = _cap.anchor_top
+	_cap.offset_top = top if top >= 0.0 else -34.0
+	_cap.offset_bottom = _cap.offset_top
+
+
 func _open_curtain() -> void:
 	print("CUT %d %d" % [_dark_from, Engine.get_process_frames()])
 	for i: int in range(18):
@@ -203,6 +214,7 @@ func _s_first() -> void:
 	main.camera_rig.focus_pair(main.world_builder.grid_to_world(a.x, a.y), main.world_builder.grid_to_world(b.x, b.y))
 	for _i: int in range(70):
 		await process_frame
+	_place_cap(112.0)
 	_say("1950년. 두 곳을 누르면 첫 철길이 놓입니다")
 	await _open_curtain()
 	await _press(hud._rail_btns["lines"])
@@ -221,6 +233,7 @@ func _s_first() -> void:
 	_say("")
 	await _wait(3.5)
 	await _shut()
+	_place_cap()
 
 
 func _s_steam() -> void:
@@ -320,16 +333,18 @@ func _s_biz() -> void:
 	hud.refresh()
 	for _i: int in range(60):
 		await process_frame
-	_say("새로 넣은 것: 연구소. 새 기술은 비싸고, 기다리면 싸집니다")
+	_place_cap(-1.0, 0.30)
+	_say("새로 넣은 것: 연구소. 기다리면 싸집니다")
 	await _open_curtain()
 	await _press(hud._rail_btns["biz"])
 	await _wait(1.0)
 	hud.open_business("lab")
 	await _scroll(3.0, 420)
-	_say("새로 넣은 것: 임원 36명. 저마다 솜씨와 버릇이 다릅니다")
+	_say("새로 넣은 것: 임원 36명. 솜씨와 버릇이 다릅니다")
 	hud.open_business("staff")
 	await _scroll(3.0, 300)
 	hud.close_panel()
+	_place_cap()
 	_say("새로 넣은 것: 번호마다 문제가 다른 끝없는 도전")
 	hud.open_title("trials")
 	await _wait(4.0)
@@ -355,9 +370,7 @@ func _s_cab() -> void:
 			break
 	for _i: int in range(50):
 		await process_frame
-	_cap.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_cap.offset_top = 158
-	_cap.offset_bottom = 158
+	_place_cap(158.0)
 	_say("원하면 운전석에 앉아 직접 몹니다")
 	await _open_curtain()
 	for i: int in range(270):
@@ -374,9 +387,7 @@ func _s_cab() -> void:
 		await process_frame
 	await _shut()
 	main._stop_driving()
-	_cap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_cap.offset_top = -34
-	_cap.offset_bottom = -34
+	_place_cap()
 
 
 func _s_moon() -> void:
