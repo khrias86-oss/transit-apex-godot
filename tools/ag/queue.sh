@@ -26,5 +26,12 @@ while [ ! -f "$W/STOP" ]; do
       break
     done < docs/plan/cards/QUEUE
   fi
+  # 줄 세우기를 다시 켠 사이에 끝난 카드도 빠뜨리지 않고 올린다
+  while read -r id; do
+    [ -d "$W/$id" ] || continue
+    pgrep -f "^bash tools/ag/run.sh $id " >/dev/null && continue
+    here=$(git -C "$W/$id" rev-parse HEAD 2>/dev/null); there=$(git rev-parse -q --verify "refs/remotes/origin/ag-$id" || echo none)
+    [ "$here" = "$there" ] || git merge-base --is-ancestor "$here" HEAD || { push "$id"; git fetch -q origin "ag-$id:refs/remotes/origin/ag-$id"; echo "$(date +%H:%M) $id 올림"; }
+  done < "$ST"
   sleep 25
 done
