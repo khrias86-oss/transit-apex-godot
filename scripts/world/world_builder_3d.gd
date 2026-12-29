@@ -945,7 +945,9 @@ const FLORA: Dictionary = {
 func _country_at(x: int, y: int, t: Dictionary) -> String:
 	var roll: int = absi(hash([engine.state["config"]["seed"], x, y, "country"]))
 	var land: String = engine.state["config"].get("preset", "balanced")
-	if roll % 1000 >= {"grass": 16, "forest": 6, "hill": 14, "coast": 30}.get(t["terrain"], 0) * (4 if land == "desert" else 1) or Lands.world(engine) != "earth" or _occupied(x, y):
+	# 삼각주의 논은 여러 칸이 이어져 들판을 이룬다
+	var paddy: bool = land == "delta" and t["terrain"] == "grass" and absi(hash([engine.state["config"]["seed"], x / 4, y / 3, "paddy"])) % 100 < 13
+	if (not paddy and roll % 1000 >= {"grass": 16, "forest": 6, "hill": 14, "coast": 30}.get(t["terrain"], 0) * (4 if land == "desert" else 1)) or Lands.world(engine) != "earth" or _occupied(x, y):
 		return ""
 	var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 	var low: float = 99.0
@@ -956,6 +958,8 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 		high = maxf(high, h)
 	if high - low > {"hill": 0.9, "coast": 1.5}.get(t["terrain"], 0.45) or low < (-1.2 if t["terrain"] == "coast" else 0.4) or sample_height(c.x, c.y) < 0.3 or _is_blocked_by_infra(c.x, c.y, 3.2):
 		return ""
+	if paddy and ModelLib.names().has("rice_field_a"):
+		return "rice_field_a"
 	var era: int = int(engine.state["era"])
 	var bag: Array = []
 	for e: Array in COUNTRY:
@@ -1004,7 +1008,7 @@ func _plant_chunk(key: Vector2i) -> void:
 			var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 			var spot: String = _country_at(x, y, t)
 			if spot != "":
-				var turn: float = float(rng.randi() % 4) * PI * 0.5 + rng.randf_range(-0.25, 0.25)
+				var turn: float = float(rng.randi() % 4) * PI * 0.5 + (0.0 if spot == "rice_field_a" else rng.randf_range(-0.25, 0.25))
 				var ground: float = sample_height(c.x, c.y)
 				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, ground - 0.06, c.y) - center))
 				continue
