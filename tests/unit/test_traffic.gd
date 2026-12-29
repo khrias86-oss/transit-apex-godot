@@ -116,3 +116,20 @@ func test_shared_trunk_with_three_lines_keeps_flowing() -> void:
 	WorldFixture.run(eng, 3000)
 	for v: Dictionary in eng.state["vehicles"]:
 		assert_gt(int(v["total_profit"]), int(before[v["id"]]), "%s 가 나중에 멈췄다" % v["id"])
+
+
+# 신호를 고치다 모든 열차가 서로 기다리며 멈춘 적이 있다. 붐비는 노선망이 반년 뒤에도 돌아가는지 본다
+func test_busy_network_never_freezes() -> void:
+	for seed_v: int in [77, 300]:
+		var eng := TycoonEngine.new({"seed": seed_v, "width": 150, "height": 150, "ai_count": 0, "start_era": 2})
+		eng.get_player()["cash"] = 900000000
+		var left: int = 8
+		for p: Dictionary in AiSystem.rank_pairs(eng, "player", "rail"):
+			if left > 0 and eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": p["a"], "to": p["b"], "count": 4})["ok"]:
+				left -= 1
+		for _i: int in range(2400):
+			eng.step_tick()
+		var before: int = int(eng.get_player()["lifetime_delivered"])
+		for _i: int in range(2400):
+			eng.step_tick()
+		assert_gt(int(eng.get_player()["lifetime_delivered"]) - before, 1500, "지도 %d의 열차가 계속 나른다" % seed_v)

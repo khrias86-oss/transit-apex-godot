@@ -97,9 +97,13 @@ static func at_platform(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> 
 # 떠날 길이 막힌 채 꽉 찬 역의 승강장을 붙들고 있으면 대기선으로 비켜난다.
 static func yield_platform(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
 	var sid: String = route["halts"][v["path_index"]]
-	if sid != "" and int(v["waited"]) >= YARD_AFTER and (v["plats"] as Dictionary).has(sid) \
-			and trains_at(eng, sid) >= platform_count(eng._find_station(sid)):
+	if sid == "" or int(v["waited"]) < YARD_AFTER or not (v["plats"] as Dictionary).has(sid):
+		return
+	if trains_at(eng, sid) >= platform_count(eng._find_station(sid)):
 		_give_up(eng, v, sid)
+	# 지나가는 역에 머리만 넣고 기다리면 꼬리가 외길을 막아 모두 멈춘다. 역 안으로 다 들어온 것으로 보고 길을 내준다
+	if not (v["body"] as Array).is_empty():
+		release_track(eng, v)
 
 
 # 열차가 차지하는 칸 수. 기관차와 차량 길이에서 나온다.
@@ -133,7 +137,9 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 			return false
 		if not (v["body"] as Array).is_empty():
 			_pull_in(eng, v, route, j, dir)
-		_leave_others(eng, v, route["halts"][j])
+		# 나가는 열차는 가려는 역의 승강장도 이미 잡아 두었다. 그것까지 놓으면 외길을 쥔 채 멈춘다
+		if kinds[j - dir] != STATION:
+			_leave_others(eng, v, route["halts"][j])
 		return true
 	for k: int in range(GAP_TILES):
 		var idx: int = j + dir * k
@@ -201,7 +207,7 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 				_wish(eng, v, tid)
 				return false
 			# 역에서 막 나서는 열차는 더 오래 기다린 열차에게 양보한다. 이미 선로 위에 있는 열차는 양보하지 않는다(멈춤 방지)
-			if from_station and eng.wishes.has(tid) and _senior(eng.wishes[tid], v):
+			if from_station and not (v["run"] as Array).has(tid) and eng.wishes.has(tid) and _senior(eng.wishes[tid], v):
 				return false
 			if not (v["run"] as Array).has(tid):
 				tiles.append(tid)
