@@ -14,9 +14,13 @@ rm -f "$OUT"/game*.bin
 gzip -9 -n -c "$RAW/index.pck" | split -b 24m -d -a 1 --additional-suffix=.bin - "$OUT/game"
 "$GODOT" --headless --path "$HERE" -s tools/pack_hd.gd -- "$OUT/hd.bin" | grep "정밀" || true
 cp "$RAW"/index.js "$RAW"/index.audio*.js "$OUT/"
+# 엔진은 소리를 틀 때마다 소리 전체를 복사한다. 같은 것을 나눠 쓰게 고친다(여러 곳에서 동시에 틀어도 된다)
+grep -q 'getAudioBuffer(){return this._duplicateAudioBuffer()}' "$OUT/index.js" || { echo "소리 복사 자리를 찾지 못함"; exit 1; }
+sed -i.bak 's/getAudioBuffer(){return this._duplicateAudioBuffer()}/getAudioBuffer(){return this._audioBuffer}/' "$OUT/index.js" && rm -f "$OUT/index.js.bak"
 cp "$HERE/tools/web/poster.jpg" "$OUT/"
 W=$(wc -c < "$RAW/index.wasm" | tr -d ' '); P=$(wc -c < "$RAW/index.pck" | tr -d ' ')
 G=$(cd "$OUT" && ls game*.bin | sed "s/.*/'&'/" | paste -sd, -)
 T=$(cat "$OUT/engine.bin" "$OUT"/game*.bin | wc -c | tr -d ' ')
-sed -e "s/__WASM__/$W/g" -e "s/__PCK__/$P/g" -e "s/__TOTAL__/$T/g" -e "s/'__GAME__'/$G/g" "$HERE/tools/web/index.html" > "$OUT/index.html"
-echo "완료: $OUT (내려받는 크기 $((T / 1048576))MB)"
+V=$(cat "$OUT"/index.js "$OUT/engine.bin" "$OUT"/game*.bin "$HERE/tools/web/index.html" | cksum | cut -d' ' -f1)
+sed -e "s/__VER__/$V/g" -e "s/__WASM__/$W/g" -e "s/__PCK__/$P/g" -e "s/__TOTAL__/$T/g" -e "s/'__GAME__'/$G/g" "$HERE/tools/web/index.html" > "$OUT/index.html"
+echo "완료: $OUT 판 $V (내려받는 크기 $((T / 1048576))MB)"

@@ -49,6 +49,7 @@ func _ready() -> void:
 		_shots.append(p)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
+	_music.playback_type = AudioServer.PLAYBACK_TYPE_STREAM   # 웹에서 노래 전체를 풀어 두지 않고 흘려 듣는다
 	_music.finished.connect(func() -> void: _rest = REST; _song = "")
 	add_child(_music)
 	for _i: int in range(VOICES):
@@ -171,6 +172,7 @@ func _amb_step(delta: float) -> void:
 				continue
 			var p := AudioStreamPlayer.new()
 			p.bus = "World"
+			p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 			p.stream = _load("amb_" + a, true)
 			p.volume_db = -60.0
 			add_child(p)
@@ -180,7 +182,10 @@ func _amb_step(delta: float) -> void:
 		rec["v"] = move_toward(float(rec["v"]), w, delta * 0.7)
 		var node: AudioStreamPlayer = rec["node"]
 		node.volume_db = linear_to_db(maxf(0.0005, float(rec["v"]))) - 9.0
-		node.stream_paused = float(rec["v"]) < 0.004
+		# 바뀔 때만 건드린다. 웹에서는 같은 값을 다시 넣어도 소리 전체를 새로 복사해서, 매 화면 수십 MB가 샜다(아이폰이 꺼진 원인)
+		var hush: bool = float(rec["v"]) < 0.004
+		if node.stream_paused != hush:
+			node.stream_paused = hush
 
 
 # ===== 차량 =====
