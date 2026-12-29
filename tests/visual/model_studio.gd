@@ -99,6 +99,10 @@ func _run() -> void:
 		"close": [Vector3(-6.4, 2.5, 0.6), Vector3(0, 1.7, 5.4)],
 		"far": [Vector3(-60, 45, -60), mid]
 	}
+	if OS.get_cmdline_user_args().has("--gallery"):
+		await _gallery(world, cam)
+		quit()
+		return
 	for vn: String in _arg("views", "side,front,close").split(","):
 		cam.global_position = views[vn][0]
 		cam.look_at(views[vn][1])
@@ -108,3 +112,31 @@ func _run() -> void:
 		root.get_texture().get_image().save_png("%s_%s.png" % [_arg("out", "user://model"), vn])
 		RenderingServer.render_loop_enabled = false  # --fixed-fps와 함께 쓴다
 	quit()
+
+
+# 모형을 하나씩 비스듬히 앞에서 찍어 한 장에 모은다: --gallery --cols=3
+func _gallery(world: Node3D, cam: Camera3D) -> void:
+	var models: Array = world.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).mesh is ArrayMesh)
+	var cols: int = int(_arg("cols", "3"))
+	var size: Vector2i = root.size
+	var cell := Vector2i(size.x / cols, size.y / cols)
+	var sheet := Image.create(cell.x * cols, cell.y * ceili(float(models.size()) / float(cols)), false, Image.FORMAT_RGB8)
+	for i: int in range(models.size()):
+		for m: MeshInstance3D in models:
+			m.visible = m == models[i]
+		var box: AABB = models[i].mesh.get_aabb()
+		var c: Vector3 = models[i].position + box.get_center()
+		var r: float = box.size.length() * 0.5
+		cam.fov = 24.0
+		var dir := Vector3(-0.80, 0.42, -0.62).normalized()
+		cam.global_position = c + dir * r / tan(deg_to_rad(12.0)) * float(_arg("zoom", "0.92"))
+		cam.look_at(c)
+		RenderingServer.render_loop_enabled = true
+		for _k: int in range(5):
+			await process_frame
+		var img: Image = root.get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img, Rect2i(Vector2i.ZERO, cell), Vector2i(i % cols, i / cols) * cell)
+		RenderingServer.render_loop_enabled = false
+	sheet.save_png("%s_gallery.png" % _arg("out", "user://model"))

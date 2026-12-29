@@ -6,6 +6,7 @@ extends RefCounted
 
 const PROVIDERS: Array = [
 	"res://scripts/models/rail_models.gd",
+	"res://scripts/models/rail_cars.gd",
 	"res://scripts/models/road_models.gd",
 	"res://scripts/models/sea_air_models.gd",
 	"res://scripts/models/building_models.gd",
