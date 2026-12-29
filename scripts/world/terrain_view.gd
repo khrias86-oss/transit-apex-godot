@@ -1,0 +1,187 @@
+class_name TerrainView
+extends Node3D
+
+# 땅과 바다. 칸 높이를 작은 텍스처로 올리면 GPU가 지형을 세우므로, 150칸 지도도 바로 뜨고 고친 자리만 다시 올리면 된다.
+
+const CHUNK: int = 25          # 구역 한 변(칸)
+const MARGIN: int = 4          # 지도 밖으로 이어지는 해변(칸)
+const LODS: Array = [[100, 0.0, 170.0], [50, 170.0, 380.0], [25, 380.0, 0.0]]  # [나눔 수, 시작 거리, 끝 거리]
+const CRAG_SPAN: float = 64.0
+
+var mat := ShaderMaterial.new()
+var water: ShaderMaterial
+var w: int = 28
+var h: int = 28
+var base := PackedFloat32Array()     # 자연 높이
+var node := PackedFloat32Array()     # 선로·도시에 맞춰 다듬은 높이
+var _crag: Image
+var _crag_px := PackedFloat32Array()
+var _tex: ImageTexture
+var _img: Image
+var _use_tex: ImageTexture
+var _ocean: MeshInstance3D
+var _built := Vector2i.ZERO
+
+
+func _init() -> void:
+	mat.shader = load("res://shaders/terrain.gdshader")
+	water = ShaderMaterial.new()
+	water.shader = load("res://shaders/water_ocean.gdshader")
+	var fn := FastNoiseLite.new()
+	fn.seed = 4091
+	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fn.frequency = 0.022
+	fn.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	fn.fractal_octaves = 4
+	_crag = fn.get_seamless_image(256, 256)
+	_crag.convert(Image.FORMAT_L8)
+	for b: int in _crag.get_data():
+		_crag_px.append(float(b) / 255.0)
+	var crag_tex: Image = _crag.duplicate()
+	crag_tex.generate_mipmaps()
+	mat.set_shader_parameter("crag", ImageTexture.create_from_image(crag_tex))
+	for pair: Array in [["ground_albedo", "grass_albedo"], ["ground_normal", "grass_normal"], ["cliff_albedo", "cliff_albedo"], ["field_albedo", "valley_albedo"]]:
+		mat.set_shader_parameter(pair[0], load("res://assets/textures/%s.png" % pair[1]))
+
+
+func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> void:
+	w = width
+	h = height
+	base = heights
+	node = heights.duplicate()
+	_img = Image.create_from_data(w, h, false, Image.FORMAT_RF, node.to_byte_array())
+	_tex = ImageTexture.create_from_image(_img)
+	mat.set_shader_parameter("tile_height", _tex)
+	mat.set_shader_parameter("grid_size", Vector2(w, h))
+	set_use(use)
+	if _built != Vector2i(w, h):
+		_built = Vector2i(w, h)
+		_make_chunks()
+	_bake_depth()
+
+
+# 칸 쓰임(도시·밭·숲). 땅 색을 정한다.
+func set_use(use: Image) -> void:
+	_use_tex = ImageTexture.create_from_image(use)
+	mat.set_shader_parameter("tile_use", _use_tex)
+
+
+# 선로와 도시에 맞춰 칸 높이를 고친다.
+func upload() -> void:
+	_img.set_data(w, h, false, Image.FORMAT_RF, node.to_byte_array())
+	_tex.update(_img)
+	_bake_depth()
+
+
+# 바다는 물 깊이를 알아야 물가 거품과 색을 낸다. 칸마다 두 번 재면 충분하다.
+func _bake_depth() -> void:
+	var span := Vector2(w + MARGIN * 2, h + MARGIN * 2)
+	var nx: int = int(span.x) * 2 + 1
+	var nz: int = int(span.y) * 2 + 1
+	var data := PackedFloat32Array()
+	data.resize(nx * nz)
+	var hx: float = span.x * 2.0
+	var hz: float = span.y * 2.0
+	for z: int in range(nz):
+		for x: int in range(nx):
+			data[z * nx + x] = sample(-hx + float(x) * 2.0, -hz + float(z) * 2.0)
+	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, data.to_byte_array())
+	img.convert(Image.FORMAT_RH)
+	water.set_shader_parameter("height_map", ImageTexture.create_from_image(img))
+	water.set_shader_parameter("map_size", span * 4.0)
+
+
+func _make_chunks() -> void:
+	for c: Node in get_children():
+		c.queue_free()
+	var meshes: Array = LODS.map(func(l: Array) -> ArrayMesh: return _grid_mesh(l[0]))
+	var span: float = float(CHUNK) * 4.0
+	var nx: int = ceili(float(w + MARGIN * 2) / CHUNK)
+	var nz: int = ceili(float(h + MARGIN * 2) / CHUNK)
+	var start := Vector2(-float(w) * 2.0 - MARGIN * 4.0, -float(h) * 2.0 - MARGIN * 4.0)
+	for cz: int in range(nz):
+		for cx: int in range(nx):
+			for l: int in range(LODS.size()):
+				var mi := MeshInstance3D.new()
+				mi.mesh = meshes[l]
+				mi.material_override = mat
+				mi.position = Vector3(start.x + (float(cx) + 0.5) * span, 0.0, start.y + (float(cz) + 0.5) * span)
+				mi.custom_aabb = AABB(Vector3(-span * 0.5, -5.0, -span * 0.5), Vector3(span, 17.0, span))
+				mi.visibility_range_begin = LODS[l][1]
+				mi.visibility_range_end = LODS[l][2]
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(mi)
+	_ocean = MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2600.0, 2600.0)
+	plane.subdivide_width = 180
+	plane.subdivide_depth = 180
+	_ocean.mesh = plane
+	_ocean.position = Vector3(0.0, 0.06, 0.0)
+	_ocean.material_override = water
+	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ocean)
+
+
+# 네모 격자와 그 둘레의 치마. 치마는 거리별 모형이 바뀌는 자리의 틈을 가린다.
+static func _grid_mesh(n: int) -> ArrayMesh:
+	var span: float = float(CHUNK) * 4.0
+	var verts := PackedVector3Array()
+	var skirt := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var row: int = n + 3
+	for z: int in range(row):
+		for x: int in range(row):
+			var gx: int = clampi(x - 1, 0, n)
+			var gz: int = clampi(z - 1, 0, n)
+			verts.append(Vector3(float(gx) / n - 0.5, 0.0, float(gz) / n - 0.5) * span)
+			skirt.append(Vector2(1.0 if gx != x - 1 or gz != z - 1 else 0.0, 0.0))
+	for z: int in range(row - 1):
+		for x: int in range(row - 1):
+			var a: int = z * row + x
+			for i: int in [a, a + 1, a + row, a + 1, a + row + 1, a + row]:
+				idx.append(i)
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV2] = skirt
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+func crag_at(x: float, z: float) -> float:
+	var fx: float = fposmod(x / CRAG_SPAN * 256.0 - 0.5, 256.0)
+	var fz: float = fposmod(z / CRAG_SPAN * 256.0 - 0.5, 256.0)
+	var x0: int = int(fx)
+	var z0: int = int(fz)
+	var x1: int = (x0 + 1) & 255
+	var z1: int = (z0 + 1) & 255
+	var tx: float = fx - float(x0)
+	return lerpf(lerpf(_crag_px[z0 * 256 + x0], _crag_px[z0 * 256 + x1], tx), lerpf(_crag_px[z1 * 256 + x0], _crag_px[z1 * 256 + x1], tx), fz - float(z0)) * 2.0 - 1.0
+
+
+# 땅 높이. shaders/terrain.gdshader의 height()와 같은 식이다.
+func sample(wx: float, wz: float) -> float:
+	if node.is_empty():
+		return 0.6
+	var cx: float = clampf(wx * 0.25 + float(w) * 0.5 - 0.5, 0.0, float(w - 1))
+	var cz: float = clampf(wz * 0.25 + float(h) * 0.5 - 0.5, 0.0, float(h - 1))
+	var x0: int = int(cx)
+	var z0: int = int(cz)
+	var x1: int = mini(x0 + 1, w - 1)
+	var z1: int = mini(z0 + 1, h - 1)
+	var tx: float = cx - float(x0)
+	var tz: float = cz - float(z0)
+	tx = tx * tx * (3.0 - 2.0 * tx)
+	tz = tz * tz * (3.0 - 2.0 * tz)
+	var y: float = lerpf(lerpf(node[z0 * w + x0], node[z0 * w + x1], tx), lerpf(node[z1 * w + x0], node[z1 * w + x1], tx), tz)
+	var ox: float = maxf(0.0, absf(wx) - float(w) * 2.0)
+	var oz: float = maxf(0.0, absf(wz) - float(h) * 2.0)
+	if y > 1.35 or ox + oz > 0.0:
+		var n: float = crag_at(wx, wz)
+		y += n * clampf((y - 1.35) * 0.30, 0.0, 1.5)
+		if ox + oz > 0.0:
+			y = lerpf(y, -1.9, smoothstep(0.0, 8.0, sqrt(ox * ox + oz * oz) + n * 1.5))
+	return y

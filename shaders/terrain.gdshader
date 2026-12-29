@@ -1,0 +1,129 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+// 지형. 칸마다 하나인 높이 값을 GPU가 부드럽게 이어 세운다. 세계의 sample_height()와 같은 식이어야 한다.
+uniform sampler2D tile_height : filter_nearest, repeat_disable;   // r: 높이, g: 거친 정도(산 바위)
+uniform sampler2D crag : filter_linear, repeat_enable;            // 바위 결. 한 장이 64단위
+uniform vec2 grid_size = vec2(150.0);
+uniform float tile = 4.0;
+uniform float sink = -1.9;
+
+uniform sampler2D ground_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D ground_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cliff_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D field_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tile_use : filter_linear, repeat_disable;       // r: 도시, g: 밭, b: 숲
+uniform vec3 ground_tint = vec3(0.98, 1.02, 0.86);
+uniform vec3 sand_color : source_color = vec3(0.70, 0.62, 0.46);
+uniform vec3 rock_tint = vec3(0.86, 0.82, 0.76);
+uniform float snow_line = 6.4;
+uniform float dryness : hint_range(0.0, 1.0) = 0.25;
+uniform float airless = 0.0;                                       // 달·화성: 물가와 풀을 없앤다
+uniform float grid_amount = 0.0;
+
+varying vec3 wpos;
+varying vec3 wnrm;
+
+float node_h(ivec2 i) {
+	return texelFetch(tile_height, clamp(i, ivec2(0), ivec2(grid_size) - 1), 0).r;
+}
+
+float height(vec2 w) {
+	vec2 f = w / tile + grid_size * 0.5 - 0.5;
+	vec2 c = clamp(f, vec2(0.0), grid_size - 1.0);
+	ivec2 i = ivec2(floor(c));
+	vec2 t = c - vec2(i);
+	t = t * t * (3.0 - 2.0 * t);
+	float h = mix(mix(node_h(i), node_h(i + ivec2(1, 0)), t.x), mix(node_h(i + ivec2(0, 1)), node_h(i + ivec2(1, 1)), t.x), t.y);
+	float n = textureLod(crag, w / 64.0, 0.0).r * 2.0 - 1.0;
+	h += n * clamp((h - 1.35) * 0.30, 0.0, 1.5);
+	vec2 o = max(abs(w) - grid_size * 0.5 * tile, vec2(0.0));
+	if (o.x + o.y > 0.0) h = mix(h, sink, smoothstep(0.0, 8.0, length(o) + n * 1.5));
+	return h;
+}
+
+void vertex() {
+	vec2 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	float h = height(w);
+	float e = 0.6;
+	vec3 n = normalize(vec3(height(w - vec2(e, 0.0)) - height(w + vec2(e, 0.0)), 2.0 * e, height(w - vec2(0.0, e)) - height(w + vec2(0.0, e))));
+	VERTEX.y = h - UV2.x * 2.5;     // UV2.x = 1은 구역 가장자리 치마(이음매 가리기)
+	NORMAL = n;
+	wpos = vec3(w.x, h, w.y);
+	wnrm = n;
+	TANGENT = normalize(vec3(1.0, 0.0, 0.0) - n * n.x);
+	BINORMAL = cross(n, TANGENT);
+}
+
+void fragment() {
+	vec3 wn = normalize(wnrm);
+	float h = wpos.y;
+	vec3 dx = dFdx(wpos);
+	vec3 dy = dFdy(wpos);
+	vec3 use = texture(tile_use, wpos.xz / (grid_size * tile) + 0.5).rgb;
+	float patchy = texture(crag, wpos.xz / 150.0).r;
+	float fine = texture(crag, wpos.xz / 17.0 + 0.3).r;
+
+	vec3 near_col = texture(ground_albedo, wpos.xz * 0.23).rgb;
+	vec3 far_col = texture(ground_albedo, wpos.xz * 0.047 + vec2(0.41, 0.23)).rgb;
+	vec3 col = mix(near_col, far_col, 0.5) * ground_tint;
+	// 마른 풀과 짙은 풀이 넓게 섞인다
+	col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1))) * vec3(1.42, 1.18, 0.62), smoothstep(0.45, 0.78, patchy) * (0.30 + dryness) * (1.0 - airless));
+	col = mix(col, col * vec3(0.62, 0.74, 0.55), use.b * 0.55);
+
+	// 밭: 24단위마다 경계가 있고 고랑 방향과 작물이 다르다
+	float field = smoothstep(0.45, 0.62, use.g);
+	if (field > 0.01) {
+		vec2 cell = floor(wpos.xz / vec2(13.0, 9.0));
+		float r = fract(sin(dot(cell, vec2(12.98, 78.23))) * 43758.5);
+		vec2 q = r > 0.5 ? wpos.xz : wpos.zx;
+		float row = sin(q.x * 9.0) * 0.5 + 0.5;
+		vec3 crop = r < 0.3 ? vec3(0.52, 0.46, 0.20) : (r < 0.6 ? vec3(0.24, 0.36, 0.12) : (r < 0.82 ? vec3(0.36, 0.42, 0.16) : vec3(0.34, 0.25, 0.16)));
+		vec2 rim = abs(fract(wpos.xz / vec2(13.0, 9.0)) - 0.5) * 2.0;
+		float hedge = smoothstep(0.93, 0.97, max(rim.x, rim.y));
+		crop *= mix(1.0, 0.72 + 0.4 * row, 1.0 - smoothstep(0.02, 0.14, length(dx.xz)));
+		col = mix(col, mix(crop * (0.8 + 0.4 * fine), vec3(0.13, 0.20, 0.08), hedge), field * 0.9);
+	}
+	// 도시 땅: 다져진 흙과 포장
+	col = mix(col, vec3(0.34, 0.335, 0.32) * (0.82 + 0.3 * fine), smoothstep(0.35, 0.75, use.r) * 0.9);
+
+	float shore = h + (fine - 0.5) * 0.22;
+	float wet = (1.0 - smoothstep(0.02, 0.20, shore)) * (1.0 - airless);
+	float sand = (1.0 - smoothstep(0.20, 0.50, shore)) * (1.0 - airless);
+	col = mix(col, sand_color * (0.78 + 0.36 * fine), sand);
+	col = mix(col, sand_color * 0.42, wet * 0.8);
+
+	float slope = 1.0 - clamp(wn.y, 0.0, 1.0);
+	float rock_w = clamp(max(smoothstep(0.10, 0.30, slope + (fine - 0.5) * 0.10) * smoothstep(0.5, 1.0, h), smoothstep(3.6, 5.6, h + patchy) * 0.9), 0.0, 1.0);
+	float rough = mix(0.94, 0.5, wet);
+	if (rock_w > 0.01) {
+		vec3 w = pow(abs(wn), vec3(4.0));
+		w /= w.x + w.y + w.z;
+		vec3 rock = vec3(0.0);
+		for (int k = 0; k < 2; k++) {
+			float s = k == 0 ? 0.21 : 0.052;
+			rock += (textureGrad(cliff_albedo, wpos.zy * s, dx.zy * s, dy.zy * s).rgb * w.x
+				+ textureGrad(cliff_albedo, wpos.xz * s, dx.xz * s, dy.xz * s).rgb * w.y
+				+ textureGrad(cliff_albedo, wpos.xy * s, dx.xy * s, dy.xy * s).rgb * w.z) * 0.5;
+		}
+		rock *= rock_tint * (0.84 + 0.3 * patchy);
+		float moss = smoothstep(0.72, 0.92, wn.y) * (1.0 - smoothstep(3.6, 5.2, h)) * 0.7 * (1.0 - airless);
+		rock = mix(rock, col * 0.8, moss);
+		float snow = smoothstep(snow_line, snow_line + 1.2, h + (patchy - 0.5) * 2.4) * smoothstep(0.55, 0.82, wn.y + (fine - 0.5) * 0.2);
+		rock = mix(rock, vec3(0.90, 0.93, 0.97), snow);
+		col = mix(col, rock, rock_w);
+		rough = mix(rough, mix(0.86, 0.55, snow), rock_w);
+	}
+	if (grid_amount > 0.001) {
+		vec2 g = wpos.xz / tile + grid_size * 0.5;
+		vec2 fw = max(abs(dx.xz) + abs(dy.xz), vec2(0.0001)) / tile;
+		vec2 d = abs(fract(g - 0.5) - 0.5) / fw;
+		float thick = clamp(min(d.x, d.y) - 0.4, 0.0, 1.0);
+		col = mix(col, vec3(1.0), (1.0 - thick) * 0.30 * grid_amount * (1.0 - smoothstep(0.25, 0.5, max(fw.x, fw.y))));
+	}
+	ALBEDO = col;
+	NORMAL_MAP = texture(ground_normal, wpos.xz * 0.23).rgb;
+	NORMAL_MAP_DEPTH = 0.9 * (1.0 - smoothstep(0.05, 0.6, length(dx)));
+	ROUGHNESS = rough;
+	SPECULAR = mix(0.22, 0.5, wet);
+}
