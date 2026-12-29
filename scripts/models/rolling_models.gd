@@ -1686,6 +1686,415 @@ static func coach_1975_b(lod: int) -> MeshKit:
 	return k
 
 
+# ===== 11. coach_2000_a : 2000년대 큰 창 객차 (20.4m) =====
+# 양쪽 완충기 끝 z = ±10.20 (빔 z = ±9.64) -> 총 20.40m
+static func coach_2000_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var hl: float = 9.64
+	var w: float = 2.94
+	var hw: float = w * 0.5
+	var depth: float = 0.16
+	if lod == 2:
+		_coach_underframe(k, hl, 6.90, 0.45, true)
+		k.livery(1, 0.18, 0.08, 0.12)
+		k.extrude(MeshKit.body_profile(w, 1.14, 3.92, 0.44, 0.14, 4), -hl + 0.08, hl - 0.08, 0.5)
+		k.paint(Color("#12161c"), 0.14)
+		k.box(Vector3(w + 0.02, 1.04, 15.2), Vector3(0, 2.54, 0), 0.0)
+		k.lit_glass()
+		k.box(Vector3(w + 0.03, 0.90, 14.8), Vector3(0, 2.54, 0), 0.0)
+		k.livery(2, 0.18, 0.08, 0.08)
+		k.box(Vector3(w + 0.04, 0.24, hl * 2.0 - 0.2), Vector3(0, 1.72, 0), 0.0)
+		return k
+
+	_coach_underframe(k, hl, 6.90, 0.45, true)
+	# 하부 유선형 차체 스커트(대차 사이를 매끈하게 가림) + 창문 아래/위 차체 + 안쪽 코어
+	k.paint(Color("#2a2e34"), 0.40, 0.25, 0.25)
+	k.box(Vector3(w - 0.06, 0.42, 9.6), Vector3(0, 0.94, 0), 0.03)
+	k.livery(1, 0.18, 0.08, 0.12)
+	k.box(Vector3(w, 0.88, hl * 2.0 - 0.14), Vector3(0, 1.58, 0), 0.015)
+	k.box(Vector3(w, 0.26, hl * 2.0 - 0.14), Vector3(0, 3.19, 0), 0.015)
+	k.paint(Color("#1e242c"), 0.70, 0.0, 0.20)
+	k.box(Vector3(w - depth * 2.0, 1.06, hl * 2.0 - 0.36), Vector3(0, 2.54, 0), 0.0)
+	k.livery(1, 0.18, 0.08, 0.12)
+	for d: float in [-1.0, 1.0]:
+		k.box(Vector3(w, 2.18, 0.18), Vector3(0, 2.23, d * (hl - 0.14)), 0.01)
+
+	# 7개 대형 파노라마 창(폭 1.76m, 높이 1.04m, 깊이 0.16m, 검은 연속 유리 띠 기둥!)
+	var pan_zs: Array = [-6.30, -4.20, -2.10, 0.0, 2.10, 4.20, 6.30]
+	for s: float in [-1.0, 1.0]:
+		_window_bay(k, s, hw, 2.02, 3.06, -7.85, 7.85, pan_zs, 1.76, Color("#1a1e24"), depth, true, false, Color("#14181e"))
+		# 양끝 문 옆 벽(z = ±7.85 ~ ±9.54)
+		k.livery(1, 0.18, 0.08, 0.12)
+		for d: float in [-1.0, 1.0]:
+			k.box(Vector3(depth, 1.04, 1.70), Vector3(s * (hw - depth * 0.5), 2.54, d * 8.70), 0.0)
+		# 현대식 플러시 플러그 도어(z = ±8.62) + 도어 창 + 승강 발판
+		for d: float in [-1.0, 1.0]:
+			var dz: float = d * 8.62
+			k.paint(Color("#24282e"), 0.35, 0.3, 0.15)
+			k.box(Vector3(0.036, 2.06, 1.02), Vector3(s * (hw + 0.008), 2.16, dz), 0.0)
+			k.livery(2, 0.18, 0.08, 0.10)
+			k.box(Vector3(0.042, 1.98, 0.94), Vector3(s * (hw + 0.010), 2.16, dz), 0.0)
+			k.lit_glass()
+			k.box(Vector3(0.048, 0.96, 0.50), Vector3(s * (hw + 0.014), 2.54, dz), 0.0)
+		# 2000년대 매끈한 보조색 속도 띠(창 아래 + 상단)
+		k.livery(2, 0.18, 0.08, 0.08)
+		k.box(Vector3(0.016, 0.24, hl * 2.0 - 0.24), Vector3(s * (hw + 0.005), 1.76, 0), 0.0)
+		k.box(Vector3(0.016, 0.07, hl * 2.0 - 0.24), Vector3(s * (hw + 0.005), 3.16, 0), 0.0)
+
+	# 매끈한 유선형 아치 지붕 + 낮은 일체형 냉방기 덮개 2개
+	k.paint(Color("#cfd4d9"), 0.36, 0.25, 0.22)
+	k.extrude(MeshKit.arch_profile(w + 0.04, 3.28, 3.34, 3.92, 14 if lod == 0 else 6), -hl + 0.04, hl - 0.04, 0.65)
+	k.paint(Color("#8d949c"), 0.40, 0.28, 0.25)
+	for z: float in [-4.8, 4.8]:
+		k.box(Vector3(1.76, 0.16, 3.10), Vector3(0, 3.95, z), 0.04)
+	return k
+
+
+# ===== 12. coach_2000_b : 2000년대 승무원실(운전실) 달린 끝 객차 (제어객차, 20.4m) =====
+# 앞 완충기 끝 z = -10.20 (빔 z = -9.64), 뒤 완충기 끝 z = +10.20 (빔 z = +9.64) -> 총 20.40m
+static func coach_2000_b(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var hl: float = 9.64
+	var w: float = 2.94
+	var hw: float = w * 0.5
+	var depth: float = 0.16
+	if lod == 2:
+		for z: float in [-6.90, 6.90]:
+			k.at(Vector3(0, 0, z))
+			_bogie(k, 2.45, 0.45)
+		k.home()
+		_buffer_beam(k, -hl, -1.0, Color("#24272b"))
+		_buffer_beam(k, hl, 1.0, Color("#24272b"))
+		k.livery(1, 0.18, 0.08, 0.12)
+		var p2: Array = MeshKit.body_profile(w, 1.14, 3.92, 0.44, 0.12, 4)
+		k.extrude(p2, 0, 0, 0.5, [[-9.62, 0.88, 0.44, 0.64], [-8.80, 0.98, 0.84, 0.18], [-7.90, 1.0, 1.0, 0.0], [hl - 0.08, 1.0, 1.0, 0.0]])
+		k.lit_glass()
+		k.box(Vector3(w + 0.03, 0.90, 12.2), Vector3(0, 2.54, 1.2), 0.0)
+		k.livery(2, 0.18, 0.08, 0.08)
+		k.box(Vector3(w + 0.04, 0.24, 17.5), Vector3(0, 1.72, 0.8), 0.0)
+		return k
+
+	# 대차 + 프레임 + 하부 스커트 + 양끝 완충기(총 20.40m)
+	for z: float in [-6.90, 6.90]:
+		k.at(Vector3(0, 0, z))
+		_bogie(k, 2.45, 0.45, false)
+	k.home()
+	k.iron()
+	k.box(Vector3(2.66, 0.24, hl * 2.0 - 0.14), Vector3(0, 1.14, 0), 0.015)
+	_buffer_beam(k, -hl, -1.0, Color("#24272b"))
+	_buffer_beam(k, hl, 1.0, Color("#24272b"))
+	k.paint(Color("#2a2e34"), 0.40, 0.25, 0.25)
+	k.box(Vector3(w - 0.06, 0.42, 9.6), Vector3(0, 0.94, 0), 0.03)
+	# 뒤쪽(+Z) 통로막 + 미등(coach_2000_a와 매끈하게 연결)
+	k.rubber()
+	k.box(Vector3(1.12, 2.12, 0.24), Vector3(0, 2.28, hl + 0.06), 0.03)
+	k.paint(Color("#0c0d0f"), 1.0)
+	k.box(Vector3(0.84, 1.90, 0.26), Vector3(0, 2.24, hl + 0.065), 0.0)
+
+	# 앞쪽 유선형 제어 운전실 노즈(z = -9.62 ~ -6.95, 경사 앞면!)
+	k.livery(1, 0.18, 0.08, 0.12)
+	var nose_p: Array = MeshKit.body_profile(w, 1.14, 3.92, 0.44, 0.10, 8 if lod == 0 else 4)
+	k.extrude(nose_p, 0, 0, 0.55, [
+		[-9.62, 0.88, 0.44, 0.68],
+		[-9.46, 0.95, 0.58, 0.50],
+		[-8.86, 0.99, 0.82, 0.22],
+		[-8.16, 1.00, 0.985, 0.02],
+		[-6.95, 1.00, 1.00, 0.00],
+	])
+	# 전면 배장기 스커트 + 경사 파노라마 운전실 유리(노즈 경사면에 정확히 밀착!)
+	k.paint(Color("#23262b"), 0.42, 0.30, 0.35)
+	var plow: Array = [Vector2(-1.38, 0.28), Vector2(1.38, 0.28), Vector2(1.45, 1.16), Vector2(-1.45, 1.16)]
+	k.extrude(plow, 0, 0, 0.45, [[-9.60, 0.64, 1.0, 0.0], [-9.06, 0.94, 1.0, 0.0], [-8.40, 1.0, 1.0, 0.0]])
+	k.at(Vector3(0, 3.06, -9.12), Vector3(0.74, 0, 0))
+	k.paint(Color("#111317"), 0.14)
+	k.box(Vector3(2.50, 1.16, 0.14), Vector3.ZERO, 0.02)
+	k.lit_glass()
+	k.box(Vector3(2.28, 0.92, 0.18), Vector3(0, 0.02, 0), 0.015)
+	if lod == 0:
+		k.iron()
+		for s: float in [-0.48, 0.48]:
+			k.tube([Vector3(s, -0.38, -0.11), Vector3(s - 0.14, 0.24, -0.11)], 0.012, 4)
+	k.home()
+	# 전면 LED 행선판(호박색) + 상단 헤드라이트 + 좌우 하단 LED 전조등/후미등
+	k.paint(Color("#111317"), 0.15)
+	k.box(Vector3(0.96, 0.20, 0.14), Vector3(0, 3.70, -8.40), 0.015)
+	k.glow(Color("#ffba42"), 0.72, true)
+	k.box(Vector3(0.78, 0.10, 0.06), Vector3(0, 3.70, -8.47), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.at(Vector3(s * 0.88, 2.02, -9.63), Vector3(0.16, s * 0.08, 0))
+		k.paint(Color("#111317"), 0.15)
+		k.box(Vector3(0.56, 0.22, 0.12), Vector3.ZERO, 0.015)
+		k.glow(Color("#eef6ff"), 0.95, true)
+		k.box(Vector3(0.44, 0.08, 0.05), Vector3(0, 0.03, -0.068), 0.0)
+		k.glow(Color("#ff2820"), 0.42, true)
+		k.box(Vector3(0.30, 0.048, 0.05), Vector3(s * -0.06, -0.055, -0.068), 0.0)
+		k.home()
+	k.livery(2, 0.18, 0.08, 0.08)
+	k.box(Vector3(2.40, 0.20, 0.12), Vector3(0, 1.72, -9.64), 0.0)
+
+	# 본체 객실 구간(z = -6.95 ~ +9.56): 5개 대형 파노라마 창 + 운전실 옆창/출입문 + 뒤 플러그 도어
+	k.livery(1, 0.18, 0.08, 0.12)
+	k.box(Vector3(w, 0.88, 16.52), Vector3(0, 1.58, 1.30), 0.015)
+	k.box(Vector3(w, 0.26, 16.52), Vector3(0, 3.19, 1.30), 0.015)
+	k.box(Vector3(w, 2.18, 0.18), Vector3(0, 2.23, hl - 0.14), 0.01)
+	k.paint(Color("#1e242c"), 0.70, 0.0, 0.20)
+	k.box(Vector3(w - depth * 2.0, 1.06, 16.30), Vector3(0, 2.54, 1.25), 0.0)
+
+	var pan_zs: Array = [-4.20, -2.10, 0.0, 2.10, 4.20, 6.30]
+	for s: float in [-1.0, 1.0]:
+		_window_bay(k, s, hw, 2.02, 3.06, -5.65, 7.85, pan_zs, 1.76, Color("#1a1e24"), depth, true, false, Color("#14181e"))
+		# 운전실 옆 벽 & 승무원실 창·문(z = -6.95 ~ -5.65) + 뒤 출입문 구역(z = 7.85 ~ 9.56)
+		k.livery(1, 0.18, 0.08, 0.12)
+		k.box(Vector3(depth, 1.04, 1.30), Vector3(s * (hw - depth * 0.5), 2.54, -6.30), 0.0)
+		k.box(Vector3(depth, 1.04, 1.70), Vector3(s * (hw - depth * 0.5), 2.54, 8.70), 0.0)
+		# 운전실 옆창(앞코 쪽, z = -7.75) + 승무원 출입문(z = -6.45)
+		k.paint(Color("#111317"), 0.14)
+		k.box(Vector3(0.04, 0.78, 1.12), Vector3(s * (hw + 0.004), 2.94, -7.75), 0.0)
+		k.lit_glass()
+		k.box(Vector3(0.048, 0.64, 0.96), Vector3(s * (hw + 0.008), 2.94, -7.75), 0.0)
+		k.livery(1, 0.20, 0.08, 0.14, 0.90)
+		k.box(Vector3(0.032, 1.98, 0.72), Vector3(s * (hw + 0.006), 2.28, -6.45), 0.0)
+		k.lit_glass()
+		k.box(Vector3(0.040, 0.64, 0.42), Vector3(s * (hw + 0.010), 2.86, -6.45), 0.0)
+		# 뒤쪽 플러그 도어(z = +8.62)
+		k.paint(Color("#24282e"), 0.35, 0.3, 0.15)
+		k.box(Vector3(0.036, 2.06, 1.02), Vector3(s * (hw + 0.008), 2.16, 8.62), 0.0)
+		k.livery(2, 0.18, 0.08, 0.10)
+		k.box(Vector3(0.042, 1.98, 0.94), Vector3(s * (hw + 0.010), 2.16, 8.62), 0.0)
+		k.lit_glass()
+		k.box(Vector3(0.048, 0.96, 0.50), Vector3(s * (hw + 0.014), 2.54, 8.62), 0.0)
+		# 2000년대 보조색 속도 띠
+		k.livery(2, 0.18, 0.08, 0.08)
+		k.box(Vector3(0.016, 0.24, 17.6), Vector3(s * (hw + 0.005), 1.76, 0.65), 0.0)
+		k.box(Vector3(0.016, 0.07, 16.4), Vector3(s * (hw + 0.005), 3.16, 1.25), 0.0)
+
+	# 지붕(coach_2000_a와 정확히 일치) + 냉방기 2개 + 운전실 무선 안테나
+	k.paint(Color("#cfd4d9"), 0.36, 0.25, 0.22)
+	k.extrude(MeshKit.arch_profile(w + 0.04, 3.28, 3.34, 3.92, 14 if lod == 0 else 6), -7.15, hl - 0.04, 0.65)
+	k.paint(Color("#8d949c"), 0.40, 0.28, 0.25)
+	for z: float in [-2.4, 5.2]:
+		k.box(Vector3(1.76, 0.16, 2.95), Vector3(0, 3.95, z), 0.04)
+	k.iron()
+	k.box(Vector3(0.05, 0.26, 0.30), Vector3(0, 4.02, -6.40), 0.0)
+	return k
+
+
+# 통근 전동차 공통 양개식 슬라이딩 도어(한쪽 측면, 도어 폭 1.38m)
+static func _emu_door(k: MeshKit, s: float, hw: float, z: float) -> void:
+	k.paint(Color("#b6bcc2"), 0.28, 0.65, 0.12)
+	k.box(Vector3(0.036, 1.98, 1.38), Vector3(s * (hw + 0.006), 2.08, z), 0.0)
+	if k.lod == 1:
+		k.lit_glass()
+		k.box(Vector3(0.046, 0.88, 1.06), Vector3(s * (hw + 0.011), 2.46, z), 0.0)
+		return
+	k.paint(Color("#1e2227"), 0.45)
+	k.box(Vector3(0.044, 1.96, 0.04), Vector3(s * (hw + 0.009), 2.08, z), 0.0)
+	for off: float in [-0.34, 0.34]:
+		k.lit_glass()
+		k.box(Vector3(0.046, 0.88, 0.48), Vector3(s * (hw + 0.011), 2.46, z + off), 0.0)
+	# 도어 위 노선 색 포인트 띠
+	k.livery(2, 0.20, 0.08, 0.08)
+	k.box(Vector3(0.042, 0.12, 1.38), Vector3(s * (hw + 0.008), 1.62, z), 0.0)
+
+
+# ===== 13. emu_head_a : 2000년대 통근 전동차 선두차 (20.0m) =====
+# 앞 자동연결기 끝 z = -10.00, 뒤 연결 통로 끝 z = +10.00 -> 총 20.00m
+static func emu_head_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var w: float = 2.96
+	var hw: float = w * 0.5
+	var depth: float = 0.16
+	if lod == 2:
+		for z: float in [-6.80, 6.80]:
+			k.at(Vector3(0, 0, z))
+			_bogie(k, 2.2, 0.43)
+		k.home()
+		k.livery(1, 0.20, 0.15, 0.14)
+		k.extrude(MeshKit.body_profile(w, 1.06, 3.82, 0.32, 0.08, 4), 0, 0, 0.5, [[-9.76, 0.94, 0.84, 0.18], [-9.35, 1.0, 1.0, 0.0], [9.82, 1.0, 1.0, 0.0]])
+		k.livery(2, 0.20, 0.08, 0.08)
+		k.box(Vector3(w + 0.04, 0.30, 19.2), Vector3(0, 1.72, 0.05), 0.0)
+		k.lit_glass()
+		k.box(Vector3(w + 0.03, 0.92, 17.6), Vector3(0, 2.48, 0.4), 0.0)
+		k.iron()
+		k.box(Vector3(0.42, 0.32, 0.42), Vector3(0, BUFFER_Y, -9.79), 0.0)
+		k.rubber()
+		k.box(Vector3(1.50, 2.25, 0.36), Vector3(0, 2.28, 9.82), 0.0)
+		return k
+
+	# 통근형 경량 대차 2개 + 하부 전장품 박스 + 자동연결기(앞 끝 z = -10.00) + 뒤 통로막(뒤 끝 z = +10.00)
+	for z: float in [-6.80, 6.80]:
+		k.at(Vector3(0, 0, z))
+		_bogie(k, 2.2, 0.43, false)
+	k.home()
+	k.iron()
+	k.box(Vector3(2.74, 0.22, 19.3), Vector3(0, 1.08, 0.05), 0.01)
+	# 앞 스커트(배장기) + 샤르펜베르크형 자동연결기(z = -10.00까지 돌출)
+	k.paint(Color("#2a2e34"), 0.45, 0.30, 0.30)
+	k.box(Vector3(2.78, 0.56, 0.18), Vector3(0, 0.64, -9.62), 0.015)
+	k.iron()
+	k.box(Vector3(0.32, 0.28, 0.52), Vector3(0, BUFFER_Y, -9.74), 0.02)
+	k.steel()
+	k.cyl(0.085, 0.12, Vector3(0, BUFFER_Y, -9.94), "z", 8)
+	# 하부 견인장치·공기압축기 박스(대차 사이)
+	k.paint(Color("#3b3f46"), 0.52, 0.35, 0.40)
+	for bz: Array in [[-3.1, 2.4], [0.2, 3.0], [3.4, 2.2]]:
+		k.box(Vector3(2.38, 0.54, float(bz[1])), Vector3(0, 0.72, float(bz[0])), 0.025)
+	# 뒤쪽 넓은 통근형 연결 통로막(끝 z = +10.00)
+	k.rubber()
+	k.box(Vector3(1.52, 2.28, 0.34), Vector3(0, 2.28, 9.83), 0.03)
+	k.paint(Color("#0c0d0f"), 1.0)
+	k.box(Vector3(1.22, 2.04, 0.36), Vector3(0, 2.24, 9.835), 0.0)
+
+	# 앞 선두 운전실 블록(약간 뒤로 기운 실용적 2000년 통근 전동차 페이스, z = -9.76 ~ -7.85)
+	k.livery(1, 0.20, 0.14, 0.14)
+	var front_p: Array = MeshKit.body_profile(w, 1.08, 3.80, 0.32, 0.08, 6 if lod == 0 else 4)
+	k.extrude(front_p, 0, 0, 0.45, [
+		[-9.78, 0.96, 0.78, 0.24],
+		[-9.64, 0.99, 0.88, 0.13],
+		[-9.26, 1.00, 0.985, 0.02],
+		[-7.85, 1.00, 1.00, 0.00],
+	])
+	# 전면 통근 전동차 블랙 페이스 마스크 + 2분할 파노라마 앞유리 + 상단 주황 LED 행선판 + 하단 직사각 헤드/테일라이트
+	k.at(Vector3(0, 2.74, -9.68), Vector3(0.28, 0, 0))
+	k.paint(Color("#12151a"), 0.16)
+	k.box(Vector3(2.68, 1.44, 0.16), Vector3.ZERO, 0.02)
+	k.lit_glass()
+	k.box(Vector3(2.44, 1.02, 0.20), Vector3(0, -0.08, 0), 0.0)
+	k.paint(Color("#14171c"), 0.3)
+	k.box(Vector3(0.14, 1.04, 0.22), Vector3(0, -0.08, 0), 0.0)
+	# 상단 행선 안내 LED(주황 발광, 이마 앞면에 선명히 노출)
+	k.glow(Color("#ffaa22"), 0.82, true)
+	k.box(Vector3(1.42, 0.20, 0.06), Vector3(0, 0.56, -0.10), 0.0)
+	if lod == 0:
+		k.iron()
+		for s: float in [-0.55, 0.55]:
+			k.tube([Vector3(s, -0.52, -0.12), Vector3(s - 0.14, 0.20, -0.12)], 0.011, 4)
+	k.home()
+	# 전면 하단 범퍼 띠 + 양쪽 직사각 전조등/후미등 유닛
+	k.livery(2, 0.20, 0.08, 0.08)
+	k.box(Vector3(2.74, 0.32, 0.10), Vector3(0, 1.62, -9.74), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.paint(Color("#14171c"), 0.25)
+		k.box(Vector3(0.58, 0.24, 0.12), Vector3(s * 0.96, 1.62, -9.76), 0.015)
+		k.glow(Color("#f4f8ff"), 0.95, true)
+		k.box(Vector3(0.26, 0.13, 0.05), Vector3(s * 1.08, 1.62, -9.82), 0.0)
+		k.glow(Color("#ff2820"), 0.48, true)
+		k.box(Vector3(0.18, 0.13, 0.05), Vector3(s * 0.80, 1.62, -9.82), 0.0)
+
+	# 객실 본체(z = -7.85 ~ +9.68): 3쌍의 넓은 양개식 통근문 + 깊이 0.16m 큰 통근 창문!
+	k.livery(1, 0.20, 0.14, 0.14)
+	k.box(Vector3(w, 0.88, 17.54), Vector3(0, 1.52, 0.92), 0.01)
+	k.box(Vector3(w, 0.34, 17.54), Vector3(0, 3.16, 0.92), 0.01)
+	k.box(Vector3(w, 2.26, 0.16), Vector3(0, 2.20, 9.60), 0.0)
+	k.paint(Color("#20262e"), 0.70, 0.0, 0.20)
+	k.box(Vector3(w - depth * 2.0, 1.04, 17.30), Vector3(0, 2.48, 0.90), 0.0)
+
+	# 3개 통근문 위치: -5.40, +0.40, +6.20 -> 사이사이 2개의 넓은 창 구획 + 뒤쪽 끝 창
+	var emu_wins: Array = [-3.30, -1.70, 2.50, 4.10, 8.20]
+	for s: float in [-1.0, 1.0]:
+		_window_bay(k, s, hw, 1.96, 3.00, -7.85, 9.60, emu_wins, 1.38, Color("#242930"), depth, true, true)
+		# 운전실 옆창(z = -8.75) + 승무원 문(z = -7.50)
+		k.paint(Color("#14171c"), 0.2)
+		k.box(Vector3(0.04, 0.86, 1.04), Vector3(s * (hw + 0.004), 2.58, -8.75), 0.0)
+		k.lit_glass()
+		k.box(Vector3(0.048, 0.72, 0.88), Vector3(s * (hw + 0.008), 2.58, -8.75), 0.0)
+		# 3쌍 양개식 통근 슬라이딩 도어!
+		for dz: float in [-5.40, 0.40, 6.20]:
+			_emu_door(k, s, hw, dz)
+		# 통근 노선 보조색 가로 띠(창 아래 + 처마 아래)
+		k.livery(2, 0.20, 0.08, 0.08)
+		k.box(Vector3(0.016, 0.26, 18.8), Vector3(s * (hw + 0.005), 1.62, 0.20), 0.0)
+		k.box(Vector3(0.016, 0.14, 17.6), Vector3(s * (hw + 0.005), 3.24, 0.85), 0.0)
+
+	# 통근 전동차 지붕(평평한 아치) + 대형 지붕 냉방기 2기 + 전방 무선 안테나
+	k.paint(Color("#9aa0a7"), 0.48, 0.28, 0.30)
+	k.extrude(MeshKit.arch_profile(w + 0.02, 3.30, 3.36, 3.82, 12 if lod == 0 else 6), -8.00, 9.68, 0.6)
+	for z: float in [-2.50, 3.30]:
+		k.paint(Color("#d2d6da"), 0.40, 0.25, 0.25)
+		k.box(Vector3(1.86, 0.28, 3.25), Vector3(0, 3.92, z), 0.04)
+		if lod == 0:
+			k.iron()
+			k.box(Vector3(1.42, 0.06, 2.70), Vector3(0, 4.07, z), 0.0)
+	k.iron()
+	k.cyl(0.035, 0.42, Vector3(0, 4.00, -7.85), "y", 6)
+	return k
+
+
+# ===== 14. emu_car_a : 2000년대 통근 전동차 중간차 (팬터그래프 탑재, 20.0m) =====
+# 앞뒤 연결 통로 끝 z = ±10.00 -> 총 20.00m
+static func emu_car_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var w: float = 2.96
+	var hw: float = w * 0.5
+	var depth: float = 0.16
+	if lod == 2:
+		for z: float in [-6.80, 6.80]:
+			k.at(Vector3(0, 0, z))
+			_bogie(k, 2.2, 0.43)
+		k.home()
+		k.livery(1, 0.20, 0.15, 0.14)
+		k.extrude(MeshKit.body_profile(w, 1.06, 3.82, 0.32, 0.08, 4), -9.68, 9.68, 0.5)
+		k.livery(2, 0.20, 0.08, 0.08)
+		k.box(Vector3(w + 0.04, 0.30, 19.3), Vector3(0, 1.72, 0), 0.0)
+		k.lit_glass()
+		k.box(Vector3(w + 0.03, 0.92, 18.0), Vector3(0, 2.48, 0), 0.0)
+		for d: float in [-1.0, 1.0]:
+			k.rubber()
+			k.box(Vector3(1.50, 2.25, 0.34), Vector3(0, 2.28, d * 9.83), 0.0)
+		_pantograph(k, -6.90, 3.82, 1.0, false)
+		return k
+
+	# 통근형 대차 2개 + 프레임 + 조밀한 동력차 하부 인버터/변압기 + 양끝 통로막(±10.00)
+	for z: float in [-6.80, 6.80]:
+		k.at(Vector3(0, 0, z))
+		_bogie(k, 2.2, 0.43, false)
+	k.home()
+	k.iron()
+	k.box(Vector3(2.74, 0.22, 19.3), Vector3(0, 1.08, 0), 0.01)
+	k.paint(Color("#383c42"), 0.52, 0.38, 0.40)
+	for bz: Array in [[-3.3, 2.8], [0.0, 3.2], [3.3, 2.8]]:
+		k.box(Vector3(2.44, 0.58, float(bz[1])), Vector3(0, 0.72, float(bz[0])), 0.025)
+	for d: float in [-1.0, 1.0]:
+		k.rubber()
+		k.box(Vector3(1.52, 2.28, 0.34), Vector3(0, 2.28, d * 9.83), 0.03)
+		k.paint(Color("#0c0d0f"), 1.0)
+		k.box(Vector3(1.22, 2.04, 0.36), Vector3(0, 2.24, d * 9.835), 0.0)
+
+	# 대칭 객실 본체(z = -9.68 ~ +9.68): 3쌍 양개식 통근문 + 깊이 0.16m 창문 6개!
+	k.livery(1, 0.20, 0.14, 0.14)
+	k.box(Vector3(w, 0.88, 19.36), Vector3(0, 1.52, 0), 0.01)
+	k.box(Vector3(w, 0.34, 19.36), Vector3(0, 3.16, 0), 0.01)
+	for d: float in [-1.0, 1.0]:
+		k.box(Vector3(w, 2.26, 0.16), Vector3(0, 2.20, d * 9.60), 0.0)
+	k.paint(Color("#20262e"), 0.70, 0.0, 0.20)
+	k.box(Vector3(w - depth * 2.0, 1.04, 19.04), Vector3(0, 2.48, 0), 0.0)
+
+	# 대칭 문 3쌍(-6.00, 0.0, +6.00) + 창 6개(-8.20, -3.80, -2.20, +2.20, +3.80, +8.20)
+	var mid_wins: Array = [-8.20, -3.80, -2.20, 2.20, 3.80, 8.20]
+	for s: float in [-1.0, 1.0]:
+		_window_bay(k, s, hw, 1.96, 3.00, -9.60, 9.60, mid_wins, 1.38, Color("#242930"), depth, true, true)
+		for dz: float in [-6.00, 0.0, 6.00]:
+			_emu_door(k, s, hw, dz)
+		k.livery(2, 0.20, 0.08, 0.08)
+		k.box(Vector3(0.016, 0.26, 19.3), Vector3(s * (hw + 0.005), 1.62, 0), 0.0)
+		k.box(Vector3(0.016, 0.14, 19.3), Vector3(s * (hw + 0.005), 3.24, 0), 0.0)
+
+	# 지붕 + 싱글암 팬터그래프 1기(동력차 식별 포인트!) + 대형 냉방기 2기 + 고압선
+	k.paint(Color("#9aa0a7"), 0.48, 0.28, 0.30)
+	k.extrude(MeshKit.arch_profile(w + 0.02, 3.30, 3.36, 3.82, 12 if lod == 0 else 6), -9.68, 9.68, 0.6)
+	_pantograph(k, -6.90, 3.82, 1.0, false)
+	for z: float in [-1.40, 4.60]:
+		k.paint(Color("#d2d6da"), 0.40, 0.25, 0.25)
+		k.box(Vector3(1.86, 0.28, 3.25), Vector3(0, 3.92, z), 0.04)
+		if lod == 0:
+			k.iron()
+			k.box(Vector3(1.42, 0.06, 2.70), Vector3(0, 4.07, z), 0.0)
+	if lod == 0:
+		k.copper()
+		k.tube([Vector3(0.76, 4.00, -6.20), Vector3(0.76, 4.00, 8.80)], 0.018, 5)
+	return k
+
+
 # ===== 연기/동륜 앵커 =====
 static func anchors(id: String) -> Dictionary:
 	match id:
@@ -1716,6 +2125,8 @@ static func names() -> Array:
 		"diesel_loco_b", "diesel_loco_c",
 		"electric_loco_b", "electric_loco_c",
 		"coach_1950_b", "coach_1950_c", "coach_1975_b",
+		"coach_2000_a", "coach_2000_b",
+		"emu_head_a", "emu_car_a",
 	]
 
 
@@ -1731,4 +2142,8 @@ static func build(id: String, lod: int) -> MeshKit:
 		"coach_1950_b": return coach_1950_b(lod)
 		"coach_1950_c": return coach_1950_c(lod)
 		"coach_1975_b": return coach_1975_b(lod)
+		"coach_2000_a": return coach_2000_a(lod)
+		"coach_2000_b": return coach_2000_b(lod)
+		"emu_head_a": return emu_head_a(lod)
+		"emu_car_a": return emu_car_a(lod)
 	return MeshKit.new(lod)
