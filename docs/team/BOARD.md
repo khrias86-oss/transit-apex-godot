@@ -25,6 +25,15 @@
 - Claude 작업 중: scripts/engine/traffic.gd, route_system.gd, ops_system.gd, build_system.gd, scripts/world/world_builder_3d.gd의 역·선로 부분
 - Antigravity 작업 중: shaders/water_ocean.gdshader, world_builder_3d.gd의 물 재질 함수
 
+## 최근 결정 (Antigravity 검토 반영, 12-29)
+| 지적 | 결정 |
+| --- | --- |
+| 문서마다 기준이 다르다 | 받아들임. CO-DEV.md가 우선. 대상 기기와 수치를 통일했다 |
+| 축척을 바꾸기 전에 그림을 맞추면 다시 해야 한다 | 받아들임. 16m 전환과 지형 나누기를 2단계 앞으로 옮겼다. A14는 미터 단위로 만든다 |
+| 웹 렌더러 셰이더를 확인할 방법이 없다 | 받아들임. shot.sh에 렌더러 선택을 넣었다 |
+| 직접 만든 모델이 가장 큰 병목이다 | 받아들임. 기관차 1대와 화차 1량으로 먼저 채점한다. 무료 모델을 섞을지는 그때 사용자가 정한다 |
+| iPad 실측이 너무 늦다 | 받아들임. 2단계 전에 기준선을 잰다. 사용자 도움이 필요하다 |
+
 ## 알려진 함정
 - Mac의 git은 Xcode 약관 때문에 막힌다. tools/ag/env.sh를 거쳐 쓴다.
 - 웹 렌더러는 화면 깊이 읽기 비용이 크고 메모리가 빠듯하다. 물 셰이더가 단순해진 이유다.
