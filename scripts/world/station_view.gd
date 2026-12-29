@@ -26,7 +26,7 @@ func refresh() -> void:
 		var key: String = st["id"]
 		alive[key] = true
 		var axis: String = axis_of(st)
-		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), world.engine.state["era"], world.station_y(st)])
+		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), _stop_z(st), world.engine.state["era"], world.station_y(st)])
 		if _sig.get(key, 0) == sig:
 			continue
 		_sig[key] = sig
@@ -73,7 +73,7 @@ func _seat_people(key: String, root: Node3D, st: Dictionary) -> void:
 			p = Vector3(x + rng.randf_range(-0.30, 0.30), 1.35 * 0.25, clampf(rng.randfn(0.0, long * 0.22), -long * 0.44, long * 0.44))
 		else:
 			var s: float = 1.0 if i % 2 == 0 else -1.0
-			p = Vector3(s * (1.52 + rng.randf_range(-0.12, 0.12)), 0.075, -s * 0.6 + rng.randf_range(-0.8, 0.8))
+			p = Vector3(s * (1.52 + rng.randf_range(-0.12, 0.12)), 0.075, -s * _stop_z(st) + rng.randf_range(-0.8, 0.8))
 		var turn: float = (PI * 0.5 if p.x > 0.0 else -PI * 0.5) + rng.randf_range(-0.9, 0.9)
 		spots.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), p))
 	var sets: Array = []
@@ -251,6 +251,17 @@ func _plain_platforms(root: Node3D, xs: Array, length: int, col: Color) -> void:
 	root.add_child(mi)
 
 
+# 네거리에 있는 정류장은 횡단보도를 비켜 옆 보도로 물러난다
+func _stop_z(st: Dictionary) -> float:
+	if st["kind"] != "road":
+		return 0.0
+	for d: Vector2i in ([Vector2i(1, 0), Vector2i(-1, 0)] if axis_of(st) == "v" else [Vector2i(0, 1), Vector2i(0, -1)]):
+		var q: Vector2i = Vector2i(st["x"], st["y"]) + d
+		if world.on_map(Vector2(q)) and world.engine.tile_at(q)["road_owner"] != "":
+			return 2.35
+	return 0.6
+
+
 func _road(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 	# 도시 손님이 없는 곳이면 트럭이 짐을 싣는 화물 터미널이다
 	if (st.get("cover", {}) as Dictionary).is_empty():
@@ -258,7 +269,7 @@ func _road(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 		return
 	var id: String = "bus_stop_2000" if era >= 3 else "bus_stop_1950"
 	for s: float in [1.0, -1.0]:
-		_put(root, id, Vector3(s * 1.62, 0.05, -s * 0.6), 0.0 if s > 0.0 else PI, col)
+		_put(root, id, Vector3(s * 1.62, 0.05, -s * _stop_z(st)), 0.0 if s > 0.0 else PI, col)
 
 
 func _port(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
