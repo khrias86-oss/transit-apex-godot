@@ -9,7 +9,8 @@ static func names() -> Array:
 	return [
 		"car_1950", "car_1950_van", "car_1950_pickup",
 		"car_1975", "car_1975_taxi",
-		"car_2000", "car_2000_suv", "car_2020",
+		"car_2000", "car_2000_suv", "car_2000_van",
+		"car_2020",
 		"walker_a", "walker_b"
 	]
 
@@ -22,8 +23,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"car_1950_pickup": _car_1950_pickup(k)
 		"car_1975": _car_1975(k, false)
 		"car_1975_taxi": _car_1975(k, true)
-		"car_2000": _car_legacy(k, 1.80, 4.4, 0.50, [[-2.20, 0.46], [-2.12, 0.72], [-1.05, 0.95], [-0.20, 1.44], [0.95, 1.44], [1.75, 1.05], [2.16, 0.98], [2.20, 0.46]], false, false)
-		"car_2000_suv": _car_legacy(k, 1.92, 4.7, 0.62, [[-2.35, 0.56], [-2.28, 0.98], [-1.10, 1.10], [-0.45, 1.74], [2.05, 1.74], [2.32, 1.10], [2.35, 0.56]], false, false)
+		"car_2000": _car_2000(k)
+		"car_2000_suv": _car_2000_suv(k)
+		"car_2000_van": _car_2000_van(k)
 		"car_2020": _car_legacy(k, 1.86, 4.5, 0.48, [[-2.25, 0.44], [-2.10, 0.72], [-1.00, 1.02], [-0.10, 1.46], [0.90, 1.42], [2.05, 1.02], [2.25, 0.86], [2.25, 0.44]], false, false)
 		"walker_a": _walker_legacy(k, false)
 		"walker_b": _walker_legacy(k, true)
@@ -1317,6 +1319,539 @@ static func _car_1975(k: MeshKit, taxi: bool) -> void:
 					var cz: float = -0.78 + float(ci) * 0.175
 					k.paint(Color("#151618") if (ci % 2 == 0) else Color("#f2eee4"), 0.35, 0.0, 0.08)
 					k.box(Vector3(0.012, 0.040, 0.16), Vector3(s * (hw + 0.008), 0.69, cz), 0.0)
+
+
+# =========================================================================
+# car_2000 : 2000년대 유선형 중형 세단 (4.52m, 일체형 범퍼·5스포크 휠)
+# =========================================================================
+static func _car_2000(k: MeshKit) -> void:
+	var hw: float = 0.90
+	var z_f: float = -2.26
+	var z_r: float = 2.26
+	var ax_f: float = -1.36
+	var ax_r: float = 1.34
+	var wheel_r: float = 0.31
+	var arch_r: float = 0.36
+	var y_sill: float = 0.20
+	var y_arch_top: float = 0.68
+	var y_belt: float = 0.92
+	var y_roof: float = 1.44
+
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.012, z_ax, wheel_r, 0.205, "2000")
+
+	if k.lod >= 2:
+		k.livery(1, 0.26, 0.18, 0.10)
+		var rings2: Array = []
+		for st: Array in [
+			[z_f, hw * 0.72, hw * 0.80, hw * 0.66, y_sill + 0.05, 0.52, 0.68],
+			[-1.02, hw, hw, hw * 0.88, y_sill, 0.68, 0.90],
+			[1.68, hw, hw, hw * 0.86, y_sill, 0.68, 0.95],
+			[z_r, hw * 0.74, hw * 0.82, hw * 0.70, y_sill + 0.08, 0.62, 0.88],
+		]:
+			rings2.append([
+				Vector3(-st[1], st[4], st[0]), Vector3(st[1], st[4], st[0]),
+				Vector3(st[2], st[5], st[0]), Vector3(st[3], st[6], st[0]),
+				Vector3(-st[3], st[6], st[0]), Vector3(-st[2], st[5], st[0]),
+			])
+		k.loft(rings2, true, true, true, 0.65)
+		k.livery(1, 0.26, 0.18, 0.10)
+		k.box(Vector3(1.26, 0.08, 1.08), Vector3(0, y_roof - 0.02, 0.34), 0.0)
+		_car_glass(k)
+		k.box(Vector3(1.40, 0.46, 2.26), Vector3(0, 1.15, 0.34), 0.0)
+		return
+
+	k.iron()
+	k.box(Vector3(1.28, 0.11, 4.10), Vector3(0, y_sill + 0.05, 0.0), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.cyl(0.030, 0.42, Vector3(0.46, y_sill + 0.01, z_r - 0.16), "z", 7)
+
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.25, false, "body")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.25, false, "body")
+
+	# 하부 차체(앞뒤 일체형 범퍼와 자연스럽게 이어지는 둥근 곡면)
+	k.livery(1, 0.24, 0.18, 0.10)
+	if k.lod == 0:
+		_lower_loft(k, [
+			[z_f - 0.04, hw * 0.64, hw * 0.76, hw * 0.78, y_sill + 0.06, 0.42, y_arch_top - 0.04],
+			[z_f + 0.18, hw * 0.90, hw * 0.97, hw * 0.97, y_sill + 0.02, 0.44, y_arch_top],
+			[fa0 - 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.44, y_arch_top],
+		])
+		_lower_loft(k, [
+			[fa1 + 0.01, hw * 0.94, hw * 1.01, hw,  y_sill, 0.44, y_arch_top],
+			[0.0,        hw * 0.94, hw * 1.02, hw,  y_sill, 0.44, y_arch_top],
+			[ra0 - 0.01, hw * 0.94, hw * 1.01, hw,  y_sill, 0.44, y_arch_top],
+		])
+		_lower_loft(k, [
+			[ra1 + 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.44, y_arch_top],
+			[z_r - 0.18, hw * 0.90, hw * 0.97, hw * 0.97, y_sill + 0.03, 0.46, y_arch_top],
+			[z_r + 0.04, hw * 0.68, hw * 0.78, hw * 0.80, y_sill + 0.09, 0.48, y_arch_top],
+		])
+	else:
+		_lower_loft(k, [[z_f, hw * 0.74, hw * 0.84, hw * 0.84, y_sill + 0.05, 0.43, y_arch_top], [fa0, hw * 0.94, hw, hw, y_sill, 0.44, y_arch_top]])
+		_lower_loft(k, [[fa1, hw * 0.94, hw, hw, y_sill, 0.44, y_arch_top], [ra0, hw * 0.94, hw, hw, y_sill, 0.44, y_arch_top]])
+		_lower_loft(k, [[ra1, hw * 0.94, hw, hw, y_sill, 0.44, y_arch_top], [z_r, hw * 0.76, hw * 0.84, hw * 0.84, y_sill + 0.08, 0.46, y_arch_top]])
+
+	# 상부 차체(낮게 떨어지는 유선형 앞코 → 위로 치솟는 쐐기형 벨트라인 → 높은 짧은 트렁크)
+	var up_st: Array = [
+		[z_f - 0.02, hw * 0.76, hw * 0.74, hw * 0.62, y_arch_top - 0.05, 0.66, 0.70, 0.73],
+		[z_f + 0.22, hw * 0.96, hw * 0.95, hw * 0.82, y_arch_top - 0.01, 0.75, 0.80, 0.84],
+		[-1.42,      hw,        hw * 0.99, hw * 0.88, y_arch_top - 0.01, 0.80, 0.86, 0.90],
+		[-0.96,      hw,        hw * 0.99, hw * 0.90, y_arch_top - 0.01, 0.84, 0.90, 0.93],
+		[0.32,       hw,        hw * 0.99, hw * 0.90, y_arch_top - 0.01, 0.86, 0.93, 0.95],
+		[1.68,       hw,        hw * 0.98, hw * 0.88, y_arch_top - 0.01, 0.88, 0.96, 0.98],
+		[z_r - 0.16, hw * 0.95, hw * 0.93, hw * 0.82, y_arch_top - 0.01, 0.86, 0.94, 0.96],
+		[z_r + 0.03, hw * 0.78, hw * 0.76, hw * 0.68, y_arch_top - 0.01, 0.82, 0.89, 0.91],
+	]
+	if k.lod == 1:
+		up_st = [up_st[0], up_st[2], up_st[4], up_st[5], up_st[7]]
+	_upper_loft(k, up_st)
+
+	# 2000년대 캡포워드 아치형 그린하우스(크게 누운 앞유리 + 둥근 지붕선)
+	var z_ws_b: float = -0.96
+	var z_ws_t: float = -0.22
+	var z_rw_t: float = 0.90
+	var z_rw_b: float = 1.68
+	var w_gb: float = 0.78
+	var w_gt: float = 0.62
+	var y_gb: float = 0.905
+	var y_gt: float = 1.395
+
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,        w_gb * 0.84, w_gb * 0.84, y_gb - 0.01, y_gb + 0.01],
+		[z_ws_b + 0.24, w_gb,        w_gb * 0.93, y_gb,        y_gb + 0.16],
+		[z_ws_t,        w_gb,        w_gt,        y_gb + 0.01, y_gt],
+		[z_rw_t,        w_gb,        w_gt,        y_gb + 0.03, y_gt],
+		[z_rw_b - 0.22, w_gb,        w_gb * 0.93, y_gb + 0.04, y_gb + 0.18],
+		[z_rw_b,        w_gb * 0.84, w_gb * 0.84, y_gb + 0.04, y_gb + 0.06],
+	])
+
+	k.livery(1, 0.24, 0.18, 0.10)
+	_roof_loft(k, [
+		[z_ws_t - 0.05, w_gt * 0.90, y_gt - 0.005, y_roof - 0.015],
+		[z_ws_t + 0.14, w_gt + 0.02, y_gt + 0.015, y_roof + 0.020],
+		[0.34,          w_gt + 0.025, y_gt + 0.020, y_roof + 0.032],
+		[z_rw_t - 0.12, w_gt + 0.02, y_gt + 0.015, y_roof + 0.015],
+		[z_rw_t + 0.06, w_gt * 0.90, y_gt - 0.005, y_roof - 0.020],
+	], 0.042)
+
+	# A·C 필러는 차체색, B필러는 2000년대 특유의 블랙아웃 처리
+	for s: float in [-1.0, 1.0]:
+		k.livery(1, 0.24, 0.18, 0.10)
+		_pillar_loft(k, s, w_gb + 0.014, y_gb, z_ws_b + 0.02, z_ws_b + 0.11, w_gt + 0.015, y_gt + 0.002, z_ws_t - 0.02, z_ws_t + 0.07, 0.048)
+		_pillar_loft(k, s, w_gb + 0.014, y_gb + 0.03, z_rw_b - 0.28, z_rw_b - 0.02, w_gt + 0.016, y_gt + 0.002, z_rw_t - 0.20, z_rw_t + 0.04, 0.052)
+		k.paint(Color("#15171b"), 0.40, 0.1, 0.12)
+		_pillar_loft(k, s, w_gb + 0.010, y_gb + 0.01, 0.18, 0.27, w_gt + 0.012, y_gt + 0.002, 0.18, 0.27, 0.040)
+
+	if k.lod == 0:
+		# 검은 고무 창틀 몰딩 + 측면 보호 띠 + 와이퍼 + 보닛/트렁크 이음선
+		k.paint(Color("#17191d"), 0.55, 0.05, 0.15)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.018, 0.018, z_rw_b - z_ws_b - 0.18), Vector3(s * (w_gb + 0.014), y_gb + 0.025, (z_ws_b + z_rw_b) * 0.5), 0.0)
+			k.box(Vector3(0.016, 0.032, 1.76), Vector3(s * (hw + 0.008), 0.54, 0.0), 0.0)
+			_strut(k, Vector3(s * 0.64, 0.74, -2.02), Vector3(s * 0.70, 0.90, -1.00), 0.008, 0.008)
+		_wipers(k, z_ws_b + 0.02, y_gb + 0.01, z_ws_t, y_gt, [-0.44, 0.08])
+
+	_door_seams_and_handles(k, hw, y_sill, y_belt - 0.02, -0.82, 0.22, 1.16, 0.79, false, false)
+	_side_mirrors(k, hw - 0.05, 0.90, -0.72, false, false, false)
+
+	# 2000년대 앞면: 낮은 검은 흡기 그릴 + 하단 범퍼 에어댐 + 안개등 + 감싸는 클리어 헤드램프
+	k.paint(Color("#14161a"), 0.75, 0.1, 0.25)
+	k.box(Vector3(0.76, 0.13, 0.04), Vector3(0, 0.58, z_f - 0.032), 0.0)
+	k.box(Vector3(1.06, 0.13, 0.04), Vector3(0, 0.34, z_f - 0.035), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.box(Vector3(0.74, 0.018, 0.045), Vector3(0, 0.58, z_f - 0.042), 0.0)
+		k.box(Vector3(0.78, 0.014, 0.042), Vector3(0, 0.645, z_f - 0.036), 0.0)
+	for s: float in [-1.0, 1.0]:
+		# 감싸는 멀티 리플렉터 헤드램프
+		k.paint(Color("#1d2026"), 0.35, 0.2, 0.1)
+		k.box(Vector3(0.32, 0.125, 0.09), Vector3(s * 0.56, 0.60, z_f + 0.008), 0.0)
+		k.glow(Color("#f4f7ff"), 0.90, true)
+		k.box(Vector3(0.24, 0.095, 0.024), Vector3(s * 0.54, 0.60, z_f - 0.042), 0.0)
+		if k.lod == 0:
+			k.glow(Color("#d87810"), 0.14, false)
+			k.box(Vector3(0.065, 0.095, 0.075), Vector3(s * 0.71, 0.60, z_f + 0.035), 0.0)
+			# 하단 안개등
+			k.glow(Color("#fff2cf"), 0.55, true)
+			k.cyl(0.036, 0.022, Vector3(s * 0.62, 0.34, z_f - 0.024), "z", 8)
+
+	# 2000년대 뒷면: 감싸는 2단 후미등 + 상단 보조제동등 + 검은 하단 립 + 빈 번호판
+	for s: float in [-1.0, 1.0]:
+		k.glow(Color("#c40909"), 0.26, false)
+		k.box(Vector3(0.32, 0.14, 0.06), Vector3(s * 0.58, 0.76, z_r + 0.012), 0.0)
+		if k.lod == 0:
+			k.paint(Color("#e5ecf2"), 0.18, 0.0, 0.0)
+			k.box(Vector3(0.14, 0.055, 0.024), Vector3(s * 0.48, 0.73, z_r + 0.038), 0.0)
+			k.paint(Color("#e08214"), 0.20, 0.0, 0.0)
+			k.box(Vector3(0.09, 0.055, 0.055), Vector3(s * 0.70, 0.73, z_r + 0.016), 0.0)
+	if k.lod == 0:
+		k.glow(Color("#c40909"), 0.24, false)
+		k.box(Vector3(0.28, 0.026, 0.02), Vector3(0, 0.94, z_r - 0.04), 0.0)
+		k.paint(Color("#191b1f"), 0.65, 0.05, 0.2)
+		k.box(Vector3(1.36, 0.07, 0.05), Vector3(0, 0.29, z_r + 0.03), 0.0)
+	_license_plate(k, Vector3(0, 0.43, z_f - 0.048), -1.0)
+	_license_plate(k, Vector3(0, 0.72, z_r + 0.038), 1.0)
+
+
+# =========================================================================
+# car_2000_suv : 2000년대 중형 패밀리 SUV (4.72m, 휠아치 클래딩·루프레일)
+# =========================================================================
+static func _car_2000_suv(k: MeshKit) -> void:
+	var hw: float = 0.95
+	var z_f: float = -2.36
+	var z_r: float = 2.36
+	var ax_f: float = -1.42
+	var ax_r: float = 1.40
+	var wheel_r: float = 0.365
+	var arch_r: float = 0.425
+	var y_sill: float = 0.30
+	var y_arch_top: float = 0.84
+	var y_belt: float = 1.08
+	var y_roof: float = 1.76
+
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.012, z_ax, wheel_r, 0.23, "2000")
+
+	if k.lod >= 2:
+		k.livery(1, 0.26, 0.16, 0.14)
+		var rings2: Array = []
+		for st: Array in [
+			[z_f, hw * 0.78, hw * 0.86, hw * 0.74, y_sill + 0.06, 0.74, 0.96],
+			[-1.02, hw, hw, hw * 0.90, y_sill, 0.84, 1.08],
+			[2.16, hw, hw, hw * 0.88, y_sill, 0.84, 1.08],
+			[z_r, hw * 0.82, hw * 0.88, hw * 0.78, y_sill + 0.08, 0.80, 1.04],
+		]:
+			rings2.append([
+				Vector3(-st[1], st[4], st[0]), Vector3(st[1], st[4], st[0]),
+				Vector3(st[2], st[5], st[0]), Vector3(st[3], st[6], st[0]),
+				Vector3(-st[3], st[6], st[0]), Vector3(-st[2], st[5], st[0]),
+			])
+		k.loft(rings2, true, true, true, 0.55)
+		k.livery(1, 0.26, 0.16, 0.14)
+		k.box(Vector3(1.44, 0.10, 2.30), Vector3(0, y_roof - 0.04, 0.74), 0.0)
+		_car_glass(k)
+		k.box(Vector3(1.56, 0.58, 2.98), Vector3(0, 1.38, 0.62), 0.0)
+		return
+
+	k.iron()
+	k.box(Vector3(1.36, 0.14, 4.24), Vector3(0, y_sill + 0.06, 0.0), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		k.cyl(0.036, 0.45, Vector3(0.52, y_sill + 0.02, z_r - 0.15), "z", 7)
+
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.27, false, "cladding")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.27, false, "cladding")
+
+	# 하부 차체 + SUV 검은 하부 클래딩·사이드 스텝
+	k.livery(1, 0.26, 0.16, 0.14)
+	if k.lod == 0:
+		_lower_loft(k, [
+			[z_f - 0.02, hw * 0.72, hw * 0.82, hw * 0.84, y_sill + 0.08, 0.56, y_arch_top],
+			[z_f + 0.18, hw * 0.90, hw * 0.97, hw * 0.97, y_sill + 0.02, 0.56, y_arch_top],
+			[fa0 - 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.56, y_arch_top],
+		])
+		_lower_loft(k, [
+			[fa1 + 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.56, y_arch_top],
+			[ra0 - 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.56, y_arch_top],
+		])
+		_lower_loft(k, [
+			[ra1 + 0.01, hw * 0.94, hw * 1.01, hw,        y_sill,        0.56, y_arch_top],
+			[z_r - 0.16, hw * 0.90, hw * 0.97, hw * 0.97, y_sill + 0.03, 0.58, y_arch_top],
+			[z_r + 0.02, hw * 0.76, hw * 0.84, hw * 0.86, y_sill + 0.08, 0.60, y_arch_top],
+		])
+	else:
+		_lower_loft(k, [[z_f, hw * 0.78, hw * 0.86, hw * 0.86, y_sill + 0.06, 0.56, y_arch_top], [fa0, hw * 0.94, hw, hw, y_sill, 0.56, y_arch_top]])
+		_lower_loft(k, [[fa1, hw * 0.94, hw, hw, y_sill, 0.56, y_arch_top], [ra0, hw * 0.94, hw, hw, y_sill, 0.56, y_arch_top]])
+		_lower_loft(k, [[ra1, hw * 0.94, hw, hw, y_sill, 0.56, y_arch_top], [z_r, hw * 0.80, hw * 0.88, hw * 0.88, y_sill + 0.07, 0.58, y_arch_top]])
+
+	# 상부 차체(높고 당당한 보닛 + 긴 벨트라인)
+	var up_st: Array = [
+		[z_f - 0.02, hw * 0.82, hw * 0.81, hw * 0.72, y_arch_top - 0.01, 0.92, 0.96, 0.99],
+		[z_f + 0.20, hw * 0.96, hw * 0.95, hw * 0.86, y_arch_top - 0.01, 0.97, 1.03, 1.07],
+		[-1.02,      hw,        hw * 0.99, hw * 0.91, y_arch_top - 0.01, 1.00, 1.07, 1.11],
+		[0.60,       hw,        hw * 0.99, hw * 0.91, y_arch_top - 0.01, 1.00, 1.08, 1.10],
+		[2.16,       hw * 0.98, hw * 0.96, hw * 0.88, y_arch_top - 0.01, 1.00, 1.07, 1.09],
+		[z_r + 0.02, hw * 0.84, hw * 0.83, hw * 0.76, y_arch_top - 0.01, 0.97, 1.04, 1.06],
+	]
+	if k.lod == 1:
+		up_st = [up_st[0], up_st[2], up_st[4], up_st[5]]
+	_upper_loft(k, up_st)
+
+	# SUV 대형 3창 그린하우스(A·B·C·D 필러 + 긴 지붕 + 루프레일)
+	var z_ws_b: float = -0.98
+	var z_ws_t: float = -0.42
+	var z_rw_t: float = 2.04
+	var z_rw_b: float = 2.24
+	var w_gb: float = 0.84
+	var w_gt: float = 0.71
+	var y_gb: float = 1.065
+	var y_gt: float = 1.695
+
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,        w_gb * 0.88, w_gb * 0.88, y_gb, y_gb + 0.02],
+		[z_ws_b + 0.16, w_gb,        w_gb * 0.94, y_gb, y_gb + 0.18],
+		[z_ws_t,        w_gb,        w_gt,        y_gb, y_gt],
+		[z_rw_t,        w_gb,        w_gt,        y_gb, y_gt],
+		[z_rw_b,        w_gb * 0.88, w_gt * 0.92, y_gb, y_gb + 0.06],
+	])
+
+	k.livery(1, 0.26, 0.16, 0.14)
+	_roof_loft(k, [
+		[z_ws_t - 0.05, w_gt * 0.92, y_gt,        y_roof - 0.02],
+		[z_ws_t + 0.16, w_gt + 0.025, y_gt + 0.02, y_roof + 0.01],
+		[0.85,          w_gt + 0.025, y_gt + 0.02, y_roof + 0.015],
+		[z_rw_t - 0.12, w_gt + 0.02, y_gt + 0.02, y_roof + 0.005],
+		[z_rw_t + 0.08, w_gt * 0.92, y_gt,        y_roof - 0.015],
+	], 0.048)
+
+	# A·D 필러 차체색, B·C 필러 블랙아웃(긴 패밀리 SUV 창 라인 강조)
+	for s: float in [-1.0, 1.0]:
+		k.livery(1, 0.26, 0.16, 0.14)
+		_pillar_loft(k, s, w_gb + 0.015, y_gb, z_ws_b + 0.02, z_ws_b + 0.10, w_gt + 0.015, y_gt + 0.005, z_ws_t - 0.02, z_ws_t + 0.06, 0.052)
+		_pillar_loft(k, s, w_gb + 0.015, y_gb, z_rw_b - 0.24, z_rw_b - 0.02, w_gt + 0.016, y_gt + 0.005, z_rw_t - 0.18, z_rw_t + 0.04, 0.056)
+		k.paint(Color("#15171b"), 0.42, 0.1, 0.12)
+		_pillar_loft(k, s, w_gb + 0.012, y_gb, 0.14, 0.23, w_gt + 0.014, y_gt + 0.005, 0.14, 0.23, 0.044)
+		_pillar_loft(k, s, w_gb + 0.012, y_gb, 1.08, 1.18, w_gt + 0.014, y_gt + 0.005, 1.08, 1.18, 0.044)
+
+	# 루프레일 + 크로스바 + 사이드 스텝 + 검은 클래딩 + 와이퍼
+	if k.lod == 0:
+		k.paint(Color("#1b1d22"), 0.55, 0.25, 0.18)
+		for s: float in [-1.0, 1.0]:
+			# 루프레일(앞·중간·뒤 지지대 + 긴 바)
+			k.box(Vector3(0.036, 0.032, 2.08), Vector3(s * 0.58, y_roof + 0.065, 0.80), 0.0)
+			for rz: float in [-0.18, 0.82, 1.78]:
+				k.box(Vector3(0.036, 0.06, 0.055), Vector3(s * 0.58, y_roof + 0.03, rz), 0.0)
+			# 하부 검은 클래딩 + 사이드 발판
+			k.box(Vector3(0.032, 0.16, 1.98), Vector3(s * (hw + 0.006), y_sill + 0.10, -0.01), 0.0)
+			k.steel()
+			k.box(Vector3(0.11, 0.032, 1.90), Vector3(s * (hw + 0.045), y_sill - 0.01, -0.01), 0.0)
+			k.paint(Color("#1b1d22"), 0.55, 0.25, 0.18)
+		# 루프 크로스바 2개
+		for cz: float in [0.22, 1.38]:
+			k.box(Vector3(1.16, 0.022, 0.042), Vector3(0, y_roof + 0.065, cz), 0.0)
+		_wipers(k, z_ws_b + 0.02, y_gb + 0.02, z_ws_t, y_gt, [-0.46, 0.10])
+		# 리어 와이퍼
+		_strut(k, Vector3(0, 1.12, z_rw_b + 0.01), Vector3(0.28, 1.24, z_rw_b - 0.02), 0.016, 0.014)
+
+	_door_seams_and_handles(k, hw, y_sill + 0.12, y_belt - 0.02, -0.84, 0.18, 1.12, 0.96, false, false)
+	_side_mirrors(k, hw - 0.04, 1.08, -0.76, false, false, false)
+
+	# SUV 앞면: 굵은 수평 슬랫 그릴 + 대형 사각 전조등 + 검은 하부 범퍼 & 은색 스키드플레이트
+	k.paint(Color("#14161a"), 0.78, 0.12, 0.28)
+	k.box(Vector3(0.92, 0.24, 0.045), Vector3(0, 0.79, z_f - 0.015), 0.0)
+	if k.lod == 0:
+		k.bright_steel()
+		for gi: int in range(3):
+			k.box(Vector3(0.88, 0.022, 0.052), Vector3(0, 0.72 + float(gi) * 0.07, z_f - 0.022), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.paint(Color("#1a1c22"), 0.4, 0.2, 0.15)
+		k.box(Vector3(0.32, 0.18, 0.06), Vector3(s * 0.63, 0.79, z_f - 0.005), 0.0)
+		k.glow(Color("#f6f8ff"), 0.90, true)
+		k.box(Vector3(0.24, 0.13, 0.022), Vector3(s * 0.61, 0.80, z_f - 0.036), 0.0)
+		if k.lod == 0:
+			k.glow(Color("#d87810"), 0.14, false)
+			k.box(Vector3(0.065, 0.13, 0.055), Vector3(s * 0.76, 0.80, z_f + 0.012), 0.0)
+			k.glow(Color("#fff2cf"), 0.55, true)
+			k.cyl(0.042, 0.022, Vector3(s * 0.64, 0.48, z_f - 0.036), "z", 8)
+	# SUV 앞·뒤 검은 범퍼 + 스키드 플레이트
+	_bumper_bar(k, z_f - 0.05, -1.0, hw * 0.95, 0.48, 0.20, 0.055, 0.30, false, false, false)
+	_bumper_bar(k, z_r + 0.05, 1.0, hw * 0.95, 0.49, 0.20, 0.055, 0.30, false, false, false)
+	if k.lod == 0:
+		k.steel()
+		k.box(Vector3(0.84, 0.10, 0.06), Vector3(0, 0.36, z_f - 0.075), 0.0)
+		k.box(Vector3(0.84, 0.09, 0.06), Vector3(0, 0.37, z_r + 0.075), 0.0)
+
+	# SUV 뒤 세로 코너 후미등 + 상단 보조제동등 + 빈 번호판
+	for s: float in [-1.0, 1.0]:
+		k.glow(Color("#c40909"), 0.26, false)
+		k.box(Vector3(0.14, 0.34, 0.045), Vector3(s * 0.74, 0.92, z_r + 0.015), 0.0)
+		if k.lod == 0:
+			k.paint(Color("#e5ecf2"), 0.20, 0.0, 0.0)
+			k.box(Vector3(0.12, 0.075, 0.024), Vector3(s * 0.74, 0.82, z_r + 0.034), 0.0)
+	if k.lod == 0:
+		k.glow(Color("#c40909"), 0.24, false)
+		k.box(Vector3(0.36, 0.030, 0.025), Vector3(0, y_roof - 0.03, z_rw_t + 0.10), 0.0)
+	_license_plate(k, Vector3(0, 0.48, z_f - 0.115), -1.0)
+	_license_plate(k, Vector3(0, 0.84, z_r + 0.030), 1.0)
+
+
+# =========================================================================
+# car_2000_van : 2000년대 현대식 하이루프 배달 밴 (5.08m, 슬라이딩 도어)
+# =========================================================================
+static func _car_2000_van(k: MeshKit) -> void:
+	var hw: float = 0.96
+	var z_f: float = -2.54
+	var z_r: float = 2.54
+	var ax_f: float = -1.52
+	var ax_r: float = 1.56
+	var wheel_r: float = 0.35
+	var arch_r: float = 0.405
+	var y_sill: float = 0.27
+	var y_arch_top: float = 0.78
+	var y_belt: float = 1.24
+	var y_roof: float = 2.24
+
+	for z_ax: float in [ax_f, ax_r]:
+		for s: float in [-1.0, 1.0]:
+			_car_wheel(k, s, hw - 0.015, z_ax, wheel_r, 0.22, "1975")
+
+	if k.lod >= 2:
+		k.livery(1, 0.28, 0.08, 0.14)
+		var rings2: Array = []
+		for st: Array in [
+			[z_f, hw * 0.78, hw * 0.86, hw * 0.74, y_sill + 0.06, 0.82, 1.06],
+			[-1.82, hw, hw, hw * 0.90, y_sill, 1.18, 1.24],
+			[-1.12, hw, hw, hw * 0.86, y_sill, 1.24, y_roof],
+			[z_r, hw * 0.94, hw * 0.96, hw * 0.84, y_sill + 0.06, 1.24, y_roof - 0.04],
+		]:
+			rings2.append([
+				Vector3(-st[1], st[4], st[0]), Vector3(st[1], st[4], st[0]),
+				Vector3(st[2], st[5], st[0]), Vector3(st[3], st[6], st[0]),
+				Vector3(-st[3], st[6], st[0]), Vector3(-st[2], st[5], st[0]),
+			])
+		k.loft(rings2, true, true, true, 0.50)
+		_car_glass(k)
+		k.box(Vector3(1.68, 0.62, 0.96), Vector3(0, 1.56, -1.48), 0.0)
+		return
+
+	k.iron()
+	k.box(Vector3(1.38, 0.14, 4.58), Vector3(0, y_sill + 0.06, 0.0), 0.0)
+	if k.lod == 0:
+		k.steel()
+		k.cyl(0.034, 0.50, Vector3(0.50, y_sill + 0.02, z_r - 0.18), "z", 7)
+
+	var a_min: float = asin(clampf((y_sill - wheel_r) / arch_r, -0.5, 0.25))
+	var z_span: float = cos(a_min) * arch_r
+	var fa0: float = ax_f - z_span
+	var fa1: float = ax_f + z_span
+	var ra0: float = ax_r - z_span
+	var ra1: float = ax_r + z_span
+	for s: float in [-1.0, 1.0]:
+		_wheel_well(k, s, hw, ax_f, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.26, false, "cladding")
+		_wheel_well(k, s, hw, ax_r, arch_r, wheel_r, y_sill, y_arch_top + 0.005, 0.26, false, "cladding")
+
+	# 하부 차체
+	k.livery(1, 0.28, 0.08, 0.14)
+	_lower_loft(k, [[z_f, hw * 0.76, hw * 0.86, hw * 0.88, y_sill + 0.07, 0.52, y_arch_top], [fa0 - 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.52, y_arch_top]])
+	_lower_loft(k, [[fa1 + 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.52, y_arch_top], [ra0 - 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.52, y_arch_top]])
+	_lower_loft(k, [[ra1 + 0.01, hw * 0.94, hw * 1.01, hw, y_sill, 0.52, y_arch_top], [z_r, hw * 0.88, hw * 0.94, hw * 0.95, y_sill + 0.06, 0.54, y_arch_top]])
+
+	# 중부 차체(짧고 경사진 현대식 세미보닛 앞코 → 높은 벨트라인)
+	var mid_st: Array = [
+		[z_f - 0.02, hw * 0.80, hw * 0.80, hw * 0.72, y_arch_top - 0.01, 0.94, 1.04, 1.07],
+		[-2.04,      hw * 0.96, hw * 0.95, hw * 0.86, y_arch_top - 0.01, 1.06, 1.18, 1.21],
+		[-1.72,      hw,        hw * 0.99, hw * 0.94, y_arch_top - 0.01, 1.12, 1.24, 1.26],
+		[2.40,       hw,        hw * 0.99, hw * 0.95, y_arch_top - 0.01, 1.12, 1.24, 1.25],
+		[z_r + 0.01, hw * 0.94, hw * 0.93, hw * 0.89, y_arch_top - 0.01, 1.10, 1.22, 1.23],
+	]
+	if k.lod == 1:
+		mid_st = [mid_st[0], mid_st[2], mid_st[4]]
+	_upper_loft(k, mid_st)
+
+	# 하이루프 화물칸 상부(z = -0.84 ~ z_r)
+	k.livery(1, 0.28, 0.08, 0.14)
+	_upper_loft(k, [
+		[-0.84,      hw * 0.95, hw * 0.92, hw * 0.80, y_belt - 0.02, 1.94, 2.18, y_roof],
+		[2.38,       hw * 0.95, hw * 0.92, hw * 0.80, y_belt - 0.02, 1.94, 2.18, y_roof],
+		[z_r + 0.01, hw * 0.90, hw * 0.88, hw * 0.76, y_belt - 0.02, 1.92, 2.14, y_roof - 0.04],
+	])
+
+	# 현대식 경사 앞유리 + 운전석 옆창 + 유선형 지붕 이마(하이루프 연결)
+	var z_ws_b: float = -1.86
+	var z_ws_t: float = -1.16
+	_car_glass(k)
+	_glass_loft(k, [
+		[z_ws_b,        hw * 0.82, hw * 0.82, y_belt - 0.02, y_belt + 0.01],
+		[z_ws_b + 0.22, hw * 0.91, hw * 0.86, y_belt - 0.02, y_belt + 0.20],
+		[z_ws_t,        hw * 0.91, hw * 0.82, y_belt - 0.02, 1.94],
+		[-0.82,         hw * 0.91, hw * 0.82, y_belt - 0.02, 1.94],
+	])
+	# 지붕 앞 경사 페어링(앞유리 위에서 하이루프까지 매끄럽게 연결)
+	k.livery(1, 0.28, 0.08, 0.14)
+	_roof_loft(k, [
+		[z_ws_t - 0.04, hw * 0.78, 1.94, 1.98],
+		[z_ws_t + 0.18, hw * 0.83, 2.08, 2.16],
+		[-0.80,         hw * 0.86, 2.18, y_roof],
+	], 0.055)
+	for s: float in [-1.0, 1.0]:
+		_pillar_loft(k, s, hw * 0.93, y_belt - 0.02, z_ws_b + 0.04, z_ws_b + 0.14, hw * 0.84, 1.96, z_ws_t - 0.02, z_ws_t + 0.08, 0.055)
+
+	# 배달 밴 디테일: 검은 하부 몰딩, 화물칸 옆면 패널 음각, 슬라이딩 도어 레일, 뒷문 이음선·경첩, 와이퍼
+	if k.lod == 0:
+		k.paint(Color("#1b1d22"), 0.65, 0.05, 0.22)
+		for s: float in [-1.0, 1.0]:
+			# 하부 검은 보호 몰딩
+			k.box(Vector3(0.028, 0.22, 2.22), Vector3(s * (hw + 0.006), 0.50, 0.02), 0.0)
+			# 화물칸 옆면 2단 패널 프레임 선
+			k.livery(1, 0.28, 0.08, 0.14, 0.93)
+			for pz: float in [0.02, 1.62]:
+				k.box(Vector3(0.018, 0.62, 1.38), Vector3(s * (hw * 0.94), 1.62, pz), 0.0)
+			# 운전석 문 이음선 & 검은 손잡이
+			k.paint(Color("#15171b"), 0.85, 0.0, 0.25)
+			for dz: float in [-1.72, -0.84]:
+				k.box(Vector3(0.010, 0.94, 0.012), Vector3(s * (hw + 0.004), 0.78, dz), 0.0)
+			k.box(Vector3(0.032, 0.045, 0.13), Vector3(s * (hw + 0.014), 1.08, -0.98), 0.0)
+		# 오른쪽 슬라이딩 도어 레일 트랙 & 문 이음선
+		k.paint(Color("#14161a"), 0.6, 0.2, 0.2)
+		k.box(Vector3(0.024, 0.045, 1.72), Vector3(hw + 0.008, 1.24, 1.48), 0.0)
+		k.box(Vector3(0.010, 1.66, 0.012), Vector3(hw + 0.004, 1.18, 0.68), 0.0)
+		k.box(Vector3(0.032, 0.045, 0.13), Vector3(hw + 0.014, 1.08, -0.68), 0.0)
+		# 뒷 양문형 문 이음선 + 경첩 4개 + 문 손잡이
+		k.box(Vector3(0.014, 1.68, 0.012), Vector3(0, 1.32, z_r + 0.014), 0.0)
+		for s: float in [-1.0, 1.0]:
+			for hy: float in [0.88, 1.84]:
+				k.box(Vector3(0.05, 0.045, 0.032), Vector3(s * 0.84, hy, z_r + 0.012), 0.0)
+		k.box(Vector3(0.034, 0.12, 0.032), Vector3(0.09, 1.06, z_r + 0.018), 0.0)
+		_wipers(k, z_ws_b + 0.02, y_belt, z_ws_t, 1.94, [-0.50, 0.10])
+
+	_side_mirrors(k, hw - 0.03, 1.30, -1.66, false, false, false)
+
+	# 앞면: 대형 검은 그릴 + 각진 헤드램프 + 대형 검은 범퍼
+	k.paint(Color("#16181c"), 0.72, 0.1, 0.25)
+	k.box(Vector3(0.96, 0.24, 0.045), Vector3(0, 0.84, z_f - 0.014), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.paint(Color("#1d2026"), 0.4, 0.2, 0.15)
+		k.box(Vector3(0.30, 0.20, 0.06), Vector3(s * 0.64, 0.86, z_f + 0.008), 0.0)
+		k.glow(Color("#f4f7ff"), 0.90, true)
+		k.box(Vector3(0.22, 0.14, 0.022), Vector3(s * 0.62, 0.86, z_f - 0.022), 0.0)
+		if k.lod == 0:
+			k.glow(Color("#d87810"), 0.14, false)
+			k.box(Vector3(0.065, 0.14, 0.055), Vector3(s * 0.76, 0.86, z_f + 0.012), 0.0)
+	_bumper_bar(k, z_f - 0.05, -1.0, hw * 0.95, 0.48, 0.24, 0.058, 0.30, false, false, false)
+	_bumper_bar(k, z_r + 0.05, 1.0, hw * 0.95, 0.46, 0.22, 0.055, 0.26, false, false, false)
+
+	# 뒤 세로 기둥형 후미등 + 지붕 끝 보조제동등 + 빈 번호판
+	for s: float in [-1.0, 1.0]:
+		k.glow(Color("#c40909"), 0.26, false)
+		k.box(Vector3(0.13, 0.46, 0.042), Vector3(s * 0.82, 0.96, z_r + 0.014), 0.0)
+		if k.lod == 0:
+			k.paint(Color("#e5ecf2"), 0.20, 0.0, 0.0)
+			k.box(Vector3(0.11, 0.09, 0.022), Vector3(s * 0.82, 0.84, z_r + 0.032), 0.0)
+	if k.lod == 0:
+		k.glow(Color("#c40909"), 0.24, false)
+		k.box(Vector3(0.38, 0.036, 0.028), Vector3(0, y_roof - 0.07, z_r + 0.008), 0.0)
+	_license_plate(k, Vector3(0, 0.46, z_f - 0.116), -1.0)
+	_license_plate(k, Vector3(-0.34, 0.82, z_r + 0.022), 1.0)
 
 
 # ===== 임시 구형 빌더 (나머지 차종 구현 전 호환용) =====
