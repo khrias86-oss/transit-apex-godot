@@ -54,6 +54,9 @@ const CROW_WING := Color("#11141b")
 
 static func names() -> Array:
 	return [
+		"windmill_rotor_a",
+		"windturbine_rotor_a",
+		"ferris_wheel_a",
 		"cow_a",
 		"cow_b",
 		"sheep_a",
@@ -67,6 +70,9 @@ static func names() -> Array:
 static func build(id: String, lod: int) -> MeshKit:
 	var k := MeshKit.new(lod)
 	match id:
+		"windmill_rotor_a": _windmill_rotor_a(k)
+		"windturbine_rotor_a": _windturbine_rotor_a(k)
+		"ferris_wheel_a": _ferris_wheel_a(k)
 		"cow_a": _cow_a(k)
 		"cow_b": _cow_b(k)
 		"sheep_a": _sheep_a(k)
@@ -236,6 +242,278 @@ static func _cow_spot_a(p: Vector3) -> bool:
 	if Vector3(p.x * 1.05, (p.y - 1.14) * 1.0, (p.z + 0.68) * 1.25).length() < 0.36:
 		return true
 	return false
+
+
+# ==============================================================================
+# 0a. windmill_rotor_a (풍차 4날개 회전체 — 원점 회전축 가운데, 축 Z)
+#     SPIN["windmill_a"] 자리 (0, 11.99, -1.80)에 놓으면 기존 windmill_a와 정확히 일치
+# ==============================================================================
+static func _windmill_rotor_a(k: MeshKit) -> void:
+	var blade_len: float = 5.85
+	var rust_iron := Color("#5e3c2c")
+	var wood_dark := Color("#473423")
+	var wood_aged := Color("#6b4f35")
+	var sail_linen := Color("#a89d86")
+
+	# LOD 2: <= 120 삼각형 (중심 허브 + X자 4날개 뼈대와 돛)
+	if k.lod >= 2:
+		k.paint(rust_iron, 0.62, 0.55, 0.56)
+		k.box(Vector3(0.46, 0.46, 0.90), Vector3(0.0, 0.0, 0.12), 0.0)
+		for i: int in range(4):
+			var ang: float = PI * 0.25 + float(i) * (PI * 0.5)
+			var bk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), Vector3(0.0, 0.0, -0.10))
+			k.paint(sail_linen, 0.88, 0.0, 0.45)
+			k.box(Vector3(1.06, blade_len * 0.86, 0.08), Vector3(0.42, blade_len * 0.54, 0.02), 0.0)
+			k.xf = bk
+		return
+
+	# 주축 + 철제 허브 캡 (뒤쪽 목재 하우징까지 +0.54m 이어짐)
+	k.paint(rust_iron, 0.62, 0.55, 0.56)
+	k.cyl(0.28, 0.78, Vector3(0.0, 0.0, 0.15), "z", 10 if k.lod == 0 else 6)
+	k.paint(wood_dark, 0.82, 0.0, 0.52)
+	k.cone(0.30, 0.12, 0.36, Vector3(0.0, 0.0, -0.32), "z", 8 if k.lod == 0 else 6)
+
+	for i: int in range(4):
+		var ang: float = PI * 0.25 + float(i) * (PI * 0.5)
+		var bk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), Vector3(0.0, 0.0, -0.10))
+		# 주 날개 뼈대(stock)
+		k.paint(wood_dark, 0.82, 0.0, 0.52)
+		k.box(Vector3(0.18, blade_len, 0.16), Vector3(0.0, blade_len * 0.5, 0.0), 0.0)
+		# 날개 천(돛) — 바랜 린넨 베이지, 바람 받도록 0.18rad 비틀림
+		var sk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.UP, 0.18), Vector3(0.54, blade_len * 0.56, 0.04))
+		k.paint(sail_linen, 0.88, 0.0, 0.45)
+		k.box(Vector3(0.96, blade_len * 0.76, 0.045), Vector3.ZERO, 0.0)
+		if k.lod == 0:
+			# 나무 격자 프레임 (가로 살 8개 + 세로 테두리 2개)
+			k.paint(wood_aged, 0.84, 0.0, 0.50)
+			k.box(Vector3(0.06, blade_len * 0.78, 0.08), Vector3(0.48, 0.0, 0.02), 0.0)
+			k.box(Vector3(0.06, blade_len * 0.78, 0.08), Vector3(-0.04, 0.0, 0.02), 0.0)
+			for r: int in range(8):
+				var ry: float = -blade_len * 0.38 + float(r) * (blade_len * 0.76 / 7.0)
+				k.box(Vector3(1.04, 0.055, 0.085), Vector3(0.0, ry, 0.02), 0.0)
+		k.xf = sk
+		k.xf = bk
+
+
+# ==============================================================================
+# 0b. windturbine_rotor_a (풍력 발전기 스피너·3날개 회전체 — 원점 회전축 가운데, 축 Z)
+#     SPIN["windturbine_a"] 자리 (0, 56.20, -3.15)에 놓으면 기존 windturbine_a와 정확히 일치
+# ==============================================================================
+static func _windturbine_rotor_a(k: MeshKit) -> void:
+	var length: float = 23.80
+	var turb_white := Color("#b8bcb8")
+	var turb_red := Color("#8c3028")
+
+	# LOD 2: <= 120 삼각형 (스피너 콘 + 3개 테이퍼 날개)
+	if k.lod >= 2:
+		k.paint(turb_white, 0.48, 0.05, 0.36)
+		k.cone(1.25, 0.14, 2.45, Vector3(0.0, 0.0, -0.55), "z", 5)
+		for b_i: int in range(3):
+			var ang: float = float(b_i) * (TAU / 3.0)
+			var bk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), Vector3.ZERO)
+			k.paint(turb_white, 0.48, 0.05, 0.36)
+			_loft_airfoil_blade(k, [
+				[0.0, 0.48, 0.40, 0.0],
+				[length * 0.82, 0.42, 0.12, 0.06],
+			], 3)
+			k.paint(turb_red, 0.48, 0.05, 0.36)
+			_loft_airfoil_blade(k, [
+				[length * 0.82, 0.42, 0.12, 0.06],
+				[length, 0.08, 0.04, 0.02],
+			], 3)
+			k.xf = bk
+		return
+
+	# 유선형 노즈콘 스피너 허브 (원점 기준 -1.80 .. +0.70 -> 월드 -4.95 .. -2.45)
+	var spin_n: int = 22 if k.lod == 0 else 8
+	k.paint(turb_white, 0.46, 0.05, 0.36)
+	if k.lod == 0:
+		k.lathe([
+			[-1.80, 0.06],
+			[-1.50, 0.52],
+			[-0.95, 0.96],
+			[-0.30, 1.24],
+			[0.70, 1.28],
+		], Vector3.ZERO, "z", spin_n, 0.8)
+	else:
+		k.lathe([
+			[-1.80, 0.08],
+			[-0.85, 1.02],
+			[0.70, 1.28],
+		], Vector3.ZERO, "z", spin_n, 0.8)
+
+	# 3개 비틀린 에어포일 테이퍼 날개 (0도, 120도, 240도)
+	var prof_n: int = 16 if k.lod == 0 else 5
+	var stations: Array = [
+		[0.0, 0.46, 0.46, 0.0],
+		[length * 0.08, 0.52, 0.44, 0.14],
+		[length * 0.16, 0.78, 0.36, 0.28],
+		[length * 0.28, 1.12, 0.28, 0.22],
+		[length * 0.44, 0.96, 0.23, 0.17],
+		[length * 0.62, 0.74, 0.18, 0.12],
+		[length * 0.82, 0.48, 0.13, 0.08],
+	] if k.lod == 0 else [
+		[0.0, 0.48, 0.42, 0.0],
+		[length * 0.30, 1.05, 0.26, 0.18],
+		[length * 0.82, 0.46, 0.12, 0.06],
+	]
+	var tip_st: Array = [
+		[length * 0.82, 0.48, 0.13, 0.08],
+		[length * 0.91, 0.36, 0.10, 0.06],
+		[length * 0.97, 0.22, 0.07, 0.04],
+		[length, 0.08, 0.04, 0.02],
+	] if k.lod == 0 else [
+		[length * 0.82, 0.46, 0.12, 0.06],
+		[length, 0.08, 0.04, 0.02],
+	]
+	for b_i: int in range(3):
+		var ang: float = float(b_i) * (TAU / 3.0)
+		var bk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), Vector3.ZERO)
+		k.paint(turb_white, 0.46, 0.05, 0.36)
+		_loft_airfoil_blade(k, stations, prof_n)
+		k.paint(turb_red, 0.46, 0.05, 0.36)
+		_loft_airfoil_blade(k, tip_st, prof_n)
+		k.xf = bk
+
+
+static func _loft_airfoil_blade(k: MeshKit, sts: Array, segs: int) -> void:
+	var rings: Array = []
+	for st: Array in sts:
+		var y: float = float(st[0])
+		var rx: float = float(st[1])
+		var rz: float = float(st[2])
+		var twist: float = float(st[3])
+		var cs: float = cos(twist)
+		var sn: float = sin(twist)
+		var ring: Array = []
+		for j: int in range(segs):
+			var a: float = TAU * float(j) / float(segs)
+			var lx: float = cos(a) * rx
+			var lz: float = sin(a) * rz * (1.0 - 0.25 * maxf(0.0, -cos(a)))
+			ring.append(Vector3(lx * cs - lz * sn, y, lx * sn + lz * cs))
+		rings.append(ring)
+	k.loft(rings, true, true, true, 0.9)
+
+
+# ==============================================================================
+# 0c. ferris_wheel_a (대관람차 회전 바퀴·곤돌라 16개 — 원점 회전축 가운데, 축 Z)
+#     SPIN["ferris_a"] 자리 (0, 25.32, 0)에 놓으면 기존 ferris_a와 정확히 일치
+# ==============================================================================
+static func _ferris_wheel_a(k: MeshKit) -> void:
+	var r_out: float = 19.0
+	var r_in: float = 17.5
+	var rim_z: float = 1.35
+	var wheel_white := Color("#d4d8dc")
+	var wheel_teal := Color("#236675")
+	var wheel_gold := Color("#d4a43b")
+	var neon_gold := Color("#ffd25a")
+	var neon_cyan := Color("#4be8ff")
+	var neon_coral := Color("#ff4655")
+	var cabin_cols: Array = [Color("#c6342c"), Color("#286b8a"), Color("#d69a28"), Color("#2f7a54")]
+
+	# LOD 2: <= 400 삼각형 (16각 바퀴 림 + 8살대 + 8곤돌라)
+	if k.lod >= 2:
+		var rim_pts2: Array = []
+		for i: int in range(17):
+			var a: float = TAU * float(i) / 16.0
+			rim_pts2.append(Vector3(cos(a) * r_out, sin(a) * r_out, 0.0))
+		k.paint(wheel_white, 0.36, 0.72, 0.14)
+		k.tube(rim_pts2, 0.65, 4)
+		for i: int in range(8):
+			var a: float = TAU * float(i) / 8.0
+			k.paint(wheel_white, 0.36, 0.72, 0.14)
+			k.tube([Vector3.ZERO, Vector3(cos(a) * r_out, sin(a) * r_out, 0.0)], 0.22, 3)
+			k.paint(cabin_cols[i % 4], 0.42, 0.25, 0.12)
+			k.box(Vector3(2.1, 2.3, 2.0), Vector3(cos(a) * r_out, sin(a) * r_out - 1.4, 0.0), 0.0)
+		return
+
+	# 원형 강철 트러스 림 (외륜 r_out=19.0m, 내륜 r_in=17.5m, 앞뒤 z=±1.35m)
+	var n_ring: int = 32 if k.lod == 0 else 16
+	var r_tube_n: int = 6 if k.lod == 0 else 3
+	k.paint(wheel_white, 0.34, 0.76, 0.12)
+	for sz: float in [-1.0, 1.0]:
+		var pts_out: Array = []
+		var pts_in: Array = []
+		for i: int in range(n_ring + 1):
+			var a: float = TAU * float(i) / float(n_ring)
+			pts_out.append(Vector3(cos(a) * r_out, sin(a) * r_out, sz * rim_z))
+			pts_in.append(Vector3(cos(a) * r_in, sin(a) * r_in, sz * rim_z))
+		k.tube(pts_out, 0.24, r_tube_n)
+		k.tube(pts_in, 0.20, r_tube_n)
+
+	# 중앙 내측 보조 원형 트러스 링 (r = 9.6m, LOD 0)
+	if k.lod == 0:
+		k.paint(wheel_teal, 0.36, 0.74, 0.14)
+		for sz: float in [-1.0, 1.0]:
+			var pts_mid: Array = []
+			for i: int in range(25):
+				var a: float = TAU * float(i) / 24.0
+				pts_mid.append(Vector3(cos(a) * 9.6, sin(a) * 9.6, sz * (rim_z * 0.92)))
+			k.tube(pts_mid, 0.14, 5)
+
+	# 방사형 인장 강철 스포크 + 외륜 지그재그 트러스 + 야간 림 발광 전구
+	var n_spokes: int = 16 if k.lod == 0 else 8
+	for i: int in range(n_spokes):
+		var a: float = TAU * float(i) / float(n_spokes)
+		var a_next: float = TAU * float(i + 1) / float(n_spokes)
+		var ox: float = cos(a) * r_out
+		var oy: float = sin(a) * r_out
+		var ix: float = cos(a) * r_in
+		var iy: float = sin(a) * r_in
+		k.paint(wheel_white, 0.34, 0.78, 0.12)
+		for sz: float in [-1.0, 1.0]:
+			k.tube([Vector3(0.0, 0.0, sz * 1.1), Vector3(ox, oy, sz * rim_z)], 0.11, 5 if k.lod == 0 else 3)
+			if k.lod == 0:
+				var nx: float = cos(a_next) * r_out
+				var ny: float = sin(a_next) * r_out
+				k.tube([Vector3(ix, iy, sz * rim_z), Vector3(nx, ny, sz * rim_z)], 0.075, 4)
+		k.paint(wheel_gold, 0.32, 0.80, 0.12)
+		k.tube([Vector3(ox, oy, -rim_z - 0.15), Vector3(ox, oy, rim_z + 0.15)], 0.11, 6 if k.lod == 0 else 3)
+		if k.lod == 0:
+			var a_mid: float = (a + a_next) * 0.5
+			k.paint(wheel_gold, 0.32, 0.80, 0.12)
+			k.tube([Vector3(ox, oy, 0.0), Vector3(cos(a) * (r_out + 0.42), sin(a) * (r_out + 0.42), 0.0)], 0.055, 4)
+			k.glow(neon_gold if i % 2 == 0 else neon_cyan, 0.84, true)
+			k.ball(0.26, Vector3(cos(a) * (r_out + 0.42), sin(a) * (r_out + 0.42), 0.0), 6)
+			k.glow(neon_coral if i % 2 == 0 else neon_gold, 0.80, true)
+			for sz_b: float in [-rim_z, rim_z]:
+				k.ball(0.20, Vector3(cos(a_mid) * (r_out + 0.22), sin(a_mid) * (r_out + 0.22), sz_b), 6)
+
+	# 관람차 곤돌라 캐빈 (16개 LOD 0 / 8개 LOD 1)
+	var n_cab: int = 16 if k.lod == 0 else 8
+	for i: int in range(n_cab):
+		var a: float = TAU * float(i) / float(n_cab)
+		var px: float = cos(a) * r_out
+		var py: float = sin(a) * r_out
+		var c_col: Color = cabin_cols[i % 4]
+		var cy: float = py - 1.55
+		if k.lod == 0:
+			k.paint(wheel_white, 0.36, 0.76, 0.14)
+			k.cyl(0.06, 0.55, Vector3(px, py - 0.28, 0.0), "y", 5)
+			k.paint(wheel_white, 0.34, 0.35, 0.10)
+			k.box(Vector3(2.15, 0.28, 1.92), Vector3(px, cy + 0.96, 0.0), 0.04)
+			k.lit_glass()
+			k._uv2.x = 0.5 + 0.30
+			k.box(Vector3(1.96, 1.02, 1.76), Vector3(px, cy + 0.30, 0.0), 0.0)
+			k.paint(c_col, 0.34, 0.28, 0.10)
+			k.box(Vector3(2.12, 0.86, 1.88), Vector3(px, cy - 0.62, 0.0), 0.05)
+			k.paint(wheel_white, 0.34, 0.55, 0.12)
+			for cx_s: float in [-0.96, 0.96]:
+				for cz_s: float in [-0.86, 0.86]:
+					k.box(Vector3(0.08, 1.04, 0.08), Vector3(px + cx_s, cy + 0.30, cz_s), 0.0)
+		else:
+			k.paint(wheel_white, 0.34, 0.35, 0.10)
+			k.box(Vector3(2.15, 0.28, 1.92), Vector3(px, cy + 0.96, 0.0), 0.0)
+			k.lit_glass()
+			k._uv2.x = 0.5 + 0.30
+			k.box(Vector3(1.96, 1.02, 1.76), Vector3(px, cy + 0.30, 0.0), 0.0)
+			k.paint(c_col, 0.34, 0.28, 0.10)
+			k.box(Vector3(2.12, 0.86, 1.88), Vector3(px, cy - 0.62, 0.0), 0.0)
 
 
 # ==============================================================================
