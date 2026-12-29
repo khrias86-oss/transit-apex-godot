@@ -140,8 +140,5 @@ func _industry(root: Node3D, ind: Dictionary) -> void:
 	var high: float = c.y + ModelLib.mesh(id, 1).get_aabb().end.y * small
 	for p: Vector2i in WorldGen.industry_cells(world.engine, Vector2i(ind["x"], ind["y"])):
 		tops[p] = high
-	var script: String = "res://scripts/models/industry_models.gd"
-	if ResourceLoader.exists(script) and (load(script) as GDScript).has_method("anchors"):
-		var marks: Dictionary = (load(script) as GDScript).call("anchors", id)
-		for p: Vector3 in marks.get("smoke", []):
-			world.add_smoke(root, at * p, 1.0)
+	for p: Vector3 in ModelLib.anchors(id).get("smoke", []):
+		world.add_smoke(root, at * p, 1.0)

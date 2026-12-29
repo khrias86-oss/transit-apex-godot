@@ -874,7 +874,7 @@ static func solar_array(k: MeshKit, center: Vector3, rows: int, cols: int, panel
 			k.box(Vector3(0.10, 0.72, 0.10), Vector3(px, 0.36, pz), 0.0)
 			var pk: Transform3D = k.xf
 			k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, 0.38), Vector3(px, 0.82, pz))
-			k.paint(Color("#132542"), 0.12, 0.45, 0.05)
+			k.paint(Color("#0f2148"), 0.34, 0.05, 0.05)
 			k.box(Vector3(panel_w, 0.08, panel_d), Vector3.ZERO, 0.01)
 			if k.lod == 0:
 				k.bright_steel()

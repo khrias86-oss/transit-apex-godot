@@ -33,7 +33,8 @@ const TRUCKS: Dictionary = {
 const LOOKS: Dictionary = {
 	"bus_city_1": [["bus_1950", 9.5]], "bus_city_2": [["bus_1975", 11.0]], "bus_ev_4": [["bus_2020", 18.0]],
 	"sea_ferry_1": [["ferry_1950", 70.0]], "sea_bulk_1": [["ship_1950_cargo", 95.0]], "sea_container_2": [["ship_1975_container", 200.0]], "sea_h2_5": [["ship_2035_h2", 180.0]],
-	"air_prop_1": [["plane_1950_prop", 35.0]], "air_jet_2": [["plane_1975_narrow", 38.0]], "air_cargo_3": [["plane_2000_cargo", 64.0]], "air_drone_5": [["plane_2035_vtol", 18.0]]
+	"air_prop_1": [["plane_1950_prop", 35.0]], "air_jet_2": [["plane_1975_narrow", 38.0]], "air_cargo_3": [["plane_2000_cargo", 64.0]], "air_drone_5": [["plane_2035_vtol", 18.0]],
+	"space_rover_5": [["rover_hauler", 11.0]], "space_hopper_5": [["space_hopper", 9.0]]
 }
 
 var engine: TycoonEngine
@@ -174,6 +175,7 @@ func _consist(v: Dictionary) -> Array:
 		"steam": out = [["steam_loco", 12.6], ["steam_tender", 7.6]]
 		"diesel": out = [["diesel_loco", 17.0]]
 		"electric": out = [["electric_loco", 17.6]]
+		"space": out = [["space_loco", 18.4]]
 		"hsr":
 			out = [["hsr_head", 25.0]]
 			for _i: int in range(maxi(0, n - 1)):
@@ -188,13 +190,13 @@ func _consist(v: Dictionary) -> Array:
 	var want: Dictionary = {}
 	var total: int = 0
 	for b: Dictionary in v["loads"]:
-		var kind: String = ("coach_1950" if int(engine.state["era"]) < 2 else "coach_1975") if b["cargo"] == "passengers" else String(WAGON_OF.get(b["cargo"], "wagon_box"))
+		var kind: String = _space_wagon(b["cargo"]) if spec.get("look", "") == "space" else ("coach_1950" if int(engine.state["era"]) < 2 else "coach_1975") if b["cargo"] == "passengers" else String(WAGON_OF.get(b["cargo"], "wagon_box"))
 		want[kind] = int(want.get(kind, 0)) + int(b["qty"])
 		total += int(b["qty"])
 	if want.is_empty():
 		want = _seen.get(v["id"], {}).get("want", {})
 		if want.is_empty():
-			want = {"coach_1950" if int(engine.state["era"]) < 2 else "coach_1975": 1}
+			want = {"space_car": 1} if spec.get("look", "") == "space" else {"coach_1950" if int(engine.state["era"]) < 2 else "coach_1975": 1}
 		for k: String in want:
 			total += int(want[k])
 	var kinds: Array = want.keys()
@@ -204,10 +206,16 @@ func _consist(v: Dictionary) -> Array:
 		var part: int = left if i == kinds.size() - 1 else clampi(roundi(float(n) * float(want[kinds[i]]) / float(maxi(1, total))), 1 if left > 0 else 0, left)
 		left -= part
 		for _k: int in range(part):
-			out.append([kinds[i], 20.4 if kinds[i] in ["coach_1950", "coach_1975", "mail_van"] else 13.6])
+			out.append([kinds[i], 20.4 if kinds[i] in ["coach_1950", "coach_1975", "mail_van"] else (16.5 if String(kinds[i]).begins_with("space_") else 13.6)])
 	if _seen.has(v["id"]):
 		_seen[v["id"]]["want"] = want
 	return out
+
+
+static func _space_wagon(cargo: String) -> String:
+	if GameData.LIQUID.has(cargo):
+		return "space_tank"
+	return "space_flat" if cargo in ["habitat", "machinery", "steel", "regolith", "ice"] else "space_car"
 
 
 # ===== 매 프레임 =====

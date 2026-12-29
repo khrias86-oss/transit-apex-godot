@@ -12,8 +12,11 @@ const PROVIDERS: Array = [
 	"res://scripts/models/sea_air_models.gd",
 	"res://scripts/models/building_models.gd",
 	"res://scripts/models/industry_models.gd",
+	"res://scripts/models/industry_models_3.gd",
+	"res://scripts/models/industry_models_4.gd",
 	"res://scripts/models/station_models.gd",
-	"res://scripts/models/port_models.gd"
+	"res://scripts/models/port_models.gd",
+	"res://scripts/models/space_models.gd"
 ]
 
 static var _mat: ShaderMaterial = null
@@ -35,6 +38,13 @@ static func _index() -> void:
 static func names() -> Array:
 	_index()
 	return _who.keys()
+
+
+# 연기 나는 자리와 도는 부품 자리(모형 좌표, 미터)
+static func anchors(id: String) -> Dictionary:
+	_index()
+	var s: GDScript = _who.get(id, null)
+	return s.call("anchors", id) if s != null and s.has_method("anchors") else {}
 
 
 static func build(id: String, lod: int) -> MeshKit:

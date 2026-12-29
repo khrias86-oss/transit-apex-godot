@@ -109,13 +109,17 @@ func _rail(root: Node3D, st: Dictionary, length: int, era: int, col: Color) -> v
 	var tint: Array = []
 	tint.resize(seg.size())
 	tint.fill(col)
-	if ModelLib.names().has("platform_seg"):
+	if Lands.world(world.engine) == "space":
+		ModelPlacer.place(root, "space_platform_seg", seg, tint)
+	elif ModelLib.names().has("platform_seg"):
 		ModelPlacer.place(root, "platform_seg", seg, tint)
 		ModelPlacer.place(root, _era_id("canopy", era), roof, tint)
 	else:
 		_plain_platforms(root, plats, length, col)
 	var bx: float = 3.6 if plats.size() <= 2 else 6.6
-	if not _put(root, _era_id("station", era), Vector3(bx, 0, 0), 0.0, col):
+	if Lands.world(world.engine) == "space":
+		_put(root, "colony_hub", Vector3(bx + 0.4, 0, 0), -PI * 0.5, col)
+	elif not _put(root, _era_id("station", era), Vector3(bx, 0, 0), 0.0, col):
 		_put(root, "b1950_townhall_a", Vector3(bx + 0.4, 0, 0), -PI * 0.5, col)
 
 
@@ -167,5 +171,8 @@ func _port(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 
 
 func _airport(root: Node3D, axis: String, era: int, col: Color) -> void:
+	if Lands.world(world.engine) == "space":
+		_put(root, "space_port", Vector3.ZERO, PI * 0.5 if axis == "v" else -PI * 0.5, col)
+		return
 	# 활주로(모형의 z=-8)가 역의 기준 칸 위에 오도록 놓는다
 	_put(root, "airport_1975" if era >= 2 else "airport_1950", Vector3.ZERO, PI * 0.5 if axis == "v" else -PI * 0.5, col)
