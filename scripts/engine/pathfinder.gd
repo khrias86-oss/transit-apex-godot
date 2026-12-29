@@ -7,6 +7,7 @@ const DIRS: Array[Vector2i] = [
 	Vector2i(0, 1),
 	Vector2i(0, -1)
 ]
+const THROAT_TURN: float = 13000.0    # 역 문 앞에서 바로 꺾는 벌점(선로 두 칸 값)
 
 static func preview_build_path(
 	state: Dictionary,
@@ -133,6 +134,7 @@ static func _find_segment(
 	var goal: int = to_pos.y * w + to_pos.x
 	g[start] = 0.0
 	heap.push(0.0, start)
+	var by_rail: bool = mode.begins_with("rail") or mode == "hyperloop"
 	var tiles: Array = state["tiles"]
 	while not heap.is_empty():
 		var ci: int = heap.pop()
@@ -162,6 +164,11 @@ static func _find_segment(
 				turn_pen = 2600.0 if strategy == "direct" else (1100.0 if strategy == "flat" else 1500.0)
 				if mode.ends_with("_fast"):
 					turn_pen *= 3.5 # 빠른 길은 굽이를 싫어한다
+				# 승강장을 나서자마자 꺾으면 긴 열차가 억지로 휘어 보인다. 웬만하면 한두 칸은 곧게 나간다
+				if by_rail:
+					var last: Dictionary = tiles[came[ci]]
+					if last.has("st_axis") or n_tile.has("st_axis"):
+						turn_pen += THROAT_TURN
 			if strategy == "direct":
 				# 다리와 터널을 써서라도 곧게
 				step_weight = 3800.0 + float(step_money) * 0.22
