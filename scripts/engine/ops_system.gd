@@ -25,7 +25,7 @@ static func cmd_buy_vehicle(eng: TycoonEngine, comp: Dictionary, route_id: Strin
 		"mode": spec["mode"], "route_id": route_id, "x": 0.0, "y": 0.0,
 		"path_index": 0, "next": -1, "direction": 1, "state": "loading", "timer": 10,
 		"v": 0.0, "loads": [], "capacity": int(set_up["cap"]), "speed": float(set_up["speed"]),
-		"cars": int(set_up["cars"]), "len": int(set_up["tiles"]), "price": int(set_up["cost"]), "accel": float(set_up["accel"]),
+		"cars": int(set_up["cars"]), "len": int(set_up["room"]), "price": int(set_up["cost"]), "accel": float(set_up["accel"]),
 		"run_cost": int(set_up["run"]), "born": int(eng.state["tick"]), "waited": 0,
 		"body": [], "ahead": [], "run": [], "run_key": "", "plats": {}, "total_profit": 0
 	}
@@ -206,7 +206,7 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 # 열차가 승강장보다 길면 나눠서 여러 번 대야 하므로 그만큼 오래 선다. 한 칸짜리 옛 역은 따지지 않는다.
 static func _overhang(v: Dictionary, st: Dictionary) -> float:
 	var n: int = BuildSystem.cells_of(st).size() if not st.is_empty() else 1
-	return 1.0 if n <= 1 else maxf(1.0, float(Traffic.tiles_of(v)) / float(n))
+	return 1.0 if n <= 1 else maxf(1.0, float(GameData.consist(GameData.get_vehicle_spec(v["spec_id"]), int(v["cars"]))["tiles"]) / float(n))
 
 
 static func _unload(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dictionary) -> int:

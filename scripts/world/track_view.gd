@@ -191,13 +191,13 @@ func lane_of(route: Dictionary) -> LanePath:
 
 # 노선 중심에서 이 열차의 선로까지 옆 거리(+는 칸 번호가 커지는 쪽을 보고 오른쪽).
 # travel: 1이면 정방향. slot: 맡은 승강장(없으면 -1).
-func side_at(route: Dictionary, lp: LanePath, s: float, travel: int, slot_of: Callable) -> float:
+func side_at(route: Dictionary, lp: LanePath, s: float, travel: float, slot_of: Callable) -> float:
 	var m: float = lp.index_at(s)
 	var kinds: PackedByteArray = route["kinds"]
 	var n: int = kinds.size()
 	var i: int = clampi(floori(m), 0, n - 1)
 	var j: int = mini(i + 1, n - 1)
-	var line: float = lerpf(_sep(kinds[i]), _sep(kinds[j]), smoothstep(0.0, 1.0, clampf(m - float(i), 0.0, 1.0))) * float(travel)
+	var line: float = lerpf(_sep(kinds[i]), _sep(kinds[j]), smoothstep(0.0, 1.0, clampf(m - float(i), 0.0, 1.0))) * travel
 	# 가장 가까운 역에서 부채꼴로 벌어진다
 	var best: float = 99.0
 	var at: int = -1
@@ -212,7 +212,24 @@ func side_at(route: Dictionary, lp: LanePath, s: float, travel: int, slot_of: Ca
 		return line
 	if m < 0.0 or m > float(n - 1):
 		best = 0.0
-	return lerpf(slot_offset(slot_of.call(at)), line, smoothstep(0.5, 2.6, best))
+	return lerpf(slot_offset(slot_of.call(at)) * _facing(route, lp, at), line, smoothstep(0.5, 2.6, best))
+
+
+# 승강장 번호는 역에 붙어 있다. 노선이 반대쪽에서 들어오면 왼쪽과 오른쪽이 뒤바뀌므로 역 기준으로 맞춘다.
+# (이렇게 하지 않으면 서로 다른 노선의 두 열차가 같은 선로에 겹쳐 선다)
+static func _facing(route: Dictionary, lp: LanePath, at: int) -> float:
+	# 역 안에서도 선로는 다음 길 쪽으로 휘기 시작하므로, 휘기 전의 칸 방향으로 정한다
+	var path: Array = route["path"]
+	var kinds: PackedByteArray = route["kinds"]
+	var d := Vector2.ZERO
+	if at + 1 < path.size() and kinds[at + 1] == Traffic.STATION:
+		d = Vector2(path[at + 1]) - Vector2(path[at])
+	elif at > 0 and kinds[at - 1] == Traffic.STATION:
+		d = Vector2(path[at]) - Vector2(path[at - 1])
+	else:
+		var a: Vector3 = lp.ahead(lp.dist_at(float(at)))
+		d = Vector2(a.x, a.z)
+	return 1.0 if (d.x if absf(d.x) > absf(d.y) else d.y) >= 0.0 else -1.0
 
 
 static func _sep(kind: int) -> float:

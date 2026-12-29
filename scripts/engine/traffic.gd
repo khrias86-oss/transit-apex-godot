@@ -145,7 +145,8 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 		return false
 	_occupy(eng, v, route, j, dir)
 	# 꼬리까지 빠져나온 뒤에야 승강장을 비운다
-	var tail: int = j - dir * tiles_of(v)
+	# (서 있는 열차는 역 가운데에 맞춰 서므로 길이의 절반만큼 더 나가야 비워진다)
+	var tail: int = j - dir * (tiles_of(v) + (tiles_of(v) + 1) / 2)
 	if tail >= 0 and tail < kinds.size() and kinds[tail] == STATION and kinds[tail + dir] != STATION:
 		_give_up(eng, v, route["halts"][tail])
 	return true

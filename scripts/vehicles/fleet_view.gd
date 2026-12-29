@@ -227,6 +227,7 @@ static func _space_wagon(cargo: String) -> String:
 
 # ===== 매 프레임 =====
 func _process(delta: float) -> void:
+	poses.clear()
 	if engine == null or world == null or engine.state.is_empty() or world.tracks == null:
 		return
 	_t += delta
@@ -242,6 +243,7 @@ func _process(delta: float) -> void:
 	var night: float = world._night_factor
 	var lamp_list: Array = []
 	_queue.clear()
+	_line_up_ships()
 	var alive: Dictionary = {}
 	for v: Dictionary in engine.state["vehicles"]:
 		var route: Dictionary = engine._find_route(v["route_id"])
@@ -265,6 +267,11 @@ func _process(delta: float) -> void:
 		if l.visible:
 			l.look_at_from_position(lamp_list[i][1], lamp_list[i][1] + lamp_list[i][2], Vector3.UP)
 			l.light_energy = 5.0 * night
+
+
+# 움직임 검사(tests/visual/move_audit.gd)가 켠다. 그 화면에서 그린 차마다 [자리, 앞, 길이]
+var trace: bool = false
+var poses: Dictionary = {}
 
 
 func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: float, lamp_list: Array) -> void:
@@ -310,6 +317,10 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		mid += _line_up(v, route, rec, i, n, total, delta)
 	if mode == "sea":
 		mid = clampf(mid, minf(half + 3.0, lp.length * 0.5), maxf(lp.length - half - 3.0, lp.length * 0.5))
+		rec["half"] = half
+		# 부두에 먼저 온 배가 있으면 그 뒤 바다에서 기다린다
+		rec["berth"] = lerpf(float(rec.get("berth", rec.get("berth_want", 0.0))), float(rec.get("berth_want", 0.0)), clampf(delta * 0.8, 0.0, 1.0))
+		mid = clampf(mid + float(rec["berth"]), 0.0, lp.length)
 	if mode == "sea" or mode == "air":
 		# 끝에서 제자리로 천천히 돌려 나갈 방향을 잡는다
 		if int(rec.get("last_dir", dir)) != dir:
@@ -317,15 +328,37 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		rec["last_dir"] = dir
 		rec["turn"] = maxf(0.0, float(rec.get("turn", 0.0)) - delta / (6.0 if mode == "sea" else 2.4) * clampf(float(engine.state["speed"]), 0.0, 2.0))
 	if rail:
-		mid = _middle(route, lp, float(rec["s"]), dir, half)
+		# 방향을 바꾸는 순간 앞뒤로 밀리지 않게, 머리에서 가운데까지의 거리를 부드럽게 바꾼다
+		var off: float = _middle(route, lp, float(rec["s"]), dir, half) - float(rec["s"])
+		if int(rec.get("rail_dir", dir)) != dir or rec.has("cross"):
+			off = lerpf(float(rec.get("off", off)), off, clampf(delta * 2.5, 0.0, 1.0))
+		rec["off"] = off
+		mid = float(rec["s"]) + off
 	var far: float = lp.at(clampf(mid, 0.0, lp.length)).distance_to(eye)
 	if far > FAR_SKIP:
 		return
 	var slot: Dictionary = v.get("plats", {})
-	if rail and v["state"] == "waiting" and slot.is_empty() and route["kinds"][i] == Traffic.STATION and (v["body"] as Array).is_empty():
+	# 되돌아 나갈 때 반대쪽 선로로 한 번에 건너뛰지 않고, 나아가면서 건너간다
+	var lane_side: float = float(dir)
+	if rail:
+		if int(rec.get("rail_dir", dir)) != dir:
+			rec["cross"] = 0.0
+		elif rec.has("cross"):
+			rec["cross"] = float(rec["cross"]) + absf(moved)
+			if float(rec["cross"]) > half + 8.0:
+				rec.erase("cross")
+		rec["rail_dir"] = dir
+		if rec.has("cross"):
+			lane_side = float(dir) * lerpf(-1.0, 1.0, smoothstep(0.0, half + 8.0, float(rec["cross"])))
+	elif float(rec.get("turn", 0.0)) > 0.0 and mode == "sea":
+		lane_side = float(dir) * (1.0 - 2.0 * smoothstep(0.0, 1.0, float(rec["turn"])))
+	if rail and v["state"] in ["waiting", "loading"] and not slot.has(route["halts"][i] if route.has("halts") else "") and route["kinds"][i] == Traffic.STATION and (v["body"] as Array).is_empty():
 		return  # 승강장이 없어 차량기지로 물러난 열차
+	# 엔진이 승강장을 놓은 뒤에도 꼬리는 아직 그 선로 위에 있다. 다음에 다시 받을 때까지 마지막 번호를 기억한다
+	var kept: Dictionary = rec.get_or_add("plats", {})
+	kept.merge(slot, true)
 	var slot_of := func(k: int) -> int:
-		return int(slot.get(route["halts"][k], 0)) if route.has("halts") else 0
+		return int(kept.get(route["halts"][k], 0)) if route.has("halts") else 0
 	var col: Color = engine.get_company(v["owner_id"]).get("color", Color.WHITE)
 	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
 	col = (spec["color"] as Color).lerp(col, 0.12) if v["owner_id"] == "player" else col.darkened(0.25)
@@ -339,11 +372,11 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		var front: Vector3
 		var back: Vector3
 		if mode == "sea" or mode == "air":
-			front = _point(route, lp, s + float(face) * len * 0.2, dir, mode, slot_of)
-			back = _point(route, lp, s - float(face) * len * 0.2, dir, mode, slot_of)
+			front = _point(route, lp, s + float(face) * len * 0.2, lane_side, mode, slot_of)
+			back = _point(route, lp, s - float(face) * len * 0.2, lane_side, mode, slot_of)
 		else:
-			front = _point(route, lp, s + float(face) * len * 0.34, dir, mode, slot_of)
-			back = _point(route, lp, s - float(face) * len * 0.34, dir, mode, slot_of)
+			front = _point(route, lp, s + float(face) * len * 0.34, lane_side, mode, slot_of)
+			back = _point(route, lp, s - float(face) * len * 0.34, lane_side, mode, slot_of)
 		var fwd: Vector3 = front - back
 		if fwd.length_squared() < 0.0001:
 			fwd = lp.ahead(s) * float(face)
@@ -375,6 +408,8 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 				at += fwd * sin(u * PI) * half * 1.1  # 부두에서 떨어져 나온 뒤 돈다
 			fwd = fwd.rotated(Vector3.UP, u * PI)
 		var b := Basis.looking_at(-fwd if car.size() > 2 else fwd, up).scaled(Vector3.ONE * scale)
+		if trace:
+			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far)
 		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
 			lamp_list.append([far, at + fwd * len * 0.55 + Vector3(0, 0.45, 0), fwd + Vector3(0, -0.12, 0)])
@@ -382,6 +417,36 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			_puff(rec, v, spec, at, fwd, up, scale, delta, far)
 	if mode == "sea" and far < 170.0:
 		_smoke.wake(v["id"], lp, float(rec["s"]), dir, float(rec["speed"]), total)
+
+
+# 같은 항구 앞의 배들을 차례로 세운다. 짐을 다루는 배가 맨 앞, 나머지는 가까운 순서
+func _line_up_ships() -> void:
+	var ports: Dictionary = {}
+	for v: Dictionary in engine.state["vehicles"]:
+		if v["mode"] != "sea" or not _seen.has(v["id"]):
+			continue
+		var rec: Dictionary = _seen[v["id"]]
+		rec["berth_want"] = 0.0
+		var route: Dictionary = engine._find_route(v["route_id"])
+		if route.is_empty() or not rec.has("half"):
+			continue
+		var len: float = lane(route).length
+		var half: float = rec["half"]
+		var first: bool = float(rec["s"]) < len * 0.5
+		var gone: float = float(rec["s"]) if first else len - float(rec["s"])
+		if gone < half * 4.0 + 10.0:
+			(ports.get_or_add(String(route["station_ids"][0 if first else -1]), []) as Array).append([0.0 if v["state"] == "loading" else maxf(0.01, gone), half, gone, 1.0 if first else -1.0, rec, len])
+	for sid: String in ports:
+		var line: Array = ports[sid]
+		if line.size() < 2:
+			continue
+		line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var free: float = 0.0       # 부두에서 이만큼 떨어진 곳부터 비어 있다
+		for e: Array in line:
+			var own: float = maxf(float(e[2]), float(e[1]) + 3.0)
+			var at: float = maxf(own, free + float(e[1]))
+			(e[4] as Dictionary)["berth_want"] = minf(at - own, float(e[5]) * 0.4) * float(e[3])
+			free = at + float(e[1]) + 1.5
 
 
 # 정류장에 먼저 온 차가 있으면 그 뒤에 줄을 선다. 방향이 바뀌면 차를 돌리기 시작한다.
@@ -427,7 +492,7 @@ static func _lane_off(route: Dictionary, lp: LanePath, s: float) -> float:
 	return lerpf(here, there, absf(x - 0.5))
 
 
-func _point(route: Dictionary, lp: LanePath, s: float, dir: int, mode: String, slot_of: Callable) -> Vector3:
+func _point(route: Dictionary, lp: LanePath, s: float, dir: float, mode: String, slot_of: Callable) -> Vector3:
 	var q: float = clampf(s, 0.0, lp.length)
 	var p: Vector3 = lp.at(q)
 	if q != s:
@@ -435,9 +500,9 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: int, mode: String, s
 	if mode == "rail":
 		p += lp.right(q) * world.tracks.side_at(route, lp, q, dir, slot_of)
 	elif mode == "road":
-		p += lp.right(q) * _lane_off(route, lp, q) * float(dir) + Vector3(0, RoadView.LIFT, 0)
+		p += lp.right(q) * _lane_off(route, lp, q) * dir + Vector3(0, RoadView.LIFT, 0)
 	elif mode == "sea":
-		p += lp.right(q) * 1.6 * float(dir) * smoothstep(0.0, 14.0, minf(q, lp.length - q))
+		p += lp.right(q) * 1.6 * dir * smoothstep(0.0, 14.0, minf(q, lp.length - q))
 	return p
 
 
@@ -521,7 +586,7 @@ func side_offset(vehicle_id: String) -> Vector3:
 				return Vector3.ZERO
 			var lp: LanePath = lane(route)
 			var s: float = _seen[vehicle_id]["s"]
-			return lp.right(s) * world.tracks.side_at(route, lp, s, int(v["direction"]), func(k: int) -> int: return int((v["plats"] as Dictionary).get(route["halts"][k], 0)))
+			return lp.right(s) * world.tracks.side_at(route, lp, s, float(v["direction"]), func(k: int) -> int: return int((v["plats"] as Dictionary).get(route["halts"][k], 0)))
 	return Vector3.ZERO
 
 

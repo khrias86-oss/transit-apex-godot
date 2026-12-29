@@ -309,6 +309,8 @@ static func consist(spec: Dictionary, cars: int) -> Dictionary:
 	var pace: float = clampf(1.0 + 0.10 * (1.0 - k), 0.82, 1.08)
 	return {
 		"cars": n, "meters": meters, "tiles": clampi(ceili(meters / TILE_METERS - 0.15), 1, 8),
+		# 선로 위에서 실제로 차지하는 칸. 객차는 20.4m라서 짐차 기준 길이로 재면 뒤차가 꼬리를 들이받은 것처럼 보인다
+		"room": maxi(1, ceili((float(spec.get("loco_m", 20.0)) + maxf(float(spec.get("car_m", 0.0)), 20.4 if String(spec.get("look", "")) in ["steam", "diesel", "electric"] else 0.0) * float(n)) / TILE_METERS)),
 		"cost": int(float(spec["cost"]) * (1.0 - float(COSTS["car_share"]) + float(COSTS["car_share"]) * k)),
 		"cap": maxi(1, roundi(float(spec["cap"]) * k)),
 		"run": int(float(spec["run"]) * (0.6 + 0.4 * k)),

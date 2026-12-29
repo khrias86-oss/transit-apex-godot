@@ -116,7 +116,7 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var total: int = int(best["infra_cost"]) + vehicles_cost
 	return {
 		"valid": true, "code": "", "args": [], "mode": mode, "spec_id": spec["id"], "double": is_double, "fast": bool(way.get("fast", false)), "steps": steps,
-		"cars": int(unit["cars"]), "train_tiles": int(unit["tiles"]), "cap": int(unit["cap"]),
+		"cars": int(unit["cars"]), "train_tiles": int(unit["room"]), "cap": int(unit["cap"]),
 		"site_a": sa, "site_b": sb, "target_a": a, "target_b": b,
 		"tiles": way["tiles"], "bridges": way["bridges"], "tunnels": way["tunnels"], "max_grade": way["max_grade"],
 		"track_cost": way["cost"], "station_cost": int(sa["cost"]) + int(sb["cost"]), "vehicle_cost": vehicles_cost,
@@ -472,4 +472,5 @@ static func _spread_out(eng: TycoonEngine, route_id: String) -> void:
 	var last: int = (route["path"] as Array).size() - 1
 	for i: int in range(fresh.size()):
 		OpsSystem.place_at_stop(fresh[i], route, 0 if i % 2 == 0 else last)
-		fresh[i]["timer"] = Balance.LOAD_TICKS + (i / 2) * 35
+		# 같은 정류장을 쓰는 다른 노선과도 나란히 겹쳐 출발하지 않게 노선마다 조금씩 어긋나게 한다
+		fresh[i]["timer"] = Balance.LOAD_TICKS + (i / 2) * 35 + (absi(hash(route_id)) % 9) * 5
