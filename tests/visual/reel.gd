@@ -18,6 +18,7 @@ func _play() -> void:
 	hud = main.hud
 	print("LOG 창 %s 보이는 크기 %s 그림 %s 배율 %s" % [root.size, root.get_visible_rect().size, root.get_texture().get_size(), root.content_scale_factor])
 	_overlay()
+	_cap.visible = false
 	_cap.add_theme_font_size_override("font_size", 24)
 	_cap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_cap.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -154,7 +155,14 @@ func _drift(sec: float, turn: float, zoom: float, move: Vector3 = Vector3.ZERO) 
 func _ride(mode: String, want: Callable = Callable()) -> Dictionary:
 	var best: Dictionary = {}
 	for v: Dictionary in main.engine.state["vehicles"]:
-		if v["mode"] == mode and v["state"] == "moving" and main.vehicle_manager.position_of(v["id"]) != Vector3.INF and (not want.is_valid() or want.call(v)):
+		if v["mode"] != mode or v["state"] != "moving":
+			continue
+		# 역이나 항구를 벗어나 길 가운데를 달리는 것만 고른다
+		var n: float = float((main.engine._find_route(v["route_id"])["path"] as Array).size())
+		var part: float = float(v["path_index"]) / maxf(1.0, n)
+		if part < 0.25 or part > 0.6:
+			continue
+		if main.vehicle_manager.position_of(v["id"]) != Vector3.INF and (not want.is_valid() or want.call(v)):
 			if best.is_empty() or float(v["v"]) > float(best["v"]):
 				best = v
 	return best
@@ -239,7 +247,7 @@ func _s_first() -> void:
 func _s_steam() -> void:
 	await _new({"seed": 202604, "start_era": 1}, {"rail": 5}, "day", 160)
 	_say("기차는 비탈에서 느려지고, 외길에서는 서로 기다립니다")
-	await _follow(_ride("rail"), 9.0, 2.5, 0.46, 13.0, -0.7)
+	await _follow(_ride("rail"), 9.0, 2.5, 0.52, 12.0, -0.7)
 	await _shut()
 
 

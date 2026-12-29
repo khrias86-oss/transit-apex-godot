@@ -500,11 +500,13 @@ func _apply_atmosphere() -> void:
 
 	# ----- 4. 주변광·안개·노출·번짐 -----
 	var method: String = RenderingServer.get_current_rendering_method()
-	var renderer_exp: float = 0.96 if method == "gl_compatibility" else 1.00
+	var web: bool = method == "gl_compatibility"
+	# 노을을 밝힌 만큼은 PC 화면에서 도로 뺀다. PC는 빛이 여러 번 튀어 이미 밝다
+	var renderer_exp: float = 0.96 if web else minf(1.0, 1.0 / float(s["exposure"]))
 
 	environment.ambient_light_color = _apply_weather_color(s["ambient_color"], desat * 0.65, mix_f(1.0, sky_dark, 0.50), tint)
 	# 달빛 아래에서도 땅과 건물의 모양이 읽혀야 한다
-	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * lerpf(1.95, 7.6, float(s["night"]))
+	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * (lerpf(1.95, 7.6, float(s["night"])) if web else lerpf(1.45, 7.0, float(s["night"])))
 	# 밤에는 하늘 반사 기반 주변광 비중을 낮춰 푸른 바다보다 지형이 자연스럽게 읽히게 한다.
 	environment.ambient_light_sky_contribution = lerpf(0.45, 0.05, float(s["night"]))
 
