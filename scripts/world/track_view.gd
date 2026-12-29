@@ -16,6 +16,7 @@ var _sig: Dictionary = {}
 var _nodes: Dictionary = {}       # 노선 id → Node3D
 var _owner: Dictionary = {}       # 구간 열쇠 → 노선 id
 var _skipped: Dictionary = {}     # 구간 열쇠 → {노선 id}
+var _seen_keys: Dictionary = {}   # 노선 id → 지나는 구간 열쇠(빠진 곳을 찾는 데 쓴다)
 var _ballast: ShaderMaterial
 var _sleeper: Mesh
 var _wire_mat: StandardMaterial3D
@@ -46,7 +47,7 @@ func setup(wb: WorldBuilder3D) -> void:
 func clear() -> void:
 	for c: Node in get_children():
 		c.queue_free()
-	lanes.clear(); _sig.clear(); _nodes.clear(); _owner.clear(); _skipped.clear()
+	lanes.clear(); _sig.clear(); _nodes.clear(); _owner.clear(); _skipped.clear(); _seen_keys.clear()
 
 
 # 바뀐 노선만 다시 만든다.
@@ -64,28 +65,28 @@ func refresh() -> void:
 		if _sig.get(r["id"], 0) != sig:
 			_sig[r["id"]] = sig
 			dirty[r["id"]] = true
-	for rid: String in _nodes.keys():
-		if not alive.has(rid) or dirty.has(rid):
-			_nodes[rid].queue_free()
-			_nodes.erase(rid)
-			# 이 노선이 그려 주던 구간을 함께 쓰던 노선도 다시 그린다
-			for key: Variant in _owner.keys():
-				if _owner[key] == rid:
-					_owner.erase(key)
-					for other: String in (_skipped.get(key, {}) as Dictionary).keys():
-						if alive.has(other):
-							dirty[other] = true
-					_skipped.erase(key)
+	# 다시 그릴 노선이 그려 주던 구간은 함께 쓰던 노선이 이어받아야 한다. 이어받는 노선도 다시 그리므로 끝까지 따라간다
+	var queue: Array = _nodes.keys().filter(func(rid: String) -> bool: return not alive.has(rid) or dirty.has(rid))
+	var held: Dictionary = {}
+	if not queue.is_empty():
+		for key: Variant in _owner:
+			(held.get_or_add(_owner[key], []) as Array).append(key)
+	while not queue.is_empty():
+		var rid: String = queue.pop_back()
+		if not _nodes.has(rid):
+			continue
+		_nodes[rid].queue_free()
+		_nodes.erase(rid)
+		for key: Variant in held.get(rid, []):
+			_owner.erase(key)
+			for other: String in (_skipped.get(key, {}) as Dictionary).keys():
+				if alive.has(other) and not dirty.has(other):
+					dirty[other] = true
+					queue.append(other)
+			_skipped.erase(key)
 		if not alive.has(rid):
 			_sig.erase(rid)
 			lanes.erase(rid)
-	for rid: String in dirty:
-		if _nodes.has(rid):
-			_nodes[rid].queue_free()
-			_nodes.erase(rid)
-			for key: Variant in _owner.keys():
-				if _owner[key] == rid:
-					_owner.erase(key)
 	for rid: String in dirty:
 		_build(alive[rid])
 
@@ -247,6 +248,7 @@ static func _sep(kind: int) -> float:
 
 func _build(route: Dictionary) -> void:
 	lanes.erase(route["id"])
+	_seen_keys.erase(route["id"])
 	var lp: LanePath = lane_of(route)
 	var root := Node3D.new()
 	add_child(root)
@@ -292,6 +294,7 @@ func _segment(route: Dictionary, a: Array, b: Array, lots: Dictionary) -> void:
 	var mid: Vector3 = (a[0] + b[0]) * 0.5
 	var key := Vector3i((mid * 6.0).round())
 	key.y = 0
+	(_seen_keys.get_or_add(route["id"], []) as Array).append(key)
 	if _owner.has(key):
 		if _owner[key] != route["id"]:
 			_skipped.get_or_add(key, {})[route["id"]] = true
@@ -425,3 +428,13 @@ func _wires(route: Dictionary, lp: LanePath, root: Node3D) -> void:
 	root.add_child(wire)
 	for pair: Array in [["catenary_mast", poles], ["catenary_portal", gates]]:
 		ModelPlacer.place(root, pair[0], pair[1], [], 160.0)
+
+
+# 시험용: 모든 노선의 모든 구간을 누군가 그리고 있는가. 빠진 구간 수를 돌려준다
+func missing() -> int:
+	var bad: int = 0
+	for rid: String in _nodes:
+		for key: Vector3i in _seen_keys.get(rid, []):
+			if not _owner.has(key) or not _nodes.has(_owner[key]):
+				bad += 1
+	return bad

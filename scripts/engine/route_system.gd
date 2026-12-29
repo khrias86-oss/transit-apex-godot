@@ -115,15 +115,10 @@ static func cruise(mode: String, speed: float, fast: bool) -> float:
 	return speed
 
 
-# 굽은 선로의 제한 속도(칸과 칸 사이마다, 칸/초). 곧은 구간이 길수록 크게 돌 수 있어 덜 줄인다.
-# 굽이 앞에서 미리 줄이도록 앞뒤 칸의 제한을 제동 거리만큼 이어 준다. 화면의 곡선(LanePath)과 같은 반경을 쓴다.
-static func bend_caps(cells: Array, in_station: Callable) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
+# 굽이마다 [칸 번호, 도는 반경(칸)]. 화면의 곡선(LanePath)과 같은 셈이다
+static func bend_turns(cells: Array, in_station: Callable) -> Array:
+	var out: Array = []
 	var n: int = cells.size()
-	if n < 2:
-		return out
-	out.resize(n - 1)
-	out.fill(99.0)
 	var corners: Array[int] = []
 	for i: int in range(1, n - 1):
 		if absf((Vector2(cells[i]) - Vector2(cells[i - 1])).dot(Vector2(cells[i + 1]) - Vector2(cells[i]))) < 0.1:
@@ -135,7 +130,22 @@ static func bend_caps(cells: Array, in_station: Callable) -> PackedFloat32Array:
 			if (c - q >= 0 and in_station.call(Vector2i(cells[c - q]))) or (c + q < n and in_station.call(Vector2i(cells[c + q]))):
 				turn = minf(turn, float(q) - 0.5)
 				break
-		var cap: float = Balance.BEND_BASE + Balance.BEND_SPEED * sqrt(maxf(0.45, turn))
+		out.append([c, turn])
+	return out
+
+
+# 굽은 선로의 제한 속도(칸과 칸 사이마다, 칸/초). 곧은 구간이 길수록 크게 돌 수 있어 덜 줄인다.
+# 굽이 앞에서 미리 줄이도록 앞뒤 칸의 제한을 제동 거리만큼 이어 준다. 화면의 곡선(LanePath)과 같은 반경을 쓴다.
+static func bend_caps(cells: Array, in_station: Callable) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var n: int = cells.size()
+	if n < 2:
+		return out
+	out.resize(n - 1)
+	out.fill(99.0)
+	for turn: Array in bend_turns(cells, in_station):
+		var c: int = turn[0]
+		var cap: float = Balance.BEND_BASE + Balance.BEND_SPEED * sqrt(maxf(0.45, turn[1]))
 		out[c - 1] = minf(out[c - 1], cap)
 		out[c] = minf(out[c], cap)
 	for i: int in range(1, n - 1):

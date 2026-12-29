@@ -465,6 +465,7 @@ func _shape_ways() -> bool:
 					node[j] = maxf(node[j], y + (1.9 if d.x == 0 or d.y == 0 else 1.4))
 			continue
 		node[i] = y
+	_grade_bends(ways, node)
 	for i: int in range(node.size()):
 		if absf(node[i] - terrain.node[i]) > 0.004:
 			changed = true
@@ -478,6 +479,41 @@ func _shape_ways() -> bool:
 func way_y(p: Vector2) -> float:
 	var i: int = clampi(roundi(p.y), 0, _grid_h - 1) * _grid_w + clampi(roundi(p.x), 0, _grid_w - 1)
 	return float(_way_y.get(i, maxf(0.5, terrain.node[i])))
+
+
+# 크게 도는 선로는 모서리 안쪽의 빈 칸을 가로지른다. 그 칸의 땅을 선로 높이에 맞춰 깎거나 돋운다(안 하면 선로가 언덕 속으로 사라진다)
+func _grade_bends(ways: Dictionary, node: PackedFloat32Array) -> void:
+	var sums: Dictionary = {}
+	for r: Dictionary in tracks._all_paths():
+		var path: Array = r["path"]
+		for turn: Array in RouteSystem.bend_turns(path, func(p: Vector2i) -> bool: return engine.tile_at(p)["station_id"] != ""):
+			var t: float = turn[1]
+			if t < 0.75:
+				continue
+			var c: int = turn[0]
+			var a := Vector2(path[c]) - Vector2(path[c - 1])
+			var b := Vector2(path[c + 1]) - Vector2(path[c])
+			var mid: Vector2 = Vector2(path[c]) - a * t + b * t
+			for k: int in range(1, 12):
+				var u: float = float(k) / 12.0
+				var ang: float = u * PI * 0.5
+				var p: Vector2 = mid + (a * sin(ang) - b * cos(ang)) * t
+				var m: float = clampf(float(c) + (u * 2.0 - 1.0) * t, 0.0, float(path.size() - 1))
+				var y: float = lerpf(way_y(path[floori(m)]), way_y(path[ceili(m)]), m - floorf(m))
+				for ox: int in [0, 1]:
+					for oy: int in [0, 1]:
+						var q := Vector2i(floori(p.x) + ox, floori(p.y) + oy)
+						if q.x < 0 or q.y < 0 or q.x >= _grid_w or q.y >= _grid_h or ways.has(q.y * _grid_w + q.x):
+							continue
+						var near: float = (1.0 - absf(p.x - q.x)) * (1.0 - absf(p.y - q.y))
+						if near > 0.05:
+							var s: Array = sums.get_or_add(q.y * _grid_w + q.x, [0.0, 0.0])
+							s[0] += y * near
+							s[1] += near
+	for i: int in sums:
+		var t: Dictionary = engine.state["tiles"][i]
+		if t["terrain"] != "water" and t["town_id"] == "" and t["industry_id"] == "" and String(t.get("lot_town", "")) == "":
+			node[i] = float(sums[i][0]) / float(sums[i][1])
 
 
 func track_heights(path: Array) -> PackedFloat32Array:
@@ -826,13 +862,18 @@ var _bends: Dictionary = {}
 
 func _mark_bends() -> void:
 	_bends.clear()
-	var half: float = 1.5
 	for rid: String in tracks.lanes:
 		var lp: LanePath = tracks.lanes[rid]
 		var k: int = 0
 		while k < lp.pos.size():
 			var p: Vector3 = lp.pos[k]
 			k += 4
+			# 역 문 앞에서는 승강장마다 선로가 부채꼴로 벌어진다
+			var half: float = 1.5
+			for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+				var n: Vector2i = world_to_grid(p) + d
+				if on_map(Vector2(n)) and engine.tile_at(n)["station_id"] != "":
+					half = 3.4
 			var free: bool = false
 			for d: Vector2 in [Vector2(half, 0), Vector2(-half, 0), Vector2(0, half), Vector2(0, -half)]:
 				var g: Vector2i = world_to_grid(p + Vector3(d.x, 0, d.y))
