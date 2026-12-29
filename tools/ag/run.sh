@@ -13,7 +13,7 @@ RULE="셸 명령은 tools/ag/settings.json의 allow에 있는 것만 쓴다. 파
 ask() { agy -p "$1" --settings "$ROOT/tools/ag/settings.json" --mode accept-edits --output-format json --print-timeout "${LIMIT:-40m}" ${MODEL:+--model "$MODEL"} ${2:+--conversation "$2"} >"$OUT/$ID.json" 2>>"$OUT/$ID.err" </dev/null; }
 field() { /usr/bin/plutil -extract "$1" raw -o - "$OUT/$ID.json" 2>/dev/null; }
 : >"$OUT/$ID.err"
-ask "AGENTS.md, docs/plan/CO-DEV.md, docs/plan/cards/$ID.md를 읽고 카드를 수행하라. 계획 승인은 총괄이 이미 했으니 바로 구현한다. 카드의 '고칠 파일' 밖은 바꾸지 않는다. $RULE tools/ag/test.sh가 통과한 뒤 git add와 commit까지만 하고 push하지 않는다. 끝나면 한 일, 못 한 일, 확인 못 한 일을 보고한다. $EXTRA" "$CONV"
+ask "AGENTS.md, docs/plan/CO-DEV.md, docs/plan/cards/$ID.md를 읽고 카드를 수행하라. 계획 승인은 총괄이 이미 했으니 바로 구현한다. 카드의 '고칠 파일'과 docs/team/inbox 밖은 바꾸지 않는다. 끝나면 docs/team/README.md 형식으로 inbox에 보고를 쓴다. $RULE tools/ag/test.sh가 통과한 뒤 git add와 commit까지만 하고 push하지 않는다. 끝나면 한 일, 못 한 일, 확인 못 한 일을 보고한다. $EXTRA" "$CONV"
 # 막힌 명령 때문에 답 없이 끝나면 같은 대화를 이어 다시 시킨다
 for TRY in 1 2 3 4 5 6; do
   CID="$(field conversation_id)"
