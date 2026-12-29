@@ -201,32 +201,32 @@ func _load_assets() -> void:
 	mat_terrain.set_shader_parameter("cliff_albedo", tex_cliff_albedo)
 	mat_terrain.set_shader_parameter("valley_albedo", tex_valley_albedo)
 
-	# 2. Animated Multi-Directional Ocean Water Material (two smooth mipmapped ripple normal maps + organic foam noise)
+	# 2. Animated Multi-Directional Ocean Water Material (two crisp 512px mipmapped wavelet normal maps + foam noise)
 	mat_water = ShaderMaterial.new()
 	mat_water.shader = load("res://shaders/water_ocean.gdshader")
 	var water_noise_a := FastNoiseLite.new()
 	water_noise_a.seed = 104729
 	water_noise_a.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	water_noise_a.fractal_type = FastNoiseLite.FRACTAL_FBM
+	water_noise_a.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	water_noise_a.fractal_octaves = 3
-	water_noise_a.fractal_lacunarity = 2.0
-	water_noise_a.fractal_gain = 0.38
-	water_noise_a.frequency = 0.018
-	var water_img_a: Image = water_noise_a.get_seamless_image(256, 256, false, true)
-	water_img_a.bump_map_to_normal_map(2.4)
+	water_noise_a.fractal_lacunarity = 2.15
+	water_noise_a.fractal_gain = 0.44
+	water_noise_a.frequency = 0.024
+	var water_img_a: Image = water_noise_a.get_seamless_image(512, 512, false, true)
+	water_img_a.bump_map_to_normal_map(3.1)
 	water_img_a.generate_mipmaps()
 	mat_water.set_shader_parameter("normal_map_a", ImageTexture.create_from_image(water_img_a))
 
 	var water_noise_b := FastNoiseLite.new()
 	water_noise_b.seed = 319993
 	water_noise_b.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	water_noise_b.fractal_type = FastNoiseLite.FRACTAL_FBM
-	water_noise_b.fractal_octaves = 2
-	water_noise_b.fractal_lacunarity = 2.1
-	water_noise_b.fractal_gain = 0.40
-	water_noise_b.frequency = 0.030
-	var water_img_b: Image = water_noise_b.get_seamless_image(256, 256, false, true)
-	water_img_b.bump_map_to_normal_map(1.9)
+	water_noise_b.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	water_noise_b.fractal_octaves = 3
+	water_noise_b.fractal_lacunarity = 2.25
+	water_noise_b.fractal_gain = 0.46
+	water_noise_b.frequency = 0.042
+	var water_img_b: Image = water_noise_b.get_seamless_image(512, 512, false, true)
+	water_img_b.bump_map_to_normal_map(2.7)
 	water_img_b.generate_mipmaps()
 	mat_water.set_shader_parameter("normal_map_b", ImageTexture.create_from_image(water_img_b))
 
