@@ -412,3 +412,5 @@ UI_PRESS_DATE,%d년 %d월 · 제%d호,%d. %d · No. %d
 UI_PRESS_AD,광고,Advertisement
 UI_PRESS_OLD,지난 호,Older
 UI_PRESS_NEW,다음 호,Newer
+UI_SIDE_STORY,외전,Side story
+UI_SIDE_LOCK,이 막의 임무를 두 편 마치면 열립니다,Finish two missions in this act to open

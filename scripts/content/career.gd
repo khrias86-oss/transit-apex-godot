@@ -7,7 +7,7 @@ extends RefCounted
 static var path: String = "user://career.save"
 static var d: Dictionary = {}
 
-const FRESH: Dictionary = {"xp": 0, "medals": {}, "badges": {}, "cards": {}, "seconds": 0.0, "games": 0, "best_worth": 0, "perks": [], "trials": {}, "seen": {}, "arcade": {}}
+const FRESH: Dictionary = {"xp": 0, "medals": {}, "badges": {}, "cards": {}, "seconds": 0.0, "games": 0, "best_worth": 0, "perks": [], "trials": {}, "sides": {}, "seen": {}, "arcade": {}}
 const MEDAL_XP: Dictionary = {"bronze": 1.0, "silver": 1.3, "gold": 1.7}
 const RANKS: Array = [
 	{"ko": "견습 역무원", "en": "Trainee"}, {"ko": "역무원", "en": "Station Hand"}, {"ko": "차장", "en": "Conductor"}, {"ko": "기관사", "en": "Driver"},
@@ -57,10 +57,21 @@ static func add_xp(n: int) -> int:
 	return level() - before
 
 
+# 메달을 적어 두는 곳: 본편, 외전, 도전 과제가 따로다
+static func book_of(id: String) -> String:
+	if Trials.number(id) > 0:
+		return "trials"
+	return "medals" if SideStories.find(id).is_empty() else "sides"
+
+
+static func medal_of(id: String) -> String:
+	return (d.get_or_add(book_of(id), {}) as Dictionary).get(id, "")
+
+
 static func finish_mission(id: String, medal: String) -> Dictionary:
 	var m: Dictionary = Campaign.find(id)
 	var order: Array = ["", "bronze", "silver", "gold"]
-	var book: String = "trials" if Trials.number(id) > 0 else "medals"
+	var book: String = book_of(id)
 	var old: String = d[book].get(id, "")
 	var gain: int = int(float(m["xp"]) * (float(MEDAL_XP[medal]) - (float(MEDAL_XP[old]) if old != "" else 0.0)))
 	if order.find(medal) > order.find(old):
@@ -85,6 +96,12 @@ static func finish_arcade(id: String, score: int, tiers: Array) -> Dictionary:
 
 # 앞 편을 끝내면 다음 편이 열린다. 막마다 한 편은 건너뛸 수 있어 막히지 않는다
 static func unlocked(id: String) -> bool:
+	var side: Dictionary = SideStories.find(id)
+	if not side.is_empty():
+		# 외전 묶음은 같은 막의 본편 두 편을 마치면 열리고, 그 안에서는 차례로 이어진다
+		if int(side["part"]) > 1:
+			return medal_of(SideStories.MISSIONS[SideStories.MISSIONS.find(side) - 1]["id"]) != ""
+		return Campaign.MISSIONS.filter(func(m: Dictionary) -> bool: return m["chapter"] == side["chapter"] and medal_of(m["id"]) != "").size() >= 2
 	var missing: int = 0
 	for m: Dictionary in Campaign.MISSIONS:
 		if m["id"] == id:

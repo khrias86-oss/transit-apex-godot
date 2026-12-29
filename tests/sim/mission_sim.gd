@@ -18,7 +18,7 @@ func _initialize() -> void:
 	for id: String in only:
 		if Trials.number(id) > 0:
 			_play(Campaign.find(id), limit)
-	for m: Dictionary in Campaign.MISSIONS:
+	for m: Dictionary in Campaign.MISSIONS + SideStories.MISSIONS:
 		if only.is_empty() or only.has(m["id"]):
 			_play(m, limit)
 	quit()

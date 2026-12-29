@@ -169,7 +169,8 @@ static func find(id: String) -> Dictionary:
 	for m: Dictionary in MISSIONS:
 		if m["id"] == id:
 			return m
-	return Trials.make(Trials.number(id))
+	var side: Dictionary = SideStories.find(id)
+	return side if not side.is_empty() else Trials.make(Trials.number(id))
 
 
 static func config_of(m: Dictionary) -> Dictionary:

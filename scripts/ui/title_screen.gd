@@ -156,15 +156,23 @@ func _campaign(body: VBoxContainer, s: Vector2) -> void:
 		if picked == "":
 			picked = m["id"]
 		body.add_child(_mission(m, picked == m["id"]))
+	var arc: Dictionary = SideStories.ARCS[chapter - 1]
+	body.add_child(UiKit.row([UiKit.label(tr("UI_SIDE_STORY"), "Head"), UiKit.label(Cast.t(arc["name"]), "Title")]))
+	if not Career.unlocked(SideStories.MISSIONS[(chapter - 1) * 4]["id"]):
+		body.add_child(UiKit.label(tr("UI_SIDE_LOCK"), "Dim", true))
+		return
+	for m: Dictionary in SideStories.MISSIONS:
+		if int(m["chapter"]) == chapter:
+			body.add_child(_mission(m, picked == m["id"]))
 
 
 func _mission(m: Dictionary, wide: bool) -> Control:
 	var open_now: bool = Career.unlocked(m["id"])
-	var medal: String = Career.d["medals"].get(m["id"], "")
+	var medal: String = Career.medal_of(m["id"])
 	var dot := MedalDot.new()
 	dot.tone = MEDALS.get(medal, Color(1, 1, 1, 0.14))
 	dot.won = medal != ""
-	var head: Label = UiKit.label("%d.  %s" % [Campaign.MISSIONS.find(m) + 1, Cast.t(m["title"])], "Title")
+	var head: Label = UiKit.label("%d.  %s" % [int(m["part"]) if m.has("part") else Campaign.MISSIONS.find(m) + 1, Cast.t(m["title"])], "Title")
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tag: Label = UiKit.label("%s · %d" % [Cast.t(Album.LANDS[m["map"]]), ERAS[int(m["era"])]], "Dim")
 	var items: Array = [UiKit.row([dot, head, tag], 10)]

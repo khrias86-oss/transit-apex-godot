@@ -770,7 +770,8 @@ func show_result(info: Dictionary, gain: Dictionary) -> void:
 	dot.won = true
 	var name_l: Label = UiKit.label(tr("UI_MEDAL_" + String(info["medal"]).to_upper()), "Title")
 	name_l.modulate = dot.tone
-	var i: int = Campaign.MISSIONS.find(m)
+	var book: Array = SideStories.MISSIONS if m.has("part") else Campaign.MISSIONS
+	var i: int = book.find(m)
 	var buttons: Array = [UiKit.row([dot, name_l], 10), UiKit.stat(tr("UI_TOOK"), tr("UI_MONTH_COUNT") % int(info["months"])), UiKit.stat(tr("UI_XP"), "+%d" % int(gain["xp"]), UiKit.GOLD)]
 	if int(gain["level_up"]) > 0:
 		buttons.append(UiKit.stat(tr("UI_LEVEL_UP"), "Lv.%d  %s" % [Career.level(), Career.rank()], UiKit.GOLD))
@@ -779,8 +780,8 @@ func show_result(info: Dictionary, gain: Dictionary) -> void:
 		buttons.append(UiKit.button(tr("UI_MORE_TRIALS"), func() -> void:
 			_modal.visible = false
 			open_title("trials"), "Primary"))
-	elif i + 1 < Campaign.MISSIONS.size():
-		var nx: Dictionary = Campaign.MISSIONS[i + 1]
+	elif i + 1 < book.size() and (not m.has("part") or int(m["part"]) < 4):
+		var nx: Dictionary = book[i + 1]
 		buttons.append(UiKit.button("%s: %s" % [tr("UI_NEXT_MISSION"), Cast.t(nx["title"])], func() -> void:
 			_modal.visible = false
 			title.picked = nx["id"]
