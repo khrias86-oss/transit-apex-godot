@@ -204,11 +204,11 @@ func _load_assets() -> void:
 	mat_leaves = ShaderMaterial.new()
 	mat_leaves.shader = load("res://shaders/foliage_sway.gdshader")
 	mat_leaves.set_shader_parameter("albedo_tex", tex_leaves_rgba)
-	mat_leaves.set_shader_parameter("tint_color", Vector3(0.92, 0.98, 0.86))
+	mat_leaves.set_shader_parameter("tint_color", Vector3(1.0, 1.0, 0.98))
 	mat_leaves.set_shader_parameter("wind_strength", 0.11)
 	mat_leaves.set_shader_parameter("wind_speed", 1.65)
 	mat_leaves.set_shader_parameter("leaf_cutoff", 0.34)
-	mat_leaves.set_shader_parameter("root_ao", 0.62)
+	mat_leaves.set_shader_parameter("root_ao", 0.86)
 	mat_leaves.set_shader_parameter("backlight_strength", 0.38)
 
 	mat_conifer = ShaderMaterial.new()
@@ -607,41 +607,43 @@ func _make_bowed_meadow_tuft_mesh(width: float, height: float) -> ArrayMesh:
 		st.set_normal(n); st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(v3)
 	return st.commit()
 
-func _make_volumetric_oak_crown_mesh() -> ArrayMesh:
-	# 10 angled & canopy-dome botanical leaf clusters with soft outward spherical normals!
+# 넓은잎나무의 잎: 큰 덩이 몇 개를 정하고, 그 겉을 잎가지 그림으로 비늘처럼 덮는다.
+# 법선은 덩이 바깥을 보게 해서 둥근 볼륨으로 빛을 받고, 안쪽과 아래쪽은 꼭짓점 색으로 어둡다.
+func _make_leafy_crown(lobes: Array, card: float, seed_val: int) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cards: Array[Dictionary] = [
-		{"pos": Vector3(0.0, 1.40, 0.0), "yaw": 0.0, "tilt": 0.25, "w": 1.65, "h": 1.45},
-		{"pos": Vector3(0.0, 1.40, 0.0), "yaw": 1.05, "tilt": -0.22, "w": 1.65, "h": 1.45},
-		{"pos": Vector3(0.0, 1.40, 0.0), "yaw": 2.10, "tilt": 0.26, "w": 1.65, "h": 1.45},
-		{"pos": Vector3(0.32, 1.68, 0.20), "yaw": 0.45, "tilt": 0.55, "w": 1.35, "h": 1.25},
-		{"pos": Vector3(-0.34, 1.62, -0.18), "yaw": 1.85, "tilt": -0.52, "w": 1.35, "h": 1.25},
-		{"pos": Vector3(-0.22, 1.72, 0.30), "yaw": 2.65, "tilt": 0.48, "w": 1.28, "h": 1.20},
-		{"pos": Vector3(0.28, 1.18, -0.28), "yaw": 0.90, "tilt": -0.45, "w": 1.45, "h": 1.18},
-		{"pos": Vector3(-0.28, 1.12, 0.24), "yaw": 2.20, "tilt": 0.42, "w": 1.45, "h": 1.18},
-		{"pos": Vector3(0.0, 1.92, 0.0), "yaw": 0.30, "tilt": 1.18, "w": 1.48, "h": 1.48}, # Top horizontal canopy cap!
-		{"pos": Vector3(0.0, 1.32, 0.0), "yaw": 1.50, "tilt": 1.05, "w": 1.68, "h": 1.68}  # Mid horizontal foliage spread!
-	]
-	var center_ref := Vector3(0.0, 1.35, 0.0)
-	for c in cards:
-		var basis := Basis.from_euler(Vector3(float(c["tilt"]), float(c["yaw"]), 0.0))
-		var center: Vector3 = c["pos"]
-		var hw: float = float(c["w"]) * 0.5; var hh: float = float(c["h"]) * 0.5
-		var v0: Vector3 = center + basis * Vector3(-hw, -hh, 0.0)
-		var v1: Vector3 = center + basis * Vector3(hw, -hh, 0.0)
-		var v2: Vector3 = center + basis * Vector3(hw, hh, 0.0)
-		var v3: Vector3 = center + basis * Vector3(-hw, hh, 0.0)
-		var n0: Vector3 = (v0 - center_ref + Vector3(0.0, 0.5, 0.0)).normalized()
-		var n1: Vector3 = (v1 - center_ref + Vector3(0.0, 0.5, 0.0)).normalized()
-		var n2: Vector3 = (v2 - center_ref + Vector3(0.0, 0.5, 0.0)).normalized()
-		var n3: Vector3 = (v3 - center_ref + Vector3(0.0, 0.5, 0.0)).normalized()
-		st.set_normal(n0); st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(v0)
-		st.set_normal(n1); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(v1)
-		st.set_normal(n2); st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(v2)
-		st.set_normal(n0); st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(v0)
-		st.set_normal(n2); st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(v2)
-		st.set_normal(n3); st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(v3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var low: float = 99.0
+	var high: float = -99.0
+	for l: Array in lobes:
+		low = minf(low, (l[0] as Vector3).y - float(l[1])); high = maxf(high, (l[0] as Vector3).y + float(l[1]))
+	for l: Array in lobes:
+		var c: Vector3 = l[0]
+		var r: float = l[1]
+		var n: int = l[2]
+		for i: int in range(n):
+			# 구면에 고르게 뿌리되 바닥은 비운다
+			var y: float = lerpf(0.96, -0.55, (float(i) + 0.5) / float(n))
+			var a: float = float(i) * 2.39996 + rng.randf_range(-0.3, 0.3)
+			var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+			var face: Vector3 = (d + Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.1, 0.4), rng.randf_range(-0.35, 0.35))).normalized()
+			var side: Vector3 = Vector3.UP.cross(face)
+			side = Vector3.RIGHT if side.length_squared() < 0.02 else side.normalized()
+			var up: Vector3 = face.cross(side)
+			var spin: float = rng.randf_range(-0.7, 0.7)
+			var u: Vector3 = (side * cos(spin) + up * sin(spin)) * card * rng.randf_range(0.42, 0.56)
+			var v: Vector3 = (up * cos(spin) - side * sin(spin)) * card * rng.randf_range(0.42, 0.56)
+			var m: Vector3 = c + d * r * 0.78
+			var pts: Array = [m - u - v, m + u - v, m + u + v, m - u + v]
+			var uvs: Array = [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				var p: Vector3 = pts[k]
+				var shade: float = lerpf(0.62, 1.12, clampf((p.y - low) / (high - low) * 1.25, 0.0, 1.0)) * lerpf(0.7, 1.0, clampf((p - c).length() / r, 0.0, 1.0))
+				st.set_color(Color(shade, shade, shade)); st.set_uv(uvs[k])
+				st.set_normal(((p - c).normalized() + Vector3(0, 0.35, 0) + Vector3(c.x, 0, c.z) * 0.5).normalized())
+				st.add_vertex(p)
 	return st.commit()
+
 
 func _make_alpine_conifer_mesh() -> ArrayMesh:
 	# Tiered European Alpine Spruce / Pine conifer with radiating drooping needle boughs!
@@ -727,6 +729,7 @@ var _mesh_pine: ArrayMesh
 var _mesh_grass: ArrayMesh
 var _mesh_rock: ArrayMesh
 var _mesh_trunk: CylinderMesh
+var _mesh_birch: ArrayMesh
 var _mat_rock: StandardMaterial3D
 
 
@@ -752,7 +755,8 @@ func _occupied(x: int, y: int) -> bool:
 
 func _build_nature_multimeshes() -> void:
 	if _mesh_oak == null:
-		_mesh_oak = _make_volumetric_oak_crown_mesh()
+		_mesh_oak = _make_leafy_crown([[Vector3(0, 1.62, 0), 0.82, 10], [Vector3(0.52, 1.22, 0.14), 0.56, 6], [Vector3(-0.40, 1.26, 0.40), 0.56, 6], [Vector3(-0.14, 1.20, -0.52), 0.58, 6]], 1.12, 5)
+		_mesh_birch = _make_leafy_crown([[Vector3(0, 2.36, 0), 0.44, 7], [Vector3(0.08, 1.76, 0.06), 0.58, 9], [Vector3(-0.08, 1.14, -0.04), 0.52, 7]], 0.94, 9)
 		_mesh_pine = _make_alpine_conifer_mesh()
 		_mesh_grass = _make_bowed_meadow_tuft_mesh(0.62, 0.30)
 		_mesh_rock = _make_craggy_rock_mesh()
@@ -813,6 +817,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	var center: Vector3 = Vector3((float(key.x) + 0.5) * CHUNK_TILES - _grid_w * 0.5, 0.0, (float(key.y) + 0.5) * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE
 	root.position = center
 	var oak: Array = []
+	var birch: Array = []
 	var pine: Array = []
 	var grass: Array = []
 	var rock: Array = []
@@ -843,7 +848,7 @@ func _plant_chunk(key: Vector2i) -> void:
 				if pick < (0.72 if h > 1.55 else 0.34):
 					pine.append([xf, Color(tone, tone * 1.05, tone * 0.95)])
 				else:
-					oak.append([xf, Color(1.06, 0.86, 0.48) if pick > 0.94 else Color(tone, tone * 1.06, tone * 0.84)])
+					(birch if fmod(pick * 97.0, 1.0) < 0.38 else oak).append([xf, Color(1.06, 0.86, 0.48) if pick > 0.94 else Color(tone, tone * 1.06, tone * 0.84)])
 			for _i: int in range(0 if terr in ["mountain", "coast"] else tuft_n):
 				var p := c + Vector2(rng.randf_range(-1.98, 1.98), rng.randf_range(-1.98, 1.98))
 				var h: float = sample_height(p.x, p.y)
@@ -861,15 +866,31 @@ func _plant_chunk(key: Vector2i) -> void:
 						continue
 					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, sample_height(p.x, p.y) - 0.16, p.y) - center), Color.WHITE])
 	var trunks: Array = []
-	for e: Array in oak + pine:
+	for e: Array in oak + birch + pine:
 		var xf: Transform3D = e[0]
 		xf.origin.y += 0.62 * xf.basis.y.length()
 		trunks.append([xf, Color.WHITE])
 	_multi(root, _mesh_oak, mat_leaves, oak, true, 0.0)
+	_multi(root, _mesh_birch, mat_leaves, birch, true, 0.0)
 	_multi(root, _mesh_pine, mat_conifer, pine, true, 0.0)
 	_multi(root, _mesh_trunk, mat_bark, trunks, false, 70.0)
 	_multi(root, _mesh_grass, mat_grass_tuft, grass, false, [30.0, 46.0, 70.0][_detail])
 	_multi(root, _mesh_rock, _mat_rock, rock, true, 0.0)
+
+
+# 가로수: 들판의 나무와 같은 잎을 쓴다
+func plant_street(root: Node3D, places: Array) -> void:
+	_build_nature_multimeshes()
+	var crowns: Array = []
+	var trunks: Array = []
+	for t: Transform3D in places:
+		var k: float = 0.52 + 0.14 * absf(sin(t.origin.x * 7.1 + t.origin.z * 3.3))
+		var xf := Transform3D(t.basis.orthonormalized().scaled(Vector3(k * 0.86, k, k * 0.86)), t.origin + Vector3(0, 0.12, 0))
+		crowns.append([xf, Color(0.98, 1.04, 0.86)])
+		xf.origin.y += 0.62 * k
+		trunks.append([xf, Color.WHITE])
+	_multi(root, _mesh_oak, mat_leaves, crowns, true, 260.0)
+	_multi(root, _mesh_trunk, mat_bark, trunks, true, 120.0)
 
 
 func _multi(root: Node3D, mesh: Mesh, mat: Material, items: Array, shadow: bool, max_dist: float) -> void:

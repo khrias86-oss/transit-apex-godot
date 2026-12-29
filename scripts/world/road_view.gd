@@ -131,7 +131,7 @@ func _build(root: Node3D, tiles: Array) -> void:
 	root.add_child(mi)
 	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 150.0)
 	if Lands.world(world.engine) != "space":
-		ModelPlacer.place(root, "tree_street", trees, [], 260.0)
+		world.plant_street(root, trees)
 
 
 static func _half(t: Dictionary) -> float:

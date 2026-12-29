@@ -30,5 +30,9 @@ void fragment() {
 	ALBEDO = tex.rgb * tint_color * COLOR.rgb * ao_grad;
 	ROUGHNESS = mix(0.86, 0.68, tip_factor);
 	METALLIC = 0.0;
+	// 양면 그림은 뒤에서 보면 엔진이 법선을 뒤집는다. 덩이의 둥근 법선을 그대로 쓰도록 되돌린다
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	BACKLIGHT = tex.rgb * tint_color * vec3(0.75, 1.0, 0.40) * backlight_strength * (0.40 + 0.60 * tip_factor);
 }
