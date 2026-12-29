@@ -58,6 +58,9 @@ static func names() -> Array:
 		"lighthouse_a",
 		"dock_a",
 		"ruin_a",
+		"windturbine_a",
+		"solar_a",
+		"pylon_a",
 	]
 
 
@@ -75,6 +78,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"lighthouse_a": return _lighthouse_a(lod)
 		"dock_a": return _dock_a(lod)
 		"ruin_a": return _ruin_a(lod)
+		"windturbine_a": return _windturbine_a(lod)
+		"solar_a": return _solar_a(lod)
+		"pylon_a": return _pylon_a(lod)
 	return MeshKit.new(lod)
 
 
@@ -2859,3 +2865,443 @@ static func _ruin_a(lod: int) -> MeshKit:
 		_country_tree(k, Vector3(-5.65, base_y, -5.25), 4.2, 1.42, 8409, LEAF_MID, LEAF_WARM)
 	return k
 
+
+
+# ==============================================================================
+# 13. windturbine_a (높이 80m 풍력 발전기, 날개는 고정)
+#     터: 지상 기반 15.2x15.2m (16x16 안), 공중 날개 끝 높이 정확히 80.00m
+# ==============================================================================
+static func _windturbine_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var hub_y: float = 56.20               # 허브 중심 높이
+	var blade_len: float = 23.80           # 56.20 + 23.80 = 80.00m!
+	var turb_white := Color("#b8bcb8")     # 바랜 풍력 발전기 회백 도장 (새것처럼 눈부시지 않게)
+	var turb_red := Color("#8c3028")       # 바랜 항공 경고 적색 띠 (rough 0.48)
+	var tn: int = 18 if lod == 0 else (10 if lod == 1 else 6)
+
+	# 1) 자갈 정비 마당 + 팔각 콘크리트 기초 패드 + 변압기 함
+	k.paint(GRASS_DRY, 0.94, 0.0, 0.46)
+	k.box(Vector3(15.2, base_y, 15.2), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(GRAVEL_PALE, 0.94, 0.0, 0.56)
+	k.box(Vector3(12.2, 0.05, 12.2), Vector3(0.0, base_y + 0.025, 0.0), 0.0)
+	k.paint(STONE_DARK, 0.88, 0.0, 0.60)
+	k.lathe([[0.0, 3.85], [0.55, 3.45], [0.85, 2.55]], Vector3(0.0, base_y, 0.0), "y", 8 if lod < 2 else 6, 0.5)
+
+	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	if lod == 2:
+		k.paint(turb_white, 0.52, 0.18, 0.38)
+		k.lathe([[0.85, 2.15], [hub_y - 0.8, 1.15]], Vector3.ZERO, "y", tn)
+		k.box(Vector3(2.8, 2.6, 6.4), Vector3(0.0, hub_y, 0.6), 0.0)
+		k.cone(1.25, 0.18, 2.4, Vector3(0.0, hub_y, -3.7), "z", 6)
+		_turbine_blades(k, Vector3(0.0, hub_y, -3.1), blade_len, turb_white, turb_red, lod)
+		return k
+
+	# 2) 가늘어지는 55m 강철 원통 타워 (하단 이음 플랜지 + 점검문 + 계단, metal 0.05로 골판 오인 방지)
+	var mast_n: int = 22 if lod == 0 else 10
+	k.paint(turb_white, 0.50, 0.05, 0.38)
+	k.lathe([
+		[0.85, 2.22],
+		[1.15, 2.15],
+		[18.0, 1.82],
+		[38.0, 1.44],
+		[hub_y - 1.1, 1.14],
+	], Vector3.ZERO, "y", mast_n, 0.7)
+	# 타워 하단 점검 철문 + 계단 + 외등 + 중간 볼트 이음 링 3개 + 마당 울타리 (LOD 0)
+	if lod == 0:
+		k.paint(STEEL_DULL, 0.52, 0.60, 0.52)
+		for sy: float in [14.0, 28.0, 42.0]:
+			var sr: float = lerpf(2.15, 1.14, (sy - 1.15) / (hub_y - 2.25)) + 0.04
+			k.cyl(sr, 0.14, Vector3(0.0, sy, 0.0), "y", mast_n)
+		# 하단 출입문과 철제 계단 플랫폼 + 4단 계단
+		k.paint(Color("#464d52"), 0.56, 0.55, 0.52)
+		k.box(Vector3(0.95, 2.05, 0.36), Vector3(0.0, 2.15, -2.14), 0.0)
+		k.paint(STEEL_GALV, 0.50, 0.65, 0.48)
+		k.box(Vector3(1.55, 0.12, 0.95), Vector3(0.0, 1.10, -2.65), 0.0)
+		for st: int in range(4):
+			k.box(Vector3(0.92, 0.06, 0.24), Vector3(0.0, 0.28 + float(st) * 0.24, -3.95 + float(st) * 0.26), 0.0)
+		for sx_r: float in [-0.72, 0.72]:
+			k.cyl(0.03, 0.95, Vector3(sx_r, 1.60, -3.05), "y", 5)
+			k.cyl(0.03, 0.95, Vector3(sx_r, 1.60, -2.25), "y", 5)
+			k.box(Vector3(0.04, 0.04, 0.85), Vector3(sx_r, 2.05, -2.65), 0.0)
+		k.glow(Color("#ffe4a0"), 0.78, true)
+		k.ball(0.11, Vector3(0.0, 3.38, -2.30), 6)
+		# 부지 외곽 아연도금 안전 울타리
+		_wood_fence(k, Vector3(-6.1, base_y, -6.1), Vector3(-1.8, base_y, -6.1), 1.10, STEEL_DULL, false)
+		_wood_fence(k, Vector3(1.8, base_y, -6.1), Vector3(6.1, base_y, -6.1), 1.10, STEEL_DULL, false)
+		_wood_fence(k, Vector3(6.1, base_y, -6.1), Vector3(6.1, base_y, 6.1), 1.10, STEEL_DULL, false)
+		_wood_fence(k, Vector3(6.1, base_y, 6.1), Vector3(-6.1, base_y, 6.1), 1.10, STEEL_DULL, false)
+		_wood_fence(k, Vector3(-6.1, base_y, 6.1), Vector3(-6.1, base_y, -6.1), 1.10, STEEL_DULL, false)
+
+	# 3) 상부 나셀(Nacelle) 하우징 + 냉각기 루버 + 풍향·풍속계 + 항공 장애등 + 스피너 노즈콘
+	var nac_k: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis.IDENTITY, Vector3(0.0, hub_y, 0.65))
+	k.paint(turb_white, 0.48, 0.05, 0.38)
+	var nac_p: Array = MeshKit.body_profile(2.85, -1.35, 1.45, 0.58, 0.38, 6 if lod == 0 else 2)
+	k.extrude(nac_p, -3.15, 3.65, 0.6)
+	# 뒤쪽 방열 냉각기 블록 + 기상 센서 마스트 + 적색 야간 항공 경고등 2개 + 점검 난간(LOD 0)
+	k.paint(STEEL_DULL, 0.54, 0.55, 0.48)
+	k.box(Vector3(2.35, 0.75, 1.65), Vector3(0.0, 1.62, 2.45), 0.0)
+	if lod == 0:
+		for sx_nr: float in [-1.18, 1.18]:
+			k.box(Vector3(0.05, 0.05, 3.6), Vector3(sx_nr, 2.25, 0.2), 0.0)
+			for pz_nr: float in [-1.5, -0.3, 0.9, 2.0]:
+				k.cyl(0.03, 0.85, Vector3(sx_nr, 1.82, pz_nr), "y", 5)
+	for sx_a: float in [-0.72, 0.72]:
+		k.cyl(0.045, 1.65, Vector3(sx_a, 2.45, 3.05), "y", 6)
+		k.glow(Color("#ff3a28"), 0.96, true)
+		k.ball(0.22, Vector3(sx_a, 3.36, 3.05), 6)
+	k.xf = nac_k
+
+	# 유선형 노즈콘 스피너 허브 (-Z 앞쪽)
+	k.paint(turb_white, 0.46, 0.05, 0.36)
+	k.lathe([
+		[-4.95, 0.06],
+		[-4.65, 0.52],
+		[-4.10, 0.96],
+		[-3.45, 1.24],
+		[-2.45, 1.28],
+	], Vector3(0.0, hub_y, 0.0), "z", mast_n, 0.8)
+
+	# 4) 3개 에어포일 고정 날개 (위쪽 날개 끝 정확히 y = 80.00m!)
+	_turbine_blades(k, Vector3(0.0, hub_y, -3.15), blade_len, turb_white, turb_red, lod)
+
+	# 5) 지상 소형 승압 변압기 키오스크 + 보호 볼라드 (x = 4.5, z = 4.2)
+	k.paint(STONE_DARK, 0.88, 0.0, 0.58)
+	k.box(Vector3(2.65, 0.24, 2.15), Vector3(4.55, base_y + 0.12, 4.25), 0.0)
+	k.paint(Color("#546158"), 0.56, 0.35, 0.48)
+	k.box(Vector3(2.35, 1.85, 1.80), Vector3(4.55, base_y + 0.24 + 0.925, 4.25), 0.0)
+	k.paint(STEEL_DULL, 0.52, 0.55, 0.50)
+	k.box(Vector3(2.50, 0.14, 1.95), Vector3(4.55, base_y + 2.14, 4.25), 0.0)
+	if lod == 0:
+		# 변압기 방열핀 + 보호 볼라드 4개 + 지중 케이블 배관
+		k.paint(Color("#3a423d"), 0.58, 0.50, 0.52)
+		for fi: int in range(6):
+			k.box(Vector3(0.06, 1.35, 0.22), Vector3(3.65 + float(fi) * 0.36, base_y + 1.15, 3.28), 0.0)
+		k.paint(Color("#a88430"), 0.50, 0.35, 0.46)
+		for bx_v: float in [3.15, 5.95]:
+			for bz_v: float in [2.95, 5.55]:
+				k.cyl(0.065, 0.85, Vector3(bx_v, base_y + 0.425, bz_v), "y", 6)
+	return k
+
+
+# 3개 에어포일 테이퍼 풍력 날개 도우미 (0도, 120도, 240도 고정, 매끈한 복합소재 도장 metal=0.05!)
+static func _turbine_blades(k: MeshKit, hub: Vector3, length: float, col: Color, tip_col: Color, lod: int) -> void:
+	var prof_n: int = 16 if lod == 0 else (6 if lod == 1 else 4)
+	var stations: Array = [
+		[0.0, 0.46, 0.46, 0.0],
+		[length * 0.08, 0.52, 0.44, 0.14],
+		[length * 0.16, 0.78, 0.36, 0.28],
+		[length * 0.28, 1.12, 0.28, 0.22],
+		[length * 0.44, 0.96, 0.23, 0.17],
+		[length * 0.62, 0.74, 0.18, 0.12],
+		[length * 0.82, 0.48, 0.13, 0.08],
+	] if lod == 0 else [
+		[0.0, 0.48, 0.42, 0.0],
+		[length * 0.30, 1.05, 0.26, 0.18],
+		[length * 0.82, 0.46, 0.12, 0.06],
+	]
+	var tip_st: Array = [
+		[length * 0.82, 0.48, 0.13, 0.08],
+		[length * 0.91, 0.36, 0.10, 0.06],
+		[length * 0.97, 0.22, 0.07, 0.04],
+		[length, 0.08, 0.04, 0.02],
+	] if lod == 0 else [
+		[length * 0.82, 0.46, 0.12, 0.06],
+		[length, 0.08, 0.04, 0.02],
+	]
+	for b_i: int in range(3):
+		var ang: float = float(b_i) * (TAU / 3.0)
+		var bk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), hub)
+		# 흰색 주 날개 구간 (0% .. 82%, 매끈한 복합소재 도장)
+		k.paint(col, 0.46, 0.05, 0.36)
+		_loft_blade_part(k, stations, prof_n)
+		# 항공 경고 적색 팁 구간 (82% .. 100%)
+		k.paint(tip_col, 0.46, 0.05, 0.36)
+		_loft_blade_part(k, tip_st, prof_n)
+		k.xf = bk
+
+
+static func _loft_blade_part(k: MeshKit, sts: Array, segs: int) -> void:
+	var rings: Array = []
+	for st: Array in sts:
+		var y: float = float(st[0])
+		var rx: float = float(st[1])
+		var rz: float = float(st[2])
+		var twist: float = float(st[3])
+		var cs: float = cos(twist)
+		var sn: float = sin(twist)
+		var ring: Array = []
+		for j: int in range(segs):
+			var a: float = TAU * float(j) / float(segs)
+			# 앞전은 둥글고 뒷전은 약간 뾰족한 에어포일 단면
+			var lx: float = cos(a) * rx
+			var lz: float = sin(a) * rz * (1.0 - 0.25 * maxf(0.0, -cos(a)))
+			var wx: float = lx * cs - lz * sn
+			var wz: float = lx * sn + lz * cs
+			ring.append(Vector3(wx, y, wz))
+		rings.append(ring)
+	k.loft(rings, true, true, true, 0.9)
+
+
+# ==============================================================================
+# 14. solar_a (태양광 판 밭)
+#     터: 15.2x15.2m (16x16 안), 앞 -Z, 높이 ~3.2m
+# ==============================================================================
+static func _solar_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var pv_cell := Color("#152438")        # 깊은 남청 태양전지 유리셀 (rough 0.08 -> 맑은 유리 반사)
+	var pv_frame := Color("#8a9196")       # 바랜 알루미늄 패널 테두리
+	var tilt_ang: float = -0.46            # 앞(-Z)으로 26도 기울어 햇빛을 받음
+
+	# 1) 마른 들판 + 자갈 정비 바닥
+	k.paint(GRASS_DRY, 0.94, 0.0, 0.48)
+	k.box(Vector3(15.2, base_y, 15.2), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(GRAVEL_PALE, 0.94, 0.0, 0.56)
+	k.box(Vector3(13.8, 0.04, 13.8), Vector3(0.0, base_y + 0.02, 0.0), 0.0)
+
+	# 4열 대형 태양광 패널 어레이 (z = -4.6, -1.5, +1.6, +4.7)
+	var row_zs: Array = [-4.55, -1.45, 1.65, 4.75]
+
+	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	if lod == 2:
+		for rz: float in row_zs:
+			var rk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, tilt_ang), Vector3(0.6, base_y + 1.18, rz))
+			k.paint(pv_frame, 0.50, 0.65, 0.44)
+			k.box(Vector3(11.6, 0.10, 2.05), Vector3.ZERO, 0.0)
+			k.paint(pv_cell, 0.08, 0.25, 0.30)
+			k.box(Vector3(11.4, 0.06, 1.92), Vector3(0.0, 0.06, 0.0), 0.0)
+			k.xf = rk
+		k.paint(STEEL_DULL, 0.56, 0.55, 0.50)
+		k.box(Vector3(1.4, 1.7, 1.2), Vector3(-5.8, base_y + 0.85, -4.4), 0.0)
+		return k
+
+	# 2) 4열 태양광 패널 + 아연도금 강철 지주 + 패널 격자 프레임
+	for r_idx: int in range(row_zs.size()):
+		var rz: float = float(row_zs[r_idx])
+		var row_x: float = 0.75 if r_idx == 0 else 0.0
+		var row_w: float = 10.6 if r_idx == 0 else 12.2
+		var n_posts: int = 5 if lod == 0 else 3
+		# 지면 콘크리트 기초 + 아연도금 강철 H지주 + 뒷받침 경사 버팀대
+		for p: int in range(n_posts):
+			var px: float = row_x - row_w * 0.44 + float(p) * (row_w * 0.88 / float(n_posts - 1))
+			k.paint(STONE_DARK, 0.88, 0.0, 0.58)
+			k.box(Vector3(0.32, 0.18, 0.32), Vector3(px, base_y + 0.09, rz), 0.0)
+			k.paint(STEEL_GALV, 0.50, 0.65, 0.48)
+			k.box(Vector3(0.10, 1.20, 0.10), Vector3(px, base_y + 0.62, rz), 0.0)
+			if lod == 0:
+				k.tube([Vector3(px, base_y + 0.30, rz + 0.05), Vector3(px, base_y + 1.48, rz + 0.62)], 0.032, 4)
+				k.tube([Vector3(px, base_y + 0.30, rz - 0.05), Vector3(px, base_y + 0.85, rz - 0.56)], 0.032, 4)
+		# 기울어진 태양광 패널 판 + 수평 레일 + 개별 모듈 알루미늄 격자 프레임(LOD 0)
+		var rk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, tilt_ang), Vector3(row_x, base_y + 1.22, rz))
+		k.paint(STEEL_DULL, 0.52, 0.62, 0.48)
+		for oz: float in [-0.55, 0.55]:
+			k.box(Vector3(row_w - 0.10, 0.09, 0.09), Vector3(0.0, -0.07, oz), 0.0)
+		k.paint(pv_frame, 0.48, 0.65, 0.44)
+		k.box(Vector3(row_w, 0.08, 2.08), Vector3.ZERO, 0.0)
+		k.paint(pv_cell, 0.08, 0.25, 0.30)
+		k.box(Vector3(row_w - 0.16, 0.05, 1.94), Vector3(0.0, 0.045, 0.0), 0.0)
+		if lod == 0:
+			# 가로 중앙 분할 바 + 10~12장 개별 모듈 세로 알루미늄 프레임
+			k.paint(pv_frame, 0.46, 0.68, 0.40)
+			k.box(Vector3(row_w - 0.06, 0.035, 0.06), Vector3(0.0, 0.072, 0.0), 0.0)
+			var n_mods: int = 10 if r_idx == 0 else 12
+			for m: int in range(1, n_mods):
+				var mx: float = -row_w * 0.5 + float(m) * (row_w / float(n_mods))
+				k.box(Vector3(0.055, 0.035, 2.04), Vector3(mx, 0.072, 0.0), 0.0)
+		k.xf = rk
+
+	# 3) 좌측 앞 인버터·배전반 캐비닛 + 소형 야간 보안등 + 부지 외곽 말뚝 울타리
+	var ix: float = -5.75
+	var iz: float = -4.65
+	k.paint(STONE_DARK, 0.88, 0.0, 0.58)
+	k.box(Vector3(1.85, 0.22, 1.45), Vector3(ix, base_y + 0.11, iz), 0.0)
+	k.paint(STEEL_GALV, 0.52, 0.55, 0.48)
+	k.box(Vector3(1.45, 1.65, 1.05), Vector3(ix, base_y + 0.22 + 0.825, iz), 0.0)
+	k.paint(STEEL_DULL, 0.54, 0.58, 0.50)
+	k.box(Vector3(1.56, 0.10, 1.16), Vector3(ix, base_y + 1.92, iz), 0.0)
+	# 야간 녹색 가동 표시등 + 짧은 보안등 기둥
+	k.glow(Color("#48ff7a"), 0.85, true)
+	k.box(Vector3(0.12, 0.12, 0.06), Vector3(ix - 0.35, base_y + 1.42, iz - 0.54), 0.0)
+	k.paint(STEEL_DULL, 0.54, 0.62, 0.50)
+	k.cyl(0.06, 3.05, Vector3(-6.45, base_y + 1.525, -5.85), "y", 6)
+	k.glow(Color("#e8f2ff"), 0.80, true)
+	k.box(Vector3(0.32, 0.08, 0.18), Vector3(-6.32, base_y + 3.02, -5.85), 0.0)
+	if lod == 0:
+		# 인버터 케이블 전선관 + 방열 루버
+		k.paint(RUST_IRON, 0.60, 0.55, 0.54)
+		for cx_p: float in [-0.35, 0.0, 0.35]:
+			k.cyl(0.035, 0.95, Vector3(ix + cx_p, base_y + 0.50, iz + 0.58), "y", 5)
+		# 부지 외곽 아연도금 철제 울타리
+		_wood_fence(k, Vector3(-6.8, base_y, -6.8), Vector3(-2.6, base_y, -6.8), 1.25, STEEL_DULL, false)
+		_wood_fence(k, Vector3(0.4, base_y, -6.8), Vector3(6.8, base_y, -6.8), 1.25, STEEL_DULL, false)
+		_wood_fence(k, Vector3(6.8, base_y, -6.8), Vector3(6.8, base_y, 6.8), 1.25, STEEL_DULL, false)
+		_wood_fence(k, Vector3(6.8, base_y, 6.8), Vector3(-6.8, base_y, 6.8), 1.25, STEEL_DULL, false)
+		_wood_fence(k, Vector3(-6.8, base_y, 6.8), Vector3(-6.8, base_y, -6.8), 1.25, STEEL_DULL, false)
+	return k
+
+
+# ==============================================================================
+# 15. pylon_a (송전탑 30m, 폭 8m)
+#     터: 기초 6.2x6.2m (16x16 안), 완금 폭 정확히 8.00m, 총 높이 정확히 30.00m
+# ==============================================================================
+static func _pylon_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var steel_col := Color("#7b8286")       # 바랜 아연도금 송전탑 강철
+	var steel_dark := Color("#5b6166")
+	var ins_col := Color("#465d63")         # 바랜 청회색 유리·자기 애자
+	var corners: Array = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+
+	# 송전탑 단계별 높이·반폭 테이블 (y=0.0..27.4m 본체 + y=27.4..30.0m 피뢰침 정점!)
+	var levels: Array = [
+		[0.45, 2.45],
+		[5.20, 1.98],
+		[10.20, 1.54],
+		[15.40, 1.18],
+		[20.20, 0.96],
+		[24.60, 0.78],
+		[27.40, 0.62],
+	]
+
+	# 콘크리트 앵커 기초 4개 (지면 y=0..0.55)
+	k.paint(STONE_DARK, 0.88, 0.0, 0.60)
+	for c: Vector2 in corners:
+		k.box(Vector3(0.95, 0.55, 0.95), Vector3(c.x * 2.45, 0.275, c.y * 2.45), 0.0)
+
+	# 완금 3단 치수: [y높이, 한쪽 반폭(최대 3.96m + 튜브 반지름 -> 전체 폭 정확히 8.00m!), 트러스 높이]
+	var arms: Array = [
+		[16.80, 3.60, 1.25],
+		[21.60, 3.96, 1.35],
+		[26.20, 3.22, 1.15],
+	]
+
+	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	if lod == 2:
+		k.paint(steel_col, 0.52, 0.65, 0.48)
+		for c: Vector2 in corners:
+			k.tube([Vector3(c.x * 2.45, 0.45, c.y * 2.45), Vector3(c.x * 1.18, 15.4, c.y * 1.18), Vector3(0.0, 29.96, 0.0)], 0.14, 3)
+		for ar: Array in arms:
+			var ay: float = float(ar[0])
+			var aw: float = float(ar[1])
+			k.box(Vector3(aw * 2.0, 0.34, 0.42), Vector3(0.0, ay, 0.0), 0.0)
+			k.paint(ins_col, 0.35, 0.15, 0.36)
+			for sx: float in [-1.0, 1.0]:
+				k.box(Vector3(0.26, 1.45, 0.26), Vector3(sx * (aw - 0.16), ay - 0.85, 0.0), 0.0)
+			k.paint(steel_col, 0.52, 0.65, 0.48)
+		return k
+
+	# LOD 1 경량 격자 송전탑 (<= 25% of LOD 0: 연속 다리 4개 + 수평 링 4단 + X가새 2단 + 경량 완금/애자)
+	if lod == 1:
+		k.paint(steel_col, 0.50, 0.68, 0.48)
+		for c: Vector2 in corners:
+			k.tube([Vector3(c.x * 2.45, 0.45, c.y * 2.45), Vector3(c.x * 1.18, 15.4, c.y * 1.18), Vector3(c.x * 0.62, 27.4, c.y * 0.62), Vector3(0.0, 29.85, 0.0)], 0.12, 4)
+		for lv_i: int in [1, 3, 5, 6]:
+			var ly: float = float(levels[lv_i][0])
+			var lr: float = float(levels[lv_i][1])
+			for side: int in range(4):
+				var ca: Vector2 = corners[side]
+				var cb: Vector2 = corners[(side + 1) % 4]
+				k.tube([Vector3(ca.x * lr, ly, ca.y * lr), Vector3(cb.x * lr, ly, cb.y * lr)], 0.065, 3)
+		for ar: Array in arms:
+			var ay: float = float(ar[0])
+			var aw: float = float(ar[1])
+			var ah: float = float(ar[2])
+			var body_r: float = lerpf(1.18, 0.62, clampf((ay - 15.4) / 12.0, 0.0, 1.0))
+			for sx: float in [-1.0, 1.0]:
+				var tip := Vector3(sx * aw, ay, 0.0)
+				k.tube([Vector3(sx * body_r, ay, 0.0), tip], 0.09, 4)
+				k.tube([Vector3(sx * body_r, ay + ah, 0.0), tip], 0.08, 4)
+				k.paint(ins_col, 0.34, 0.18, 0.34)
+				k.cyl(0.16, 1.55, Vector3(sx * (aw - 0.16), ay - 0.82, 0.0), "y", 5)
+				k.paint(steel_col, 0.50, 0.68, 0.48)
+		k.glow(Color("#ff3a28"), 0.94, true)
+		k.ball(0.18, Vector3(0.0, 29.82, 0.0), 5)
+		return k
+
+	# 1) 4개 주 강철 다리 기둥 + 6단 수평 보 + 4면 X자 격자 트러스
+	var seg_l: int = 5 if lod == 0 else 4
+	k.paint(steel_col, 0.50, 0.68, 0.48)
+	for i: int in range(levels.size() - 1):
+		var y0: float = float(levels[i][0])
+		var r0: float = float(levels[i][1])
+		var y1: float = float(levels[i + 1][0])
+		var r1: float = float(levels[i + 1][1])
+		# 4개 모서리 주 기둥 구간
+		for c: Vector2 in corners:
+			k.tube([Vector3(c.x * r0, y0, c.y * r0), Vector3(c.x * r1, y1, c.y * r1)], 0.13 if i < 2 else 0.10, seg_l)
+		# 상단 수평 링 거더
+		for side: int in range(4):
+			var ca: Vector2 = corners[side]
+			var cb: Vector2 = corners[(side + 1) % 4]
+			k.tube([Vector3(ca.x * r1, y1, ca.y * r1), Vector3(cb.x * r1, y1, cb.y * r1)], 0.07, 4)
+		# 4면 X자 대각 격자 가새 (LOD 0: 전체 6단, LOD 1: 짝수 단만 유지해 25% 이하 확보)
+		if lod == 0 or i % 2 == 0:
+			k.paint(steel_dark, 0.54, 0.65, 0.52)
+			for side: int in range(4):
+				var ca: Vector2 = corners[side]
+				var cb: Vector2 = corners[(side + 1) % 4]
+				k.tube([Vector3(ca.x * r0, y0, ca.y * r0), Vector3(cb.x * r1, y1, cb.y * r1)], 0.048, 4)
+				k.tube([Vector3(cb.x * r0, y0, cb.y * r0), Vector3(ca.x * r1, y1, ca.y * r1)], 0.048, 4)
+			k.paint(steel_col, 0.50, 0.68, 0.48)
+
+	# 최상단 피뢰 지선(Earth-wire Peak) 삼각 뿔 + 빨간 항공 장애등 (정확히 30.00m!)
+	var top_r: float = 0.62
+	var top_y: float = 27.40
+	for c: Vector2 in corners:
+		k.tube([Vector3(c.x * top_r, top_y, c.y * top_r), Vector3(0.0, 29.75, 0.0)], 0.08, 4)
+	k.glow(Color("#ff3a28"), 0.94, true)
+	k.ball(0.18, Vector3(0.0, 29.82, 0.0), 6)
+
+	# 2) 3단 뾰족한 트러스 완금(Cross-arms, 중부 최대 폭 정확히 8.00m!) + 현수 애자(Insulators) 6개
+	for ar: Array in arms:
+		var ay: float = float(ar[0])
+		var aw: float = float(ar[1])
+		var ah: float = float(ar[2])
+		var body_r: float = lerpf(1.18, 0.62, clampf((ay - 15.4) / 12.0, 0.0, 1.0))
+		k.paint(steel_col, 0.50, 0.68, 0.48)
+		for sx: float in [-1.0, 1.0]:
+			var tip := Vector3(sx * aw, ay, 0.0)
+			# 하부 수평 주보 2줄 + 상부 경사 인장보 2줄 (뾰족한 진짜 송전탑 완금 실루엣!)
+			for sz: float in [-1.0, 1.0]:
+				var bot_in := Vector3(sx * body_r, ay, sz * body_r)
+				var top_in := Vector3(sx * body_r, ay + ah, sz * body_r)
+				k.tube([bot_in, tip], 0.075, 4)
+				k.tube([top_in, tip], 0.068, 4)
+			if lod == 0:
+				# 완금 내부 대각 트러스 웹 + 수직 보강재
+				var mid_x: float = sx * (body_r + aw) * 0.52
+				k.paint(steel_dark, 0.54, 0.65, 0.52)
+				k.tube([Vector3(mid_x, ay, -body_r * 0.45), Vector3(mid_x, ay + ah * 0.46, -body_r * 0.45)], 0.038, 4)
+				k.tube([Vector3(mid_x, ay, body_r * 0.45), Vector3(mid_x, ay + ah * 0.46, body_r * 0.45)], 0.038, 4)
+				k.tube([Vector3(mid_x, ay, -body_r * 0.45), Vector3(mid_x, ay, body_r * 0.45)], 0.038, 4)
+			# 완금 끝 아래로 매달린 현수 애자(Insulator String) — 다단 리브 자기 디스크!
+			var ins_x: float = sx * (aw - 0.16)
+			k.paint(ins_col, 0.34, 0.18, 0.34)
+			if lod == 0:
+				k.cyl(0.055, 1.65, Vector3(ins_x, ay - 0.85, 0.0), "y", 6)
+				for di: int in range(6):
+					k.cyl(0.18, 0.09, Vector3(ins_x, ay - 0.28 - float(di) * 0.22, 0.0), "y", 8)
+				# 하부 전선 고정 클램프 요크
+				k.paint(STEEL_DULL, 0.50, 0.65, 0.48)
+				k.box(Vector3(0.24, 0.18, 0.32), Vector3(ins_x, ay - 1.68, 0.0), 0.0)
+			else:
+				k.cyl(0.16, 1.55, Vector3(ins_x, ay - 0.82, 0.0), "y", 5)
+
+	# 3) 하부 점검 사다리 + 등반 방지 안전 가드 + 위험 표지 도형판 (LOD 0)
+	if lod == 0:
+		k.paint(steel_dark, 0.56, 0.62, 0.54)
+		var l0 := Vector3(-2.45, 0.55, -2.45)
+		var l1 := Vector3(-1.18, 15.40, -1.18)
+		for st: int in range(1, 24):
+			var p: Vector3 = l0.lerp(l1, float(st) / 24.0)
+			k.box(Vector3(0.38, 0.04, 0.04), p + Vector3(-0.14, 0.0, 0.0), 0.0)
+		# 하부 노란/빨간 고압 경고 도형 표지판 (글자 없음)
+		k.paint(Color("#a88430"), 0.52, 0.15, 0.44)
+		k.box(Vector3(0.68, 0.52, 0.08), Vector3(0.0, 3.65, -2.14), 0.0)
+		k.paint(Color("#25272a"), 0.60, 0.10, 0.48)
+		k.cone(0.16, 0.02, 0.34, Vector3(0.0, 3.65, -2.19), "y", 3)
+	return k
