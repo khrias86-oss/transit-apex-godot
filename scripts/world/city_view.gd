@@ -23,6 +23,9 @@ const OFFICES: Dictionary = {
 }
 const PUBLIC: Array = ["b1950_townhall_a", "b1950_church_a", "b1950_school_a", "plaza_a", "b1950_warehouse_a", "b1950_gas_a"]
 
+# 도시마다 다른 명물. [모형, 나오는 시대]
+const LANDMARKS: Array = [["library_a", 1], ["university_a", 1], ["hospital_a", 1], ["market_hall_a", 1], ["fire_station_a", 1], ["cinema_a", 1], ["opera_a", 1], ["department_a", 1], ["b1950_church_a", 1], ["b1950_school_a", 1], ["tv_tower_a", 2], ["ferris_a", 2], ["hospital_b", 3], ["museum_a", 3]]
+
 var world: WorldBuilder3D
 var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
@@ -51,7 +54,7 @@ func refresh() -> void:
 		var key: String = town["id"]
 		alive[key] = true
 		var lots: Array = town.get("lots", [int(town["y"]) * world._grid_w + int(town["x"])])
-		if _changed(key, hash([lots, town["era_style"], int(eng.state["era"]), town["x"], town["y"]])):
+		if _changed(key, hash(["b7", lots, town["era_style"], int(eng.state["era"]), town["x"], town["y"]])):
 			_town(_fresh(key), town, lots)
 	for ind: Dictionary in eng.state["industries"]:
 		var key: String = ind["id"]
@@ -91,8 +94,19 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 	var era: int = clampi(int(world.engine.state["era"]), 1, 4)
 	var groups: Dictionary = {}
 	var w: int = world._grid_w
+	var space: bool = Lands.world(world.engine) == "space"
+	var marks: Array = _marks(town, era)
+	var publics: int = 0
+	var arena: Array = [] if space else _arena(town, lots, w)
+	if not arena.is_empty():
+		var a: Vector2i = arena[0]
+		var mid: Vector3 = (world.tile_center(a.x, a.y) + world.tile_center(a.x + 1, a.y + 1)) * 0.5
+		mid.y = world.sample_height(mid.x, mid.z) + 0.03
+		groups["stadium_a"] = [Transform3D(Basis().scaled(Vector3.ONE * 0.25), mid)]
 	for i: int in range(lots.size()):
 		var p := Vector2i(int(lots[i]) % w, int(lots[i]) / w)
+		if arena.has(p):
+			continue
 		var t: Dictionary = world.engine.tile_at(p)
 		var kind: String = t.get("lot", "office")
 		var roll: int = hash([town["id"], p.x, p.y, 3])
@@ -101,7 +115,9 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 			"house": pool = HOUSES[era]
 			"shop": pool = SHOPS[era]
 			"office": pool = OFFICES[era]
-			"public": pool = PUBLIC if i > 1 else [PUBLIC[0]]
+			"public":
+				pool = [PUBLIC[0]] if publics == 0 else [marks[(publics - 1) % marks.size()]]
+				publics += 1
 			_: pool = ["park_a", "park_b", "plaza_a"]
 		if Lands.world(world.engine) == "space":
 			pool = {"house": ["colony_dome_a", "colony_dome_b", "colony_tube"], "shop": ["colony_hub", "colony_dome_b"], "office": ["colony_tower", "colony_hub"], "public": ["colony_landing", "colony_hub"]}.get(kind, ["colony_garden"])
@@ -119,12 +135,41 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 			if world.on_map(Vector2(q)) and world.engine.tile_at(q)["road_owner"] != "":
 				face = Vector3(d.x, 0, d.y)
 				break
-		(groups.get_or_add(pool[absi(roll) % pool.size()], []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * 0.25), c))
+		var id: String = pool[absi(roll) % pool.size()]
+		(groups.get_or_add(id, []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * (0.11 if id == "ferris_a" else 0.25)), c))
 	for id: String in groups:
 		ModelPlacer.place(root, id, groups[id])
 		var high: float = ModelLib.mesh(id, 1).get_aabb().end.y * 0.25
 		for x: Transform3D in groups[id]:
 			tops[world.world_to_grid(x.origin)] = x.origin.y + high
+
+
+# 이 도시에 세울 명물의 차례. 도시 이름으로 섞어서 도시마다 다르고, 다시 켜도 같다
+func _marks(town: Dictionary, era: int) -> Array:
+	var out: Array = LANDMARKS.filter(func(m: Array) -> bool: return int(m[1]) <= era).map(func(m: Array) -> String: return m[0])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([town["id"], town["x"], town["y"]])
+	for i: int in range(out.size() - 1, 0, -1):
+		var j: int = rng.randi() % (i + 1)
+		var t: String = out[i]
+		out[i] = out[j]
+		out[j] = t
+	return out
+
+
+# 큰 도시에는 두 칸짜리 경기장. 집이나 공원이 네 칸 모인 첫 자리에 세운다
+func _arena(town: Dictionary, lots: Array, w: int) -> Array:
+	if lots.size() < 26 or hash([town["id"], 9]) % 3 == 0:
+		return []
+	var free: Dictionary = {}
+	for l: Variant in lots:
+		var p := Vector2i(int(l) % w, int(l) / w)
+		if String(world.engine.tile_at(p).get("lot", "")) in ["house", "park", "shop"]:
+			free[p] = true
+	for p: Vector2i in free:
+		if free.has(p + Vector2i(1, 0)) and free.has(p + Vector2i(0, 1)) and free.has(p + Vector2i(1, 1)):
+			return [p, p + Vector2i(1, 0), p + Vector2i(0, 1), p + Vector2i(1, 1)]
+	return []
 
 
 func _industry(root: Node3D, ind: Dictionary) -> void:
