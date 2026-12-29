@@ -289,7 +289,7 @@ func _s_land() -> void:
 	_cam(main.world_builder.grid_to_world(at.x, at.y) + Vector3(0, 1.5, 0), 2.4, 0.26, 24.0)
 	for _i: int in range(120):
 		await process_frame
-	_say("들에는 농가와 풍차, 바닷가에는 등대가 있습니다")
+	_say("풍차가 돌고, 들에는 소와 양이, 바닷가에는 갈매기가 있습니다")
 	await _open_curtain()
 	await _drift(6.5, 0.6, 0.7)
 	await _shut()

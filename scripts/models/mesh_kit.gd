@@ -109,8 +109,11 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 func loft(rings: Array, closed: bool = true, cap_a: bool = true, cap_b: bool = true, crease: float = 0.7, inside: bool = false) -> void:
 	var m: int = (rings[0] as Array).size()
 	if closed and (_outward(rings) < 0.0) != inside:
-		for r: Array in rings:
-			r.reverse()
+		# 부른 쪽이 같은 고리를 다음 조각에 또 쓸 수 있으므로 베껴서 뒤집는다(그러지 않으면 이음매가 꼬인다)
+		rings = rings.map(func(r: Array) -> Array:
+			var turned: Array = r.duplicate()
+			turned.reverse()
+			return turned)
 	var segs: int = m if closed else m - 1
 	var fn: Array = []
 	for k: int in range(rings.size() - 1):
