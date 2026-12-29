@@ -1381,21 +1381,27 @@ static func _barge_a(k: MeshKit) -> void:
 		for hi: int in range(2):
 			k.box(Vector3(coam_w + 0.15, 0.22, 3.4), Vector3(0.0, wy + coam_h + 0.36 + float(hi) * 0.26, coam_z - coam_l * 0.5 + 1.8), 0.0)
 
-	# 3) 화물창 안 벌크 화물 더미 (자갈/광석/모래 3개 봉우리 다면체 산)
-	var cargo_col := Color("#6b5c4a")
+	# 3) 화물창 안 벌크 화물 더미 (자갈/광석 3개 봉우리 다면체 산 — 깊고 사실적인 톤)
+	var cargo_col := Color("#4c4034")
 	var cargo_specs: Array = [
 		[Vector3(0.0, wy + 0.20, coam_z - 7.8), Vector3(4.15, 3.05, 6.2), 101],
 		[Vector3(0.2, wy + 0.20, coam_z + 1.2), Vector3(4.20, 3.35, 6.8), 202],
 		[Vector3(-0.2, wy + 0.20, coam_z + 9.8), Vector3(4.10, 2.90, 6.0), 303],
 	]
 	for cs: Array in cargo_specs:
-		_rock_mound(k, cs[0], cs[1], int(cs[2]), cargo_col, 0.95, true, 16, 8)
-	# 화물 위 작은 흩어진 바위 덩어리들 (LOD 0)
+		_rock_mound(k, cs[0], cs[1], int(cs[2]), cargo_col, 0.95, true, 18, 9)
+	# 화물 위 작은 흩어진 바위·광석 덩어리들 & 갑판 배관/호스 릴 (LOD 0)
 	if k.lod == 0:
-		for ri: int in range(8):
-			var rz: float = lerpf(coam_z - 10.5, coam_z + 12.0, float(ri) / 7.0)
-			var rx: float = sin(float(ri) * 2.3) * 2.4
-			_rock_mound(k, Vector3(rx, wy + 1.85, rz), Vector3(1.15, 0.72, 1.05), 400 + ri * 17, cargo_col.darkened(0.08), 0.95, true, 8, 4)
+		for ri: int in range(14):
+			var rz: float = lerpf(coam_z - 11.5, coam_z + 12.5, float(ri) / 13.0)
+			var rx: float = sin(float(ri) * 2.3) * 2.5
+			_rock_mound(k, Vector3(rx, wy + 1.85, rz), Vector3(1.15, 0.72, 1.05), 400 + ri * 17, cargo_col.darkened(0.10), 0.95, true, 10, 5)
+		# 양현 갑판 연료·배수 배관 파이프 및 소형 크레인 다빗
+		k.steel()
+		for s: float in [-1.0, 1.0]:
+			_pipe(k, [Vector3(s * 5.25, wy + 0.24, -18.5), Vector3(s * 5.25, wy + 0.24, 16.5)], 0.10, 6)
+			for vz: float in [-12.0, 0.0, 12.0]:
+				k.cyl(0.16, 0.45, Vector3(s * 5.25, wy + 0.45, vz), "y", 6)
 
 	# 4) 양현 측면 고무 방현재, 쌍주 볼라드, 안전 난간, 닻 윈치
 	if k.lod == 0:
@@ -1524,7 +1530,7 @@ static func _steamer_a(k: MeshKit) -> void:
 		# 반원형 외륜 덮개(paddle box) — 오목한 아치 캡 뒤집힘을 막기 위해 볼록한 호 조각으로 나눠 잇는다
 		var box_r: float = pw_r + 0.42
 		var inner_r: float = box_r - 0.34
-		var n_arc: int = 12 if k.lod == 0 else (7 if k.lod == 1 else 5)
+		var n_arc: int = 12 if k.lod == 0 else (6 if k.lod == 1 else 3)
 		k.paint(HULL_WHITE, 0.34, 0.04, 0.16)
 		for ai: int in range(n_arc):
 			var a0: float = lerpf(-0.04, PI + 0.04, float(ai) / float(n_arc))
@@ -1686,10 +1692,10 @@ static func _cruise_a(k: MeshKit) -> void:
 		"bulwark_h": 0.0, "rudder": true,
 		"n_long": 20 if k.lod == 0 else (8 if k.lod == 1 else 4),
 	})
-	# 구상선수 (LOD 0/1)
+	# 구상선수 (LOD 0/1, bow_rake로 후퇴한 선수재 하단에 단단히 접합)
 	if k.lod < 2:
 		k.paint(ANTIFOUL, 0.44, 0.04, 0.25)
-		k.lathe([[-4.6, 0.2], [-3.2, 1.55], [-0.8, 1.85], [3.5, 1.6]], Vector3(0.0, -1.6, -L * 0.5 + 3.8), "z", 10 if k.lod == 0 else 6)
+		k.lathe([[-4.8, 0.25], [-3.2, 1.55], [-0.4, 1.85], [4.6, 1.65]], Vector3(0.0, -1.65, -L * 0.5 + bow_rake * 0.88), "z", 10 if k.lod == 0 else 6)
 	# 선체 하부 현창 줄 (LOD 0)
 	if k.lod == 0:
 		_porthole_row(k, -1.0, B * 0.5 - 0.15, fb - 2.4, -46.0, 52.0, 18, 0.42, true)
@@ -1987,38 +1993,60 @@ static func _oldship_a(k: MeshKit) -> void:
 			var w1: float = yw * float(tiers[ti][3])
 			var y_bot: float = my0 + mh * f0
 			var y_top: float = my0 + mh * f1
-			# 상단 가로 활대
+			# 상단 가로 활대 (LOD 2에서는 경량 박스)
 			k.wood(WOOD_DARK)
-			_pipe(k, [Vector3(-w1 * 0.54, y_top, mz - 0.32), Vector3(w1 * 0.54, y_top, mz - 0.32)], mr * (0.44 - float(ti) * 0.08), 6 if k.lod == 0 else 4)
-			# 부푼 3D 횡범
+			if k.lod >= 2:
+				k.box(Vector3(w1 * 1.05, 0.28, 0.28), Vector3(0.0, y_top, mz - 0.32), 0.0)
+			else:
+				_pipe(k, [Vector3(-w1 * 0.54, y_top, mz - 0.32), Vector3(w1 * 0.54, y_top, mz - 0.32)], mr * (0.44 - float(ti) * 0.08), 6 if k.lod == 0 else 4)
+			# 부푼 3D 횡범 (LOD 2에서는 단일 판 박스)
 			k.paint(SAIL_WHITE.darkened(float(ti) * 0.02), 0.46, 0.0, 0.14)
-			_sail_3d(
-				k,
-				Vector3(-w0 * 0.5, y_bot, mz - 0.36), Vector3(w0 * 0.5, y_bot, mz - 0.36),
-				Vector3(-w1 * 0.5, y_top, mz - 0.32), Vector3(w1 * 0.5, y_top, mz - 0.32),
-				wind_dir, (1.65 - float(ti) * 0.35), 0.06, 5 if k.lod == 0 else 2, 5 if k.lod == 0 else 2
-			)
+			if k.lod >= 2:
+				k.box(Vector3((w0 + w1) * 0.5, y_top - y_bot, 0.35), Vector3(0.0, (y_bot + y_top) * 0.5, mz - 0.8), 0.0)
+			else:
+				_sail_3d(
+					k,
+					Vector3(-w0 * 0.5, y_bot, mz - 0.36), Vector3(w0 * 0.5, y_bot, mz - 0.36),
+					Vector3(-w1 * 0.5, y_top, mz - 0.32), Vector3(w1 * 0.5, y_top, mz - 0.32),
+					wind_dir, (1.65 - float(ti) * 0.35), 0.06, 6 if k.lod == 0 else 2, 6 if k.lod == 0 else 2
+				)
 
-		# 좌우 슈라우드(밧줄 사다리) 삭구 (LOD 0)
+		# 좌우 슈라우드(밧줄 사다리 + 가로 랫라인 5단) 삭구 (LOD 0)
 		if k.lod == 0:
 			k.paint(Color("#2b241c"), 0.80, 0.0, 0.40)
 			for s: float in [-1.0, 1.0]:
 				var deck_x: float = s * (B * 0.46 if mi < 2 else 3.3)
 				var deck_y: float = fb + 0.9 if mi < 2 else poop_y + 2.3
-				for dz_r: float in [-1.2, 0.0, 1.2]:
+				for dz_r: float in [-1.3, 0.0, 1.3]:
 					_pipe(k, [Vector3(deck_x, deck_y, mz + dz_r), Vector3(s * 0.65, top_y, mz + dz_r * 0.25)], 0.042, 4)
+				# 가로 사다리 발판(ratlines) 5단
+				for ri: int in range(5):
+					var tf: float = lerpf(0.18, 0.85, float(ri) / 4.0)
+					var ry: float = lerpf(deck_y, top_y, tf)
+					var rx: float = lerpf(deck_x, s * 0.65, tf)
+					var rdz: float = lerpf(1.3, 0.35, tf)
+					_pipe(k, [Vector3(rx, ry, mz - rdz), Vector3(rx, ry, mz + rdz)], 0.025, 4)
+				# 상부 마스트 슈라우드
+				_pipe(k, [Vector3(s * 0.85, top_y, mz), Vector3(s * 0.20, my0 + mh * 0.86, mz)], 0.032, 4)
 
-	# 선수 삼각 지브세일 2장 (선수사장 -> 앞돛대) + 선미 종범(Spanker) + 돛대 간 스테이
+	# 선수 삼각 지브세일 2장 (선수사장 -> 앞돛대) + 선미 종범(Spanker) + 돛대 간 스테이 + 선수 닻 2개
 	var fm_z: float = -12.5
 	var fm_top: float = fb + 0.35 + 25.5
 	k.paint(SAIL_WHITE, 0.46, 0.0, 0.12)
-	_sail_3d(
-		k,
-		bs_root.lerp(bs_tip, 0.42), Vector3(0.5, fb + bow_sh + 1.8, fm_z - 1.4),
-		Vector3(0.0, fm_top * 0.72, fm_z - 0.2), Vector3(0.15, fm_top * 0.70, fm_z - 0.2),
-		Vector3(0.88, 0.05, -0.46), 1.05, 0.05, 4, 3
-	)
-	if k.lod < 2:
+	if k.lod >= 2:
+		_sail_3d(
+			k,
+			bs_root.lerp(bs_tip, 0.72), Vector3(0.4, fb + bow_sh + 2.4, fm_z - 2.0),
+			Vector3(0.0, fm_top * 0.85, fm_z - 0.2), Vector3(0.15, fm_top * 0.83, fm_z - 0.2),
+			Vector3(0.88, 0.05, -0.46), 0.75, 0.06, 1, 1
+		)
+	else:
+		_sail_3d(
+			k,
+			bs_root.lerp(bs_tip, 0.42), Vector3(0.5, fb + bow_sh + 1.8, fm_z - 1.4),
+			Vector3(0.0, fm_top * 0.72, fm_z - 0.2), Vector3(0.15, fm_top * 0.70, fm_z - 0.2),
+			Vector3(0.88, 0.05, -0.46), 1.05, 0.05, 4, 3
+		)
 		_sail_3d(
 			k,
 			bs_root.lerp(bs_tip, 0.88), Vector3(0.4, fb + bow_sh + 3.2, fm_z - 3.8),
@@ -2029,17 +2057,37 @@ static func _oldship_a(k: MeshKit) -> void:
 	var miz_z: float = 13.5
 	var miz_y: float = poop_y + 2.2
 	k.paint(SAIL_WHITE.darkened(0.03), 0.46, 0.0, 0.14)
-	_sail_3d(
-		k,
-		Vector3(0.0, miz_y + 2.4, miz_z + 0.3), Vector3(0.8, miz_y + 2.8, miz_z + 9.2),
-		Vector3(0.0, miz_y + 10.6, miz_z + 0.3), Vector3(0.7, miz_y + 12.2, miz_z + 6.8),
-		Vector3(0.92, 0.0, -0.38), 1.10, 0.05, 4, 4
-	)
+	if k.lod >= 2:
+		k.box(Vector3(0.30, 8.5, 7.5), Vector3(0.3, miz_y + 7.2, miz_z + 4.0), 0.0)
+	else:
+		_sail_3d(
+			k,
+			Vector3(0.0, miz_y + 2.4, miz_z + 0.3), Vector3(0.8, miz_y + 2.8, miz_z + 9.2),
+			Vector3(0.0, miz_y + 10.6, miz_z + 0.3), Vector3(0.7, miz_y + 12.2, miz_z + 6.8),
+			Vector3(0.92, 0.0, -0.38), 1.10, 0.05, 4, 4
+		)
 	if k.lod == 0:
 		k.paint(Color("#2b241c"), 0.80, 0.0, 0.40)
 		_pipe(k, [bs_tip, Vector3(0.0, fm_top - 1.5, fm_z)], 0.045, 4)
 		_pipe(k, [Vector3(0.0, fm_top - 2.0, fm_z), Vector3(0.0, fb + 0.25 + 28.0, 1.0)], 0.045, 4)
 		_pipe(k, [Vector3(0.0, fb + 0.25 + 27.5, 1.0), Vector3(0.0, miz_y + 18.5, miz_z)], 0.042, 4)
+		# 좌우 현측 철제 닻 2개 + 중앙 갑판 격자 승강구 2개
+		k.iron()
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.24, 1.9, 0.24), Vector3(s * 3.85, fb + 0.4, -18.5), 0.0)
+			k.box(Vector3(0.28, 0.35, 1.35), Vector3(s * 3.92, fb - 0.55, -18.5), 0.0)
+		k.wood(WOOD_DARK)
+		for hz: float in [-16.5, 6.2]:
+			k.box(Vector3(3.4, 0.45, 3.2), Vector3(0.0, fb + 0.35, hz), 0.0)
+		# 갑판 중앙 닻 캡스턴(권양기) & 현측 닻 체인 + 포신(6쌍)
+		k.wood(WOOD_OAK)
+		k.cyl(0.62, 1.25, Vector3(0.0, fb + 0.65, -7.2), "y", 8)
+		k.cyl(0.80, 0.28, Vector3(0.0, fb + 1.28, -7.2), "y", 8)
+		k.iron()
+		for pi: int in range(6):
+			var pz: float = lerpf(-10.5, 9.5, float(pi) / 5.0)
+			for s: float in [-1.0, 1.0]:
+				k.cyl(0.14, 1.25, Vector3(s * 4.95, fb - 1.15, pz), "x", 6)
 
 
 # ==============================================================================
@@ -2078,70 +2126,63 @@ static func _rowers_a(k: MeshKit) -> void:
 		var rz: float = lerpf(-4.65, 4.45, float(i) / 7.0)
 		var side: float = 1.0 if (i % 2 == 0) else -1.0  # 좌우 교차 스위프 노
 		var sy: float = fb + 0.06
-
-		# 알루미늄 아웃리거(rigger) — 선체에서 0.85m 옆으로 뻗은 노 지지대
 		var lock_pos := Vector3(side * 0.92, sy + 0.18, rz + 0.15)
-		if k.lod < 2:
-			k.bright_steel()
-			_pipe(k, [Vector3(side * 0.28, sy + 0.02, rz - 0.32), lock_pos], 0.024, 4)
-			if k.lod == 0:
-				_pipe(k, [Vector3(side * 0.28, sy + 0.02, rz + 0.45), lock_pos], 0.024, 4)
-
-		# 긴 조정 노 (길이 3.7m, 손잡이 -> 아웃리거 로락 -> 물 위 블레이드!)
 		var grip_pos := Vector3(-side * 0.18, sy + 0.54, rz + 0.18)
 		var tip_pos := Vector3(side * 3.35, 0.06, rz + 0.42)
-		if k.lod >= 2:
-			k.paint(Color("#24282e"), 0.36, 0.10, 0.08)
-			k.box(Vector3(3.2, 0.06, 0.08), Vector3(side * 1.65, 0.26, rz + 0.28), 0.0)
-			k.livery(1, 0.28, 0.04, 0.05)
-			k.box(Vector3(0.55, 0.16, 0.10), tip_pos, 0.0)
-		else:
-			k.paint(Color("#24282e"), 0.34, 0.12, 0.08)
-			_pipe(k, [grip_pos, lock_pos, tip_pos], 0.026, 4)
-			# 노 끝 블레이드 (회사색 1 + 2 사선 포인트 — 경기정의 화사한 매력!)
-			var bk: Transform3D = k.xf
-			k.xf = k.xf * Transform3D(Basis(Vector3.UP, -side * 0.08), tip_pos)
-			k.livery(1, 0.26, 0.04, 0.05)
-			k.box(Vector3(0.54, 0.20, 0.035), Vector3(side * 0.16, 0.0, 0.0), 0.0)
-			if k.lod == 0:
-				k.livery(2, 0.24, 0.04, 0.04)
-				k.box(Vector3(0.18, 0.205, 0.04), Vector3(side * 0.24, 0.0, 0.0), 0.0)
-			k.xf = bk
 
-		# 조정 선수 1명 (선미를 보고 앉아 노를 당기는 자세, 회사색 유니폼!)
-		if k.lod >= 2:
-			k.livery(1, 0.42, 0.0, 0.08)
-			k.box(Vector3(0.34, 0.62, 0.28), Vector3(0.0, sy + 0.40, rz - 0.12), 0.0)
-			k.paint(skin_col, 0.48, 0.0, 0.05)
-			k.box(Vector3(0.20, 0.22, 0.20), Vector3(0.0, sy + 0.84, rz - 0.18), 0.0)
-		else:
-			# 허벅지/하체(반바지)
-			k.paint(shorts_col, 0.48, 0.0, 0.08)
-			k.box(Vector3(0.34, 0.18, 0.42), Vector3(0.0, sy + 0.14, rz + 0.08), 0.0)
-			# 상체(살짝 뒤로 젖혀 당기는 역동적 실루엣, 회사색 유니폼)
-			var torso_top := Vector3(0.0, sy + 0.68, rz - 0.16)
-			k.livery(1, 0.42, 0.0, 0.08)
-			_taper_tube(k, [Vector3(0.0, sy + 0.18, rz - 0.02), torso_top], [0.16, 0.19], 6 if k.lod == 0 else 4)
-			# 머리 + 흰색 바이저 모자
-			k.paint(skin_col, 0.48, 0.0, 0.05)
-			k.ball(0.12, torso_top + Vector3(0.0, 0.18, -0.02), 6 if k.lod == 0 else 4)
-			if k.lod == 0:
-				k.paint(cap_col, 0.44, 0.0, 0.06)
-				k.ball(0.126, torso_top + Vector3(0.0, 0.22, -0.02), 6, Vector3(1.0, 0.65, 1.15))
-				# 양팔: 어깨 -> 노 손잡이 잡음
+		if k.lod >= 1:
+			# LOD 1/2 경량 노 & 선수 (LOD 1 <= 25%, LOD 2 <= 300 엄수)
+			if k.lod == 1 or (i % 2 == 0):
+				k.paint(Color("#24282e"), 0.36, 0.08, 0.08)
+				k.box(Vector3(3.15, 0.06, 0.07), Vector3(side * 1.62, 0.24, rz + 0.28), 0.0)
+				if k.lod == 1:
+					k.livery(1, 0.28, 0.04, 0.05)
+					k.box(Vector3(0.52, 0.18, 0.06), tip_pos, 0.0)
+			if k.lod == 1:
+				k.livery(1, 0.42, 0.0, 0.08)
+				k.box(Vector3(0.32, 0.58, 0.26), Vector3(0.0, sy + 0.38, rz - 0.12), 0.0)
 				k.paint(skin_col, 0.48, 0.0, 0.05)
-				_pipe(k, [torso_top + Vector3(-0.17, -0.04, 0.0), grip_pos + Vector3(0.0, 0.0, -0.04)], 0.048, 4)
-				_pipe(k, [torso_top + Vector3(0.17, -0.04, 0.0), grip_pos + Vector3(side * 0.16, 0.0, 0.04)], 0.048, 4)
+				k.box(Vector3(0.18, 0.20, 0.18), Vector3(0.0, sy + 0.80, rz - 0.18), 0.0)
+			continue
 
-	# 3) 선미 키잡이(Coxswain — 선수들을 마주 보고 앞쪽을 주시하며 지휘, 보조색 유니폼)
+		# LOD 0: 정밀 아웃리거 + 둥근 노 + 8명 선수 + 양팔 + 모자
+		k.bright_steel()
+		_pipe(k, [Vector3(side * 0.28, sy + 0.02, rz - 0.32), lock_pos], 0.024, 4)
+		_pipe(k, [Vector3(side * 0.28, sy + 0.02, rz + 0.45), lock_pos], 0.024, 4)
+		k.paint(Color("#24282e"), 0.34, 0.08, 0.08)
+		_pipe(k, [grip_pos, lock_pos, tip_pos], 0.026, 4)
+		var bk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.UP, -side * 0.08), tip_pos)
+		k.livery(1, 0.26, 0.04, 0.05)
+		k.box(Vector3(0.54, 0.20, 0.035), Vector3(side * 0.16, 0.0, 0.0), 0.0)
+		k.livery(2, 0.24, 0.04, 0.04)
+		k.box(Vector3(0.18, 0.205, 0.04), Vector3(side * 0.24, 0.0, 0.0), 0.0)
+		k.xf = bk
+
+		k.paint(shorts_col, 0.48, 0.0, 0.08)
+		k.box(Vector3(0.34, 0.18, 0.42), Vector3(0.0, sy + 0.14, rz + 0.08), 0.0)
+		var torso_top := Vector3(0.0, sy + 0.68, rz - 0.16)
+		k.livery(1, 0.42, 0.0, 0.08)
+		_taper_tube(k, [Vector3(0.0, sy + 0.18, rz - 0.02), torso_top], [0.16, 0.19], 6)
+		k.paint(skin_col, 0.48, 0.0, 0.05)
+		k.ball(0.12, torso_top + Vector3(0.0, 0.18, -0.02), 6)
+		k.paint(cap_col, 0.44, 0.0, 0.06)
+		k.ball(0.126, torso_top + Vector3(0.0, 0.22, -0.02), 6, Vector3(1.0, 0.65, 1.15))
+		k.paint(skin_col, 0.48, 0.0, 0.05)
+		_pipe(k, [torso_top + Vector3(-0.17, -0.04, 0.0), grip_pos + Vector3(0.0, 0.0, -0.04)], 0.048, 4)
+		_pipe(k, [torso_top + Vector3(0.17, -0.04, 0.0), grip_pos + Vector3(side * 0.16, 0.0, 0.04)], 0.048, 4)
+	if k.lod >= 2:
+		k.livery(1, 0.42, 0.0, 0.08)
+		k.box(Vector3(0.34, 0.56, 9.4), Vector3(0.0, fb + 0.42, -0.1), 0.0)
+
+	# 3) 선미 키잡이(Coxswain)
 	var cz: float = 5.65
 	var cy: float = fb + 0.04
-	if k.lod < 2:
+	if k.lod == 0:
 		k.livery(2, 0.42, 0.0, 0.08)
-		_taper_tube(k, [Vector3(0.0, cy + 0.12, cz), Vector3(0.0, cy + 0.56, cz + 0.06)], [0.15, 0.17], 5 if k.lod == 0 else 4)
+		_taper_tube(k, [Vector3(0.0, cy + 0.12, cz), Vector3(0.0, cy + 0.56, cz + 0.06)], [0.15, 0.17], 5)
 		k.paint(skin_col, 0.48, 0.0, 0.05)
-		k.ball(0.115, Vector3(0.0, cy + 0.72, cz + 0.06), 6 if k.lod == 0 else 4)
-		if k.lod == 0:
-			k.paint(HULL_NAVY, 0.42, 0.0, 0.06)
-			k.ball(0.12, Vector3(0.0, cy + 0.76, cz + 0.06), 6, Vector3(1.0, 0.65, 1.15))
+		k.ball(0.115, Vector3(0.0, cy + 0.72, cz + 0.06), 6)
+		k.paint(HULL_NAVY, 0.42, 0.0, 0.06)
+		k.ball(0.12, Vector3(0.0, cy + 0.76, cz + 0.06), 6, Vector3(1.0, 0.65, 1.15))
 
