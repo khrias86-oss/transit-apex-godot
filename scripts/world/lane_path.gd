@@ -12,6 +12,7 @@ const FINE: int = 10     # 한 칸을 나누는 수
 var pos := PackedVector3Array()
 var length: float = 0.0
 var index_s := PackedFloat32Array()
+var mids: Dictionary = {}   # 멈추는 칸 → 승강장 가운데까지의 거리(열차 화면이 채운다)
 var lead: int = 0        # 앞에 덧댄 칸 수
 
 

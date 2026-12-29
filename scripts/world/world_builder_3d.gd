@@ -800,6 +800,7 @@ func _mark_nature() -> void:
 	if engine == null or engine.state.is_empty():
 		return
 	_build_nature_multimeshes()
+	_mark_bends()
 	for cy: int in range(ceili(float(_grid_h) / CHUNK_TILES)):
 		for cx: int in range(ceili(float(_grid_w) / CHUNK_TILES)):
 			_nature_dirty[Vector2i(cx, cy)] = true
@@ -810,7 +811,33 @@ var _yards: Array = []
 
 func _yards_near(key: Vector2i) -> Array:
 	var here := Rect2(Vector2(key.x * CHUNK_TILES - _grid_w * 0.5, key.y * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE, Vector2.ONE * CHUNK_TILES * TILE_SIZE).grow(4.0)
-	return stations_view.yards().map(func(r: Rect2) -> Rect2: return r.grow(0.8)).filter(func(r: Rect2) -> bool: return r.intersects(here))
+	return stations_view.yards().map(func(r: Rect2) -> Rect2: return r.grow(0.8)).filter(func(r: Rect2) -> bool: return r.intersects(here)) + _bends.get(key, [])
+
+
+# 크게 도는 선로는 모서리 칸을 가로질러 옆 칸으로 나간다. 그 자리의 나무를 치우도록 구역마다 적어 둔다
+var _bends: Dictionary = {}
+
+func _mark_bends() -> void:
+	_bends.clear()
+	var half: float = 1.5
+	for rid: String in tracks.lanes:
+		var lp: LanePath = tracks.lanes[rid]
+		var k: int = 0
+		while k < lp.pos.size():
+			var p: Vector3 = lp.pos[k]
+			k += 4
+			var free: bool = false
+			for d: Vector2 in [Vector2(half, 0), Vector2(-half, 0), Vector2(0, half), Vector2(0, -half)]:
+				var g: Vector2i = world_to_grid(p + Vector3(d.x, 0, d.y))
+				free = free or not _occupied(g.x, g.y)
+			if not free:
+				continue
+			var r := Rect2(p.x - half, p.z - half, half * 2.0, half * 2.0)
+			var a := Vector2i(floori((r.position.x / TILE_SIZE + _grid_w * 0.5) / CHUNK_TILES), floori((r.position.y / TILE_SIZE + _grid_h * 0.5) / CHUNK_TILES))
+			var b := Vector2i(floori((r.end.x / TILE_SIZE + _grid_w * 0.5) / CHUNK_TILES), floori((r.end.y / TILE_SIZE + _grid_h * 0.5) / CHUNK_TILES))
+			for cy: int in range(a.y, b.y + 1):
+				for cx: int in range(a.x, b.x + 1):
+					(_bends.get_or_add(Vector2i(cx, cy), []) as Array).append(r)
 
 
 func _nature_sig(key: Vector2i) -> int:

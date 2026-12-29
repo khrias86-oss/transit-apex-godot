@@ -181,9 +181,7 @@ func _consist(v: Dictionary) -> Array:
 	var n: int = int(v.get("cars", spec["cars"]))
 	var out: Array = []
 	match String(spec.get("look", "")):
-		"steam": out = [["steam_loco", 12.6], ["steam_tender", 7.6]]
-		"diesel": out = [["diesel_loco", 17.0]]
-		"electric": out = [["electric_loco", 17.6]]
+		"steam", "diesel", "electric": out = _loco(v, spec, n)
 		"space": out = [["space_loco", 18.4]]
 		"hsr":
 			out = [["hsr_head", 25.0]]
@@ -214,11 +212,59 @@ func _consist(v: Dictionary) -> Array:
 	for i: int in range(kinds.size()):
 		var part: int = left if i == kinds.size() - 1 else clampi(roundi(float(n) * float(want[kinds[i]]) / float(maxi(1, total))), 1 if left > 0 else 0, left)
 		left -= part
-		for _k: int in range(part):
-			out.append([kinds[i], 20.4 if kinds[i] in ["coach_1950", "coach_1975", "mail_van"] else (16.5 if String(kinds[i]).begins_with("space_") else 13.6)])
+		for k: int in range(part):
+			var id: String = _coach(kinds[i], k, part, hash(v["id"]))
+			out.append([id, 20.4 if id.begins_with("coach_") or id == "mail_van" else (16.5 if id.begins_with("space_") else 13.6)])
+	# 1950년 화물열차는 맨 뒤에 차장차를 단다
+	if int(spec["era"]) == 1 and int(engine.state["era"]) == 1 and n >= 3 and not String(out[-1][0]).begins_with("coach_") and ModelLib.names().has("caboose_a"):
+		out.append(["caboose_a", 9.0])
+	_fit(out, float(GameData.consist(spec, n)["tiles"]) * 16.0 + 3.0)
 	if _seen.has(v["id"]):
 		_seen[v["id"]]["want"] = want
 	return out
+
+
+# 객차 모형은 규칙이 셈하는 차 한 량보다 길다. 그대로 이으면 열차 꼬리가 승강장을 벗어나 옆 선로를 막으므로 객차 길이를 줄여 맞춘다
+static func _fit(cars: Array, room: float) -> void:
+	var long: float = 0.0
+	var fixed: float = 0.0
+	for c: Array in cars:
+		if String(c[0]).begins_with("coach_") or c[0] == "mail_van":
+			long += float(c[1])
+		else:
+			fixed += float(c[1])
+	if long <= 0.0 or long + fixed <= room:
+		return
+	var k: float = clampf((room - fixed) / long, 0.74, 1.0)
+	for c: Array in cars:
+		if String(c[0]).begins_with("coach_") or c[0] == "mail_van":
+			c[1] = float(c[1]) * k
+			c.append_array([false, k])
+
+
+# 같은 차종이라도 열차마다 다른 기관차가 끈다. 차 번호로 정하므로 한 열차의 기관차는 늘 같다
+static func _loco(v: Dictionary, spec: Dictionary, n: int) -> Array:
+	var pool: Array = []
+	match String(spec["look"]):
+		"steam": pool = [[["steam_tank_a", 10.5]]] if n <= 2 else [[["steam_loco", 12.6], ["steam_tender", 7.6]], [["steam_loco_b", 14.0], ["steam_tender_b", 8.0]]]
+		"diesel": pool = [[["diesel_loco_c", 13.0]], [["diesel_loco_b", 18.0]]] if n <= 3 else [[["diesel_loco", 17.0]], [["diesel_loco_b", 18.0]]]
+		_: pool = [[["electric_loco_c", 18.5]]] if int(spec["era"]) >= 4 else [[["electric_loco", 17.6]], [["electric_loco_b", 17.6]]]
+	pool = pool.filter(func(p: Array) -> bool: return p.all(func(c: Array) -> bool: return ModelLib.names().has(c[0])))
+	if pool.is_empty():
+		pool = {"steam": [[["steam_loco", 12.6], ["steam_tender", 7.6]]], "diesel": [[["diesel_loco", 17.0]]]}.get(spec["look"], [[["electric_loco", 17.6]]])
+	return (pool[hash(v["id"]) % pool.size()] as Array).duplicate(true)
+
+
+# 객차를 섞는다: 긴 급행에는 식당차와 침대차, 1975년에는 이층 객차 열차, 2000년부터는 큰 창 객차
+func _coach(kind: String, k: int, count: int, salt: int) -> String:
+	var id: String = kind
+	if kind == "coach_1950" and count >= 4:
+		id = "coach_1950_b" if k == count / 2 else ("coach_1950_c" if k >= count - 1 else kind)
+	elif kind == "coach_1975" and int(engine.state["era"]) >= 3:
+		id = "coach_2000_b" if k == count - 1 else "coach_2000_a"
+	elif kind == "coach_1975" and salt % 3 == 0:
+		id = "coach_1975_b"
+	return id if ModelLib.names().has(id) else kind
 
 
 static func _space_wagon(cargo: String) -> String:
@@ -430,7 +476,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			if mode == "sea":
 				at += fwd * sin(u * PI) * half * 1.1  # 부두에서 떨어져 나온 뒤 돈다
 			fwd = fwd.rotated(Vector3.UP, u * PI)
-		var b := Basis.looking_at(-fwd if car.size() > 2 else fwd, up).scaled(Vector3.ONE * scale)
+		var b := Basis.looking_at(-fwd if car.size() > 2 and car[2] else fwd, up) * Basis.from_scale(Vector3(scale, scale, scale * (float(car[3]) if car.size() > 3 else 1.0)))
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, float(rec["shown"]))
@@ -495,11 +541,33 @@ func _line_up(v: Dictionary, route: Dictionary, rec: Dictionary, i: int, n: int,
 # 역 근처에서 머리 위치를 열차 가운데 위치로 바꾼다
 func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -> float:
 	var near: float = INF
+	var at: int = 0
 	for stop: int in route["stops"]:
-		near = minf(near, absf(s - lp.dist_at(float(stop))))
+		var d: float = absf(s - lp.dist_at(float(stop)))
+		if d < near:
+			near = d
+			at = stop
+	if not lp.mids.has(at):
+		lp.mids[at] = _platform_mid(route, lp, at) - lp.dist_at(float(at))
 	# 짧은 거리에서 바꾸면 들어올 때 두 배로 빨라지고 나갈 때 잠깐 멈춰 보인다. 넉넉히 나누어 바꾼다
-	var push: float = half * (1.0 - smoothstep(0.0, maxf(half, 4.0) * 1.8, near))
-	return s + float(dir) * (push - half)
+	var here: float = 1.0 - smoothstep(0.0, maxf(half, 4.0) * 1.8, near)
+	return s + float(dir) * half * (here - 1.0) + float(lp.mids[at]) * here
+
+
+# 승강장의 한가운데. 멈추는 칸은 칸 수가 짝수이면 가운데에서 반 칸 비켜 있어, 그대로 세우면 꼬리가 승강장 밖으로 나온다
+static func _platform_mid(route: Dictionary, lp: LanePath, at: int) -> float:
+	var kinds: PackedByteArray = route["kinds"]
+	var a: int = at
+	var b: int = at
+	while a > 0 and kinds[a - 1] == Traffic.STATION:
+		a -= 1
+	while b < kinds.size() - 1 and kinds[b + 1] == Traffic.STATION:
+		b += 1
+	if a == 0:
+		a = -lp.lead
+	if b == kinds.size() - 1:
+		b = lp.index_s.size() - 1 - lp.lead
+	return (lp.dist_at(float(a)) + lp.dist_at(float(b))) * 0.5
 
 
 # 도로 가운데에서 차로까지의 거리. 고속도로는 더 넓고, 이어지는 곳에서 부드럽게 옮겨 간다
@@ -590,7 +658,9 @@ func _puff(rec: Dictionary, v: Dictionary, spec: Dictionary, at: Vector3, fwd: V
 		return
 	rec["puff"] = 0.0
 	match look:
-		"steam": _smoke.emit(at + fwd * 5.35 * scale + up * 4.3 * scale, fwd * speed * 0.35 + Vector3(0, 2.2 + effort * 1.6, 0), 0.32 + 0.30 * effort, Color(0.86, 0.86, 0.87, 0.55).lerp(Color(0.20, 0.19, 0.18, 0.75), effort * 0.75), 2.6)
+		"steam":
+			var stack: Vector2 = {"steam_loco_b": Vector2(4.55, 4.3), "steam_tank_a": Vector2(3.25, 4.1)}.get(rec["list"][0][0], Vector2(5.35, 4.3))
+			_smoke.emit(at + fwd * stack.x * scale + up * stack.y * scale, fwd * speed * 0.35 + Vector3(0, 2.2 + effort * 1.6, 0), 0.32 + 0.30 * effort, Color(0.86, 0.86, 0.87, 0.55).lerp(Color(0.20, 0.19, 0.18, 0.75), effort * 0.75), 2.6)
 		"diesel": _smoke.emit(at + up * 4.2 * scale, fwd * speed * 0.3 + Vector3(0, 1.8, 0), 0.18, Color(0.16, 0.16, 0.17, 0.42 * effort), 1.3)
 		"truck": _smoke.emit(at + fwd * 1.5 * scale + up * 2.6 * scale, Vector3(0, 0.8, 0), 0.07, Color(0.3, 0.3, 0.3, 0.30 * effort), 0.8)
 		_: _smoke.emit(at + up * 16.0 * scale - fwd * 4.0 * scale, Vector3(0, 1.2, 0), 0.45, Color(0.30, 0.29, 0.28, 0.40), 3.4)
