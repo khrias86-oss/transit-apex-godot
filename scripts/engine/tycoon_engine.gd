@@ -26,6 +26,7 @@ const LEGACY_SAVE_PATH: String = "user://transit_apex_save.json"
 var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var infra_version: int = 0
+var water_size := PackedInt32Array()   # 물웅덩이 넓이 표(WorldGen.open_water)
 
 # 선로 점유(저장하지 않고 차량 기록에서 다시 만든다). traffic.gd 참고
 var occ_body: Dictionary = {}
@@ -103,6 +104,7 @@ func new_game(partial: Dictionary = {}) -> void:
 	}
 
 	mark_index_dirty()
+	water_size = PackedInt32Array()
 	occ_body.clear()
 	occ_run.clear()
 	occ_plat.clear()

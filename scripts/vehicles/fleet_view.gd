@@ -192,7 +192,9 @@ func _consist(v: Dictionary) -> Array:
 		want[kind] = int(want.get(kind, 0)) + int(b["qty"])
 		total += int(b["qty"])
 	if want.is_empty():
-		want = _seen.get(v["id"], {}).get("want", {"coach_1950" if int(engine.state["era"]) < 2 else "coach_1975": 1})
+		want = _seen.get(v["id"], {}).get("want", {})
+		if want.is_empty():
+			want = {"coach_1950" if int(engine.state["era"]) < 2 else "coach_1975": 1}
 		for k: String in want:
 			total += int(want[k])
 	var kinds: Array = want.keys()
@@ -289,6 +291,14 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	var mid: float = float(rec["s"])
 	if mode == "road":
 		mid += _line_up(v, route, rec, i, n, total, delta)
+	if mode == "sea":
+		mid = clampf(mid, minf(half + 3.0, lp.length * 0.5), maxf(lp.length - half - 3.0, lp.length * 0.5))
+	if mode == "sea" or mode == "air":
+		# 끝에서 제자리로 천천히 돌려 나갈 방향을 잡는다
+		if int(rec.get("last_dir", dir)) != dir:
+			rec["turn"] = 1.0
+		rec["last_dir"] = dir
+		rec["turn"] = maxf(0.0, float(rec.get("turn", 0.0)) - delta / (6.0 if mode == "sea" else 2.4) * clampf(float(engine.state["speed"]), 0.0, 2.0))
 	if rail:
 		mid = _middle(route, lp, float(rec["s"]), dir, half)
 	var far: float = lp.at(clampf(mid, 0.0, lp.length)).distance_to(eye)
@@ -342,6 +352,11 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * RoadView.LANE * float(dir)
 			at = hub + (at - hub).rotated(Vector3.UP, u * PI) - fwd * sin(u * PI) * 0.9
 			fwd = fwd.rotated(Vector3.UP, u * PI)
+		if (mode == "sea" or mode == "air") and float(rec.get("turn", 0.0)) > 0.0:
+			var u: float = smoothstep(0.0, 1.0, float(rec["turn"]))
+			if mode == "sea":
+				at += fwd * sin(u * PI) * half * 1.1  # 부두에서 떨어져 나온 뒤 돈다
+			fwd = fwd.rotated(Vector3.UP, u * PI)
 		var b := Basis.looking_at(-fwd if car.size() > 2 else fwd, up).scaled(Vector3.ONE * scale)
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far)
 		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
@@ -391,7 +406,7 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: int, mode: String, s
 	elif mode == "road":
 		p += lp.right(q) * RoadView.LANE * float(dir) + Vector3(0, RoadView.LIFT, 0)
 	elif mode == "sea":
-		p += lp.right(q) * 0.9 * float(dir)
+		p += lp.right(q) * 1.6 * float(dir) * smoothstep(0.0, 14.0, minf(q, lp.length - q))
 	return p
 
 

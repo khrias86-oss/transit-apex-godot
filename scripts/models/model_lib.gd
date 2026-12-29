@@ -12,7 +12,8 @@ const PROVIDERS: Array = [
 	"res://scripts/models/sea_air_models.gd",
 	"res://scripts/models/building_models.gd",
 	"res://scripts/models/industry_models.gd",
-	"res://scripts/models/station_models.gd"
+	"res://scripts/models/station_models.gd",
+	"res://scripts/models/port_models.gd"
 ]
 
 static var _mat: ShaderMaterial = null

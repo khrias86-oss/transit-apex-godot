@@ -131,6 +131,8 @@ static func station_error(eng: TycoonEngine, cid: String, kind: String, pos: Vec
 		return "ERR_SITE_BLOCKED"
 	if kind == "port" and t["terrain"] != "coast":
 		return "ERR_PORT_COAST"
+	if kind == "port" and LinePlanner.is_big(eng) and WorldGen.open_water(eng, pos) < WorldGen.PORT_WATER:
+		return "ERR_PORT_SMALL_WATER"
 	if kind != "port" and t["terrain"] == "water":
 		return "ERR_SITE_WATER"
 	if (t["rail_owner"] != "" and t["rail_owner"] != cid) or (t["road_owner"] != "" and t["road_owner"] != cid and not (kind == "road" and t["road_owner"] == TownSystem.PUBLIC)):

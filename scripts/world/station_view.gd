@@ -72,14 +72,14 @@ func _build(root: Node3D, st: Dictionary, axis: String) -> void:
 		"rail", "hyperloop": _rail(root, st, cells.size(), era, col)
 		"road": _road(root, st, era, col)
 		"port": _port(root, st, era, col)
-		"airport": _airport(root, era, col)
+		"airport": _airport(root, axis, era, col)
 
 
 func _put(root: Node3D, id: String, pos: Vector3, turn: float, col: Color, fit: float = 1.0) -> bool:
 	if not ModelLib.names().has(id):
 		return false
 	# ModelPlacer는 부모 좌표계에서 놓는다
-	ModelPlacer.place(root, id, [Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25 * fit), pos)], [col])
+	ModelPlacer.place(root, id, [Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25 * fit), pos)], [col.srgb_to_linear()])
 	return true
 
 
@@ -166,5 +166,6 @@ func _port(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 	_put(root, "port_1975" if era >= 2 else "port_1950", Vector3.ZERO, 0.0, col, 0.8)
 
 
-func _airport(root: Node3D, era: int, col: Color) -> void:
-	_put(root, "airport_1975" if era >= 2 else "airport_1950", Vector3.ZERO, PI * 0.5, col)
+func _airport(root: Node3D, axis: String, era: int, col: Color) -> void:
+	# 활주로(모형의 z=-8)가 역의 기준 칸 위에 오도록 놓는다
+	_put(root, "airport_1975" if era >= 2 else "airport_1950", Vector3.ZERO, PI * 0.5 if axis == "v" else -PI * 0.5, col)

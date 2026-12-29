@@ -48,6 +48,7 @@ static func read(eng: TycoonEngine, path: String) -> Dictionary:
 	if data.has("rng_state"):
 		eng.rng.state = int(data["rng_state"])
 	eng.mark_index_dirty()
+	eng.water_size = PackedInt32Array()
 	Traffic.rebuild(eng)
 	if data.get("from_v1", false):
 		RouteSystem.refresh(eng)

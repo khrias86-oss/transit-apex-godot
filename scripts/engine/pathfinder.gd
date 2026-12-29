@@ -263,6 +263,12 @@ static func find_operational_path(
 			if done[ni] == 1 or not step_ok(tiles[ci], tile, d) or (ni != goal and not _can_traverse(state, tile, mode, company_id)):
 				continue
 			var step_cost: float = 5.0 if tile["damaged"] else (0.85 if mode == "rail" and int(tile["rail_level"]) >= 2 else 1.0)
+			if mode == "sea" and w > 60 and ni != goal:
+				# 뱃머리가 땅에 걸치지 않게 물가에서 떨어져 다닌다
+				for s: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+					var q: Vector2i = nxt + s
+					if _in_bounds(q, w, h) and tiles[q.y * w + q.x]["terrain"] != "water":
+						step_cost += 0.9
 			var tent: float = g[ci] + step_cost
 			if tent < g[ni]:
 				came[ni] = ci

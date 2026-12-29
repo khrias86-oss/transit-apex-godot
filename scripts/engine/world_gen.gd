@@ -269,6 +269,44 @@ static func try_place_industry(eng: TycoonEngine, kind: String) -> Dictionary:
 	return {}
 
 
+# 큰 배가 다닐 만한 물인가. 칸에 맞닿은 물웅덩이의 넓이(칸)를 돌려준다. 땅 모양은 바뀌지 않으므로 한 번만 센다.
+const PORT_WATER: int = 220
+
+
+static func open_water(eng: TycoonEngine, pos: Vector2i) -> int:
+	var w: int = eng.state["width"]
+	var h: int = eng.state["height"]
+	if eng.water_size.size() != w * h:
+		var size := PackedInt32Array()
+		size.resize(w * h)
+		for i: int in range(w * h):
+			if size[i] != 0 or eng.state["tiles"][i]["terrain"] != "water":
+				continue
+			var pool: Array[int] = [i]
+			size[i] = -1
+			var k: int = 0
+			while k < pool.size():
+				var c := Vector2i(pool[k] % w, pool[k] / w)
+				k += 1
+				for d: Vector2i in SmartPathfinder.DIRS:
+					var q: Vector2i = c + d
+					if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h:
+						continue
+					var j: int = q.y * w + q.x
+					if size[j] == 0 and eng.state["tiles"][j]["terrain"] == "water":
+						size[j] = -1
+						pool.append(j)
+			for j: int in pool:
+				size[j] = pool.size()
+		eng.water_size = size
+	var best: int = 0
+	for d: Vector2i in SmartPathfinder.DIRS:
+		var q: Vector2i = pos + d
+		if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h:
+			best = maxi(best, eng.water_size[q.y * w + q.x])
+	return best
+
+
 # 산업마다 어울리는 땅. 광산은 산기슭, 벌목장은 숲, 항만 시설은 바닷가.
 static func _suits(eng: TycoonEngine, kind: String, pos: Vector2i) -> bool:
 	if int(eng.state["width"]) <= 60:
