@@ -127,6 +127,7 @@ static func names() -> Array:
 	return [
 		"cactus_a", "cactus_b", "palm_a", "palm_b",
 		"joshua_a", "dead_tree_a", "sandrock_a", "sandarch_a", "oasis_a",
+		"snowpine_a", "snowpine_b", "iceberg_a", "iceberg_b",
 	]
 
 
@@ -142,6 +143,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"sandrock_a": _sandrock_a(k)
 		"sandarch_a": _sandarch_a(k)
 		"oasis_a": _oasis_a(k)
+		"snowpine_a": _snowpine_a(k)
+		"snowpine_b": _snowpine_b(k)
+		"iceberg_a": _iceberg_a(k)
+		"iceberg_b": _iceberg_b(k)
 	return k
 
 
@@ -1272,4 +1277,359 @@ static func _oasis_a(k: MeshKit) -> void:
 	k.paint(Color("#a85836"), 0.72, 0.0, 0.08)
 	k.lathe([[0.0, 0.12], [0.14, 0.24], [0.34, 0.22], [0.46, 0.11], [0.54, 0.15]], Vector3(1.42, 0.36, -4.55), "y", 10, 0.9)
 	k.lathe([[0.0, 0.10], [0.12, 0.19], [0.28, 0.17], [0.38, 0.09], [0.44, 0.12]], Vector3(1.82, 0.34, -4.28), "y", 10, 0.9)
+
+
+# ===== 침엽수 윤생층·LOD2 사각뿔·빙산 조각 도우미 =====
+
+# 4각 닫힌 뿔(옆면 4삼각형 + 바닥 2삼각형 = 정확히 6삼각형). 침엽수 LOD 2(<=24) 전용.
+static func _lod2_pyramid(k: MeshKit, center: Vector3, radius: float, height: float, yaw: float = 0.0) -> void:
+	var apex: Vector3 = center + Vector3(0.0, height, 0.0)
+	var b: Array = []
+	for j: int in range(4):
+		var a: float = yaw + float(j) * PI * 0.5
+		b.append(center + Vector3(cos(a) * radius, 0.0, sin(a) * radius))
+	for j: int in range(4):
+		var p1: Vector3 = b[j]
+		var p2: Vector3 = b[(j + 1) % 4]
+		# 바깥쪽 법선 자동 검증
+		var mid: Vector3 = (p1 + p2) * 0.5 - center
+		if (p2 - apex).cross(p1 - apex).dot(mid) >= 0.0:
+			k.tri(apex, p1, p2)
+		else:
+			k.tri(apex, p2, p1)
+	# 바닥 2삼각형(-Y 방향)
+	if (b[2] - b[0]).cross(b[1] - b[0]).y <= 0.0:
+		k.tri(b[0], b[1], b[2])
+		k.tri(b[0], b[2], b[3])
+	else:
+		k.tri(b[0], b[2], b[1])
+		k.tri(b[0], b[3], b[2])
+
+
+# 들쭉날쭉 처진 침엽수 윤생 가지층(눈 모자에도 재사용).
+# rings=3(compact) → 2*lon*2 tris, rings=4(simple) → 3*lon*2 tris, rings=5(full) → 4*lon*2 tris.
+static func _conifer_whorl(
+	k: MeshKit,
+	center: Vector3,
+	radius: float,
+	height: float,
+	lobes: int,
+	droop: float,
+	lon_steps: int,
+	seed_val: int,
+	tilt: Vector3 = Vector3.ZERO,
+	detail_mode: int = 2
+) -> void:
+	var b_rot := Basis.from_euler(tilt)
+	var ph: float = float(seed_val * 41 % 313) * 0.02
+	var ph2: float = float(seed_val * 83 % 313) * 0.02
+	var profile: Array = []
+	if detail_mode == 0:
+		profile = [
+			[-droop * 0.25, 0.004, 0.0, 0.0],
+			[-droop * 0.10, 1.0, 0.72, 0.75],
+			[height, 0.004, 0.0, 0.0],
+		]
+	elif detail_mode == 1:
+		profile = [
+			[-height * 0.14, 0.004, 0.0, 0.0],
+			[-droop * 0.40, 1.0, 0.85, 0.80],
+			[height * 0.48, 0.54, 0.36, 0.22],
+			[height, 0.004, 0.0, 0.0],
+		]
+	else:
+		profile = [
+			[-height * 0.18, 0.004, 0.0, 0.0],
+			[-droop * 0.65, 0.70, 0.38, 0.55],
+			[0.0, 1.0, 1.0, 1.0],
+			[height * 0.48, 0.54, 0.44, 0.24],
+			[height, 0.004, 0.0, 0.0],
+		]
+	var rings: Array = []
+	for pr: Array in profile:
+		var y_base: float = float(pr[0])
+		var r_base: float = float(pr[1])
+		var lobe_w: float = float(pr[2])
+		var droop_w: float = float(pr[3])
+		var ring: Array = []
+		for j: int in range(lon_steps):
+			var ang: float = TAU * float(j) / float(lon_steps)
+			var lv: float = 0.5 + 0.5 * cos(ang * float(lobes) + ph)
+			var asym: float = 1.0 + 0.13 * sin(ang * 2.0 + ph2) + 0.08 * cos(ang * 3.0 - ph)
+			var r_mod: float = (1.0 - 0.42 * lobe_w) + 0.42 * lobe_w * pow(lv, 1.25)
+			var rr: float = maxf(0.003, radius * r_base * r_mod * asym)
+			var yy: float = y_base - droop * droop_w * (0.25 + 0.75 * lv)
+			if r_base < 0.02:
+				rr = 0.003
+				yy = y_base
+			ring.append(center + b_rot * Vector3(cos(ang) * rr, yy, sin(ang) * rr))
+		rings.append(ring)
+	k.loft(rings, true, false, false, 1.02)
+
+
+# 각진 결정면의 빙산 봉우리(물 위 봉우리 또는 수면 아래 용골).
+static func _ice_spire(
+	k: MeshKit,
+	center: Vector3,
+	rx: float,
+	rz: float,
+	y_bot: float,
+	y_top: float,
+	steps: int,
+	lon: int,
+	seed_val: int,
+	top_scale: float = 0.04,
+	bot_scale: float = 1.0,
+	rot_y: float = 0.0
+) -> void:
+	var b_rot := Basis(Vector3.UP, rot_y)
+	var ph1: float = float(seed_val * 37 % 313) * 0.02
+	var ph2: float = float(seed_val * 73 % 313) * 0.02
+	var rings: Array = []
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var yy: float = lerpf(y_bot, y_top, t)
+		var taper: float = lerpf(bot_scale, top_scale, pow(t, 0.88))
+		if i == 0 and bot_scale < 0.05:
+			taper = 0.015
+		elif i == steps and top_scale < 0.05:
+			taper = 0.015
+		var ring: Array = []
+		for j: int in range(lon):
+			var a: float = TAU * float(j) / float(lon)
+			var crag: float = 1.0 + 0.22 * cos(a * 2.0 + ph1) + 0.16 * sin(a * 3.0 + ph2) + 0.10 * cos(a * 5.0 + t * 5.0)
+			var ridge: float = 1.0 + 0.10 * sin(t * PI * 3.0 + a * 2.0 + ph1)
+			var x_lean: float = sin(t * PI * 0.7) * 0.35 * rx * cos(ph1)
+			var z_lean: float = sin(t * PI * 0.7) * 0.35 * rz * sin(ph2)
+			var rr_x: float = maxf(0.01, rx * taper * crag * ridge)
+			var rr_z: float = maxf(0.01, rz * taper * crag * ridge)
+			ring.append(center + b_rot * Vector3(x_lean + cos(a) * rr_x, yy, z_lean + sin(a) * rr_z))
+		rings.append(ring)
+	k.loft(rings, true, bot_scale >= 0.05, top_scale >= 0.05, 0.26)
+
+
+# ===== 10. 북극: snowpine_a (눈 덮인 뾰족 침엽수, 높이 ~15.8m) =====
+static func _snowpine_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 3각 줄기(6) + 하단 침엽 4각뿔(6) + 중단 눈 4각뿔(6) + 상단 눈 4각뿔(6) = 24 tris
+		k.paint(BARK_ARCTIC, 0.94, 0.0, 0.25)
+		_taper_tube(k, [Vector3(0.0, 0.0, 0.0), Vector3(0.0, 5.2, 0.0)], [0.40, 0.20], 3, 0.25, 0.0, 901, false, false)
+		k.paint(PINE_ARCTIC_DARK, 0.88, 0.0, 0.08)
+		_lod2_pyramid(k, Vector3(0.0, 2.2, 0.0), 3.15, 6.2, 0.0)
+		k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+		_lod2_pyramid(k, Vector3(0.0, 5.8, 0.0), 2.45, 5.8, 0.45)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_lod2_pyramid(k, Vector3(0.0, 9.6, 0.0), 1.65, 6.1, 0.90)
+		return
+
+	if k.lod == 1:
+		# 4각 줄기(16) + 3단 침엽(3x24=72) + 3단 눈 모자(3x24=72) + 눈 첨탑(24) = 184 tris (<=200)
+		k.paint(BARK_ARCTIC, 0.94, 0.0, 0.28)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0, 5.0, 0), Vector3(0, 12.2, 0)], [0.42, 0.24, 0.07], 4, 0.35, 0.0, 905, false, false)
+		for idx: int in range(3):
+			var t: float = float(idx) / 2.0
+			var y: float = lerpf(2.8, 9.6, t)
+			var r: float = lerpf(3.2, 1.55, t)
+			var h: float = lerpf(4.0, 3.6, t)
+			k.paint(PINE_ARCTIC_DARK if idx < 2 else PINE_ARCTIC_MID, 0.88, 0.0, 0.06)
+			_conifer_whorl(k, Vector3(0, y, 0), r, h, 5, 0.65, 6, 910 + idx * 7, Vector3(0, float(idx) * 0.9, 0), 0)
+			k.paint(SNOW_BRIGHT if idx > 0 else SNOW_SHADE, 0.94, 0.0, 0.0)
+			_conifer_whorl(k, Vector3(0, y + 0.35, 0), r * 0.96, h * 0.92, 5, 0.45, 6, 910 + idx * 7, Vector3(0, float(idx) * 0.9, 0), 0)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_conifer_whorl(k, Vector3(0, 12.4, 0), 0.92, 3.3, 5, 0.18, 6, 930, Vector3.ZERO, 0)
+		return
+
+	# LOD 0: 줄기(~100) + 9단 침엽(~864) + 9단 눈 모자(~864) + 눈 첨탑(60) + 바닥 눈더미(48) ≈ 1,936 tris
+	k.paint(BARK_ARCTIC, 0.94, 0.0, 0.30)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0), Vector3(0.02, 2.2, 0.01),
+		Vector3(0.03, 6.5, -0.02), Vector3(0.0, 13.8, 0.0),
+	], [0.44, 0.30, 0.20, 0.04], 6, 0.48, 0.05, 940, true, true)
+	# 밑동 소복한 눈더미 받침
+	k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(0.0, 0.18, 0.0), Vector3(1.15, 0.36, 1.08), 3, 8, 0.18, 941, 1.15, Vector3.ZERO, 0.55)
+	# 9단 침엽 + 눈이 소복이 내려앉은 북극 가문비(초록 바늘잎과 흰 눈이 어우러짐)
+	for idx: int in range(9):
+		var t: float = float(idx) / 8.0
+		var y: float = lerpf(2.2, 13.3, t)
+		var r: float = lerpf(3.30, 0.72, pow(t, 0.90)) * (0.94 + 0.12 * sin(float(idx) * 2.1))
+		var h: float = lerpf(2.30, 1.70, t)
+		var lobes: int = 6 if idx < 5 else 5
+		var droop: float = lerpf(0.90, 0.22, t)
+		var sd: int = 950 + idx * 17
+		var tilt := Vector3(sin(float(idx) * 1.5) * 0.04, float(idx) * 2.39996, cos(float(idx) * 1.2) * 0.04)
+		k.paint(_tint(PINE_ARCTIC_DARK if idx < 4 else PINE_ARCTIC_MID, 0.92 + t * 0.12, 0.0), 0.88, 0.0, 0.06)
+		_conifer_whorl(k, Vector3(0, y, 0), r, h, lobes, droop, 12, sd, tilt, 2)
+		# 가지 끝 초록 잎이 아래둘레로 또렷이 보이도록 눈 모자는 약간 안쪽(0.86)에 얹는다
+		k.paint(SNOW_BRIGHT if idx >= 3 else SNOW_SHADE, 0.94, 0.0, 0.0)
+		_conifer_whorl(k, Vector3(0, y + 0.30, 0), r * 0.86, h * 0.90, lobes, droop * 0.68, 12, sd, tilt, 1)
+	k.paint(PINE_ARCTIC_MID, 0.88, 0.0, 0.06)
+	_conifer_whorl(k, Vector3(0, 13.45, 0), 0.66, 2.2, 5, 0.14, 8, 989, Vector3.ZERO, 1)
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_conifer_whorl(k, Vector3(0, 13.72, 0), 0.54, 2.05, 5, 0.10, 8, 990, Vector3.ZERO, 1)
+
+
+# ===== 11. 북극: snowpine_b (눈이 무겁게 쌓여 처진 북극 노목 침엽수, 높이 ~12.8m) =====
+static func _snowpine_b(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 약간 휜 3각 줄기(6) + 넓고 묵직한 눈 덮인 3단 4각뿔(18) = 24 tris
+		k.paint(BARK_ARCTIC, 0.94, 0.0, 0.28)
+		_taper_tube(k, [Vector3(0.0, 0.0, 0.0), Vector3(0.32, 5.2, -0.14)], [0.46, 0.22], 3, 0.28, 0.0, 1001, false, false)
+		k.paint(PINE_ARCTIC_DARK, 0.88, 0.0, 0.08)
+		_lod2_pyramid(k, Vector3(0.18, 3.2, -0.08), 3.35, 4.6, 0.25)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_lod2_pyramid(k, Vector3(0.28, 5.4, -0.12), 2.75, 4.4, 0.70)
+		_lod2_pyramid(k, Vector3(0.20, 8.2, -0.08), 1.85, 4.5, 1.15)
+		return
+
+	if k.lod == 1:
+		# 휜 4각 줄기(16) + 3단 침엽(72) + 3단 두꺼운 눈(72) + 꼭대기 눈봉(24) = 184 tris (<=200)
+		k.paint(BARK_ARCTIC, 0.94, 0.0, 0.28)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.32, 4.5, -0.14), Vector3(0.18, 10.2, -0.06)], [0.46, 0.26, 0.08], 4, 0.35, 0.0, 1005, false, false)
+		for idx: int in range(3):
+			var t: float = float(idx) / 2.0
+			var y: float = lerpf(3.4, 8.4, t)
+			var ox: float = lerpf(0.28, 0.16, t)
+			var r: float = lerpf(3.45, 1.75, t)
+			var h: float = lerpf(3.2, 2.9, t)
+			k.paint(PINE_ARCTIC_DARK, 0.88, 0.0, 0.06)
+			_conifer_whorl(k, Vector3(ox, y, -0.10), r, h, 5, 0.95, 6, 1010 + idx * 9, Vector3(0.06, float(idx) * 1.1, -0.05), 0)
+			k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+			_conifer_whorl(k, Vector3(ox, y + 0.32, -0.10), r * 1.02, h * 0.96, 5, 0.72, 6, 1010 + idx * 9, Vector3(0.06, float(idx) * 1.1, -0.05), 0)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_conifer_whorl(k, Vector3(0.14, 10.2, -0.05), 1.08, 2.6, 5, 0.28, 6, 1030, Vector3.ZERO, 0)
+		return
+
+	# LOD 0: 휜 아랫줄기 + 얼어붙은 마른 가지 3개 + 7단 무겁게 처진 눈 폭탄 침엽 + 눈 베개 뭉치 ≈ 1,860 tris
+	k.paint(BARK_ARCTIC, 0.94, 0.0, 0.32)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0), Vector3(0.14, 1.8, -0.06),
+		Vector3(0.36, 4.4, -0.16), Vector3(0.28, 7.8, -0.10), Vector3(0.12, 11.4, -0.04),
+	], [0.50, 0.36, 0.28, 0.18, 0.05], 6, 0.52, 0.06, 1040, true, true)
+	# 드러난 아랫줄기의 얼어붙은 마른 가지 3개
+	for db: Array in [
+		[Vector3(0.18, 2.0, -0.08), Vector3(1.15, 1.65, 0.55), 0.075],
+		[Vector3(0.26, 2.7, -0.12), Vector3(-0.98, 2.35, 0.62), 0.070],
+		[Vector3(0.32, 3.2, -0.14), Vector3(0.35, 2.85, -1.05), 0.065],
+	]:
+		_taper_tube(k, [db[0], db[1]], [float(db[2]), 0.022], 4, 0.0, 0.0, int((db[0] as Vector3).y * 10.0), false, true)
+	k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(0.08, 0.20, -0.04), Vector3(1.35, 0.42, 1.25), 3, 8, 0.20, 1042, 1.15, Vector3.ZERO, 0.55)
+	# 7단 눈이 두껍게 얹혀 처진 가지층(눈 모자가 넓고 두꺼워 폭설을 맞은 느낌)
+	for idx: int in range(7):
+		var t: float = float(idx) / 6.0
+		var y: float = lerpf(3.4, 10.8, t)
+		var ox: float = lerpf(0.34, 0.14, t) + sin(float(idx) * 2.1) * 0.12
+		var oz: float = lerpf(-0.15, -0.04, t) + cos(float(idx) * 1.8) * 0.10
+		var r: float = lerpf(3.45, 0.92, pow(t, 0.85)) * (0.92 + 0.16 * absf(sin(float(idx) * 1.7)))
+		var h: float = lerpf(2.15, 1.65, t)
+		var lobes: int = 6 if idx < 4 else 5
+		var droop: float = lerpf(1.18, 0.35, t)
+		var sd: int = 1050 + idx * 19
+		var tilt := Vector3(sin(float(idx) * 1.9) * 0.08, float(idx) * 2.39996 + 0.5, cos(float(idx) * 1.4) * 0.08)
+		k.paint(PINE_ARCTIC_DARK if idx < 3 else PINE_ARCTIC_MID, 0.88, 0.0, 0.06)
+		_conifer_whorl(k, Vector3(ox, y, oz), r, h, lobes, droop, 12, sd, tilt, 2)
+		k.paint(SNOW_BRIGHT if idx >= 2 else SNOW_SHADE, 0.94, 0.0, 0.0)
+		_conifer_whorl(k, Vector3(ox, y + 0.24, oz), r * 1.03, h * 1.02, lobes, droop * 0.86, 12, sd, tilt, 2)
+	# 꼭대기 눈 이불을 두껍게 뒤집어쓴 원뿔 설화 봉우리(공 모양 제거)
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_conifer_whorl(k, Vector3(0.12, 11.2, -0.04), 0.98, 2.25, 5, 0.30, 10, 1090, Vector3(0.05, 0.3, -0.08), 1)
+
+
+# ===== 12. 북극: iceberg_a (물에 뜨는 빙산 A, 원점은 수면 y=0, 수면 위 ~8.6m / 아래 -2.6m) =====
+static func _iceberg_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		k.paint(ICE_WHITE, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(-0.3, 0.0, 0.0), 4.8, 3.9, 0.0, 8.4, 3, 6, 1101, 0.12, 1.0, 0.2)
+		k.paint(ICE_KEEL, 0.30, 0.0, 0.0)
+		_ice_spire(k, Vector3(-0.3, 0.0, 0.0), 4.8, 3.9, -2.6, 0.0, 2, 6, 1101, 1.0, 0.12, 0.2)
+		return
+
+	if k.lod == 1:
+		# 연속 주 빙봉(72) + 용골(36) + 동쪽 빙붕(48) + 청록 선반(36) = ~192 tris (<=25% of ~1,150)
+		k.paint(ICE_KEEL, 0.30, 0.0, 0.0)
+		_ice_spire(k, Vector3(-0.35, 0.0, 0.08), 4.9, 4.0, -2.6, -0.20, 2, 7, 1105, 1.0, 0.14, 0.25)
+		k.paint(ICE_DEEP, 0.25, 0.0, 0.0)
+		_ice_spire(k, Vector3(-0.35, 0.0, 0.08), 5.0, 4.1, -0.25, 1.15, 2, 7, 1105, 0.94, 1.02, 0.25)
+		k.paint(ICE_WHITE, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(-0.45, 0.0, 0.10), 4.1, 3.4, 0.80, 8.5, 4, 7, 1105, 0.08, 1.0, 0.25)
+		k.paint(ICE_CYAN, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(2.85, 0.0, -0.65), 2.4, 2.0, -0.3, 4.3, 3, 6, 1106, 0.34, 1.0, 1.2)
+		return
+
+	# LOD 0: 매끈하게 이어지는 결정질 빙봉 + 파도 깎인 청록 흘수선 + 잠긴 용골 + 설원 능선 + 유빙 2개 (~1,160 tris)
+	k.paint(ICE_KEEL, 0.30, 0.0, 0.0)
+	_ice_spire(k, Vector3(-0.35, 0.0, 0.08), 5.15, 4.25, -2.65, -0.25, 4, 14, 1110, 1.0, 0.15, 0.25)
+	k.paint(ICE_DEEP, 0.25, 0.0, 0.0)
+	_ice_spire(k, Vector3(-0.35, 0.0, 0.08), 5.25, 4.35, -0.30, 1.25, 3, 14, 1110, 0.94, 1.02, 0.25)
+	# 연속 단일 결정질 주 빙봉(모자 경계선 없이 0.8m → 8.7m 일체형)
+	k.paint(ICE_WHITE, 0.29, 0.0, 0.0)
+	_ice_spire(k, Vector3(-0.55, 0.0, 0.12), 4.05, 3.30, 0.85, 8.70, 9, 14, 1111, 0.06, 1.0, 0.32)
+	# 측면 청록 빙하 능선 2개(입체 요철 + 색 대비)
+	k.paint(ICE_CYAN, 0.27, 0.0, 0.0)
+	_ice_spire(k, Vector3(2.85, 0.0, -0.65), 2.55, 2.15, -0.85, 4.65, 6, 12, 1114, 0.34, 1.05, 1.25)
+	_ice_spire(k, Vector3(-2.35, 0.0, 1.35), 2.15, 1.85, -0.65, 5.45, 5, 10, 1117, 0.14, 1.0, 2.40)
+	# 경사면 설원 덮개
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(2.75, 4.35, -0.60), Vector3(1.45, 0.52, 1.25), 3, 8, 0.18, 1115, 0.65, Vector3(0.08, 0.5, -0.14), 0.45)
+	k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(-1.45, 2.45, 2.15), Vector3(1.35, 0.48, 1.15), 3, 8, 0.18, 1116, 0.65, Vector3(-0.10, 1.2, 0.16), 0.45)
+	# 주 빙산 옆 물에 뜬 유빙 2덩이
+	for fl: Array in [
+		[Vector3(-4.65, 0.0, 2.95), 1.35, 1.10, -0.55, 0.88, 1120],
+		[Vector3(4.65, 0.0, 2.15), 1.15, 0.92, -0.45, 0.72, 1121],
+	]:
+		k.paint(ICE_DEEP, 0.26, 0.0, 0.0)
+		_ice_spire(k, fl[0], float(fl[1]), float(fl[2]), float(fl[3]), 0.15, 2, 8, int(fl[5]), 1.0, 0.35, 0.5)
+		k.paint(ICE_WHITE, 0.30, 0.0, 0.0)
+		_ice_spire(k, fl[0], float(fl[1]) * 0.92, float(fl[2]) * 0.92, 0.10, float(fl[4]), 2, 8, int(fl[5]), 0.42, 1.0, 0.5)
+
+
+# ===== 13. 북극: iceberg_b (쌍봉 첨탑 빙산 B, 원점은 수면 y=0, 수면 위 ~12.2m / 아래 -3.2m) =====
+static func _iceberg_b(k: MeshKit) -> void:
+	if k.lod == 2:
+		k.paint(ICE_WHITE, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(-1.65, 0.0, 0.15), 3.1, 2.6, 0.0, 12.0, 3, 6, 1201, 0.05, 1.0, 0.3)
+		k.paint(ICE_CYAN, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(2.25, 0.0, -0.40), 2.5, 2.1, 0.0, 7.6, 2, 6, 1202, 0.08, 1.0, 1.4)
+		k.paint(ICE_KEEL, 0.30, 0.0, 0.0)
+		_ice_spire(k, Vector3(0.2, 0.0, -0.1), 5.2, 3.9, -3.1, 0.0, 2, 6, 1203, 1.0, 0.15, 0.2)
+		return
+
+	if k.lod == 1:
+		# 용골(36) + 흘수선(36) + 주 첨탑(72) + 부 첨탑(54) = ~210 tris (<=25% of ~1,200)
+		k.paint(ICE_KEEL, 0.30, 0.0, 0.0)
+		_ice_spire(k, Vector3(0.15, 0.0, -0.10), 5.2, 3.9, -3.1, -0.20, 2, 7, 1205, 1.0, 0.14, 0.2)
+		k.paint(ICE_DEEP, 0.25, 0.0, 0.0)
+		_ice_spire(k, Vector3(0.15, 0.0, -0.10), 5.4, 4.1, -0.25, 1.35, 2, 7, 1205, 0.92, 1.0, 0.2)
+		k.paint(ICE_WHITE, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(-1.75, 0.0, 0.15), 2.9, 2.5, 0.85, 12.1, 4, 7, 1206, 0.04, 1.0, 0.35)
+		k.paint(ICE_CYAN, 0.28, 0.0, 0.0)
+		_ice_spire(k, Vector3(2.25, 0.0, -0.40), 2.4, 2.1, 0.75, 7.8, 3, 7, 1207, 0.06, 1.0, 1.4)
+		return
+
+	# LOD 0: 연속 결정질 쌍봉 빙산 + 청록 빙하 안장 + 파도 선반 + 깊은 용골 (~1,220 tris, 폭 ~14.2m)
+	k.paint(ICE_KEEL, 0.30, 0.0, 0.0)
+	_ice_spire(k, Vector3(0.15, 0.0, -0.10), 5.45, 4.05, -3.20, -0.25, 4, 14, 1210, 1.0, 0.15, 0.20)
+	k.paint(ICE_DEEP, 0.25, 0.0, 0.0)
+	_ice_spire(k, Vector3(0.15, 0.0, -0.10), 5.60, 4.15, -0.30, 1.45, 3, 14, 1210, 0.94, 1.02, 0.20)
+	# 왼쪽 12.2m 연속 결정질 주 첨탑(단절 경계선 제거)
+	k.paint(ICE_WHITE, 0.29, 0.0, 0.0)
+	_ice_spire(k, Vector3(-1.75, 0.0, 0.16), 3.15, 2.65, 0.95, 12.25, 9, 13, 1211, 0.04, 1.0, 0.35)
+	# 주 첨탑 측면 청록 빙벽 부벽
+	k.paint(ICE_CYAN, 0.27, 0.0, 0.0)
+	_ice_spire(k, Vector3(-3.35, 0.0, -0.45), 1.95, 1.65, -0.65, 6.45, 5, 10, 1212, 0.16, 1.0, 2.10)
+	# 오른쪽 8.1m 연속 부 첨탑
+	k.paint(ICE_CYAN, 0.27, 0.0, 0.0)
+	_ice_spire(k, Vector3(2.25, 0.0, -0.40), 2.55, 2.15, 0.85, 8.10, 8, 12, 1213, 0.06, 1.0, 1.35)
+	# 쌍봉 사이 파인 빙하 안장 + 눈더미 + 유빙 1개
+	k.paint(ICE_DEEP, 0.26, 0.0, 0.0)
+	_ice_spire(k, Vector3(0.30, 0.0, -0.15), 2.15, 1.75, 0.85, 3.85, 4, 10, 1215, 0.56, 1.0, 0.85)
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(0.30, 3.65, -0.10), Vector3(1.48, 0.52, 1.20), 3, 8, 0.20, 1216, 0.7, Vector3(0.05, 0.4, -0.10), 0.42)
+	k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(-0.20, 1.55, 2.25), Vector3(1.55, 0.46, 1.10), 3, 8, 0.18, 1217, 0.7, Vector3(0.08, 0.2, 0.0), 0.45)
+	k.paint(ICE_WHITE, 0.30, 0.0, 0.0)
+	_ice_spire(k, Vector3(4.85, 0.0, 2.35), 1.18, 0.95, -0.55, 0.85, 3, 8, 1218, 0.35, 0.40, 0.8)
+
 
