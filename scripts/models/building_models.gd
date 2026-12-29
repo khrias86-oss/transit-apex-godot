@@ -9,6 +9,8 @@ extends RefCounted
 const M2 := preload("res://scripts/models/building_models_2.gd")
 const M3 := preload("res://scripts/models/building_models_3.gd")
 const M4 := preload("res://scripts/models/building_models_4.gd")
+const M5 := preload("res://scripts/models/building_models_5.gd")
+const M6 := preload("res://scripts/models/building_models_6.gd")
 
 # ===== 공용 색상 팔레트 (ACES 톤매핑 + 직사광선 기준 보정) =====
 const BRICK_RED := Color("#6b2d22")
@@ -771,7 +773,8 @@ static func modern_lobby(k: MeshKit, cx: float, cz: float, w: float, d: float, h
 	k.box(Vector3(w + 0.06, 0.42, d + 0.06), Vector3(cx, h - 0.21, cz), 0.0)
 	var can_w: float = clampf(w * 0.46, 3.2, 8.5)
 	var can_y: float = minf(h - 0.65, 3.35)
-	var eff_cd: float = minf(canopy_depth, maxf(0.95, 6.85 - (d * 0.5 - cz)))
+	var tile_lim: float = 14.85 if d > 14.0 else 6.85
+	var eff_cd: float = minf(canopy_depth, maxf(0.95, tile_lim - (d * 0.5 - cz)))
 	k.paint(canopy_col, 0.35, 0.65, 0.15)
 	k.box(Vector3(can_w, 0.22, eff_cd), Vector3(cx, can_y, cz - d * 0.5 - eff_cd * 0.42), 0.02 if k.lod == 0 else 0.0)
 	if k.lod == 0:
@@ -1124,17 +1127,14 @@ static func names() -> Array:
 	out.append_array(M2.names())
 	out.append_array(M3.names())
 	out.append_array(M4.names())
+	out.append_array(M5.names())
+	out.append_array(M6.names())
 	return out
 
 
 static func build(id: String, lod: int) -> MeshKit:
-	var k: MeshKit = M2.build(id, lod)
-	if k != null:
-		return k
-	k = M3.build(id, lod)
-	if k != null:
-		return k
-	k = M4.build(id, lod)
-	if k != null:
-		return k
+	for mod: GDScript in [M2, M3, M4, M5, M6]:
+		var k: MeshKit = mod.call("build", id, lod)
+		if k != null:
+			return k
 	return MeshKit.new(lod)
