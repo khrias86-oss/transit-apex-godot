@@ -843,7 +843,7 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 		var h: float = sample_height(c.x + d.x, c.y + d.y)
 		low = minf(low, h)
 		high = maxf(high, h)
-	if high - low > (0.9 if t["terrain"] == "hill" else 0.45) or low < 0.4 or _is_blocked_by_infra(c.x, c.y, 3.2):
+	if high - low > (0.9 if t["terrain"] in ["hill", "coast"] else 0.45) or low < (0.2 if t["terrain"] == "coast" else 0.4) or _is_blocked_by_infra(c.x, c.y, 3.2):
 		return ""
 	var era: int = int(engine.state["era"])
 	var bag: Array = []
@@ -884,7 +884,7 @@ func _plant_chunk(key: Vector2i) -> void:
 			if spot != "":
 				var turn: float = float(rng.randi() % 4) * PI * 0.5 + rng.randf_range(-0.25, 0.25)
 				var ground: float = sample_height(c.x, c.y)
-				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, 0.33 if spot == "dock_a" else ground, c.y) - center))
+				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, ground - 0.06, c.y) - center))
 				continue
 			var trees: int = 10 if terr == "forest" else (3 if terr == "hill" else (2 if terr == "grass" and rng.randf() < 0.22 else 0))
 			trees = roundi(float(trees) * wood + rng.randf_range(-0.49, 0.49)) if wood < 1.0 else trees
