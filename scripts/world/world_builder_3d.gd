@@ -531,7 +531,14 @@ func rebuild_all() -> void:
 	for part: Node3D in [tracks, roads, cities, stations_view, way_view, streets, wildlife]:
 		part.call("clear")
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
-	terrain.set_look(Lands.of(engine)["look"])
+	var look: Dictionary = Lands.of(engine)["look"]
+	terrain.set_look(look)
+	var dry: float = 0.62 if engine.state["config"].get("preset", "") == "desert" else 0.0
+	for m: ShaderMaterial in [mat_leaves, mat_conifer]:
+		m.set_shader_parameter("snow", (0.9 if m == mat_leaves else 0.6) if float(look.get("snow_cover", 0.0)) > 0.5 else 0.0)
+		m.set_shader_parameter("dry", dry)
+	for m: ShaderMaterial in [ModelLib.material(), ModelLib.instanced_material(), ModelLib.ghost_material()]:
+		m.set_shader_parameter("snow", 0.85 if float(look.get("snow_cover", 0.0)) > 0.5 else 0.0)
 	_shape_ways()
 	rebuild_structures()
 	rebuild_infra()
@@ -908,6 +915,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	var center: Vector3 = Vector3((float(key.x) + 0.5) * CHUNK_TILES - _grid_w * 0.5, 0.0, (float(key.y) + 0.5) * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE
 	root.position = center
 	var oak: Array = []
+	var cold: bool = float(Lands.of(engine)["look"].get("snow_cover", 0.0)) > 0.5
 	var birch: Array = []
 	var pine: Array = []
 	var grass: Array = []
@@ -945,7 +953,7 @@ func _plant_chunk(key: Vector2i) -> void:
 				if h < 0.38 or h > 4.2 or _is_blocked_by_infra(p.x, p.y, 2.6):
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc * tall, sc)), Vector3(p.x, h - 0.06, p.y) - center)
-				if pick < (0.72 if h > 1.55 else 0.34):
+				if pick < (0.82 if cold else (0.72 if h > 1.55 else 0.34)):
 					pine.append([xf, Color(tone, tone * 1.05, tone * 0.95)])
 				else:
 					(birch if fmod(pick * 97.0, 1.0) < 0.38 else oak).append([xf, Color(1.06, 0.86, 0.48) if pick > 0.94 else Color(tone, tone * 1.06, tone * 0.84)])

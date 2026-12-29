@@ -10,6 +10,8 @@ uniform float wind_speed = 1.85;
 uniform float leaf_cutoff = 0.34;
 uniform float root_ao = 0.52;
 uniform float backlight_strength = 0.42;
+uniform float snow = 0.0;           // 눈 덮인 땅에서 윗면에 앉은 눈
+uniform float dry = 0.0;            // 메마른 땅의 바랜 잎
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -28,11 +30,15 @@ void fragment() {
 	float tip_factor = clamp(1.0 - UV.y, 0.0, 1.0);
 	float ao_grad = mix(root_ao, 1.06, pow(tip_factor, 0.78));
 	ALBEDO = tex.rgb * tint_color * COLOR.rgb * ao_grad;
+	ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.4, 0.5, 0.1))) * vec3(1.32, 1.14, 0.72), dry);
 	ROUGHNESS = mix(0.86, 0.68, tip_factor);
 	METALLIC = 0.0;
 	// 양면 그림은 뒤에서 보면 엔진이 법선을 뒤집는다. 덩이의 둥근 법선을 그대로 쓰도록 되돌린다
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	BACKLIGHT = tex.rgb * tint_color * vec3(0.75, 1.0, 0.40) * backlight_strength * (0.40 + 0.60 * tip_factor);
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float cap = snow * smoothstep(0.10, 0.62, up + (tex.g - 0.4) * 0.5);
+	ALBEDO = mix(ALBEDO, vec3(0.80, 0.85, 0.91), cap);
+	BACKLIGHT = (1.0 - cap) * tex.rgb * tint_color * vec3(0.75, 1.0, 0.40) * backlight_strength * (0.40 + 0.60 * tip_factor);
 }

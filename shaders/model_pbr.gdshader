@@ -8,6 +8,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform vec3 livery_a : source_color = vec3(0.42, 0.055, 0.06);
 uniform vec3 livery_b : source_color = vec3(0.80, 0.74, 0.60);
 uniform bool per_instance = false;
+uniform float snow = 0.0;             // 눈 덮인 땅에서 지붕과 윗면에 쌓인 눈
 uniform float model_scale = 1.0;      // 모형 1m가 화면에서 몇 단위인지
 uniform sampler2D detail_noise : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float weathering : hint_range(0.0, 1.0) = 0.8;
@@ -217,7 +218,12 @@ void fragment() {
 	// 새하얀 지붕이 한낮에 하얗게 타지 않게 아주 밝은 면만 눌러 준다
 	base *= 1.0 - 0.30 * smoothstep(0.45, 0.95, max(base.r, max(base.g, base.b)));
 	ALBEDO = base;
-	ROUGHNESS = clamp(mix(rough, 0.93, dirt), 0.04, 1.0);
+	float cap = 0.0;
+	if (snow > 0.0) {
+		cap = snow * smoothstep(0.45, 0.80, local_nrm.y + (tri_noise(local_pos * 0.21, abs(local_nrm) + 0.001) - 0.5) * 0.7);
+		ALBEDO = mix(ALBEDO, vec3(0.80, 0.85, 0.91), cap);
+	}
+	ROUGHNESS = clamp(mix(rough, 0.93, max(dirt, cap)), 0.04, 1.0);
 	METALLIC = (stuff == 6 ? min(metal, 0.15) : metal) * (1.0 - dirt * 0.85);
 	SPECULAR = 0.5;
 	float e = UV2.x;
