@@ -19,6 +19,11 @@ static func names() -> Array:
 		"water_crane_a",
 		"signal_box_a",
 		"coal_stage_a",
+		"container_stack_a",
+		"container_stack_b",
+		"barrel_stack_a",
+		"crate_stack_a",
+		"bollard_row_a",
 	]
 
 
@@ -36,6 +41,11 @@ static func build(id: String, lod: int) -> MeshKit:
 		"water_crane_a": _water_crane_a(k)
 		"signal_box_a": _signal_box_a(k)
 		"coal_stage_a": _coal_stage_a(k)
+		"container_stack_a": _container_stack_a(k)
+		"container_stack_b": _container_stack_b(k)
+		"barrel_stack_a": _barrel_stack_a(k)
+		"crate_stack_a": _crate_stack_a(k)
+		"bollard_row_a": _bollard_row_a(k)
 	return k
 
 
@@ -2182,3 +2192,438 @@ static func _coal_stage_a(k: MeshKit) -> void:
 	_wall_lamp(k, Vector3(bx + bw * 0.5, y_hop_mid + 0.20, bz), Vector3(1, 0, 0))
 	k.glow(Color("#ff4a3a"), 0.85, true)
 	k.ball(0.09, Vector3(hx + 1.18, y_house_top + 0.28, bz), 7)
+
+
+# ==============================================================================
+# 항구 공용 도우미 : 20ft ISO 컨테이너(6.06 x 2.59 x 2.44m) · 나무 팔레트 · 드럼통 · 상자
+# ==============================================================================
+
+# 20피트 표준 해상 컨테이너 1개 (길이 X=6.06, 높이 Y=2.59, 폭 Z=2.44, 원점: 바닥 가운데)
+static func _iso_container(k: MeshKit, pos: Vector3, yaw: float, col: Color, use_livery: bool, detailed: bool = true) -> void:
+	var cl: float = 6.06
+	var ch: float = 2.59
+	var cw: float = 2.44
+	var keep: Transform3D = k.xf
+	k.xf = keep * Transform3D(Basis.from_euler(Vector3(0, yaw, 0)), pos)
+
+	# 골판 강판 본체(metal >= 0.12 & rough >= 0.45 -> 셰이더에서 세로 골판과 녹 표현)
+	if use_livery:
+		k.livery(1, 0.48, 0.18, 0.38)
+	else:
+		k.paint(col, 0.52, 0.22, 0.44)
+	k.box(Vector3(cl - 0.12, ch - 0.14, cw - 0.10), Vector3(0, ch * 0.5, 0), 0.0)
+
+	if k.lod == 0 and detailed:
+		# 외곽 구조 강철 상·하 레일 및 네 모서리 코너 포스트(깊이감 있는 오목 패널 형성)
+		var frame_c: Color = col.darkened(0.18)
+		if use_livery:
+			k.livery(1, 0.42, 0.30, 0.34, 0.85)
+		else:
+			k.paint(frame_c, 0.46, 0.32, 0.40)
+		for sz: float in [-cw * 0.5 + 0.07, cw * 0.5 - 0.07]:
+			k.box(Vector3(cl, 0.14, 0.14), Vector3(0, 0.07, sz), 0.0)
+			k.box(Vector3(cl, 0.14, 0.14), Vector3(0, ch - 0.07, sz), 0.0)
+		for sx: float in [-cl * 0.5 + 0.09, cl * 0.5 - 0.09]:
+			for sz: float in [-cw * 0.5 + 0.09, cw * 0.5 - 0.09]:
+				k.box(Vector3(0.18, ch, 0.18), Vector3(sx, ch * 0.5, sz), 0.0)
+		# 모서리 트위스트록 주강 블록(Corner Castings) 8개
+		k.iron()
+		for sx: float in [-cl * 0.5 + 0.09, cl * 0.5 - 0.09]:
+			for sy: float in [0.09, ch - 0.09]:
+				for sz: float in [-cw * 0.5 + 0.09, cw * 0.5 - 0.09]:
+					k.box(Vector3(0.20, 0.20, 0.20), Vector3(sx, sy, sz), 0.0)
+		# 앞쪽 끝(-X) 양문형 화물문 이음선 + 잠금 봉 4줄(도형 식별 띠 포함)
+		k.steel()
+		for dz: float in [-0.72, -0.26, 0.26, 0.72]:
+			k.box(Vector3(0.04, ch - 0.36, 0.04), Vector3(-cl * 0.5 - 0.01, ch * 0.5, dz), 0.0)
+		# 옆면 도형 식별 마크(글자 없이 기하 띠)
+		_smooth_paint(k, Color("#ece7da"), 0.46, 0.0, 0.20)
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(1.15, 0.26, 0.03), Vector3(-1.40, ch - 0.62, sz * (cw * 0.5 - 0.035)), 0.0)
+			k.box(Vector3(0.42, 0.42, 0.03), Vector3(1.85, ch - 0.68, sz * (cw * 0.5 - 0.035)), 0.0)
+	elif k.lod == 0:
+		# 밀집 12개 더미용 경량 디테일(상·하 레일 + 문 잠금봉 2줄 + 식별 도형)
+		k.iron()
+		for sx: float in [-cl * 0.5 + 0.08, cl * 0.5 - 0.08]:
+			k.box(Vector3(0.16, ch, cw), Vector3(sx, ch * 0.5, 0), 0.0)
+		k.steel()
+		for dz: float in [-0.42, 0.42]:
+			k.box(Vector3(0.04, ch - 0.36, 0.04), Vector3(-cl * 0.5 - 0.01, ch * 0.5, dz), 0.0)
+		_smooth_paint(k, Color("#ece7da"), 0.46, 0.0, 0.22)
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(1.05, 0.24, 0.03), Vector3(-1.35, ch - 0.62, sz * (cw * 0.5 - 0.035)), 0.0)
+
+	k.xf = keep
+
+
+# 나무 팔레트 (1.20 x 0.14 x 1.20m)
+static func _pallet(k: MeshKit, pos: Vector3, yaw: float = 0.0, w: float = 1.20, d: float = 1.20) -> void:
+	var keep: Transform3D = k.xf
+	k.xf = keep * Transform3D(Basis.from_euler(Vector3(0, yaw, 0)), pos)
+	k.wood(Color("#a88657"))
+	if k.lod > 0:
+		k.box(Vector3(w, 0.14, d), Vector3(0, 0.07, 0), 0.0)
+	else:
+		# 하부 각목 3개 + 상판 널빤지 5개
+		for sx: float in [-w * 0.42, 0.0, w * 0.42]:
+			k.box(Vector3(0.10, 0.10, d), Vector3(sx, 0.05, 0), 0.0)
+		for i: int in range(5):
+			var pz: float = lerpf(-d * 0.42, d * 0.42, float(i) / 4.0)
+			k.box(Vector3(w, 0.032, d * 0.14), Vector3(0, 0.116, pz), 0.0)
+	k.xf = keep
+
+
+# ==============================================================================
+# 12. container_stack_a : 항구 컨테이너 6개 더미 (3 + 2 + 1 단, 약 6.4 x 7.8 x 7.9 m)
+#     삼각형 목표: LOD 0 1,200~2,400 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _container_stack_a(k: MeshKit) -> void:
+	var ch: float = 2.59
+	var gap_z: float = 2.66
+	var items: Array = [
+		[Vector3(-0.08, 0.0, -gap_z),  0.02, Color("#2c5f8a"), false],
+		[Vector3(0.06,  0.0,  0.0),   -0.01, Color("#b0422e"), true],
+		[Vector3(-0.04, 0.0,  gap_z),  0.03, Color("#3a6d4c"), false],
+		[Vector3(0.04,  ch,  -gap_z), -0.02, Color("#c9942c"), false],
+		[Vector3(-0.05, ch,   0.0),    0.01, Color("#6e757c"), false],
+		[Vector3(0.02,  ch * 2.0, -gap_z), 0.01, Color("#a34730"), false],
+	]
+	if k.lod >= 2:
+		# LOD 2 (72 tris): 컨테이너 6개 단순 박스
+		for it: Array in items:
+			_iso_container(k, it[0], float(it[1]), it[2], bool(it[3]), false)
+		return
+	if k.lod == 1:
+		# LOD 1 (144 tris): 컨테이너 본체 + 모서리 띠
+		for it: Array in items:
+			_iso_container(k, it[0], float(it[1]), it[2], bool(it[3]), false)
+			k.iron()
+			k.box(Vector3(6.10, 0.12, 2.48), Vector3((it[0] as Vector3).x, (it[0] as Vector3).y + ch - 0.06, (it[0] as Vector3).z), 0.0)
+		return
+	# LOD 0 (~1,730 tris): 6개 모두 풀 디테일
+	for it: Array in items:
+		_iso_container(k, it[0], float(it[1]), it[2], bool(it[3]), true)
+
+
+# ==============================================================================
+# 13. container_stack_b : 항구 컨테이너 12개 더미 (2열 x 3+2+1단, 약 12.8 x 7.8 x 8.0 m)
+#     삼각형 목표: LOD 0 1,200~2,450 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _container_stack_b(k: MeshKit) -> void:
+	var ch: float = 2.59
+	var gap_x: float = 6.36
+	var gap_z: float = 2.66
+	var items: Array = [
+		# 좌측 열 (6개: 3 + 2 + 1)
+		[Vector3(-gap_x * 0.5, 0.0, -gap_z),       0.01, Color("#2c5f8a"), false],
+		[Vector3(-gap_x * 0.5, 0.0,  0.0),        -0.02, Color("#b0422e"), true],
+		[Vector3(-gap_x * 0.5, 0.0,  gap_z),       0.02, Color("#3a6d4c"), false],
+		[Vector3(-gap_x * 0.5, ch,  -gap_z),      -0.01, Color("#c9942c"), false],
+		[Vector3(-gap_x * 0.5, ch,   0.0),         0.01, Color("#6e757c"), false],
+		[Vector3(-gap_x * 0.5, ch * 2.0, -gap_z),  0.02, Color("#9e422e"), false],
+		# 우측 열 (6개: 3 + 2 + 1, 계단 방향을 살짝 어긋나게)
+		[Vector3(gap_x * 0.5, 0.0, -gap_z),       -0.02, Color("#4c6473"), false],
+		[Vector3(gap_x * 0.5, 0.0,  0.0),          0.01, Color("#c9942c"), false],
+		[Vector3(gap_x * 0.5, 0.0,  gap_z),       -0.01, Color("#8a4636"), false],
+		[Vector3(gap_x * 0.5, ch,   0.0),          0.02, Color("#2c5f8a"), false],
+		[Vector3(gap_x * 0.5, ch,   gap_z),       -0.01, Color("#b0422e"), true],
+		[Vector3(gap_x * 0.5, ch * 2.0, gap_z),    0.01, Color("#3a6d4c"), false],
+	]
+	if k.lod >= 2:
+		# LOD 2 (<= 120 tris): 층별 통합 덩어리 5개(60 tris)
+		k.paint(Color("#2c5f8a"), 0.52, 0.22, 0.44)
+		k.box(Vector3(12.5, ch, 2.50), Vector3(0, ch * 0.5, -gap_z), 0.0)
+		k.livery(1, 0.48, 0.18, 0.38)
+		k.box(Vector3(12.5, ch, 2.50), Vector3(0, ch * 0.5, 0.0), 0.0)
+		k.paint(Color("#3a6d4c"), 0.52, 0.22, 0.44)
+		k.box(Vector3(12.5, ch, 2.50), Vector3(0, ch * 0.5, gap_z), 0.0)
+		k.paint(Color("#c9942c"), 0.52, 0.22, 0.44)
+		k.box(Vector3(6.1, ch, 5.2), Vector3(-gap_x * 0.5, ch * 1.5, -gap_z * 0.5), 0.0)
+		k.paint(Color("#2c5f8a"), 0.52, 0.22, 0.44)
+		k.box(Vector3(6.1, ch, 5.2), Vector3(gap_x * 0.5, ch * 1.5, gap_z * 0.5), 0.0)
+		k.paint(Color("#9e422e"), 0.52, 0.22, 0.44)
+		k.box(Vector3(6.1, ch, 2.46), Vector3(-gap_x * 0.5, ch * 2.5, -gap_z), 0.0)
+		k.paint(Color("#3a6d4c"), 0.52, 0.22, 0.44)
+		k.box(Vector3(6.1, ch, 2.46), Vector3(gap_x * 0.5, ch * 2.5, gap_z), 0.0)
+		return
+	if k.lod == 1:
+		# LOD 1 (144 tris)
+		for it: Array in items:
+			_iso_container(k, it[0], float(it[1]), it[2], bool(it[3]), false)
+		return
+	# LOD 0 (~1,720 tris): 바깥 노출이 큰 4개는 풀 디테일, 나머지는 경량 디테일로 예산 내 최고 밀도
+	for idx: int in range(items.size()):
+		var it: Array = items[idx]
+		var hi: bool = (idx == 0 or idx == 5 or idx == 8 or idx == 11)
+		_iso_container(k, it[0], float(it[1]), it[2], bool(it[3]), hi)
+
+
+# ==============================================================================
+# 14. barrel_stack_a : 항구 드럼통 더미 (팔레트 + 세운 200L 드럼 9개 + 눕힌 드럼 2개)
+#     삼각형 목표: LOD 0 1,200~2,300 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _oil_drum(k: MeshKit, pos: Vector3, col: Color, use_livery: bool, horiz: bool = false, yaw: float = 0.0) -> void:
+	var r: float = 0.295
+	var h: float = 0.88
+	var keep: Transform3D = k.xf
+	var b := Basis.from_euler(Vector3(0, yaw, 0))
+	if horiz:
+		b = b * Basis.from_euler(Vector3(0, 0, PI * 0.5))
+	k.xf = keep * Transform3D(b, pos)
+
+	if use_livery:
+		k.livery(1, 0.42, 0.35, 0.36)
+	else:
+		_smooth_paint(k, col, 0.44, 0.42, 0.38)
+	if k.lod >= 2:
+		k.cyl(r, h, Vector3.ZERO, "y", 6)
+	elif k.lod == 1:
+		k.cyl(r, h, Vector3.ZERO, "y", 8)
+	else:
+		# 리브(굴림 테두리) 2줄과 상단 마개가 살아 있는 200L 강철 드럼 (예산 최적화 8각 8단)
+		var hh: float = h * 0.5
+		k.lathe([
+			[-hh, r * 0.98], [-0.15, r], [-0.12, r * 1.05], [-0.09, r],
+			[0.09, r], [0.12, r * 1.05], [0.15, r], [hh, r * 0.98],
+		], Vector3.ZERO, "y", 8, 0.45)
+		k.steel()
+		k.cyl(0.036, 0.025, Vector3(0.11, hh + 0.01, 0.06), "y", 5)
+	k.xf = keep
+
+
+static func _barrel_stack_a(k: MeshKit) -> void:
+	if k.lod >= 2:
+		# LOD 2 (<= 110 tris)
+		k.wood(Color("#a88657"))
+		k.box(Vector3(2.40, 0.14, 1.40), Vector3(0, 0.07, 0.15), 0.0)
+		_oil_drum(k, Vector3(-0.62, 0.58, 0.15), Color("#2d587a"), false)
+		_oil_drum(k, Vector3(0.0, 0.58, 0.15), Color("#a83e2c"), true)
+		_oil_drum(k, Vector3(0.62, 0.58, 0.15), Color("#3c6642"), false)
+		_oil_drum(k, Vector3(-0.32, 1.48, 0.15), Color("#cf9a28"), false)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~280 tris)
+		_pallet(k, Vector3(-0.64, 0.0, 0.22), 0.02)
+		_pallet(k, Vector3(0.64, 0.0, 0.18), -0.03)
+		for dp: Array in [
+			[Vector3(-0.92, 0.58, -0.08), Color("#2d587a"), false],
+			[Vector3(-0.32, 0.58, -0.08), Color("#a83e2c"), true],
+			[Vector3(-0.92, 0.58, 0.52), Color("#3c6642"), false],
+			[Vector3(-0.32, 0.58, 0.52), Color("#cf9a28"), false],
+			[Vector3(0.36, 0.58, -0.10), Color("#4c5660"), false],
+			[Vector3(0.94, 0.58, 0.46), Color("#2d587a"), false],
+			[Vector3(-0.62, 1.50, 0.22), Color("#a83e2c"), true],
+		]:
+			_oil_drum(k, dp[0], dp[1], bool(dp[2]), false)
+		_oil_drum(k, Vector3(0.30, 0.32, -0.82), Color("#cf9a28"), false, true, 0.15)
+		return
+
+	# ----- LOD 0 (~2,050 tris) -----
+	# 하단 나무 팔레트 2개 + 상단 중간 팔레트 1개
+	_pallet(k, Vector3(-0.64, 0.0, 0.22), 0.03)
+	_pallet(k, Vector3(0.64, 0.0, 0.18), -0.04)
+	_pallet(k, Vector3(-0.62, 1.02, 0.22), -0.02, 1.12, 1.12)
+
+	# 1층 세운 드럼 7개 (좌측 팔레트 4개 + 우측 팔레트 3개)
+	_oil_drum(k, Vector3(-0.94, 0.58, -0.08), Color("#2c587a"), false)
+	_oil_drum(k, Vector3(-0.33, 0.58, -0.06), Color("#a83e2c"), true)
+	_oil_drum(k, Vector3(-0.92, 0.58, 0.52), Color("#3a6642"), false)
+	_oil_drum(k, Vector3(-0.31, 0.58, 0.54), Color("#cf9a28"), false)
+
+	_oil_drum(k, Vector3(0.36, 0.58, -0.10), Color("#4c5660"), false)
+	_oil_drum(k, Vector3(0.96, 0.58, -0.06), Color("#2c587a"), false)
+	_oil_drum(k, Vector3(0.64, 0.58, 0.48), Color("#a83e2c"), false)
+
+	# 2층 세운 드럼 2개
+	_oil_drum(k, Vector3(-0.88, 1.60, 0.18), Color("#cf9a28"), false)
+	_oil_drum(k, Vector3(-0.28, 1.60, 0.28), Color("#a83e2c"), true)
+
+	# 앞쪽(-Z) 나무 고임목 위에 옆으로 눕혀 둔 드럼 2개
+	k.wood(Color("#735334"))
+	for cz: float in [-0.98, -0.64]:
+		k.box(Vector3(1.60, 0.09, 0.08), Vector3(0.18, 0.045, cz), 0.0)
+	_oil_drum(k, Vector3(-0.24, 0.34, -0.81), Color("#3a6642"), false, true, 0.08)
+	_oil_drum(k, Vector3(0.78, 0.34, -0.80), Color("#2c587a"), false, true, -0.10)
+
+
+# ==============================================================================
+# 15. crate_stack_a : 항구 나무 화물 상자 더미 (팔레트 + 대각 보강 나무 상자 6개 + 방수포 짐)
+#     삼각형 목표: LOD 0 900~2,000 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _wood_crate(k: MeshKit, pos: Vector3, size: Vector3, yaw: float, tone: Color, with_bracing: bool = true) -> void:
+	var keep: Transform3D = k.xf
+	k.xf = keep * Transform3D(Basis.from_euler(Vector3(0, yaw, 0)), pos)
+	k.wood(tone)
+	k.box(size, Vector3.ZERO, 0.0)
+	if with_bracing and k.lod == 0:
+		var bt: float = 0.045
+		var bw: float = 0.085
+		k.wood(tone.darkened(0.14))
+		# 4면 둘레 각재 테두리 + 앞/뒤 대각 가새
+		for sz: float in [-1.0, 1.0]:
+			var fz: float = sz * (size.z * 0.5 + bt * 0.35)
+			k.box(Vector3(size.x + 0.02, bw, bt), Vector3(0, size.y * 0.5 - bw * 0.5, fz), 0.0)
+			k.box(Vector3(size.x + 0.02, bw, bt), Vector3(0, -size.y * 0.5 + bw * 0.5, fz), 0.0)
+			k.box(Vector3(bw, size.y, bt), Vector3(-size.x * 0.5 + bw * 0.5, 0, fz), 0.0)
+			k.box(Vector3(bw, size.y, bt), Vector3(size.x * 0.5 - bw * 0.5, 0, fz), 0.0)
+			_beam(k, Vector3(-size.x * 0.44, -size.y * 0.42, fz), Vector3(size.x * 0.44, size.y * 0.42, fz), bw * 0.78, bt)
+		for sx: float in [-1.0, 1.0]:
+			var fx: float = sx * (size.x * 0.5 + bt * 0.35)
+			k.box(Vector3(bt, bw, size.z + 0.02), Vector3(fx, size.y * 0.5 - bw * 0.5, 0), 0.0)
+			k.box(Vector3(bt, bw, size.z + 0.02), Vector3(fx, -size.y * 0.5 + bw * 0.5, 0), 0.0)
+			k.box(Vector3(bt, size.y, bw), Vector3(fx, 0, -size.z * 0.5 + bw * 0.5), 0.0)
+			k.box(Vector3(bt, size.y, bw), Vector3(fx, 0, size.z * 0.5 - bw * 0.5), 0.0)
+		# 철제 묶음 밴드 2줄
+		k.iron()
+		for sx: float in [-size.x * 0.28, size.x * 0.28]:
+			k.box(Vector3(0.028, size.y + 0.04, size.z + 0.06), Vector3(sx, 0, 0), 0.0)
+	k.xf = keep
+
+
+static func _crate_stack_a(k: MeshKit) -> void:
+	if k.lod >= 2:
+		# LOD 2 (60 tris)
+		k.wood(Color("#a88352"))
+		k.box(Vector3(2.60, 0.14, 2.00), Vector3(0, 0.07, 0), 0.0)
+		k.wood(Color("#b68f5c"))
+		k.box(Vector3(1.28, 1.06, 1.08), Vector3(-0.56, 0.67, 0.18), 0.0)
+		k.wood(Color("#9e7a4c"))
+		k.box(Vector3(1.06, 0.94, 1.24), Vector3(0.68, 0.61, -0.10), 0.0)
+		k.wood(Color("#be9864"))
+		k.box(Vector3(0.92, 0.78, 0.86), Vector3(-0.42, 1.59, 0.15), 0.0)
+		_smooth_paint(k, Color("#495e4c"), 0.52, 0.0, 0.22)
+		k.box(Vector3(0.84, 0.54, 0.90), Vector3(0.62, 1.35, -0.12), 0.0)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~140 tris)
+		_pallet(k, Vector3(-0.62, 0.0, 0.20), 0.03, 1.34, 1.24)
+		_pallet(k, Vector3(0.68, 0.0, -0.12), -0.04, 1.24, 1.36)
+		_wood_crate(k, Vector3(-0.60, 0.68, 0.22), Vector3(1.24, 1.08, 1.06), 0.04, Color("#b58f5a"), false)
+		_wood_crate(k, Vector3(0.68, 0.61, -0.10), Vector3(1.04, 0.94, 1.18), -0.05, Color("#9c784a"), false)
+		_wood_crate(k, Vector3(-0.78, 0.44, -0.68), Vector3(0.76, 0.62, 0.62), 0.14, Color("#aa8454"), false)
+		_wood_crate(k, Vector3(-0.44, 1.60, 0.18), Vector3(0.90, 0.76, 0.84), -0.12, Color("#c09a64"), false)
+		_smooth_paint(k, Color("#485d4b"), 0.52, 0.0, 0.24)
+		k.box(Vector3(0.86, 0.52, 0.92), Vector3(0.64, 1.34, -0.10), 0.0)
+		return
+
+	# ----- LOD 0 (~1,380 tris) -----
+	_pallet(k, Vector3(-0.62, 0.0, 0.20), 0.03, 1.34, 1.24)
+	_pallet(k, Vector3(0.68, 0.0, -0.12), -0.04, 1.24, 1.36)
+	# 대각 가새 대형 목재 상자 4개 + 앞쪽 소형 상자 1개
+	_wood_crate(k, Vector3(-0.60, 0.68, 0.22), Vector3(1.24, 1.08, 1.06), 0.04, Color("#b58f5a"), true)
+	_wood_crate(k, Vector3(0.68, 0.61, -0.10), Vector3(1.04, 0.94, 1.18), -0.05, Color("#9c784a"), true)
+	_wood_crate(k, Vector3(-0.78, 0.44, -0.68), Vector3(0.76, 0.62, 0.62), 0.14, Color("#aa8454"), true)
+	_wood_crate(k, Vector3(-0.44, 1.60, 0.18), Vector3(0.90, 0.76, 0.84), -0.12, Color("#c09a64"), true)
+	_wood_crate(k, Vector3(0.56, 0.34, 0.78), Vector3(0.68, 0.54, 0.54), -0.22, Color("#947044"), true)
+
+	# 우측 상자 위 방수 천막(타포린)으로 덮어 끈으로 묶은 화물 뭉치
+	var tp := Vector3(0.66, 1.08, -0.10)
+	_smooth_paint(k, Color("#445b48"), 0.52, 0.0, 0.22)
+	k.loft([
+		[tp + Vector3(-0.46, 0.0, -0.48), tp + Vector3(0.46, 0.0, -0.48), tp + Vector3(0.46, 0.0, 0.48), tp + Vector3(-0.46, 0.0, 0.48)],
+		[tp + Vector3(-0.42, 0.42, -0.44), tp + Vector3(0.42, 0.42, -0.44), tp + Vector3(0.42, 0.42, 0.44), tp + Vector3(-0.42, 0.42, 0.44)],
+		[tp + Vector3(-0.28, 0.54, -0.32), tp + Vector3(0.28, 0.54, -0.32), tp + Vector3(0.28, 0.54, 0.32), tp + Vector3(-0.28, 0.54, 0.32)],
+	], true, true, true, 0.7)
+	# 로프 결박선 + 화물 표식 도형(글자 없음)
+	_smooth_paint(k, Color("#cbb892"), 0.52, 0.0, 0.20)
+	for rz: float in [-0.24, 0.24]:
+		k.box(Vector3(0.90, 0.032, 0.032), tp + Vector3(0, 0.48, rz), 0.0)
+	k.livery(1, 0.44, 0.0, 0.16)
+	k.box(Vector3(0.32, 0.22, 0.03), Vector3(-0.60, 0.74, -0.34), 0.0)
+
+
+# ==============================================================================
+# 16. bollard_row_a : 항구 안벽 계선주 열 (길이 8.0 m, -Z 바다 쪽)
+#     8.0m 콘크리트 안벽 연석 + 안전 줄무늬 + T형 주철 계선주 4기 + 감긴 굵은 밧줄 + 고무 방충재
+#     삼각형 목표: LOD 0 1,100~2,300 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _bollard_row_a(k: MeshKit) -> void:
+	var length: float = 8.00
+	var curb_d: float = 1.10
+	var curb_h: float = 0.24
+	var concrete_col := Color("#98958d")
+	var safety_yellow := Color("#d9a926")
+	var rope_col := Color("#b89d72")
+
+	if k.lod >= 2:
+		# LOD 2 (<= 100 tris)
+		k.paint(concrete_col, 0.88, 0.0, 0.46)
+		k.box(Vector3(length, curb_h, curb_d), Vector3(0, curb_h * 0.5, 0), 0.0)
+		k.iron()
+		for bx: float in [-3.0, -1.0, 1.0, 3.0]:
+			k.cyl(0.24, 0.56, Vector3(bx, curb_h + 0.28, 0.05), "y", 6)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~240 tris)
+		k.paint(concrete_col, 0.88, 0.0, 0.48)
+		k.box(Vector3(length, curb_h, curb_d), Vector3(0, curb_h * 0.5, 0), 0.0)
+		_smooth_paint(k, safety_yellow, 0.52, 0.0, 0.30)
+		k.box(Vector3(length, 0.05, 0.22), Vector3(0, curb_h + 0.01, -curb_d * 0.5 + 0.11), 0.0)
+		k.iron()
+		for bx: float in [-3.0, -1.0, 1.0, 3.0]:
+			k.box(Vector3(0.62, 0.08, 0.52), Vector3(bx, curb_h + 0.04, 0.08), 0.0)
+			k.lathe([[0.08, 0.22], [0.44, 0.19], [0.54, 0.30], [0.64, 0.26]], Vector3(bx, curb_h, 0.08), "y", 8, 0.5)
+		k.rubber()
+		for fx: float in [-2.0, 0.0, 2.0]:
+			k.cyl(0.18, 0.55, Vector3(fx, 0.06, -curb_d * 0.5 - 0.14), "x", 6)
+		return
+
+	# ----- LOD 0 (~1,680 tris) -----
+	# 1) 8.0m 안벽 콘크리트 연석 + 바다쪽(-Z) 노랑/검정 안전 경고 띠
+	k.paint(concrete_col, 0.88, 0.0, 0.50)
+	k.box(Vector3(length, curb_h, curb_d), Vector3(0, curb_h * 0.5, 0), 0.0)
+	# 노랑·검정 안전 경계 띠 (8등분)
+	for i: int in range(8):
+		var sx: float = -3.50 + float(i) * 1.00
+		if i % 2 == 0:
+			_smooth_paint(k, safety_yellow, 0.50, 0.0, 0.30)
+		else:
+			k.iron()
+		k.box(Vector3(1.00, 0.04, 0.22), Vector3(sx, curb_h + 0.015, -curb_d * 0.5 + 0.11), 0.0)
+
+	# 2) 주철 항만 계선주(T-Head Marine Bollards) 4기 + 앵커 볼트 + 측면 혼
+	for idx: int in range(4):
+		var bx: float = -3.0 + float(idx) * 2.0
+		var bz: float = 0.08
+		k.iron()
+		# 볼트 체결 바닥 플랜지
+		k.box(Vector3(0.68, 0.08, 0.56), Vector3(bx, curb_h + 0.04, bz), 0.0)
+		k.steel()
+		for dx: float in [-0.26, 0.26]:
+			for dz: float in [-0.20, 0.20]:
+				k.cyl(0.024, 0.04, Vector3(bx + dx, curb_h + 0.09, bz + dz), "y", 6)
+		# 계선주 본체(Lathe: 밑둥-허리-돌출 버섯 머리)
+		_smooth_paint(k, Color("#24292e"), 0.44, 0.65, 0.40)
+		k.lathe([
+			[0.08, 0.25], [0.16, 0.21], [0.46, 0.19], [0.54, 0.27],
+			[0.62, 0.31], [0.68, 0.27], [0.71, 0.10],
+		], Vector3(bx, curb_h, bz), "y", 12, 0.45)
+		# 좌우 T-혼 돌기
+		k.cyl(0.085, 0.68, Vector3(bx, curb_h + 0.56, bz), "x", 8)
+		# 2번째·4번째 계선주에 감겨 있는 굵은 밧줄(Mooring Hawser)과 사선 바닥 줄
+		if idx == 1 or idx == 3:
+			_smooth_paint(k, rope_col, 0.52, 0.0, 0.28)
+			for ry: float in [0.18, 0.29, 0.40]:
+				_ring_loft(k, Vector3(bx, curb_h + ry, bz), [
+					Vector2(0.19, -0.048), Vector2(0.28, -0.048),
+					Vector2(0.30, 0.0), Vector2(0.28, 0.048), Vector2(0.19, 0.048),
+				], 10, 0.8)
+			# 바닥에 늘어져 감긴 여분 밧줄 고리
+			var cx: float = bx + (0.48 if idx == 1 else -0.48)
+			var cz: float = bz + 0.22
+			_ring_loft(k, Vector3(cx, curb_h + 0.045, cz), [
+				Vector2(0.16, -0.04), Vector2(0.26, -0.04),
+				Vector2(0.28, 0.0), Vector2(0.26, 0.04), Vector2(0.16, 0.04),
+			], 10, 0.8)
+			_rod(k, Vector3(bx, curb_h + 0.18, bz + 0.20), Vector3(cx, curb_h + 0.06, cz), 0.042, 6)
+
+	# 3) 바다 쪽(-Z) 측면 원통 고무 방충재 3개 + 쇠사슬 고리
+	for fx: float in [-2.0, 0.0, 2.0]:
+		k.rubber()
+		k.cyl(0.16, 0.72, Vector3(fx, 0.08, -curb_d * 0.5 - 0.14), "x", 10)
+		k.iron()
+		for dx: float in [-0.30, 0.30]:
+			k.box(Vector3(0.06, 0.22, 0.16), Vector3(fx + dx, 0.18, -curb_d * 0.5 - 0.04), 0.0)
