@@ -40,6 +40,11 @@ void fragment() {
 		rough = 0.9;
 	}
 	ALBEDO = col;
+	// 가로등 아래 고인 불빛. 도시 길의 칸 가운데마다 등이 있다
+	if (COLOR.a > 0.45 || COLOR.r > 0.5) {
+		vec2 q = mod(wp.xz + 0.0, 4.0) - 2.0;
+		EMISSION = col * vec3(1.0, 0.74, 0.42) * exp(-dot(q, q) * 0.75) * 2.6 * night_factor;
+	}
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 }

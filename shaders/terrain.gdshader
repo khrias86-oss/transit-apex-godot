@@ -78,7 +78,7 @@ void fragment() {
 		float r = fract(sin(dot(cell, vec2(12.98, 78.23))) * 43758.5);
 		vec2 q = r > 0.5 ? wpos.xz : wpos.zx;
 		float row = sin(q.x * 9.0) * 0.5 + 0.5;
-		vec3 crop = r < 0.3 ? vec3(0.52, 0.46, 0.20) : (r < 0.6 ? vec3(0.24, 0.36, 0.12) : (r < 0.82 ? vec3(0.36, 0.42, 0.16) : vec3(0.34, 0.25, 0.16)));
+		vec3 crop = r < 0.3 ? vec3(0.44, 0.37, 0.18) : (r < 0.6 ? vec3(0.17, 0.225, 0.085) : (r < 0.82 ? vec3(0.27, 0.29, 0.12) : vec3(0.25, 0.18, 0.115)));
 		vec2 rim = abs(fract(wpos.xz / vec2(13.0, 9.0)) - 0.5) * 2.0;
 		float hedge = smoothstep(0.93, 0.97, max(rim.x, rim.y));
 		crop *= mix(1.0, 0.72 + 0.4 * row, 1.0 - smoothstep(0.02, 0.14, length(dx.xz)));

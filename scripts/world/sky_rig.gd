@@ -438,7 +438,7 @@ func _apply_atmosphere() -> void:
 	# ----- 3. 직사광(해와 달) 적용 -----
 	# 성능 보호를 위해 해와 달 중 주광 하나만 그림자를 드리운다.
 	var sun_e: float = float(s["sun_energy"]) * float(w["sun_mult"])
-	var moon_e: float = float(s["moon_energy"]) * float(w["moon_mult"])
+	var moon_e: float = 1.25 * float(s["moon_energy"]) * float(w["moon_mult"])
 	var sun_active: bool = (sun_e > 0.02 and _sun_dir.y > -0.04)
 	var moon_active: bool = (moon_e > 0.02 and _moon_dir.y > 0.02)
 
@@ -460,9 +460,10 @@ func _apply_atmosphere() -> void:
 	var renderer_exp: float = 0.96 if method == "gl_compatibility" else 1.00
 
 	environment.ambient_light_color = _apply_weather_color(s["ambient_color"], desat * 0.65, mix_f(1.0, sky_dark, 0.50), tint)
-	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"])
+	# 달빛 아래에서도 땅과 건물의 모양이 읽혀야 한다
+	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * lerpf(1.35, 2.1, float(s["night"]))
 	# 밤에는 하늘 반사 기반 주변광 비중을 낮춰 푸른 바다보다 지형이 자연스럽게 읽히게 한다.
-	environment.ambient_light_sky_contribution = lerpf(0.65, 0.14, float(s["night"]))
+	environment.ambient_light_sky_contribution = lerpf(0.45, 0.05, float(s["night"]))
 
 	environment.fog_light_color = fog_col
 	# 지도가 600단위로 넓어져 안개를 그만큼 옅게 한다

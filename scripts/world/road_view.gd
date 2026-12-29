@@ -107,7 +107,7 @@ func _build(root: Node3D, tiles: Array) -> void:
 			var far_half: float = half if (nt.get("lot", "") == "road") == city else (CITY_HALF + RURAL_HALF) * 0.5
 			var near_p: Vector3 = c + d * half
 			_ramp(st, near_p, far, half, far_half, ways != 2 or not (straight_h or straight_v), city and ways > 2)
-		if city and hash([t["x"], t["y"]]) % 2 == 0 and ways <= 2 and (straight_h or straight_v):
+		if city and ways <= 2 and (straight_h or straight_v):
 			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
 			for k: float in [-1.0, 1.0]:
 				lamps.append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.12)))
