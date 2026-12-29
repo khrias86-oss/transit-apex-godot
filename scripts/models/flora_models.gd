@@ -2646,7 +2646,6 @@ static func _stilt_house_a(k: MeshKit) -> void:
 	var boat_prof: Array = [
 		Vector2(-0.46, 0.42), Vector2(-0.34, 0.04), Vector2(0.0, 0.0),
 		Vector2(0.34, 0.04), Vector2(0.46, 0.42),
-		Vector2(0.36, 0.42), Vector2(0.24, 0.12), Vector2(-0.24, 0.12), Vector2(-0.36, 0.42),
 	]
 	k.paint(LOG_WARM, 0.80, 0.0, 0.26)
 	k.at(Vector3(3.95, 0.02, -0.35), Vector3(0.0, 0.14, 0.0))
@@ -2658,8 +2657,10 @@ static func _stilt_house_a(k: MeshKit) -> void:
 		[1.95, 0.12, 0.42, 0.28],
 	])
 	k.paint(LOG_DARK, 0.82, 0.0, 0.20)
-	k.box(Vector3(0.72, 0.06, 0.24), Vector3(0.0, 0.28, -0.55), 0.0)
-	k.box(Vector3(0.72, 0.06, 0.24), Vector3(0.0, 0.28, 0.55), 0.0)
+	k.box(Vector3(0.60, 0.03, 2.5), Vector3(0.0, 0.415, 0.0), 0.0)   # 어둡게 보이는 배 안
+	k.paint(LOG_WARM, 0.80, 0.0, 0.20)
+	k.box(Vector3(0.72, 0.06, 0.24), Vector3(0.0, 0.445, -0.55), 0.0)
+	k.box(Vector3(0.72, 0.06, 0.24), Vector3(0.0, 0.445, 0.55), 0.0)
 	k.home()
 
 

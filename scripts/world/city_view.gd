@@ -7,19 +7,22 @@ const HOUSES: Dictionary = {
 	1: ["b1950_house_a", "b1950_house_b", "b1950_row_a", "b1950_row_b", "b1950_house_c", "b1950_row_c"],
 	2: ["b1950_row_a", "b1975_slab_a", "b1950_house_b", "b1975_slab_b", "b1950_tenement_a", "b1975_house_a", "b1975_house_b", "b1975_house_a", "b1975_slab_c", "b1950_row_c"],
 	3: ["b1975_slab_a", "b2000_condo_a", "b1950_row_b", "b2000_condo_b", "b1975_house_a", "b2000_house_a", "b2000_villa_a", "b2000_house_a", "b2000_villa_a", "b2000_condo_c"],
-	4: ["b2020_eco_a", "b2000_condo_a", "b2020_eco_b", "b2000_villa_a", "b2020_house_a", "b2020_condo_a", "b2020_condo_b", "b2000_house_a", "b2020_house_a", "b2020_eco_c"]
+	4: ["b2020_eco_a", "b2000_condo_a", "b2020_eco_b", "b2000_villa_a", "b2020_house_a", "b2020_condo_a", "b2020_condo_b", "b2000_house_a", "b2020_house_a", "b2020_eco_c"],
+	5: ["b2035_house_a", "b2035_slab_a", "b2035_house_b", "b2035_slab_b", "b2020_eco_a", "b2035_house_a", "b2020_condo_a", "b2035_house_b", "b2020_eco_c"]
 }
 const SHOPS: Dictionary = {
 	1: ["b1950_shop_a", "b1950_shop_b", "b1950_tenement_a", "b1950_cinema_a", "b1950_hotel_a", "b1950_shop_c", "b1950_tenement_c", "b1950_hotel_b", "b1950_cinema_b"],
 	2: ["b1950_shop_a", "b1975_office_a", "b1950_tenement_b", "b1975_parking_a", "b1950_hotel_a", "b1975_shop_a", "b1975_mart_a", "b1975_shop_a"],
 	3: ["b1975_office_a", "b2000_shop_a", "b2000_shop_b", "b1950_shop_b", "b2000_hotel_a", "b1975_shop_a", "b1975_parking_a"],
-	4: ["b2020_shop_a", "b2020_lab_a", "b2020_shop_b", "b2000_shop_a", "b2000_hotel_a", "b2000_shop_b", "b1950_shop_b"]
+	4: ["b2020_shop_a", "b2020_lab_a", "b2020_shop_b", "b2000_shop_a", "b2000_hotel_a", "b2000_shop_b", "b1950_shop_b"],
+	5: ["b2035_shop_a", "b2035_market_a", "b2035_shop_b", "b2020_shop_a", "b2035_farm_a", "b2020_lab_a", "b2035_shop_a", "b2000_hotel_a"]
 }
 const OFFICES: Dictionary = {
 	1: ["b1950_office_a", "b1950_office_b", "b1950_tenement_b", "b1950_hotel_a", "b1950_office_c", "b1950_hotel_b"],
 	2: ["b1975_tower_a", "b1975_office_a", "b1950_office_a", "b1975_tower_b", "b1975_office_b", "b1975_office_c", "b1975_tower_c"],
 	3: ["b2000_office_a", "b1975_tower_a", "b2000_office_b", "b1975_office_c", "b2000_condo_a", "b2000_office_c", "b2000_condo_c"],
-	4: ["b2020_tower_a", "b2000_office_a", "b2020_tower_b", "b2020_tower_c", "b2000_office_b", "b2000_office_c", "b2020_condo_a"]
+	4: ["b2020_tower_a", "b2000_office_a", "b2020_tower_b", "b2020_tower_c", "b2000_office_b", "b2000_office_c", "b2020_condo_a"],
+	5: ["b2035_tower_a", "b2035_office_a", "b2020_tower_a", "b2035_tower_b", "b2020_tower_c", "b2035_tower_c", "b2035_farm_a", "b2035_office_a"]
 }
 const PUBLIC: Array = ["b1950_townhall_a", "b1950_church_a", "b1950_school_a", "plaza_a", "b1950_warehouse_a", "b1950_gas_a"]
 
@@ -91,7 +94,7 @@ static func _known(list: Array) -> Array:
 
 
 func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
-	var era: int = clampi(int(world.engine.state["era"]), 1, 4)
+	var era: int = clampi(int(world.engine.state["era"]), 1, 5)
 	var groups: Dictionary = {}
 	var w: int = world._grid_w
 	var space: bool = Lands.world(world.engine) == "space"
@@ -120,7 +123,7 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 				publics += 1
 			_: pool = ["park_a", "park_b", "plaza_a"] if era < 2 else ["park_a", "playground_a", "park_b", "tennis_a", "plaza_a", "pool_a"]
 		if Lands.world(world.engine) == "space":
-			pool = {"house": ["colony_dome_a", "colony_dome_b", "colony_tube"], "shop": ["colony_hub", "colony_dome_b"], "office": ["colony_tower", "colony_hub"], "public": ["colony_landing", "colony_hub"]}.get(kind, ["colony_garden"])
+			pool = {"house": ["colony_dome_a", "colony_dome_b", "colony_dome_c", "colony_tube"], "shop": ["colony_hub", "colony_dome_b"], "office": ["colony_tower", "colony_hub"], "public": ["colony_landing", "colony_hub"]}.get(kind, ["colony_garden"])
 			if _known(pool).is_empty():
 				pool = ["b2020_lab_a", "b2020_lab_b"]
 		pool = _known(pool)
@@ -178,6 +181,9 @@ func _industry(root: Node3D, ind: Dictionary) -> void:
 	var turn: float = float(absi(hash(ind["id"])) % 4) * PI * 0.5
 	var small: float = 0.25 if LinePlanner.is_big(world.engine) else 0.085
 	var id: String = "ind_" + String(ind["kind"])
+	# 같은 산업이 여럿이면 둘 중 하나는 다르게 생겼다
+	if absi(hash([ind["id"], "look"])) % 2 == 1 and ModelLib.names().has(id + "_b"):
+		id += "_b"
 	if not ModelLib.names().has(id):
 		id = "b1950_warehouse_a"
 	var at := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * small), c)

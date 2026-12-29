@@ -923,11 +923,29 @@ const COUNTRY: Array = [
 	["farmhouse_a", "grass", 1, 9, 5], ["barn_a", "grass", 1, 9, 4], ["silo_a", "grass", 1, 9, 2], ["windmill_a", "grass", 1, 2, 2], ["greenhouse_a", "grass", 2, 9, 2], ["watertower_a", "grass", 1, 3, 1],
 	["chapel_a", "grass", 1, 9, 1], ["gasstation_a", "grass", 1, 4, 1], ["solar_a", "grass", 4, 9, 3], ["windturbine_a", "grass", 4, 9, 2], ["camp_a", "forest", 1, 9, 3], ["ruin_a", "hill", 1, 9, 3], ["windturbine_a", "hill", 3, 9, 4],
 	["lighthouse_a", "coast", 1, 9, 5], ["camp_a", "coast", 1, 9, 1]]
+# 그 땅에서만 보이는 풍경. [모형, 땅, 무게]. 사막은 유럽 시골 대신 이것만 놓는다
+const LAND_SPOTS: Dictionary = {
+	"desert": [["sandrock_a", "grass", 5], ["sandarch_a", "grass", 2], ["oasis_a", "grass", 3], ["gasstation_a", "grass", 1], ["watertower_a", "grass", 1], ["solar_a", "grass", 1], ["sandrock_a", "hill", 4], ["sandarch_a", "hill", 2], ["ruin_a", "hill", 1], ["oasis_a", "forest", 3], ["lighthouse_a", "coast", 1], ["oasis_a", "coast", 2]],
+	"arctic": [["igloo_a", "grass", 6], ["aurora_hut_a", "grass", 6], ["snowrock_a", "grass", 6], ["aurora_hut_a", "forest", 4], ["snowrock_a", "hill", 6], ["igloo_a", "coast", 3]],
+	"delta": [["rice_field_a", "grass", 22], ["stilt_house_a", "grass", 8], ["shrine_a", "grass", 2], ["stilt_house_a", "forest", 3], ["stilt_house_a", "coast", 8], ["shrine_a", "hill", 3]],
+	"archipelago": [["stilt_house_a", "coast", 6], ["stilt_house_a", "grass", 4], ["shrine_a", "hill", 3], ["rice_field_a", "grass", 4]],
+	"highland": [["chalet_a", "grass", 10], ["chalet_a", "forest", 3], ["boulder_a", "grass", 4], ["boulder_a", "hill", 4], ["waterfall_a", "hill", 4], ["shrine_a", "hill", 2]],
+	"balanced": [["boulder_a", "grass", 2], ["boulder_a", "hill", 3], ["waterfall_a", "hill", 2], ["chalet_a", "forest", 1]]
+}
+# 그 땅에서만 자라는 나무. share: 보통 나무 가운데 이만큼을 바꾼다. shore: 바닷가에 심는 나무
+const FLORA: Dictionary = {
+	"desert": {"share": 1.0, "trees": ["cactus_a", "cactus_b", "cactus_a", "joshua_a", "joshua_a", "dead_tree_a", "cactus_a"], "shore": ["palm_a", "palm_b"]},
+	"arctic": {"share": 0.22, "trees": ["snowpine_a", "snowpine_b"], "shore": []},
+	"delta": {"share": 0.26, "trees": ["bamboo_a", "banana_a", "bamboo_a", "palm_a"], "shore": ["mangrove_a", "mangrove_a", "palm_b"]},
+	"archipelago": {"share": 0.22, "trees": ["palm_a", "banana_a", "palm_b"], "shore": ["palm_a", "palm_b", "palm_b"]},
+	"highland": {"share": 0.18, "trees": ["alpine_fir_a"], "shore": []}
+}
 
 
 func _country_at(x: int, y: int, t: Dictionary) -> String:
 	var roll: int = absi(hash([engine.state["config"]["seed"], x, y, "country"]))
-	if roll % 1000 >= {"grass": 16, "forest": 6, "hill": 8, "coast": 30}.get(t["terrain"], 0) or Lands.world(engine) != "earth" or _occupied(x, y):
+	var land: String = engine.state["config"].get("preset", "balanced")
+	if roll % 1000 >= {"grass": 16, "forest": 6, "hill": 14, "coast": 30}.get(t["terrain"], 0) * (4 if land == "desert" else 1) or Lands.world(engine) != "earth" or _occupied(x, y):
 		return ""
 	var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 	var low: float = 99.0
@@ -943,6 +961,12 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 	for e: Array in COUNTRY:
 		if e[1] == t["terrain"] and era >= int(e[2]) and era <= int(e[3]) and ModelLib.names().has(e[0]):
 			for _i: int in range(int(e[4])):
+				bag.append(e[0])
+	if land == "desert":
+		bag.clear()
+	for e: Array in LAND_SPOTS.get(land, []):
+		if e[1] == t["terrain"] and ModelLib.names().has(e[0]):
+			for _i: int in range(int(e[2])):
 				bag.append(e[0])
 	return "" if bag.is_empty() else bag[(roll / 1000) % bag.size()]
 
@@ -966,6 +990,9 @@ func _plant_chunk(key: Vector2i) -> void:
 	var flights: bool = (engine.state["stations"] as Array).any(func(st: Dictionary) -> bool: return st["kind"] == "airport")
 	var tuft_n: int = 0
 	var wood: float = Lands.of(engine)["look"].get("trees", 1.0)
+	var own: Dictionary = FLORA.get(engine.state["config"].get("preset", "balanced"), {})
+	var native: Array = (own.get("trees", []) as Array).filter(func(id: String) -> bool: return ModelLib.names().has(id))
+	var shore: Array = (own.get("shore", []) as Array).filter(func(id: String) -> bool: return ModelLib.names().has(id))
 	var rng := RandomNumberGenerator.new()
 	for y: int in range(key.y * CHUNK_TILES, mini(_grid_h, (key.y + 1) * CHUNK_TILES)):
 		for x: int in range(key.x * CHUNK_TILES, mini(_grid_w, (key.x + 1) * CHUNK_TILES)):
@@ -982,6 +1009,8 @@ func _plant_chunk(key: Vector2i) -> void:
 				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, ground - 0.06, c.y) - center))
 				continue
 			var trees: int = 10 if terr == "forest" else (3 if terr == "hill" else (2 if terr == "grass" and rng.randf() < 0.22 else 0))
+			if terr == "coast" and not shore.is_empty() and rng.randf() < 0.4:
+				trees = 2
 			trees = roundi(float(trees) * wood + rng.randf_range(-0.49, 0.49)) if wood < 1.0 else trees
 			for _i: int in range(trees):
 				var p := c + Vector2(rng.randf_range(-1.9, 1.9), rng.randf_range(-1.9, 1.9))
@@ -991,7 +1020,14 @@ func _plant_chunk(key: Vector2i) -> void:
 				var pick: float = rng.randf()
 				var tone: float = rng.randf_range(0.82, 1.06)
 				var h: float = sample_height(p.x, p.y)
-				if h < 0.38 or h > 4.2 or _is_blocked_by_infra(p.x, p.y, 2.6):
+				if h < (0.12 if terr == "coast" else 0.38) or h > 4.2 or _is_blocked_by_infra(p.x, p.y, 2.6):
+					continue
+				var kinds: Array = shore if terr == "coast" else native
+				if not kinds.is_empty() and (terr == "coast" or fmod(pick * 53.0, 1.0) < float(own["share"])):
+					var id: String = kinds[int(pick * 991.0) % kinds.size()]
+					(spots.get_or_add(id, []) as Array).append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * (0.17 if id == "alpine_fir_a" else 0.25) * (0.75 + sc * 0.5)), Vector3(p.x, h - 0.04, p.y) - center))
+					continue
+				if terr == "coast":
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc * tall, sc)), Vector3(p.x, h - 0.06, p.y) - center)
 				if pick < (0.82 if cold else (0.72 if h > 1.55 else 0.34)):

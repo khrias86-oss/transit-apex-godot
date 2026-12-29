@@ -2575,7 +2575,9 @@ static func _ev_charger_a(k: MeshKit) -> void:
 			Vector3(hx, 1.66, 0.08),
 			Vector3(hx + sx * 0.11, 1.20, 0.14),
 			Vector3(hx + sx * 0.14, 0.62, 0.09),
-			Vector3(hx + sx * 0.10, 0.46, 0.00),
+			Vector3(hx + sx * 0.130, 0.505, 0.055),
+			Vector3(hx + sx * 0.105, 0.470, 0.005),
+			Vector3(hx + sx * 0.080, 0.535, -0.030),
 			Vector3(hx + sx * 0.05, 0.86, -0.05),
 			Vector3(hx + sx * 0.03, 1.18, -0.06),
 		], 0.022, 6)

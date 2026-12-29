@@ -173,7 +173,7 @@ func yards() -> Array:
 		match String(st["kind"]):
 			"rail", "hyperloop":
 				var bx: float = 3.6 if Traffic.platform_count(st) <= 4 else 6.6
-				r = Rect2(-bx, -5.0, bx * 2.0 + 1.5, 10.0)
+				r = Rect2(-bx, -5.0, bx * 2.0 + 3.6, 10.0)   # 역 앞 광장까지
 			"port": r = Rect2(-5.75, -5.2, 11.5, 7.0)
 			"airport": r = Rect2(-10.0, -7.9, 20.0, 15.8)
 			_: r = Rect2(-2.4, -1.8, 4.8, 3.6)
@@ -223,6 +223,33 @@ func _rail(root: Node3D, st: Dictionary, length: int, era: int, col: Color) -> v
 		_put(root, "colony_hub", Vector3(bx + 0.4, 0, 0), -PI * 0.5, col)
 	elif not _put(root, _era_id("station", era), Vector3(bx, 0, 0), 0.0, col):
 		_put(root, "b1950_townhall_a", Vector3(bx + 0.4, 0, 0), -PI * 0.5, col)
+	if Lands.world(world.engine) != "space":
+		_forecourt(root, bx, float(length) * 2.0, era, col)
+
+
+# 역 앞과 선로 끝의 소품. 옆 칸에 다른 것이 있으면 놓지 않는다
+func _forecourt(root: Node3D, bx: float, half: float, era: int, col: Color) -> void:
+	var front: float = bx + 2.15
+	var items: Array = [["taxi_rank_a", Vector3(front + 0.1, 0, 1.4), PI * 0.5], ["bike_rack_a", Vector3(front, 0, -1.2), PI * 0.5], ["fountain_a" if hash(root.position) % 2 == 0 else "flower_bed_a", Vector3(front + 0.35, 0, -3.0), PI * 0.5], ["clock_post_a", Vector3(front - 0.2, 0, 0.1), PI * 0.5], ["flower_bed_a", Vector3(front, 0, 3.3), PI * 0.5]]
+	if era <= 2:
+		items.append(["newsstand_a", Vector3(front, 0, 4.4), PI * 0.5])
+		items.append(["signal_box_a", Vector3(-3.1, 0, half - 1.2), PI * 0.5])
+	if era == 1:
+		items.append(["water_crane_a", Vector3(-2.35, 0, half - 0.2), PI * 0.5])
+		items.append(["coal_stage_a", Vector3(-3.3, 0, 1.2 - half), PI * 0.5])
+	for e: Array in items:
+		var at: Vector3 = root.transform * (e[1] as Vector3)
+		var g: Vector2i = world.world_to_grid(at)
+		if not world.on_map(Vector2(g)) or world._occupied(g.x, g.y) or world.engine.tile_at(g)["terrain"] in ["water", "mountain", "coast"]:
+			continue
+		var ground: float = world.sample_height(at.x, at.z)
+		if absf(ground - root.position.y) > 0.5:
+			continue
+		_put(root, e[0], Vector3(e[1].x, ground - root.position.y, e[1].z), e[2], col)
+	# 승강장 끝의 짐꾼과 짐수레
+	if half >= 6.0:
+		_put(root, "porter_a" if era <= 2 else "luggage_cart_a", Vector3(1.75, 1.35 * 0.25, -half + 1.2), 0.0, col)
+		_put(root, "luggage_cart_a", Vector3(1.75, 1.35 * 0.25, half - 1.6), 0.4, col)
 
 
 # 역 모형이 아직 없을 때 쓰는 승강장
@@ -281,6 +308,8 @@ func _port(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 			sea = d
 	root.rotation.y = atan2(-float(sea.x), -float(sea.y))
 	_put(root, "port_1975" if era >= 2 else "port_1950", Vector3.ZERO, 0.0, col, 0.8)
+	for e: Array in ([["container_stack_a", Vector3(-19.5, 0, -9.0), 0.0], ["reach_truck_a", Vector3(18.5, 0, -8.5), 2.4], ["forklift_a", Vector3(20.5, 0, -4.0), 0.6]] if era >= 2 else [["barrel_stack_a", Vector3(-20.0, 0, -9.0), 0.4], ["crate_stack_a", Vector3(-17.0, 0, -7.0), 0.0], ["crate_stack_a", Vector3(20.0, 0, -9.5), 1.2]]):
+		_put(root, e[0], (e[1] as Vector3) * 0.2, e[2], col, 0.8)
 
 
 func _airport(root: Node3D, axis: String, era: int, col: Color) -> void:
@@ -289,3 +318,7 @@ func _airport(root: Node3D, axis: String, era: int, col: Color) -> void:
 		return
 	# 활주로(모형의 z=-8)가 역의 기준 칸 위에 오도록 놓는다
 	_put(root, "airport_1975" if era >= 2 else "airport_1950", Vector3.ZERO, PI * 0.5 if axis == "v" else -PI * 0.5, col)
+	# 주기장의 일하는 차들(모형 좌표, 미터)
+	var turn: float = PI * 0.5 if axis == "v" else -PI * 0.5
+	for e: Array in [["fuel_truck_a", Vector3(8.0, 0, 9.5), 1.2], ["baggage_tug_a", Vector3(-10.0, 0, 11.5), 1.6], ["stairs_truck_a", Vector3(22.0, 0, 8.5), 0.3]]:
+		_put(root, e[0], Vector3(e[1]).rotated(Vector3.UP, turn) * 0.25, turn + float(e[2]), col)
