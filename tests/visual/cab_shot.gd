@@ -8,7 +8,7 @@ func _walk() -> void:
 	for _i: int in range(10):
 		await process_frame
 	var eng: TycoonEngine = main.engine
-	eng.new_game({"seed": 77, "preset": "balanced", "width": 150, "height": 150, "start_era": 3, "ai_count": 0})
+	eng.new_game({"seed": 77, "preset": "balanced", "width": 150, "height": 150, "start_era": 1 if only.contains("old") else 3, "ai_count": 0})
 	eng.get_player()["cash"] = 90000000
 	var a: Dictionary = eng.state["towns"][0]
 	var b: Dictionary = eng.state["towns"][1]

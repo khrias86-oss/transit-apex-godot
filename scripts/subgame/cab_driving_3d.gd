@@ -43,6 +43,9 @@ var _safe_ticks: int = 0
 var _total_ticks: int = 0
 var _distance_driven: float = 0.0
 
+var _old: String = ""            # 옛 기관차(1950, 1975년)면 그 종류
+var _dial_max: float = 320.0     # 속도계 끝 눈금
+
 func get_plugin_id() -> String:
 	return "transit_apex_3d_cab_v4_nextgen_pbr"
 
@@ -66,6 +69,8 @@ func start_session(vehicle: Dictionary, route: Dictionary, curve: LanePath, came
 
 	var spec: Dictionary = GameData.get_vehicle_spec(vehicle["spec_id"])
 	_max_kmh = float(spec.get("max_kmh", 140))
+	_old = String(spec.get("look", "")) if int(spec["era"]) <= 2 else ""
+	_dial_max = 160.0 if _old != "" else 320.0
 
 	_build_3d_cockpit_interior()
 	if OS.has_feature("web") or OS.has_environment("LIGHT_CAB"):
@@ -135,6 +140,11 @@ func _build_3d_cockpit_interior() -> void:
 	var tex_speedo: Texture2D = load("res://assets/textures/cab_speedo_dial.png")
 	var tex_press: Texture2D = load("res://assets/textures/cab_pressure_dial.png")
 	var tex_mfd: Texture2D = load("res://assets/textures/cab_mfd_screen.png")
+	if _old != "":
+		# 옛 기관차에는 화면이 없다. 상아색 계기판과 종이 시간표를 단다
+		tex_speedo = load("res://assets/textures/cab_speedo_old.png")
+		tex_press = load("res://assets/textures/cab_pressure_old.png")
+		tex_mfd = load("res://assets/textures/cab_timetable.png")
 
 	var mat_console := StandardMaterial3D.new()
 	mat_console.albedo_texture = tex_metal_alb
@@ -230,6 +240,23 @@ func _build_3d_cockpit_interior() -> void:
 	_led_warn_mat = StandardMaterial3D.new()
 	_led_warn_mat.albedo_color = Color("#fbbf24"); _led_warn_mat.emission_enabled = true
 	_led_warn_mat.emission = Color("#f59e0b"); _led_warn_mat.emission_energy_multiplier = 0.50
+
+	if _old != "":
+		mat_console.albedo_color = {"steam": Color("#4a5a50"), "diesel": Color("#8b9a86")}.get(_old, Color("#9aa39a"))
+		mat_console.metallic = 0.35
+		for m: StandardMaterial3D in [mat_chrome]:
+			m.albedo_color = Color("#d9b26a")     # 놋쇠
+			m.roughness = 0.22
+		mat_cyan_alloy.albedo_color = Color("#6b3f22")   # 나무 손잡이
+		mat_cyan_alloy.metallic = 0.05
+		mat_red_alloy.albedo_color = Color("#8e2a1e")
+		for m: StandardMaterial3D in [mat_speedo, mat_press, mat_mfd]:
+			m.emission_energy_multiplier = 0.16
+			m.albedo_color = Color(0.74, 0.68, 0.56)
+		mat_leather.albedo_color = Color("#a8704a")
+		for m: StandardMaterial3D in [mat_needle_o, mat_needle_g]:
+			m.albedo_color = Color("#1c1a18")
+			m.emission = Color.BLACK
 
 	# 2. Sculpted Multi-Tier Brushed Titanium Desk & Stitched Perforated Leather Glare-Shield Brow
 	_box(_cab_root, Vector3(1.96, 0.24, 0.50), Vector3(0.0, -0.455, -0.84), mat_console)
@@ -368,7 +395,7 @@ func _build_3d_cockpit_interior() -> void:
 	# 9. REAL WORKING DYNAMIC CAB LIGHTING (Forward Dual High-Beam SpotLights + Off-Axis Console Ambient Glow!)
 	_cab_console_glow = OmniLight3D.new()
 	_cab_console_glow.position = Vector3(-0.32, 0.14, -0.52)
-	_cab_console_glow.light_color = Color("#9bd8ff")
+	_cab_console_glow.light_color = Color("#ffd9a0") if _old != "" else Color("#9bd8ff")
 	_cab_console_glow.light_energy = 0.34
 	_cab_console_glow.omni_range = 1.85
 	_cab_root.add_child(_cab_console_glow)
@@ -471,7 +498,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_brake_lever):
 		_brake_lever.rotation.x = lerpf(0.38, -0.55, _brake)
 	if is_instance_valid(_speed_needle):
-		_speed_needle.rotation.z = lerpf(2.35, -2.35, clampf(kmh / 320.0, 0.0, 1.0))
+		_speed_needle.rotation.z = lerpf(2.35, -2.35, clampf(kmh / _dial_max, 0.0, 1.0))
 	if is_instance_valid(_press_needle):
 		var bar_val: float = clampf(0.55 + _throttle * 0.35 - _brake * 0.45, 0.05, 0.95)
 		_press_needle.rotation.z = lerpf(2.35, -2.35, bar_val)

@@ -149,6 +149,7 @@ UI_PLATFORM_WAIT,승강장 대기,Platform wait
 UI_PLATFORM_HINT,역이 꽉 차서 열차가 밖에서 기다립니다. 지도에서 역을 눌러 승강장을 늘리세요.,Stations are full. Tap a station on the map to add platforms.
 UI_TAB_BIZ,사업,Business
 UI_ADD_VEHICLE,차량 추가,Add vehicle
+UI_ADD_SHORT,추가,Add
 UI_BANK_ADD,자본 +$500K,Capital +$500K
 UI_BANK_TAKE,자본 -$500K,Capital -$500K
 UI_BANK_BAD,떼인 돈,Bad loans
