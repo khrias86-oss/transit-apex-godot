@@ -202,6 +202,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_mouse(event)
 
 
+# 다른 앱으로 넘어가면 손가락과 단추를 뗀 소식이 오지 않는다
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_touches.clear()
+		_mouse_panning = false
+		_mouse_orbiting = false
+
+
 func _press(at: Vector2) -> void:
 	_drag_origin_screen = at
 	_moved = false
@@ -233,6 +241,9 @@ func _lift(at: Vector2) -> void:
 
 func _on_touch(t: InputEventScreenTouch) -> void:
 	if t.pressed:
+		# 0번 손가락이 닿았다면 앞선 손가락은 모두 떨어진 것이다. 단추 위에서 떼어 소식을 못 받은 손가락을 지운다
+		if t.index == 0:
+			_touches.clear()
 		_touches[t.index] = t.position
 		if _touches.size() == 1:
 			_press(t.position)
@@ -258,7 +269,12 @@ func _read_pinch() -> void:
 
 
 func _on_touch_drag(d: InputEventScreenDrag) -> void:
+	var fresh: bool = not _touches.has(d.index)
 	_touches[d.index] = d.position
+	if fresh and _touches.size() == 2:
+		_moved = true
+		_read_pinch()
+		return
 	if _touches.size() == 1:
 		_drag(d.position, d.relative)
 		return
