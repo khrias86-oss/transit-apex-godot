@@ -32,6 +32,10 @@ static func names() -> Array:
 		"tunnel_rail_2",
 		"tunnel_road",
 		"tunnel_highway",
+		"bridge_truss_16",
+		"bridge_pier",
+		"bridge_girder_16",
+		"bridge_cable_tower",
 	]
 
 
@@ -45,6 +49,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"tunnel_rail_2": return _tunnel_rail(lod, 9.6)
 		"tunnel_road": return _tunnel_road(lod, 9.0, 2)
 		"tunnel_highway": return _tunnel_road(lod, 15.0, 4)
+		"bridge_truss_16": return _bridge_truss_16(lod)
+		"bridge_pier": return _bridge_pier(lod)
+		"bridge_girder_16": return _bridge_girder_16(lod)
+		"bridge_cable_tower": return _bridge_cable_tower(lod)
 	return MeshKit.new(lod)
 
 
@@ -1585,4 +1593,457 @@ static func _tunnel_road(lod: int, inner_w: float, lanes: int) -> MeshKit:
 					k.box(Vector3(0.10, top_y - 0.3, 0.14), Vector3(sx * (outer_hw + 0.03), (top_y - 0.3) * 0.5, rz), 0.0)
 			k.paint(Color("#b52822"), 0.42, 0.25, 0.18)
 			k.box(Vector3(0.20, 0.92, 0.58), Vector3(hw - 0.08, 1.35, -2.2), 0.015)
+	return k
+
+
+# ==============================================================================
+# 9. bridge_truss_16: 강철 트러스 한 칸 16m (z: -8..+8), 복선 폭(안쪽 폭 9.8m)
+#    레일/바닥 상면 y = 0.0, 하부 바닥보 y = -1.30, 상부 가새 여유 높이 >= 6.75m
+# ==============================================================================
+static func _bridge_truss_16(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var half_l: float = 8.0
+	var tx: float = 5.30          # 좌우 트러스 중심 X (안쪽 순폭 ~9.8m로 복선 여유)
+	var bot_y: float = -0.22      # 하현재 중심
+	var top_y: float = 7.45       # 상현재 중심 (하단 여유 >= 6.75m)
+
+	# 1) 교량 상판 슬래브 (윗면 y = 0.0, 어두운 강철/도상 바닥 + 양쪽 마감 없음) & 하부 가로·세로 강철 보
+	k.paint(Color("#3b3f44"), 0.86, 0.20, 0.48)
+	var deck_p: Array = [
+		Vector2(-tx + 0.15, -0.34), Vector2(tx - 0.15, -0.34),
+		Vector2(tx - 0.15, 0.0), Vector2(-tx + 0.15, 0.0)
+	]
+	k.extrude(deck_p, -half_l, half_l, 0.3, [], false, false)
+	# 복선 중앙 분리 턱 & 양쪽 도상 가드 앵글 (LOD 0)
+	if lod == 0:
+		k.paint(BRIDGE_STEEL_DARK, 0.50, 0.72, 0.38)
+		for gx: float in [-4.45, 0.0, 4.45]:
+			var gp: Array = [
+				Vector2(gx - 0.08, 0.0), Vector2(gx + 0.08, 0.0),
+				Vector2(gx + 0.08, 0.14), Vector2(gx - 0.08, 0.14)
+			]
+			k.extrude(gp, -half_l, half_l, 0.2, [], false, false)
+
+	# 하부 세로 거더(4가닥, 선로 레일 직하부 보강)
+	k.paint(BRIDGE_STEEL_DARK, 0.44, 0.78, 0.34)
+	for sx: float in ([-3.0, -1.5, 1.5, 3.0] if lod < 2 else [-2.25, 2.25]):
+		var sp: Array = [
+			Vector2(sx - 0.14, -1.25), Vector2(sx + 0.14, -1.25),
+			Vector2(sx + 0.14, -0.32), Vector2(sx - 0.14, -0.32)
+		]
+		k.extrude(sp, -half_l, half_l, 0.3, [], false, false)
+
+	# 하부 가로 바닥보(4m 간격)
+	var beam_zs: Array = [-7.85, -4.0, 0.0, 4.0, 7.85] if lod < 2 else [-7.85, 0.0, 7.85]
+	k.paint(BRIDGE_STEEL, 0.42, 0.80, 0.32)
+	for bz: float in beam_zs:
+		k.box(Vector3(tx * 2.0 + 0.55, 0.96, 0.32), Vector3(0.0, -0.82, bz), 0.015 if lod == 0 else 0.0)
+
+	# 2) 좌우 워런/프랫 강철 트러스 측벽 (x = ±5.30)
+	for sx: float in [-1.0, 1.0]:
+		var x: float = sx * tx
+		# 상현재 & 하현재 (연속 강철 박스 단면, 끝 마감 없음)
+		k.paint(BRIDGE_STEEL, 0.40, 0.82, 0.30)
+		var b_prof: Array = [
+			Vector2(x - 0.28, bot_y - 0.32), Vector2(x + 0.28, bot_y - 0.32),
+			Vector2(x + 0.28, bot_y + 0.32), Vector2(x - 0.28, bot_y + 0.32)
+		]
+		k.extrude(b_prof, -half_l, half_l, 0.3, [], false, false)
+		var t_prof: Array = [
+			Vector2(x - 0.26, top_y - 0.28), Vector2(x + 0.26, top_y - 0.28),
+			Vector2(x + 0.26, top_y + 0.28), Vector2(x - 0.26, top_y + 0.28)
+		]
+		k.extrude(t_prof, -half_l, half_l, 0.3, [], false, false)
+		# 하현재 외측 회사 색 띠(livery 1)
+		if lod < 2:
+			k.livery(1, 0.36, 0.35, 0.20)
+			var lp: Array = [
+				Vector2(x + sx * 0.27, bot_y - 0.10), Vector2(x + sx * 0.31, bot_y - 0.10),
+				Vector2(x + sx * 0.31, bot_y + 0.10), Vector2(x + sx * 0.27, bot_y + 0.10)
+			]
+			k.extrude(lp, -half_l, half_l, 0.2, [], false, false)
+
+		# 수직 기둥 (z = -7.85, -4, 0, +4, +7.85 / LOD2는 3개)
+		var post_zs: Array = [-7.85, -4.0, 0.0, 4.0, 7.85] if lod < 2 else [-7.85, 0.0, 7.85]
+		k.paint(BRIDGE_STEEL, 0.40, 0.82, 0.30)
+		for pz: float in post_zs:
+			var pw: float = 0.26 if absf(pz) > 7.0 else 0.34
+			k.box(Vector3(0.44, top_y - bot_y, pw), Vector3(x, (bot_y + top_y) * 0.5, pz), 0.015 if lod == 0 else 0.0)
+			# LOD 0: 상·하부 강철 거셋 플레이트(접합 판재, 끝단은 z ±8.00 안에 엄격히 맞춤)
+			if lod == 0:
+				k.paint(BRIDGE_STEEL_DARK, 0.44, 0.80, 0.34)
+				var gw: float = 0.30 if absf(pz) > 7.0 else 1.10
+				k.box(Vector3(0.56, 0.92, gw), Vector3(x, bot_y + 0.32, pz), 0.01)
+				k.box(Vector3(0.56, 0.88, gw), Vector3(x, top_y - 0.30, pz), 0.01)
+				k.paint(BRIDGE_STEEL, 0.40, 0.82, 0.30)
+
+		# 워런/프랫 대각선 트러스 부재 (4패널 지그재그, LOD2는 2패널)
+		k.paint(BRIDGE_STEEL_DARK, 0.42, 0.80, 0.32)
+		if lod < 2:
+			var pairs: Array = [
+				[Vector3(x, bot_y + 0.15, -7.85), Vector3(x, top_y - 0.15, -4.0)],
+				[Vector3(x, top_y - 0.15, -4.0), Vector3(x, bot_y + 0.15, 0.0)],
+				[Vector3(x, bot_y + 0.15, 0.0), Vector3(x, top_y - 0.15, 4.0)],
+				[Vector3(x, top_y - 0.15, 4.0), Vector3(x, bot_y + 0.15, 7.85)],
+			]
+			for pr: Array in pairs:
+				S.beam_between(k, pr[0], pr[1], 0.34, 0.34, 0.012 if lod == 0 else 0.0)
+			# LOD 0: 대각 교차 보조 타이바 & 하현재 리벳 줄 + 점검 통로 난간
+			if lod == 0:
+				k.paint(BRIDGE_STEEL, 0.40, 0.82, 0.28)
+				S.beam_between(k, Vector3(x, top_y - 0.15, -7.85), Vector3(x, bot_y + 0.15, -4.0), 0.16, 0.16, 0.0)
+				S.beam_between(k, Vector3(x, bot_y + 0.15, 4.0), Vector3(x, top_y - 0.15, 7.85), 0.16, 0.16, 0.0)
+				k.rivets(sx, tx + 0.28, bot_y + 0.18, -7.6, 7.6, 0.55, 0.028)
+				k.rivets(sx, tx + 0.28, bot_y - 0.18, -7.6, 7.6, 0.55, 0.028)
+				# 내부 안전 점검 보도 및 핸드레일 (x = ±4.75)
+				var wx: float = sx * 4.78
+				k.paint(Color("#3a424a"), 0.52, 0.72, 0.35)
+				k.box(Vector3(0.46, 0.08, 16.0), Vector3(wx, 0.10, 0.0), 0.0)
+				k.box(Vector3(0.05, 0.05, 16.0), Vector3(sx * 4.55, 1.05, 0.0), 0.0)
+				for rz: float in [-7.5, -5.0, -2.5, 0.0, 2.5, 5.0, 7.5]:
+					k.box(Vector3(0.05, 0.96, 0.05), Vector3(sx * 4.55, 0.58, rz), 0.0)
+		else:
+			S.beam_between(k, Vector3(x, bot_y, -7.85), Vector3(x, top_y, 0.0), 0.34, 0.34, 0.0)
+			S.beam_between(k, Vector3(x, top_y, 0.0), Vector3(x, bot_y, 7.85), 0.34, 0.34, 0.0)
+
+	# 3) 상부 횡방향 브레이싱(Portal & Lateral X-Bracing, 높이 y = 7.35 -> 순여유 >= 6.75m)
+	k.paint(BRIDGE_STEEL, 0.40, 0.82, 0.30)
+	var top_zs: Array = [-7.85, -4.0, 0.0, 4.0, 7.85] if lod < 2 else [-7.85, 7.85]
+	for tz: float in top_zs:
+		k.box(Vector3(tx * 2.0, 0.42, 0.28), Vector3(0.0, top_y, tz), 0.012 if lod == 0 else 0.0)
+		# 모서리 니브레이스(Knee Braces)
+		if lod == 0:
+			for sx: float in [-1.0, 1.0]:
+				S.beam_between(k, Vector3(sx * tx, top_y - 1.35, tz), Vector3(sx * (tx - 1.35), top_y, tz), 0.18, 0.18, 0.0)
+	if lod < 2:
+		k.paint(BRIDGE_STEEL_DARK, 0.44, 0.80, 0.32)
+		var x_segs: Array = [[-7.85, -4.0], [-4.0, 0.0], [0.0, 4.0], [4.0, 7.85]] if lod == 0 else [[-7.85, 0.0], [0.0, 7.85]]
+		for xs: Array in x_segs:
+			S.beam_between(k, Vector3(-tx, top_y + 0.05, xs[0]), Vector3(tx, top_y + 0.05, xs[1]), 0.18, 0.16, 0.0)
+			S.beam_between(k, Vector3(tx, top_y + 0.05, xs[0]), Vector3(-tx, top_y + 0.05, xs[1]), 0.18, 0.16, 0.0)
+		# 야간 교량 점검 조명(상부 포털 중앙 따뜻한 등)
+		k.glow(Color("#ffe2a0"), 0.78, true)
+		for lz: float in [-4.0, 4.0]:
+			k.box(Vector3(0.65, 0.10, 0.22), Vector3(0.0, top_y - 0.24, lz), 0.0)
+	return k
+
+
+# ==============================================================================
+# 10. bridge_pier: 교각, 높이 8m, 아래로 뻗음 (y: 0.0 .. -8.0m)
+#     상부 받침대 폭 10.6m로 복선 트러스/콘크리트 거더 모두 정확히 지지
+# ==============================================================================
+static func _bridge_pier(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var conc_a := Color("#a29f96")
+	var conc_b := Color("#88857c")
+	var conc_wet := Color("#545650")
+
+	# 1) 상단 교좌장치(강철/탄성 받침 4개, y = -0.24 .. 0.0)
+	k.paint(BRIDGE_STEEL_DARK, 0.42, 0.80, 0.35)
+	for bx: float in ([-4.2, -1.5, 1.5, 4.2] if lod < 2 else [-3.5, 3.5]):
+		k.box(Vector3(0.76, 0.24, 0.92), Vector3(bx, -0.12, 0.0), 0.015 if lod == 0 else 0.0)
+		if lod == 0:
+			k.paint(Color("#24272b"), 0.72, 0.2, 0.4)
+			k.box(Vector3(0.62, 0.10, 0.76), Vector3(bx, -0.05, 0.0), 0.0)
+			k.paint(BRIDGE_STEEL_DARK, 0.42, 0.80, 0.35)
+
+	# 2) 상부 해머헤드 코핑 보(Flared Hammerhead Pier Cap, y = -1.65 .. -0.24)
+	var cap_top: Array = [
+		Vector3(-5.30, -0.24, -1.25), Vector3(5.30, -0.24, -1.25),
+		Vector3(5.30, -0.24, 1.25), Vector3(-5.30, -0.24, 1.25)
+	]
+	var cap_mid: Array = [
+		Vector3(-5.30, -0.88, -1.25), Vector3(5.30, -0.88, -1.25),
+		Vector3(5.30, -0.88, 1.25), Vector3(-5.30, -0.88, 1.25)
+	]
+	var cap_bot: Array = [
+		Vector3(-3.85, -1.65, -1.05), Vector3(3.85, -1.65, -1.05),
+		Vector3(3.85, -1.65, 1.05), Vector3(-3.85, -1.65, 1.05)
+	]
+	k.paint(conc_a, 0.80, 0.0, 0.38)
+	k.loft([cap_top, cap_mid, cap_bot], true, true, true, 0.35)
+
+	# 3) 쌍기둥 테이퍼 콘크리트 교각 몸체 (x = ±2.45, y = -6.85 .. -1.60) + 중앙 내진 연결보
+	for sx: float in [-1.0, 1.0]:
+		var cx: float = sx * 2.45
+		k.paint(conc_b, 0.82, 0.0, 0.44)
+		if lod == 2:
+			k.box(Vector3(1.65, 5.30, 1.75), Vector3(cx, -4.25, 0.0), 0.0)
+		else:
+			# 모따기 팔각형 단면 테이퍼 기둥 (아래로 갈수록 단단하게 넓어짐)
+			var oct_ring := func(y: float, rx: float, rz: float, ch: float) -> Array:
+				return [
+					Vector3(cx - rx + ch, y, -rz), Vector3(cx + rx - ch, y, -rz),
+					Vector3(cx + rx, y, -rz + ch), Vector3(cx + rx, y, rz - ch),
+					Vector3(cx + rx - ch, y, rz), Vector3(cx - rx + ch, y, rz),
+					Vector3(cx - rx, y, rz - ch), Vector3(cx - rx, y, -rz + ch),
+				]
+			k.loft([
+				oct_ring.call(-1.60, 0.82, 0.90, 0.22),
+				oct_ring.call(-4.50, 0.92, 1.02, 0.24),
+				oct_ring.call(-6.85, 1.06, 1.15, 0.26)
+			], true, true, true, 0.45)
+			if lod == 0:
+				# 수직 콘크리트 줄눈 홈 & 강철 점검 사다리(오른쪽 기둥)
+				k.paint(conc_a, 0.78, 0.0, 0.35)
+				k.box(Vector3(1.88, 0.24, 2.02), Vector3(cx, -1.72, 0.0), 0.015)
+				k.box(Vector3(2.26, 0.26, 2.44), Vector3(cx, -6.72, 0.0), 0.015)
+	# 중앙 수평 내진 연결보(Strut Beam, y = -4.25)
+	k.paint(conc_b, 0.82, 0.0, 0.42)
+	k.box(Vector3(3.4, 0.88, 1.18), Vector3(0.0, -4.25, 0.0), 0.02 if lod == 0 else 0.0)
+	if lod == 0:
+		# 점검 사다리(기둥 외벽에 강철 브래킷으로 고정) & 항로 표지등(야간 발광)
+		k.iron()
+		for dz: float in [-0.20, 0.20]:
+			k.cyl(0.025, 5.1, Vector3(3.52, -4.2, dz), "y", 6)
+			for by: float in [-2.1, -3.5, -5.0, -6.3]:
+				k.box(Vector3(0.36, 0.04, 0.04), Vector3(3.36, by, dz), 0.0)
+		for r: int in range(13):
+			k.box(Vector3(0.05, 0.03, 0.40), Vector3(3.52, -6.5 + float(r) * 0.38, 0.0), 0.0)
+		k.glow(Color("#ffe08a"), 0.78, true)
+		for sx: float in [-1.0, 1.0]:
+			k.ball(0.16, Vector3(sx * 5.25, -0.55, 0.0), 8)
+
+	# 4) 하부 유수 분할 기초(Cutwater Footing Plinth, y = -8.0 .. -6.80, ±X 뾰족한 물가름 형상)
+	var cw_ring := func(y: float, hw: float, hd: float, nose: float) -> Array:
+		return [
+			Vector3(-hw, y, -hd), Vector3(hw, y, -hd),
+			Vector3(hw + nose, y, 0.0),
+			Vector3(hw, y, hd), Vector3(-hw, y, hd),
+			Vector3(-hw - nose, y, 0.0),
+		]
+	k.paint(conc_wet, 0.88, 0.0, 0.68)
+	k.loft([
+		cw_ring.call(-6.80, 4.10, 1.48, 0.95),
+		cw_ring.call(-8.00, 4.35, 1.68, 1.15)
+	], true, true, true, 0.35)
+	return k
+
+
+# ==============================================================================
+# 11. bridge_girder_16: 콘크리트 거더 한 칸 16m (z: -8..+8)
+#     상면 y = 0.0, 폭 10.8m, 하부 프리스트레스트 박스/I거더 y = -1.62..0.0
+# ==============================================================================
+static func _bridge_girder_16(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var half_l: float = 8.0
+	var conc_deck := Color("#aca9a0")
+	var conc_beam := Color("#949188")
+	var conc_dark := Color("#6b6a64")
+
+	# 1) 상부 콘크리트 데크 슬래브 + 양쪽 캔틸레버 날개 (폭 10.8m, 윗면 y = 0.0, 끝 마감 없음)
+	var deck_prof: Array = [
+		Vector2(-5.40, -0.32), Vector2(-4.00, -0.52),
+		Vector2(4.00, -0.52), Vector2(5.40, -0.32),
+		Vector2(5.40, -0.02), Vector2(-5.40, -0.02)
+	]
+	k.paint(conc_deck, 0.78, 0.0, 0.32)
+	k.extrude(deck_prof, -half_l, half_l, 0.35, [], false, false)
+	# 중앙 어두운 아스팔트/도상 주행면 (x: -4.65..+4.65, 윗면 y = 0.0) — 상판과 방호벽의 선명한 대비!
+	k.paint(Color("#474b52"), 0.88, 0.0, 0.40)
+	var road_p: Array = [
+		Vector2(-4.68, -0.02), Vector2(4.68, -0.02),
+		Vector2(4.68, 0.0), Vector2(-4.68, 0.0)
+	]
+	k.extrude(road_p, -half_l, half_l, 0.2, [], false, false)
+
+	# 2) 하부 프리스트레스트 콘크리트 거더(4가닥 I형/박스 거더, LOD 2는 중앙 박스 1개)
+	k.paint(conc_beam, 0.82, 0.0, 0.42)
+	if lod == 2:
+		var box_p: Array = [
+			Vector2(-3.7, -1.60), Vector2(3.7, -1.60),
+			Vector2(4.0, -0.50), Vector2(-4.0, -0.50)
+		]
+		k.extrude(box_p, -half_l, half_l, 0.3, [], false, false)
+	else:
+		for gx: float in [-3.45, -1.15, 1.15, 3.45]:
+			# 하부 플랜지 + 웹(I-girder 단면)
+			var web_p: Array = [
+				Vector2(gx - 0.24, -1.45), Vector2(gx + 0.24, -1.45),
+				Vector2(gx + 0.24, -0.48), Vector2(gx - 0.24, -0.48)
+			]
+			k.extrude(web_p, -half_l, half_l, 0.3, [], false, false)
+			var flg_p: Array = [
+				Vector2(gx - 0.44, -1.64), Vector2(gx + 0.44, -1.64),
+				Vector2(gx + 0.44, -1.36), Vector2(gx - 0.44, -1.36)
+			]
+			k.extrude(flg_p, -half_l, half_l, 0.3, [], false, false)
+		# 가로 격벽(Diaphragm ribs)
+		var dzs: Array = [-7.85, -4.0, 0.0, 4.0, 7.85] if lod == 0 else [-7.85, 0.0, 7.85]
+		k.paint(conc_dark, 0.84, 0.0, 0.45)
+		for dz: float in dzs:
+			k.box(Vector3(7.4, 1.02, 0.30), Vector3(0.0, -1.02, dz), 0.0)
+
+	# 3) 양쪽 콘크리트 방호벽(경사형 Jersey Barrier Parapet, y: 0.0..0.88) + 상단 강관 난간 + 외측 회사색 띠
+	for sx: float in [-1.0, 1.0]:
+		var bp: Array
+		if sx > 0.0:
+			bp = [
+				Vector2(4.65, 0.0), Vector2(5.40, 0.0),
+				Vector2(5.40, 0.88), Vector2(4.92, 0.88),
+				Vector2(4.84, 0.32), Vector2(4.65, 0.16)
+			]
+		else:
+			bp = [
+				Vector2(-5.40, 0.0), Vector2(-4.65, 0.0),
+				Vector2(-4.65, 0.16), Vector2(-4.84, 0.32),
+				Vector2(-4.92, 0.88), Vector2(-5.40, 0.88)
+			]
+		k.paint(conc_deck, 0.76, 0.0, 0.30)
+		k.extrude(bp, -half_l, half_l, 0.35, [], false, false)
+		# 외측 장식 띠 & 배수구
+		if lod < 2:
+			k.livery(1, 0.35, 0.0, 0.18)
+			var lp: Array = [
+				Vector2(sx * 5.39, 0.18), Vector2(sx * 5.44, 0.18),
+				Vector2(sx * 5.44, 0.34), Vector2(sx * 5.39, 0.34)
+			]
+			k.extrude(lp, -half_l, half_l, 0.2, [], false, false)
+			# 아연도금 강관 안전 난간 (y: 0.88..1.40)
+			k.paint(Color("#8d96a0"), 0.34, 0.82, 0.18)
+			var rx: float = sx * 5.18
+			var r_prof: Array = [
+				Vector2(rx - 0.035, 1.34), Vector2(rx + 0.035, 1.34),
+				Vector2(rx + 0.035, 1.41), Vector2(rx - 0.035, 1.41)
+			]
+			k.extrude(r_prof, -half_l, half_l, 0.2, [], false, false)
+			var np: int = 8 if lod == 0 else 4
+			for i: int in range(np):
+				var pz: float = -7.0 + float(i) * (14.0 / float(np - 1))
+				k.box(Vector3(0.06, 0.50, 0.06), Vector3(rx, 1.12, pz), 0.0)
+			if lod == 0:
+				var r2_prof: Array = [
+					Vector2(rx - 0.025, 1.10), Vector2(rx + 0.025, 1.10),
+					Vector2(rx + 0.025, 1.15), Vector2(rx - 0.025, 1.15)
+				]
+				k.extrude(r2_prof, -half_l, half_l, 0.2, [], false, false)
+				# 외측 캔틸레버 콘크리트 브래킷 리브(2m 간격) + 방호벽 수직 줄눈 필라스터 + 배수구
+				k.paint(conc_beam, 0.82, 0.0, 0.40)
+				for i: int in range(8):
+					var rz: float = -7.0 + float(i) * 2.0
+					k.box(Vector3(1.15, 0.28, 0.18), Vector3(sx * 4.55, -0.46, rz), 0.0)
+					k.box(Vector3(0.08, 0.86, 0.22), Vector3(sx * 5.42, 0.44, rz), 0.01)
+				# 상판 하부 강철 케이블 덕트 배관
+				k.iron()
+				k.cyl(0.09, 16.0, Vector3(sx * 4.25, -0.68, 0.0), "z", 8)
+				# 교량 방호벽 배수 그레이팅 3개
+				for dz: float in [-5.0, 0.0, 5.0]:
+					k.box(Vector3(0.26, 0.04, 0.42), Vector3(sx * 4.52, 0.01, dz), 0.0)
+				# 교량 중앙 현대식 LED 교량등 1쌍 (z = 0.0, 야간 발광)
+				k.paint(Color("#76808a"), 0.34, 0.82, 0.16)
+				k.cyl(0.065, 3.85, Vector3(sx * 5.22, 2.75, 0.0), "y", 8)
+				k.box(Vector3(1.05, 0.10, 0.24), Vector3(sx * 4.78, 4.65, 0.0), 0.015)
+				k.glow(Color("#eef5ff"), 0.86, true)
+				k.box(Vector3(0.75, 0.05, 0.16), Vector3(sx * 4.68, 4.58, 0.0), 0.0)
+	return k
+
+
+# ==============================================================================
+# 12. bridge_cable_tower: 사장교 주탑 45m (y: 0.0 .. 45.0m)
+#     A형/다이아몬드형 백색 콘크리트 주탑 + 좌우 대칭 반부채형(Semi-Fan) 강철 케이블
+#     중앙 10.8m 교량 데크 구간은 비워 두어 bridge_girder_16과 겹침 없이 결합
+# ==============================================================================
+static func _bridge_cable_tower(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var pylon_w := Color("#dadce0")
+	var pylon_s := Color("#b6bcc4")
+	var cable_c := Color("#d4dbe2")
+
+	# 모따기 사각 기둥 단면(볼록 8각) 생성 헬퍼 — 주탑 다리 loft용
+	var leg_ring := func(cx: float, y: float, rx: float, rz: float) -> Array:
+		var ch: float = minf(rx, rz) * 0.22
+		return [
+			Vector3(cx - rx + ch, y, -rz), Vector3(cx + rx - ch, y, -rz),
+			Vector3(cx + rx, y, -rz + ch), Vector3(cx + rx, y, rz - ch),
+			Vector3(cx + rx - ch, y, rz), Vector3(cx - rx + ch, y, rz),
+			Vector3(cx - rx, y, rz - ch), Vector3(cx - rx, y, -rz + ch),
+		]
+
+	# 1) 하부 데크 밑 가로 연결보 (y = -1.65 .. -0.55, 상판 y=0과 간섭 없음)
+	k.paint(pylon_s, 0.72, 0.05, 0.28)
+	k.box(Vector3(14.8, 1.10, 3.2), Vector3(0.0, -1.10, 0.0), 0.03 if lod == 0 else 0.0)
+
+	# 2) 좌우 A-프레임 / 다이아몬드 주탑 다리 (y = 0.0 -> 11.5 -> 41.2 -> 44.6m)
+	for sx: float in [-1.0, 1.0]:
+		# 하부 보호 페데스탈 (y = -1.65 .. 2.4)
+		k.paint(pylon_s, 0.76, 0.0, 0.34)
+		k.box(Vector3(2.8, 4.05, 3.6), Vector3(sx * 6.55, 0.375, 0.0), 0.04 if lod == 0 else 0.0)
+		# 경사 주탑 몸체 (y = 1.8 -> 12.2 -> 27.0 -> 41.6)
+		k.paint(pylon_w, 0.62, 0.06, 0.18)
+		if lod == 2:
+			var r0: Array = [Vector3(sx * 6.5 - 1.0, 0.0, -1.3), Vector3(sx * 6.5 + 1.0, 0.0, -1.3), Vector3(sx * 6.5 + 1.0, 0.0, 1.3), Vector3(sx * 6.5 - 1.0, 0.0, 1.3)]
+			var r1: Array = [Vector3(sx * 5.9 - 0.9, 12.0, -1.2), Vector3(sx * 5.9 + 0.9, 12.0, -1.2), Vector3(sx * 5.9 + 0.9, 12.0, 1.2), Vector3(sx * 5.9 - 0.9, 12.0, 1.2)]
+			var r2: Array = [Vector3(sx * 1.1 - 0.85, 42.0, -1.1), Vector3(sx * 1.1 + 0.85, 42.0, -1.1), Vector3(sx * 1.1 + 0.85, 42.0, 1.1), Vector3(sx * 1.1 - 0.85, 42.0, 1.1)]
+			k.loft([r0, r1, r2], true, true, true, 0.4)
+		else:
+			k.loft([
+				leg_ring.call(sx * 6.50, 1.8, 1.18, 1.55),
+				leg_ring.call(sx * 5.90, 12.2, 1.08, 1.45),
+				leg_ring.call(sx * 3.65, 26.8, 0.96, 1.32),
+				leg_ring.call(sx * 1.25, 41.6, 0.92, 1.24),
+			], true, true, true, 0.5)
+
+	# 3) 주탑 가로 보(Portal Crossbeams at y = 12.2m & 26.8m) & 꼭대기 왕관(Apex 41.4..45.0m)
+	k.paint(pylon_w, 0.60, 0.08, 0.16)
+	# 하부 포털 가로보 (y = 11.4 .. 13.4 -> 열차/전차선 7m 여유 충분!)
+	k.box(Vector3(11.6, 1.95, 2.10), Vector3(0.0, 12.35, 0.0), 0.04 if lod == 0 else 0.0)
+	# 중부 가로보 (y = 26.0 .. 27.6)
+	k.box(Vector3(7.4, 1.55, 1.85), Vector3(0.0, 26.80, 0.0), 0.04 if lod == 0 else 0.0)
+	# 상부 합류 헤드 & 꼭대기 첨탑 (y = 41.0 .. 44.6)
+	k.box(Vector3(4.2, 3.2, 2.6), Vector3(0.0, 42.6, 0.0), 0.05 if lod == 0 else 0.0)
+	k.paint(Color("#545e68"), 0.34, 0.80, 0.14)
+	k.box(Vector3(4.4, 0.45, 2.8), Vector3(0.0, 44.35, 0.0), 0.02 if lod == 0 else 0.0)
+	# 회사 색(livery 1) 주탑 장식 띠 (가로보 & 상부 헤드)
+	k.livery(1, 0.30, 0.20, 0.10)
+	k.box(Vector3(11.7, 0.32, 2.22), Vector3(0.0, 12.35, 0.0), 0.0)
+	k.box(Vector3(4.32, 0.42, 2.72), Vector3(0.0, 43.2, 0.0), 0.0)
+	# 항공 장애등(빨간 비컨, 높이 정확히 45.0m) + 야간 건축 경관 조명
+	k.steel()
+	for sx: float in [-1.45, 1.45]:
+		k.cyl(0.05, 0.45, Vector3(sx, 44.65, 0.0), "y", 6)
+		k.glow(Color("#ff3b2f"), 1.0, false)
+		k.ball(0.18, Vector3(sx, 44.92, 0.0), 8)
+	if lod < 2:
+		# 야간 주탑 가로보 은은한 경관 조명 띠
+		k.glow(Color("#ffe9c2"), 0.68, true)
+		for sz: float in [-1.08, 1.08]:
+			k.box(Vector3(9.4, 0.16, 0.06), Vector3(0.0, 11.48, sz), 0.0)
+			k.box(Vector3(5.4, 0.14, 0.06), Vector3(0.0, 26.10, sz), 0.0)
+
+	# 4) 외측 케이블 정착 윈드페어링 엣지 거더 (x = ±5.65, z: -26..+26 -> 중앙 10.8m 데크 비움!)
+	k.paint(Color("#8c949c"), 0.42, 0.68, 0.22)
+	for sx: float in [-1.0, 1.0]:
+		var ex: float = sx * 5.68
+		var ep: Array = [
+			Vector2(ex - 0.24, -0.42), Vector2(ex + 0.24, -0.42),
+			Vector2(ex + 0.24, 0.28), Vector2(ex - 0.24, 0.28)
+		]
+		k.extrude(ep, -26.4, 26.4, 0.3)
+
+	# 5) 대칭 반부채형(Semi-Fan) 강철 사장 케이블 (LOD0: 편측 6줄x4=24줄, LOD1: 3줄x4=12줄, LOD2: 2줄x4=8줄)
+	var n_cables: int = 6 if lod == 0 else (3 if lod == 1 else 2)
+	var c_seg: int = 8 if lod == 0 else (5 if lod == 1 else 4)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			for i: int in range(n_cables):
+				var t: float = float(i) / float(maxi(1, n_cables - 1))
+				var ay: float = lerpf(24.5, 40.5, t)
+				# 주탑 경사선 위의 정확한 정착 X 좌표 보간
+				var ax: float = sx * lerpf(4.02, 1.42, clampf((ay - 24.5) / 16.0, 0.0, 1.0))
+				var az: float = sz * 1.10
+				var bx: float = sx * 5.68
+				var bz: float = sz * lerpf(6.5, 25.5, t)
+				var top_pt := Vector3(ax, ay, az)
+				var bot_pt := Vector3(bx, 0.22, bz)
+				# 케이블 본체 (백색/은회색 HDPE 피복 강선)
+				k.paint(cable_c, 0.32, 0.55, 0.10)
+				S.strut(k, top_pt, bot_pt, 0.095 if lod < 2 else 0.12, c_seg)
+				# 상·하부 케이블 정착 소켓(Anchor Collars, LOD 0)
+				if lod == 0:
+					var dir: Vector3 = (top_pt - bot_pt).normalized()
+					k.paint(BRIDGE_STEEL_DARK, 0.38, 0.80, 0.18)
+					S.strut(k, bot_pt, bot_pt + dir * 1.35, 0.15, 8)
+					S.strut(k, top_pt, top_pt - dir * 1.15, 0.15, 8)
+					k.livery(1, 0.30, 0.25, 0.10)
+					S.strut(k, bot_pt + dir * 1.20, bot_pt + dir * 1.55, 0.165, 8)
 	return k
