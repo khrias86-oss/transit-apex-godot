@@ -270,6 +270,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	rec["s"] = goal if absf(goal - before) > 14.0 else lerpf(before, goal, clampf(delta * 9.0, 0.0, 1.0))
 	var moved: float = float(rec["s"]) - before
 	rec["speed"] = lerpf(float(rec["speed"]), absf(moved) / maxf(0.0001, delta), clampf(delta * 4.0, 0.0, 1.0))
+	rec["at"] = lp.at(clampf(float(rec["s"]), 0.0, lp.length))
 	if v["id"] == hidden_vehicle:
 		return
 	var mode: String = route["mode"]
@@ -280,12 +281,9 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	for c: Array in list:
 		total += float(c[1]) * scale
 	var half: float = total * 0.5
-	# 앞뒤가 다른 증기기관차는 역에 서 있는 동안 전차대에서 돌아 나온 것으로 본다. 그 밖의 열차는 밀고 간다
-	if v["state"] == "loading" or not rail:
-		if rail and list[0][0] == "steam_loco":
-			rec["face"] = dir
-		elif not rail:
-			rec["face"] = dir
+	# 열차는 끝 역에서 뒤집지 않는다. 돌아올 때는 뒤에서 밀고, 객차 끝에 운전실이 있는 것으로 본다(실제 밀고 끄는 열차)
+	if not rail:
+		rec["face"] = dir
 	var face: int = rec["face"]
 	# 엔진의 위치는 열차 머리다. 역에서는 열차 가운데가 역 가운데에 오도록 승강장 안에서 조금씩 앞으로 밀어 준다
 	var mid: float = float(rec["s"])
@@ -482,8 +480,9 @@ func side_offset(vehicle_id: String) -> Vector3:
 
 
 # 차량의 화면 위치(카메라 따라가기용)
+func speed_of(id: String) -> float:
+	return float((_seen.get(id, {}) as Dictionary).get("speed", 0.0))
+
+
 func position_of(vehicle_id: String) -> Vector3:
-	for v: Dictionary in engine.state["vehicles"]:
-		if v["id"] == vehicle_id and _seen.has(vehicle_id):
-			return lane(engine._find_route(v["route_id"])).at(_seen[vehicle_id]["s"])
-	return Vector3.INF
+	return (_seen.get(vehicle_id, {}) as Dictionary).get("at", Vector3.INF)

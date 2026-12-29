@@ -315,3 +315,12 @@ UI_PICK_HYPERLOOP,진공관,Tube
 UI_WAY_DIRECT,곧게,Straight
 UI_N_BRIDGE,다리 %d칸,%d bridge tiles
 UI_N_TUNNEL,터널 %d칸,%d tunnel tiles
+UI_LIGHT_AUTO,하루가 흐릅니다,Time of day flows
+UI_LIGHT_DAY,낮으로 고정,Always day
+UI_LIGHT_SUNSET,노을로 고정,Always sunset
+UI_LIGHT_NIGHT,밤으로 고정,Always night
+UI_VOLUME,소리 크기,Volume
+UI_VOL_MUSIC,음악,Music
+UI_VOL_WORLD,주변과 차량,World and vehicles
+UI_VOL_SFX,효과음,Effects
+UI_GUIDE_DONE,길잡이를 마쳤습니다. 이제 마음껏 경영하세요.,Guide complete. The company is yours.

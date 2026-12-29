@@ -36,24 +36,44 @@ var _mouse_orbiting: bool = false
 var _drag_origin_screen := Vector2.ZERO
 
 # Atmosphere Lighting Mode ("day" | "sunset" | "night")
-var lighting_mode: String = "day"
+var lighting_mode: String = "auto"
 var sky: SkyRig
 
 const DIST_MIN: float = 6.0
 const DIST_MAX: float = 330.0
 
 func _ready() -> void:
-	_apply_lighting_preset("day")
+	_apply_lighting_preset(lighting_mode)
 
 func set_world(wb: WorldBuilder3D) -> void:
 	world = wb
 	_apply_lighting_preset(lighting_mode)
 
+# 하루의 흐름: 배속에 맞춰 해가 뜨고 진다. 밤은 짧게, 낮은 길게 지난다.
+const DAY_SECONDS: float = 540.0
+var hour: float = 9.0
+var _sky_wait: float = 0.0
+
+
+func advance_day(delta: float, speed: float) -> void:
+	if lighting_mode != "auto" or sky == null or speed <= 0.0:
+		return
+	var pace: float = 24.0 / DAY_SECONDS * (0.8 if hour > 7.0 and hour < 17.0 else (1.1 if hour < 21.0 and hour >= 17.0 or hour >= 5.0 and hour <= 7.0 else 2.0))
+	hour = fposmod(hour + delta * pace * minf(speed, 2.0), 24.0)
+	_sky_wait += delta
+	if _sky_wait >= 0.2:
+		_sky_wait = 0.0
+		sky.set_time(hour)
+		if world:
+			world.set_night_factor(sky.get_night_factor())
+
+
 func cycle_lighting_mode() -> String:
 	match lighting_mode:
+		"auto": lighting_mode = "day"
 		"day": lighting_mode = "sunset"
 		"sunset": lighting_mode = "night"
-		_: lighting_mode = "day"
+		_: lighting_mode = "auto"
 	_apply_lighting_preset(lighting_mode)
 	return lighting_mode
 
@@ -62,7 +82,7 @@ const PRESET_HOUR: Dictionary = {"day": 10.5, "sunset": 18.2, "night": 22.5}
 func _apply_lighting_preset(mode: String) -> void:
 	if sky == null:
 		return
-	sky.set_time(PRESET_HOUR.get(mode, 10.5))
+	sky.set_time(PRESET_HOUR.get(mode, hour))
 	if world:
 		world.set_night_factor(sky.get_night_factor())
 

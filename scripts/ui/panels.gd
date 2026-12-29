@@ -158,6 +158,12 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.row([UiKit.button(_tr("UI_SOUND_OFF") if hud.is_muted else _tr("UI_SOUND_ON"), func() -> void: hud.toggle_mute(), "", "sound", true), UiKit.button(_tr("UI_LIGHT"), func() -> void: hud.lighting_cycled.emit(), "", "sun", true)]))
 	out.add_child(UiKit.row([UiKit.button(_tr("UI_LANG"), func() -> void: hud.toggle_language(), "", "world", true), UiKit.button(_tr("UI_PERF"), func() -> void: hud.toggle_perf(), "On" if hud.perf_on else "", "", true)]))
 	out.add_child(UiKit.button(_tr("UI_QUALITY") % _tr("UI_Q_%d" % hud.quality), func() -> void: hud.cycle_quality()))
+	out.add_child(UiKit.label(_tr("UI_VOLUME"), "Head"))
+	var lv: Dictionary = Career.d.get("audio", {"music": 0.7, "world": 0.9, "sfx": 0.9})
+	for k: String in ["music", "world", "sfx"]:
+		var name_l: Label = UiKit.label("%s  %d%%" % [_tr("UI_VOL_" + k.to_upper()), roundi(float(lv.get(k, 0.8)) * 100.0)], "")
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		out.add_child(UiKit.row([name_l, UiKit.button("", func() -> void: hud.step_level(k, -0.1), "", "minus"), UiKit.button("", func() -> void: hud.step_level(k, 0.1), "", "plus")]))
 	if not (eng.state["subsidies"] as Array).is_empty():
 		out.add_child(UiKit.label(_tr("UI_SUBSIDY"), "Head"))
 		for s: Dictionary in eng.state["subsidies"]:

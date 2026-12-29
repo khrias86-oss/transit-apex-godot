@@ -23,6 +23,7 @@ signal save_requested
 signal load_requested
 signal mute_toggled(is_muted: bool)
 signal quality_changed(level: int)
+signal levels_changed(levels: Dictionary)
 signal line_focus_requested(route_id: String)
 signal command_done(res: Dictionary)
 signal title_opened
@@ -38,6 +39,11 @@ var plan_opts: Dictionary = {"double": false, "spec_id": "", "count": 0, "cars":
 var biz_page: String = ""
 var title: TitleScreen
 var story: StoryBox
+var guide_at: int = -1              # -1이면 길잡이 꺼짐
+var guide_seen: Dictionary = {}
+var _coach: PanelContainer
+var _coach_step: int = -1
+var _pulse: float = 0.0
 var line_mode: String = ""  # 노선을 만드는 중일 때만 채워진다
 
 var _root: Control
@@ -122,6 +128,9 @@ func _ready() -> void:
 	center.add_child(box)
 	_modal.add_child(center)
 	_root.add_child(_modal)
+	_coach = PanelContainer.new()
+	_coach.visible = false
+	_root.add_child(_coach)
 	title = TitleScreen.new()
 	title.hud = self
 	_root.add_child(title)
@@ -290,7 +299,7 @@ func _place_toast() -> void:
 # 지금 화면을 덮고 있는 요소들의 자리. 이름표가 그 밑에 깔리지 않게 쓴다.
 func covered() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for c: Control in [_status, _top, _goal, _rail_box, _panel, _plan, _toast, _map_card, _map_btn, _undo_btn]:
+	for c: Control in [_status, _top, _goal, _coach, _rail_box, _panel, _plan, _toast, _map_card, _map_btn, _undo_btn]:
 		if c.visible:
 			out.append(c.get_global_rect())
 	return out
@@ -298,7 +307,7 @@ func covered() -> Array[Rect2]:
 
 # 지도 조작을 막아야 하는 영역인지(패널 위를 누를 때)
 func blocks(at: Vector2) -> bool:
-	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive, title, story]:
+	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive, title, story, _coach]:
 		if c.visible and c.get_global_rect().has_point(at):
 			return true
 	return false
@@ -348,7 +357,49 @@ func refresh() -> void:
 		_perf.text = "%d fps · draw %d · %.0f MB" % [Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0]
 
 
+# ===== 길잡이 =====
+func start_guide(on: bool) -> void:
+	guide_at = 0 if on else -1
+	guide_seen = {}
+	_coach_step = -1
+	_coach.visible = false
+
+
+func _guide_step(delta: float) -> void:
+	if guide_at < 0 or engine == null:
+		return
+	if guide_at < Guide.STEPS.size() and Guide.met(Guide.STEPS[guide_at]["done"], engine, guide_seen):
+		guide_at += 1
+		engine.sfx_requested.emit("cash")
+	if guide_at >= Guide.STEPS.size():
+		guide_at = -1
+		_coach.visible = false
+		toast(tr("UI_GUIDE_DONE"), "goal")
+		return
+	var step: Dictionary = Guide.STEPS[guide_at]
+	_coach.visible = not busy() and not _drive.visible and not (_portrait and (_panel.visible or _plan.visible))
+	if _coach_step != guide_at:
+		_coach_step = guide_at
+		UiKit.clear(_coach)
+		var who: Dictionary = Cast.PEOPLE[step["who"]]
+		var name_l: Label = UiKit.label("%s  %d/%d" % [Cast.t(who["name"]), guide_at + 1, Guide.STEPS.size()], "Strong")
+		name_l.modulate = Color(String(who["color"]))
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var body: Label = UiKit.label(Cast.t(step["text"]), "", true)
+		_coach.add_child(UiKit.row([Portrait.make(step["who"], 54), UiKit.col([UiKit.row([name_l, UiKit.button("", func() -> void: start_guide(false), "Ghost", "close")]), body], 0)], 10))
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = _margins()
+	var w: float = minf(330.0, s.x - m.x - m.z)
+	_coach.size = Vector2(w, 0)
+	_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + 8.0) if _goal.visible else m.y + 72.0)
+	_pulse += delta * 4.0
+	for k: String in _rail_btns:
+		var hot: bool = step.get("point", "") == k and open_tab != k and _coach.visible
+		_rail_btns[k].modulate = Color.WHITE.lerp(Color(1.7, 1.45, 0.8), 0.5 + 0.5 * sin(_pulse)) if hot else Color.WHITE
+
+
 func _process(delta: float) -> void:
+	_guide_step(delta)
 	if _toast_left > 0.0:
 		_toast_left -= delta
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
@@ -363,6 +414,7 @@ func toggle_panel(tab: String) -> void:
 	if _plan.visible:
 		plan_cancelled.emit()
 	open_tab = tab
+	guide_seen[tab] = true
 	biz_page = ""
 	_panel.visible = true
 	layout()
@@ -407,6 +459,7 @@ func command(cmd: Dictionary) -> Dictionary:
 
 func start_tool(id: String) -> void:
 	close_panel()
+	guide_seen["tool"] = true
 	tool_started.emit(id)
 
 
@@ -428,6 +481,14 @@ func toggle_mute() -> void:
 func toggle_perf() -> void:
 	perf_on = not perf_on
 	_perf.visible = perf_on
+	refresh_panel()
+
+
+func step_level(key: String, by: float) -> void:
+	var l: Dictionary = Career.d.get_or_add("audio", {"music": 0.7, "world": 0.9, "sfx": 0.9})
+	l[key] = clampf(snappedf(float(l.get(key, 0.8)) + by, 0.1), 0.0, 1.0)
+	Career.save_file()
+	levels_changed.emit(l)
 	refresh_panel()
 
 
@@ -757,6 +818,7 @@ func show_spec(spec_id: String) -> void:
 
 # 달리는 차량을 눌렀을 때
 func show_vehicle(v: Dictionary) -> void:
+	guide_seen["card"] = true
 	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
 	var route: Dictionary = engine._find_route(v["route_id"])
 	var load_n: int = 0

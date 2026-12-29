@@ -31,6 +31,7 @@ var _via: Array[Vector2i] = []
 var _drag_via: int = -1
 var _quote: Dictionary = {}
 var _speed_before_drive: int = 1
+var _guide_from := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -41,6 +42,7 @@ func _ready() -> void:
 	vehicle_manager.bind(engine, world_builder)
 	camera_rig.sky = $SkyRig
 	camera_rig.set_world(world_builder)
+	audio_mgr.bind(engine, world_builder, camera_rig, vehicle_manager)
 	hud.labels.world = world_builder
 	hud.labels.camera = camera_rig.camera
 	hud.bind_engine(engine)
@@ -53,6 +55,7 @@ func _ready() -> void:
 		Career.d = Career.FRESH.duplicate(true)
 	else:
 		Career.load_file()
+		audio_mgr.set_levels(Career.d.get("audio", {}))
 	var had_save: bool = false
 	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
@@ -88,7 +91,7 @@ func _connect_signals() -> void:
 		audio_mgr.play("ui_click")
 		engine.dispatch({"type": "SET_SPEED", "speed": s})
 		hud.refresh())
-	hud.lighting_cycled.connect(func() -> void: camera_rig.cycle_lighting_mode())
+	hud.lighting_cycled.connect(func() -> void: hud.toast(tr("UI_LIGHT_" + camera_rig.cycle_lighting_mode().to_upper())))
 	hud.minimap_jump_requested.connect(func(p: Vector2) -> void: camera_rig.focus_world_pos(world_builder.grid_to_world(p.x, p.y), camera_rig.distance))
 	hud.save_requested.connect(func() -> void: hud.toast(engine.save_to_file()["message"]))
 	hud.load_requested.connect(func() -> void:
@@ -97,6 +100,7 @@ func _connect_signals() -> void:
 		hud.close_panel()
 		hud.refresh())
 	hud.mute_toggled.connect(func(m: bool) -> void: audio_mgr.muted = m)
+	hud.levels_changed.connect(audio_mgr.set_levels)
 	hud.quality_changed.connect(func(q: int) -> void: Quality.apply(self, q))
 	hud.command_done.connect(func(res: Dictionary) -> void:
 		audio_mgr.play("ui_click" if res["ok"] else "error")
@@ -114,7 +118,14 @@ func _connect_signals() -> void:
 			engine.dispatch({"type": "DRIVE_CONTROL", "throttle": t, "brake": b}))
 	hud.drive_horn.connect(func() -> void: cab_driving.trigger_horn())
 	hud.drive_exit.connect(_stop_driving)
-	cab_driving.horn_blasted.connect(func() -> void: audio_mgr.play("horn", -3.0))
+	cab_driving.horn_blasted.connect(_blow_horn)
+
+
+func _blow_horn() -> void:
+	var id: String = (engine.state["driving"] as Dictionary).get("vehicle_id", "")
+	for v: Dictionary in engine.state["vehicles"]:
+		if v["id"] == id:
+			audio_mgr.play(AudioManager.horn_of(v), -3.0)
 
 
 func _fit_sky() -> void:
@@ -130,6 +141,8 @@ func _new_game(cfg: Dictionary) -> void:
 	_focus_start()
 	hud.refresh()
 	var m: Dictionary = MissionSystem.current(engine)
+	hud.start_guide(m.get("id", "") == "m01")
+	_guide_from = camera_rig.target_pos
 	if not m.is_empty():
 		_talk(m["talk"])
 	_save_in = 1.0 if use_autosave else 0.0
@@ -196,6 +209,7 @@ func _process(delta: float) -> void:
 		_accum -= float(steps)
 		for _i: int in range(mini(steps, MAX_TICKS_PER_FRAME)):
 			engine.step_tick()
+	camera_rig.advance_day(delta, float(speed) if not hud.title.visible else 1.0)
 	world_builder.set_weather_anchor(camera_rig.target_pos)
 	# 40프레임 아래로 3초 이어지면 3D 해상도만 한 단계 낮춘다. 글자와 버튼은 그대로 선명하다.
 	_slow_time = _slow_time + delta if Engine.get_frames_per_second() < 40.0 and Engine.get_process_frames() > 300 and not OS.has_feature("movie") else 0.0
@@ -206,6 +220,8 @@ func _process(delta: float) -> void:
 		_save_in -= delta
 		if _save_in <= 0.0:
 			_autosave()
+	if hud.guide_at == 0 and not hud.busy() and camera_rig._target_goal.distance_to(_guide_from) > 12.0 and _hud_accum > 0.2:
+		hud.guide_seen["camera"] = true
 	_hud_accum += delta
 	if _hud_accum >= 0.25:
 		_hud_accum = 0.0

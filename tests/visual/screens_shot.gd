@@ -14,6 +14,13 @@ func _walk() -> void:
 	for p: String in ["free", "career", "badges"]:
 		hud.title._go(p)
 		await _shot("a_" + p)
+	main._new_game(Campaign.config_of(Campaign.find("m01")))
+	while main.hud.story.visible:
+		main.hud.story.advance()
+		await process_frame
+	for _i: int in range(60):
+		await process_frame
+	await _shot("b_guide")
 	main._new_game(Campaign.config_of(Campaign.find("m02")))
 	for _i: int in range(80):
 		await process_frame
