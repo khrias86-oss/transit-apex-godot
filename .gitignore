@@ -6,3 +6,4 @@ builds/
 gut_junit.xml
 .gut_editor_config.json
 assets/models/
+override.cfg
