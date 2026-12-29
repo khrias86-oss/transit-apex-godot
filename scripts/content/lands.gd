@@ -14,7 +14,7 @@ const LIST: Dictionary = {
 		"look": {"dry": 0.0, "trees": 0.7, "snow_cover": 1.0, "ground": Vector3(1.0, 1.0, 0.9), "sand": Color("#aab4b8"), "rock": Vector3(0.9, 0.95, 1.02), "snow": 1.1, "crops": false}, "rule": {"build": 1.12, "winter": true}},
 	"delta": {"water": -0.20, "hill": 0.46, "mtn": 0.66, "rivers": 14, "forest": 0.16, "world": "earth", "look": {"dry": 0.0, "ground": Vector3(0.92, 1.08, 0.82)}, "rule": {}},
 	"moon": {"water": -9.0, "hill": 0.24, "mtn": 0.46, "rivers": 0, "forest": 9.0, "world": "space",
-		"look": {"airless": 1.0, "trees": 0.0, "dry": 0.0, "ground": Vector3(1.0, 0.98, 1.08), "sand": Color("#8a8a88"), "rock": Vector3(0.62, 0.62, 0.64), "snow": 99.0, "crops": false, "sky": "moon"}, "rule": {"craters": 90, "gravity": 0.17}},
+		"look": {"airless": 1.0, "trees": 0.0, "dry": 0.0, "ground": Vector3(1.02, 1.0, 0.97), "sand": Color("#8a8a88"), "rock": Vector3(0.62, 0.62, 0.64), "snow": 99.0, "crops": false, "sky": "moon"}, "rule": {"craters": 90, "gravity": 0.17}},
 	"mars": {"water": -9.0, "hill": 0.22, "mtn": 0.44, "rivers": 0, "forest": 9.0, "world": "space",
 		"look": {"airless": 0.8, "trees": 0.0, "dry": 1.0, "ground": Vector3(1.55, 0.78, 0.50), "sand": Color("#b0673f"), "rock": Vector3(1.25, 0.66, 0.44), "snow": 99.0, "crops": false, "sky": "mars"}, "rule": {"craters": 40, "gravity": 0.38, "dust": true}}
 }

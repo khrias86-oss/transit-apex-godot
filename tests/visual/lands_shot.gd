@@ -27,4 +27,10 @@ func _walk() -> void:
 			await process_frame
 		await _shot(land)
 		RenderingServer.render_loop_enabled = false
+		if land == "moon":
+			rig._target_pitch = 0.14; rig.pitch = 0.14; rig._target_dist = 60.0; rig.distance = 60.0
+			for _i: int in range(40):
+				await process_frame
+			await _shot("earthrise")
+			RenderingServer.render_loop_enabled = false
 	quit()

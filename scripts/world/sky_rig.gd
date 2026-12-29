@@ -281,6 +281,7 @@ func set_world(kind: String) -> void:
 
 # 공기가 없는 달: 낮에도 하늘이 검고 별이 보이며 그림자가 짙다. 화성: 옅은 갈색 하늘과 먼지.
 func _apply_alien() -> void:
+	sky_material.set_shader_parameter("airless", 1.0 if sky_kind == "moon" else 0.0)
 	var day: float = 1.0 - night_factor
 	if sky_kind == "moon":
 		for key: String in ["zenith_color", "mid_sky_color", "horizon_color", "anti_solar_color", "fog_color", "sun_glow_color"]:
@@ -301,6 +302,7 @@ func _apply_alien() -> void:
 		sky_material.set_shader_parameter("mid_sky_color", Color(0.66, 0.48, 0.34).lerp(Color(0.03, 0.03, 0.04), night_factor))
 		sky_material.set_shader_parameter("horizon_color", Color(0.80, 0.62, 0.45).lerp(Color(0.05, 0.04, 0.05), night_factor))
 		sky_material.set_shader_parameter("fog_color", Color(0.76, 0.56, 0.40).lerp(Color(0.05, 0.04, 0.05), night_factor))
+		sky_material.set_shader_parameter("ground_color", Color(0.66, 0.47, 0.33).lerp(Color(0.04, 0.03, 0.04), night_factor))
 		environment.fog_enabled = true
 		environment.fog_light_color = Color(0.72, 0.52, 0.37).lerp(Color(0.05, 0.04, 0.05), night_factor)
 		environment.fog_density *= 1.8

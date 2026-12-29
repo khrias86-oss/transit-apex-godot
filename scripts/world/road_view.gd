@@ -130,7 +130,8 @@ func _build(root: Node3D, tiles: Array) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 150.0)
-	ModelPlacer.place(root, "tree_street", trees, [], 260.0)
+	if Lands.world(world.engine) != "space":
+		ModelPlacer.place(root, "tree_street", trees, [], 260.0)
 
 
 static func _half(t: Dictionary) -> float:

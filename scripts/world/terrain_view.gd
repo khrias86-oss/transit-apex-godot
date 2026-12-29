@@ -20,6 +20,7 @@ var _tex: ImageTexture
 var _img: Image
 var _use_tex: ImageTexture
 var _ocean: MeshInstance3D
+var _beyond: MeshInstance3D          # 달·화성: 지도 밖으로 이어지는 벌판
 var _built := Vector2i.ZERO
 var sink: float = -1.9
 var _cutting: bool = false
@@ -114,6 +115,7 @@ func set_look(look: Dictionary) -> void:
 	sink = 0.4 if airless > 0.0 else -1.9
 	if _ocean != null:
 		_ocean.visible = airless <= 0.0
+		_beyond.visible = airless > 0.0
 
 
 # 터널 입구 자리의 땅을 걷어 낸다. cuts: [가운데, 방향, 반폭, 앞뒤 길이의 절반 두 배]
@@ -203,6 +205,31 @@ func _make_chunks() -> void:
 	_ocean.material_override = water
 	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ocean)
+	_beyond = MeshInstance3D.new()
+	_beyond.mesh = _ring_mesh(Vector2(float(nx), float(nz)) * span * 0.5, start, 1500.0)
+	_beyond.material_override = mat
+	_beyond.custom_aabb = AABB(Vector3(-1600, -5, -1600), Vector3(3200, 17, 3200))
+	_beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beyond.visible = false
+	add_child(_beyond)
+
+
+# 지도 구역들의 바깥을 두르는 네 장의 판
+static func _ring_mesh(half: Vector2, start: Vector2, reach: float) -> ArrayMesh:
+	var lo: Vector2 = start
+	var hi: Vector2 = start + half * 2.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: Rect2 in [Rect2(-reach, -reach, reach * 2.0, reach + lo.y), Rect2(-reach, hi.y, reach * 2.0, reach - hi.y), Rect2(-reach, lo.y, reach + lo.x, hi.y - lo.y), Rect2(hi.x, lo.y, reach - hi.x, hi.y - lo.y)]:
+		var n: int = 24
+		for z: int in range(n):
+			for x: int in range(n):
+				var a := Vector2(r.position.x + r.size.x * x / n, r.position.y + r.size.y * z / n)
+				var b := a + r.size / float(n)
+				for p: Vector2 in [a, Vector2(b.x, a.y), Vector2(a.x, b.y), Vector2(b.x, a.y), b, Vector2(a.x, b.y)]:
+					st.set_uv2(Vector2.ZERO)
+					st.add_vertex(Vector3(p.x, 0.0, p.y))
+	return st.commit()
 
 
 # 네모 격자와 그 둘레의 치마. 치마는 거리별 모형이 바뀌는 자리의 틈을 가린다.

@@ -37,6 +37,7 @@ uniform vec3 cloud_rim_color : source_color = vec3(1.00, 0.88, 0.68);
 uniform vec2 cloud_wind = vec2(0.014, 0.006);
 uniform float cloud_time = 0.0;
 
+uniform float airless = 0.0;            // 1이면 달: 별이 지평선까지 또렷하고 지구가 떠 있다
 uniform float sky_energy : hint_range(0.0, 4.0) = 1.0;
 uniform float cubemap_energy_scale : hint_range(0.0, 2.0) = 0.85;
 uniform int quality_mode = 1; // 0: 웹/가벼움, 1: iPad, 2: PC
@@ -184,7 +185,7 @@ vec3 compute_atmosphere(vec3 dir, vec3 sdir, vec3 mdir, bool for_cubemap) {
 
 // 3D 셀 기반 별자리(극점 왜곡·이음매 없음)
 vec3 compute_stars(vec3 dir, float t, float gal_band) {
-	float hor_fade = smoothstep(0.04, 0.25, dir.y);
+	float hor_fade = max(smoothstep(0.04, 0.25, dir.y), airless);
 	if (hor_fade <= 0.001) {
 		return vec3(0.0);
 	}
@@ -220,6 +221,33 @@ vec3 compute_stars(vec3 dir, float t, float gal_band) {
 	}
 
 	return stars * hor_fade * star_intensity;
+}
+
+// 달에서 본 지구: 바다, 땅, 구름, 해가 비추는 쪽만 밝은 반쪽
+vec3 earth_in_sky(vec3 dir, vec3 sdir, inout float cover) {
+	vec3 e = normalize(vec3(-0.62, 0.125, -0.77));
+	float r = 0.075;
+	vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), e));
+	vec3 y = cross(e, x);
+	vec2 p = vec2(dot(dir, x), dot(dir, y)) / r;
+	float d = length(p);
+	if (dot(dir, e) < 0.0 || d > 1.35) return vec3(0.0);
+	float halo = exp(-max(d - 1.0, 0.0) * 16.0) * 0.35;
+	cover = 1.0 - smoothstep(0.985, 1.01, d);
+	if (d >= 1.0) return vec3(0.22, 0.46, 0.95) * halo;
+	vec3 n = x * p.x + y * p.y - e * sqrt(1.0 - d * d);
+	vec3 q = n * 2.1 + vec3(3.7, 1.2, 5.1);
+	float land = smoothstep(0.50, 0.56, noise3(q) * 0.62 + noise3(q * 2.7) * 0.28 + noise3(q * 6.0) * 0.10);
+	float swirl = noise3(n * 3.6 + noise3(n * 2.2) * 2.4);
+	float cloud = smoothstep(0.52, 0.74, swirl * 0.7 + noise3(n * 9.0) * 0.3);
+	float lat = abs(dot(n, normalize(vec3(0.2, 0.95, 0.1))));
+	vec3 col = mix(vec3(0.015, 0.075, 0.24), mix(vec3(0.10, 0.17, 0.05), vec3(0.30, 0.22, 0.11), noise3(q * 1.7)), land);
+	col = mix(col, vec3(0.80), smoothstep(0.86, 0.93, lat));
+	col = mix(col, vec3(0.88), cloud * 0.85);
+	float lit = smoothstep(-0.08, 0.35, dot(n, normalize(-e * 0.55 - x * 0.72 + y * 0.42)));
+	col *= 0.02 + 1.15 * lit;
+	col += vec3(0.16, 0.36, 0.80) * pow(d, 5.0) * 0.55 * lit;
+	return col;
 }
 
 // 기울어진 은하수 띠 + 중앙 암흑 성운(Great Rift)
@@ -365,6 +393,11 @@ void sky() {
 			float gal_band;
 			col += compute_milky_way(dir, gal_band);
 			col += compute_stars(dir, t, gal_band);
+		}
+		if (airless > 0.5) {
+			float cover = 0.0;
+			vec3 globe = earth_in_sky(dir, sdir, cover);
+			col = col * (1.0 - cover) + globe;
 		}
 
 		// 해 원반(주변부 감광 포함)

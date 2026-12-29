@@ -67,6 +67,25 @@ void vertex() {
 	BINORMAL = cross(n, TANGENT);
 }
 
+// 운석 구덩이: 칸마다 하나씩, 크기와 자리가 제각각. 돌려주는 값 xy는 기울기, z는 밝기
+vec3 craters(vec2 p, float cell) {
+	vec3 sum = vec3(0.0);
+	vec2 base = floor(p / cell);
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		vec2 id = base + vec2(float(x), float(y));
+		vec2 r = fract(sin(vec2(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)))) * 43758.5);
+		float size = cell * (0.10 + 0.34 * r.x * r.x * r.y);
+		vec2 d = p - (id + 0.2 + r.yx * 0.6) * cell;
+		float l = length(d) / size;
+		if (l > 1.7) continue;
+		float wall = smoothstep(0.35, 0.9, l) * (1.0 - smoothstep(0.92, 1.0, l));     // 안쪽 벽
+		float lip = smoothstep(0.96, 1.05, l) * (1.0 - smoothstep(1.05, 1.6, l));      // 바깥 둔덕
+		sum.xy += normalize(d + 0.0001) * (wall * 0.95 - lip * 0.40);
+		sum.z += lip * 0.16 - (1.0 - smoothstep(0.0, 0.85, l)) * 0.14;
+	}
+	return sum;
+}
+
 void fragment() {
 	//CUT if (texture(cut_map, wpos.xz / (grid_size * tile) + 0.5).r > 0.5) discard;
 	vec3 wn = normalize(wnrm);
@@ -154,6 +173,7 @@ void fragment() {
 				+ textureGrad(cliff_albedo, wpos.xz * s, dx.xz * s, dy.xz * s).rgb * w.y
 				+ textureGrad(cliff_albedo, wpos.xy * s, dx.xy * s, dy.xy * s).rgb * w.z) * 0.5;
 		}
+		rock = mix(rock, vec3(dot(rock, vec3(0.33))), smoothstep(0.85, 1.0, airless));
 		rock *= rock_tint * (0.84 + 0.3 * patchy);
 		float moss = smoothstep(0.72, 0.92, wn.y) * (1.0 - smoothstep(3.6, 5.2, h)) * 0.7 * (1.0 - airless);
 		rock = mix(rock, col * 0.8, moss);
@@ -174,9 +194,21 @@ void fragment() {
 		float thick = clamp(min(d.x, d.y) - 0.4, 0.0, 1.0);
 		col = mix(col, vec3(1.0), (1.0 - thick) * 0.30 * grid_amount * (1.0 - smoothstep(0.25, 0.5, max(fw.x, fw.y))));
 	}
+	vec3 dent = vec3(0.0);
+	if (airless > 0.5) {
+		float open = 1.0 - smoothstep(0.35, 0.75, use.r);
+		float px = length(dx.xz) + length(dy.xz);
+		if (px < 7.0) dent = craters(wpos.xz, 46.0) * (1.0 - smoothstep(2.0, 7.0, px));
+		if (px < 2.2) dent += craters(wpos.xz + 17.0, 17.0) * 0.8 * (1.0 - smoothstep(0.7, 2.2, px));
+		if (px < 0.5) dent += craters(wpos.xz + 5.0, 5.5) * 0.6 * (1.0 - smoothstep(0.2, 0.5, px));
+		dent *= open;
+		col *= 1.0 + dent.z;
+		vec3 wv = normalize(vec3(wn.x - dent.x, wn.y, wn.z - dent.y));
+		NORMAL = normalize((VIEW_MATRIX * vec4(wv, 0.0)).xyz);
+	}
 	ALBEDO = col;
 	NORMAL_MAP = texture(ground_normal, wpos.xz * 0.23).rgb;
-	NORMAL_MAP_DEPTH = 0.9 * (1.0 - smoothstep(0.05, 0.6, length(dx)));
+	NORMAL_MAP_DEPTH = 0.9 * (1.0 - 0.5 * airless) * (1.0 - smoothstep(0.05, 0.6, length(dx)));
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.22, 0.5, wet);
 }
