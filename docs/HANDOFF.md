@@ -5,11 +5,12 @@ Godot 4.7.2 기반 3D 교통 타이쿤(macOS / iPhone 17 Pro 대상). 2026-12-28
 ## 현재 상태 (2026-12-29)
 - 저장소: https://github.com/khrias86-oss/transit-apex-godot (Public), 엔진 Godot 4.7.2
 - `main` = `2607774` 그대로. 병합은 사용자가 정한다
-- 브랜치는 차례로 쌓여 있다: `f-01-test-runner` → `f-02-engine-ios` → `q-03-command-validation` → `e-04-ownership-refund` → `s-03-lines-and-traffic` → `e-06-balance-sim` → `u-01-mobile-ui`(최신)
+- 브랜치는 차례로 쌓여 있다: `f-01-test-runner` → `f-02-engine-ios` → `q-03-command-validation` → `e-04-ownership-refund` → `s-03-lines-and-traffic` → `e-06-balance-sim` → `u-01-mobile-ui` → `g-12-line-modes`(최신)
 - 사용자가 계획 승인을 위임해 여러 카드를 이어서 처리했다. 카드별 상태는 ROADMAP, 근거는 docs/plan/reports
 - 웹 버전은 비공개로 올려 두었다. iPhone 실기기 확인은 없다
 
 ## 먼저 읽을 문서 (순서대로)
+0. [docs/plan/CO-DEV.md](plan/CO-DEV.md) — Claude와 Antigravity의 분담, 순서, 합격 기준
 1. [AGENTS.md](../AGENTS.md) — 작업 규칙(카드 1개 단위, 계획 승인 후 구현, main 병합·force push 금지)
 2. [.agents/skills/transit-card/SKILL.md](../.agents/skills/transit-card/SKILL.md) — 카드 진행 절차
 3. [.agents/rules/quality-and-performance.md](../.agents/rules/quality-and-performance.md) — 허용 애드온·성능 예산

@@ -27,6 +27,11 @@
 - 새 화면 문구는 번역 키(tr())로 쓰고 한국어·영어를 함께 넣는다(F-03에서 기반 마련).
 - 파일 하나가 800줄을 넘으면 나누자고 먼저 제안한다.
 
+## 두 AI의 분담
+- Claude가 총괄이고 Antigravity가 협업한다. 맡은 폴더, 브랜치 이름, 합격 기준은 docs/plan/CO-DEV.md를 따른다.
+- Antigravity는 ag- 로 시작하는 브랜치에만 올린다. integration 합치기는 Claude만, main 병합은 사용자만 정한다.
+- 대상 순서는 iPad → PC → 휴대폰이다.
+
 ## 작업 방식
 1. 작업은 docs/plan/ 의 카드 하나 단위로 한다. 카드 ID로 시작하는 브랜치를 만든다. 예: f-01-test-runner
 2. 시작 전에 카드의 목표·이유·범위·완료 기준을 읽고 Implementation Plan을 만들어 사용자 승인을 받는다.
