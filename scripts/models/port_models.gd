@@ -123,15 +123,13 @@ static func _terminal_jet(k: MeshKit) -> void:
 	for i: int in range(12):
 		k.box(Vector3(0.24, 6.4, 12.0), Vector3(-29.8 + 3.96 * float(i), 4.5, 23.5), 0.0)
 	k.box(Vector3(44.2, 0.3, 12.1), Vector3(-8.0, 4.4, 23.5), 0.0)
-	var roof: Array = []
-	for i: int in range(25):
-		var u: float = float(i) / 24.0
-		roof.append(Vector2(-31.5 + 47.0 * u, 7.9 + sin(u * PI * 4.0) * 0.55 + sin(u * PI) * 0.9))
-	var back: Array = roof.duplicate(); back.reverse()
-	var ring: Array = roof.duplicate()
-	for p: Vector2 in back: ring.append(p + Vector2(0, 0.45))
+	# 물결 지붕: 오목한 단면을 한 번에 막으면 면이 뒤집히므로 잘게 나눠 잇는다
 	k.paint(Color("#dfe3e6"), 0.4, 0.4, 0.2)
-	k.extrude(ring, 16.0, 31.0, 0.6)
+	var wave := func(u: float) -> Vector2: return Vector2(-31.5 + 47.0 * u, 7.9 + sin(u * PI * 4.0) * 0.55 + sin(u * PI) * 0.9)
+	for i: int in range(20):
+		var a: Vector2 = wave.call(float(i) / 20.0)
+		var b: Vector2 = wave.call(float(i + 1) / 20.0)
+		k.extrude([a, b, b + Vector2(0, 0.45), a + Vector2(0, 0.45)], 16.0, 31.0, 0.2, [], i == 0 or i == 19 or k.lod == 0, i == 0 or i == 19 or k.lod == 0)
 	# 탑승교 두 개
 	for x: float in [-18.0, 2.0]:
 		k.livery(1, 0.45, 0.2, 0.25); k.box(Vector3(2.4, 2.6, 9.0), Vector3(x, 4.6, 13.4), 0.1)
