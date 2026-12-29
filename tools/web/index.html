@@ -2,7 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Transit Apex</title>
+<title>종착역은 달 | Last Stop: Moon</title>
+<meta name="description" content="1950년 증기기관차 한 대로 시작해 달 기지까지 잇는 3D 운송 경영 게임. 설치 없이 브라우저에서 바로 합니다.">
+<meta property="og:title" content="종착역은 달">
+<meta property="og:description" content="1950년 증기기관차 한 대에서 달 기지까지. 도시와 공장을 잇는 3D 운송 경영 게임.">
+<meta property="og:image" content="poster.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="A 3D transport tycoon game that runs in the browser on a phone or computer. The player links towns and industries with rail, road, sea and air lines, watches trains run, manages loans and shares, and can drive a train from the cab. Korean and English. Similar in genre to classic transport business simulations.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
@@ -21,8 +26,8 @@ p{margin:6px 0 14px;max-width:60ch}
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="boot"><div>
-<h1>Transit Apex</h1>
-<p>도시와 공장을 잇고, 열차를 굴려 회사를 키우세요.</p>
+<h1>종착역은 달</h1>
+<p>1950년 증기기관차 한 대에서 시작해, 달까지 이으세요.</p>
 <div id="bar"><i></i></div>
 <div id="note" role="status">받는 중</div>
 </div></div>
@@ -34,6 +39,13 @@ p{margin:6px 0 14px;max-width:60ch}
   const total = __TOTAL__;
   const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
   let got = 0;
+  // 휴대폰과 태블릿은 메모리가 적다: 화면을 덜 촘촘하게 그리고 정밀 모형을 받지 않는다. 지난번에 켜다 꺼졌으면 한 단계 더 낮춘다
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+  let crashed = false;
+  try { crashed = localStorage.getItem('lsm-loading') === '1'; localStorage.setItem('lsm-loading', '1'); } catch (e) {}
+  const cap = crashed ? 1 : (touch ? 1.5 : 2), real = window.devicePixelRatio || 1;
+  if (real > cap) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => cap});
+  const HD = !touch && !crashed;
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, init) => {
     const key = Object.keys(FILES).find(k => String(url && url.url || url).split('?')[0].endsWith(k));
@@ -67,7 +79,12 @@ p{margin:6px 0 14px;max-width:60ch}
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {
     const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': __PCK__, 'index.wasm': __WASM__}});
-    engine.startGame().then(() => setTimeout(() => boot.remove(), 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
+    const ready = () => { boot.remove(); setTimeout(() => { try { localStorage.removeItem('lsm-loading'); } catch (e) {} }, 15000); };
+    const hd = async () => {
+      if (!HD) return;
+      try { const r = await realFetch('hd.bin'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
+    };
+    engine.init('index').then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
   }
 }
 </script>

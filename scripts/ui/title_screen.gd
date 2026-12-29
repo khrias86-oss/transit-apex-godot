@@ -106,7 +106,7 @@ func show_page() -> void:
 
 
 func _menu(s: Vector2) -> VBoxContainer:
-	var name_l: Label = UiKit.label("TRANSIT APEX", "Title")
+	var name_l: Label = UiKit.label(tr("UI_GAME_NAME"), "Title")
 	name_l.add_theme_font_size_override("font_size", 26 if s.x > 1000.0 else 21)
 	var sub: Label = UiKit.label(tr("UI_TITLE_SUB"), "Dim")
 	var who: Label = UiKit.label("Lv.%d  %s" % [Career.level(), Career.rank()], "Strong")

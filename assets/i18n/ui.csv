@@ -220,7 +220,7 @@ UI_STOCK_PROFIT,실현한 이익,Realised profit
 UI_STOCK_ROOM,투자할 수 있는 돈,Room to invest
 UI_STOCK_VALUE,가진 주식,Shares held
 UI_TAP_NEXT,눌러서 계속,Tap to continue
-UI_TITLE_SUB,세기의 노선,Line of the Century
+UI_TITLE_SUB,1950년 증기기관차에서 달 기지까지,From steam engines to a base on the Moon
 UI_TOOK,걸린 시간,Time taken
 UI_TRADE_HELP,지도 밖 나라에서 온 주문입니다. 내 항구나 공항까지 실어 오면 배와 비행기가 가져갑니다.,Orders from abroad. Bring the goods to your port or airport and they ship out.
 UI_TRADE_SUM,진행 %d건 · 완료 %d건,%d active · %d done
@@ -342,3 +342,4 @@ UI_RAIL_TUNNEL,철도 터널,Rail tunnel
 UI_ROAD_TUNNEL,도로 터널,Road tunnel
 UI_FAST_ROAD,고속도로,Motorway
 UI_FAST_RAIL,고속선로,High-speed
+UI_GAME_NAME,종착역은 달,Last Stop: Moon

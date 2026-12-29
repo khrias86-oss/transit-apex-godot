@@ -59,6 +59,10 @@ static func mesh(id: String, lod: int) -> Mesh:
 	var key: String = "%s_lod%d" % [id, lod]
 	if not _cache.has(key):
 		var path: String = "res://assets/models/%s.res" % key
+		# 휴대폰 웹판에는 가까이 보는 모형을 넣지 않는다. 메모리를 아끼려고 중간 모형으로 대신한다
+		var mid: String = path.replace("_lod0.res", "_lod1.res")
+		if lod == 0 and OS.has_feature("web") and not ResourceLoader.exists(path) and ResourceLoader.exists(mid):
+			path = mid
 		_cache[key] = load(path) if ResourceLoader.exists(path) else build(id, lod).commit()
 	return _cache[key]
 

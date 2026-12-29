@@ -12,6 +12,7 @@ gzip -9 -n -c "$RAW/index.wasm" > "$OUT/engine.bin"
 # 한 파일이 32MB를 넘으면 올릴 수 없는 곳이 있어 24MB씩 나눈다. 받는 쪽에서 이어 붙인다
 rm -f "$OUT"/game*.bin
 gzip -9 -n -c "$RAW/index.pck" | split -b 24m -d -a 1 --additional-suffix=.bin - "$OUT/game"
+"$GODOT" --headless --path "$HERE" -s tools/pack_hd.gd -- "$OUT/hd.bin" | grep "정밀" || true
 cp "$RAW"/index.js "$RAW"/index.audio*.js "$OUT/"
 cp "$HERE/tools/web/poster.jpg" "$OUT/"
 W=$(wc -c < "$RAW/index.wasm" | tr -d ' '); P=$(wc -c < "$RAW/index.pck" | tr -d ' ')

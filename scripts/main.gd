@@ -35,6 +35,8 @@ var _guide_from := Vector3.ZERO
 
 
 func _ready() -> void:
+	if FileAccess.file_exists("/hd.pck"):
+		ProjectSettings.load_resource_pack("/hd.pck")
 	Quality.apply_scale(get_window())
 	get_window().size_changed.connect(func() -> void: Quality.apply_scale(get_window()))
 	engine = TycoonEngine.new({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE})
