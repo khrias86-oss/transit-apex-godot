@@ -14,6 +14,7 @@ const DOUBLE: int = 2
 const TRAIN_TILES: int = 2   # 길이를 모르는 옛 저장의 열차가 차지하는 칸
 const GAP_TILES: int = 2     # 앞차와 띄우는 칸
 const LOOP_MIN: int = 3      # 교행 구간으로 인정하는 최소 연속 복선
+const PATIENCE: int = 150    # 이만큼(틱) 기다린 열차는 막힌 구간의 다음 차례를 맡아 둔다
 const YARD_AFTER: int = 40   # 이만큼(틱) 막히면 승강장을 비우고 대기선으로 간다
 
 
@@ -169,11 +170,16 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 	var key: String = _run_key(route, j, dir)
 	var tiles: Array = []
 	var entry: int = -1
+	var from_station: bool = kinds[j - dir] == STATION
 	var idx: int = j
 	while true:
 		while idx >= 0 and idx < kinds.size() and kinds[idx] == SINGLE:
 			var tid: int = route["tile_ids"][idx]
 			if eng.occ_run.has(tid) and eng.occ_run[tid]["k"] != key:
+				_wish(eng, v, tid)
+				return false
+			# 역에서 막 나서는 열차는 더 오래 기다린 열차에게 양보한다. 이미 선로 위에 있는 열차는 양보하지 않는다(멈춤 방지)
+			if from_station and eng.wishes.has(tid) and _senior(eng.wishes[tid], v):
 				return false
 			if not (v["run"] as Array).has(tid):
 				tiles.append(tid)
@@ -183,6 +189,7 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 		# 단선 끝이 역이면 거기 승강장을 먼저 잡는다
 		if kinds[idx] == STATION:
 			if not _claim(eng, v, route["halts"][idx]):
+				_drop_wish(eng, v)
 				return false
 			break
 		# 나갈 곳이 교행 구간이면, 거기에 이 열차까지 들어갈 자리가 있어야 한다
@@ -196,11 +203,16 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 			# 자리가 모자라도 바로 이어진 역의 승강장을 잡을 수 있으면 지나갈 수 있다
 			if _tiles_in(eng, lane_keys, v["id"]) + tiles_of(v) > lane_keys.size() \
 					and not (ends_at_station and _claim(eng, v, route["halts"][m])):
+				if ends_at_station:
+					_drop_wish(eng, v)
+				else:
+					_wish(eng, v, int(route["tile_ids"][idx - dir]))
 				return false
 			entry = _body_key(route, idx, dir)
 			break
 		# 교행 구간이 열차보다 짧으면 비켜 설 수 없다. 그 너머 대피할 곳까지 이어서 예약한다
 		idx = m
+	_drop_wish(eng, v)
 	v["run_key"] = key
 	for tid: int in tiles:
 		_add_run(eng, tid, key)
@@ -221,6 +233,34 @@ static func _tiles_in(eng: TycoonEngine, keys: Dictionary, except: String) -> in
 				n += tiles_of(u) + 1
 				break
 	return n
+
+
+# 막힌 칸의 다음 차례를 맡는다. 가장 오래 기다린 열차가 맡으므로 서로 양보하다 멈추는 일이 없다.
+static func _wish(eng: TycoonEngine, v: Dictionary, tid: int) -> void:
+	if int(v["waited"]) < PATIENCE:
+		return
+	if int(v.get("wish", -1)) != tid:
+		_drop_wish(eng, v)
+	if not eng.wishes.has(tid) or _senior(v, eng.wishes[tid]):
+		if eng.wishes.has(tid):
+			eng.wishes[tid]["wish"] = -1
+		eng.wishes[tid] = v
+		v["wish"] = tid
+
+
+# a가 b보다 오래 기다렸나. 같으면 번호가 빠른 쪽
+static func _senior(a: Dictionary, b: Dictionary) -> bool:
+	if a["id"] == b["id"]:
+		return false
+	return int(a["waited"]) > int(b["waited"]) if int(a["waited"]) != int(b["waited"]) else int(a["num"]) < int(b["num"])
+
+
+static func _drop_wish(eng: TycoonEngine, v: Dictionary) -> void:
+	var tid: int = int(v.get("wish", -1))
+	if tid >= 0:
+		if eng.wishes.has(tid) and eng.wishes[tid]["id"] == v["id"]:
+			eng.wishes.erase(tid)
+		v["wish"] = -1
 
 
 static func _add_run(eng: TycoonEngine, tid: int, key: String) -> void:
@@ -263,6 +303,7 @@ static func _occupy(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 # 선로와 승강장을 모두 놓는다(매각, 노선 변경).
 static func release(eng: TycoonEngine, v: Dictionary) -> void:
 	release_track(eng, v)
+	_drop_wish(eng, v)
 	_leave_others(eng, v, "")
 
 
@@ -303,9 +344,12 @@ static func rebuild(eng: TycoonEngine) -> void:
 	eng.occ_body.clear()
 	eng.occ_run.clear()
 	eng.occ_plat.clear()
+	eng.wishes.clear()
 	for v: Dictionary in eng.state["vehicles"]:
 		for bk: int in v["body"]:
 			eng.occ_body[bk] = v["id"]
+		if int(v.get("wish", -1)) >= 0:
+			eng.wishes[int(v["wish"])] = v
 		for tid: int in v["run"]:
 			_add_run(eng, tid, v["run_key"])
 		for sid: String in v.get_or_add("plats", {}):

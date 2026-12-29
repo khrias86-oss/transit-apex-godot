@@ -30,6 +30,8 @@ var occ_body: Dictionary = {}
 var occ_run: Dictionary = {}
 var occ_plat: Dictionary = {}  # 역 id -> {차량 id: 승강장 번호}
 
+var wishes: Dictionary = {}     # 칸 -> 다음 차례를 맡은 차량 id
+
 var _index_dirty: bool = true
 var _station_index: Dictionary = {}
 var _route_index: Dictionary = {}
@@ -99,6 +101,7 @@ func new_game(partial: Dictionary = {}) -> void:
 	occ_body.clear()
 	occ_run.clear()
 	occ_plat.clear()
+	wishes.clear()
 	WorldGen.generate_world(self)
 	_push_news("NEWS_WELCOME", [], "era")
 	world_rebuilt.emit()
