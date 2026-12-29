@@ -38,12 +38,20 @@ const SIGN_CORAL := Color("#a83c32")
 
 static func names() -> Array:
 	return [
+		"b1975_house_a",
+		"b1975_house_b",
+		"b1975_shop_a",
+		"b1975_mart_a",
 		"b2000_shop_a",
 	]
 
 
 static func build(id: String, lod: int) -> MeshKit:
 	match id:
+		"b1975_house_a": return _b1975_house_a(lod)
+		"b1975_house_b": return _b1975_house_b(lod)
+		"b1975_shop_a": return _b1975_shop_a(lod)
+		"b1975_mart_a": return _b1975_mart_a(lod)
 		"b2000_shop_a": return _b2000_shop_a(lod)
 	return MeshKit.new(lod)
 
@@ -551,4 +559,667 @@ static func _b2000_shop_a(lod: int) -> MeshKit:
 		k.box(Vector3(1.1, 0.05, 0.05), Vector3(cx + 2.85, roof_y + 5.7, cz + 1.85), 0.0)
 		k.glow(Color("#ffecc4"), 0.24, true)
 		k.box(Vector3(7.2, 0.10, 0.08), Vector3(cx, roof_y + 1.50, front_z - 0.03), 0.0)
+	return k
+
+
+# ==============================================================================
+# 1975 주택·상가·슈퍼용 추가 도우미
+# ==============================================================================
+
+# 벽돌/석조 담장 한 구간 (a -> b, 기단 + 벽체 + 기와/석재 두겁 + 옵션 구멍블록)
+static func _yard_wall(k: MeshKit, a: Vector3, b: Vector3, h: float, wall_col: Color, cap_col: Color, breeze_top: bool = false) -> void:
+	if k.lod >= 2:
+		return
+	var d: Vector3 = b - a
+	var length: float = d.length()
+	if length < 0.25:
+		return
+	var mid: Vector3 = (a + b) * 0.5
+	var ang: float = atan2(d.x, d.z)
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, ang), mid)
+	if k.lod == 1:
+		k.paint(wall_col, 0.84, 0.0, 0.34)
+		k.box(Vector3(0.24, h, length), Vector3(0.0, h * 0.5, 0.0), 0.0)
+		k.xf = keep
+		return
+	# 하부 화강암 기단
+	k.paint(B.GRANITE, 0.80, 0.0, 0.36)
+	k.box(Vector3(0.28, 0.30, length), Vector3(0.0, 0.15, 0.0), 0.0)
+	# 주 벽돌/석조 담장
+	var main_h: float = h - (0.58 if breeze_top else 0.36)
+	k.paint(wall_col, 0.84, 0.0, 0.36)
+	k.box(Vector3(0.22, main_h, length), Vector3(0.0, 0.30 + main_h * 0.5, 0.0), 0.0)
+	# 상단 구멍블록(1970년대 양옥 담장 특징)
+	if breeze_top:
+		var by: float = 0.30 + main_h
+		k.paint(B.CONC_LIGHT, 0.82, 0.0, 0.28)
+		var nb: int = maxi(2, int(length / 0.44))
+		for i: int in range(nb):
+			var pz: float = -length * 0.5 + (float(i) + 0.5) * (length / float(nb))
+			k.box(Vector3(0.18, 0.22, 0.08), Vector3(0.0, by + 0.11, pz - 0.14), 0.0)
+			k.box(Vector3(0.18, 0.22, 0.08), Vector3(0.0, by + 0.11, pz + 0.14), 0.0)
+		k.box(Vector3(0.22, 0.06, length), Vector3(0.0, by + 0.24, 0.0), 0.0)
+	# 두겁 (기와/석재 캡)
+	k.paint(cap_col, 0.68, 0.04, 0.28)
+	k.box(Vector3(0.32, 0.10, length + 0.04), Vector3(0.0, h - 0.03, 0.0), 0.0)
+	# 중간 보강 기둥
+	var np: int = maxi(2, int(length / 3.4) + 1)
+	k.paint(wall_col.darkened(0.06), 0.82, 0.0, 0.36)
+	for i: int in range(np):
+		var pz: float = -length * 0.5 + float(i) * (length / float(np - 1))
+		k.box(Vector3(0.32, h + 0.08, 0.32), Vector3(0.0, (h + 0.08) * 0.5, pz), 0.0)
+	k.xf = keep
+
+
+# 양옥 대문 (기둥 2본 + 철제 양개 대문 + 기둥 문주등)
+static func _iron_gate(k: MeshKit, pos: Vector3, w: float, h: float, pillar_col: Color, gate_col: Color = Color("#243036")) -> void:
+	if k.lod >= 2:
+		return
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis.IDENTITY, pos)
+	var ph: float = h + 0.28
+	for sx: float in [-1.0, 1.0]:
+		var px: float = sx * (w * 0.5 + 0.24)
+		k.paint(pillar_col, 0.78, 0.0, 0.32)
+		k.box(Vector3(0.46, ph, 0.46), Vector3(px, ph * 0.5, 0.0), 0.0)
+		k.paint(B.LIMESTONE, 0.66, 0.0, 0.24)
+		k.box(Vector3(0.56, 0.12, 0.56), Vector3(px, ph + 0.06, 0.0), 0.0)
+		if k.lod == 0:
+			# 문주등 (야간 점등)
+			k.iron()
+			k.box(Vector3(0.22, 0.08, 0.22), Vector3(px, ph + 0.16, 0.0), 0.0)
+			k.glow(Color("#ffe2a0"), 0.52, true)
+			k.box(Vector3(0.18, 0.22, 0.18), Vector3(px, ph + 0.31, 0.0), 0.0)
+			k.iron()
+			k.cone(0.17, 0.03, 0.10, Vector3(px, ph + 0.46, 0.0), "y", 4)
+	# 철제 양개 대문 문짝
+	k.paint(gate_col, 0.48, 0.55, 0.24)
+	if k.lod == 1:
+		k.box(Vector3(w, h, 0.08), Vector3(0.0, h * 0.5, 0.0), 0.0)
+		k.xf = keep
+		return
+	# 하부 철판 + 상부 세로 창살
+	k.box(Vector3(w - 0.08, h * 0.48, 0.07), Vector3(0.0, h * 0.26, 0.0), 0.0)
+	k.box(Vector3(w, 0.07, 0.08), Vector3(0.0, h - 0.035, 0.0), 0.0)
+	k.box(Vector3(w, 0.07, 0.08), Vector3(0.0, h * 0.52, 0.0), 0.0)
+	k.box(Vector3(0.08, h, 0.08), Vector3(0.0, h * 0.5, 0.0), 0.0)
+	var nbars: int = maxi(6, int(w / 0.24))
+	for i: int in range(1, nbars):
+		var bx: float = -w * 0.5 + float(i) * (w / float(nbars))
+		k.box(Vector3(0.03, h * 0.48, 0.035), Vector3(bx, h * 0.76, 0.0), 0.0)
+	k.xf = keep
+
+
+# 아래로 자연스럽게 경사진 줄무늬 천막/차양 (로컬 -Z 방향으로 앞으로 내려옴)
+static func _striped_awning(
+	k: MeshKit,
+	pos: Vector3,
+	rot_y: float,
+	w: float,
+	depth: float,
+	drop: float,
+	col_a: Color,
+	col_b: Color,
+	stripes_count: int = 8,
+	valance_h: float = 0.28,
+	poles: bool = false,
+	pole_ground_y: float = 0.0
+) -> void:
+	if k.lod >= 2:
+		return
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, rot_y), pos)
+	var slope_len: float = sqrt(depth * depth + drop * drop)
+	# Godot에서 +X(Vector3.RIGHT) 기준 음수 회전(-tilt)이 -Z 방향을 아래(-Y)로 기울인다
+	var tilt: float = -atan2(drop, depth)
+	var n_st: int = stripes_count if k.lod == 0 else maxi(4, stripes_count / 2)
+	var sw: float = w / float(n_st)
+	for i: int in range(n_st):
+		var sx: float = -w * 0.5 + (float(i) + 0.5) * sw
+		k.paint(col_a if i % 2 == 0 else col_b, 0.78, 0.0, 0.20)
+		var sk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(sx, -drop * 0.5, -depth * 0.5))
+		k.box(Vector3(sw + 0.004, 0.08, slope_len), Vector3.ZERO, 0.0)
+		k.xf = sk
+		if valance_h > 0.02:
+			k.box(Vector3(sw + 0.004, valance_h, 0.055), Vector3(sx, -drop - valance_h * 0.5, -depth), 0.0)
+	if poles:
+		var pole_top: float = -drop - 0.02
+		var pole_h: float = maxf(0.5, (pos.y + pole_top) - pole_ground_y)
+		k.paint(B.TRIM_ALUM, 0.38, 0.72, 0.22)
+		var px_list: Array = [-w * 0.48, -w * 0.18, w * 0.18, w * 0.48] if w > 8.0 else [-w * 0.46, w * 0.46]
+		for px: float in px_list:
+			k.cyl(0.052, pole_h, Vector3(px, pole_top - pole_h * 0.5, -depth + 0.08), "y", 8 if k.lod == 0 else 5)
+		k.box(Vector3(w, 0.075, 0.075), Vector3(0.0, pole_top - 0.02, -depth + 0.08), 0.0)
+	elif k.lod == 0:
+		# 벽 고정 경사 지지대 2본
+		k.iron()
+		for sx: float in [-w * 0.44, w * 0.44]:
+			k.tube([Vector3(sx, -drop - 0.35, -0.04), Vector3(sx, -drop - 0.02, -depth * 0.90)], 0.028, 5)
+	k.xf = keep
+
+
+# 1975 양옥 특유의 옥상 처마 기와 띠(Mansard-like short ceramic tile skirt around flat roof)
+static func _tile_eave_skirt(k: MeshKit, cx: float, cz: float, w: float, d: float, y0: float, h: float, overhang: float, tile_col: Color) -> void:
+	var ow: float = w + overhang * 2.0
+	var od: float = d + overhang * 2.0
+	k.paint(tile_col, 0.54, 0.08, 0.26)
+	var r0: Array = [
+		Vector3(cx - ow * 0.5, y0, cz - od * 0.5),
+		Vector3(cx + ow * 0.5, y0, cz - od * 0.5),
+		Vector3(cx + ow * 0.5, y0, cz + od * 0.5),
+		Vector3(cx - ow * 0.5, y0, cz + od * 0.5)
+	]
+	var r1: Array = [
+		Vector3(cx - w * 0.5, y0 + h, cz - d * 0.5),
+		Vector3(cx + w * 0.5, y0 + h, cz - d * 0.5),
+		Vector3(cx + w * 0.5, y0 + h, cz + d * 0.5),
+		Vector3(cx - w * 0.5, y0 + h, cz + d * 0.5)
+	]
+	k.loft([r0, r1], true, true, true, 0.35)
+	if k.lod == 0:
+		# 기와 골 리브 장식 (경사면에 밀착, Vector3.BACK = +Z 기준으로 부호 정확히 정합)
+		k.paint(tile_col.darkened(0.18), 0.58, 0.06, 0.28)
+		var slope_len: float = sqrt(overhang * overhang + h * h) * 0.90
+		var ang: float = atan2(overhang, h)
+		var nx: int = clampi(int(w / 0.85), 4, 12)
+		for i: int in range(nx):
+			var rx: float = cx - w * 0.44 + (float(i) + 0.5) * (w * 0.88 / float(nx))
+			for sz: float in [-1.0, 1.0]:
+				var rk: Transform3D = k.xf
+				k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, -sz * ang), Vector3(rx, y0 + h * 0.5, cz + sz * (d * 0.5 + overhang * 0.52)))
+				k.box(Vector3(0.055, slope_len, 0.06), Vector3.ZERO, 0.0)
+				k.xf = rk
+		var nz: int = clampi(int(d / 0.85), 3, 10)
+		for j: int in range(nz):
+			var rz: float = cz - d * 0.44 + (float(j) + 0.5) * (d * 0.88 / float(nz))
+			for sx: float in [-1.0, 1.0]:
+				var rk: Transform3D = k.xf
+				k.xf = k.xf * Transform3D(Basis(Vector3.BACK, sx * ang), Vector3(cx + sx * (w * 0.5 + overhang * 0.52), y0 + h * 0.5, rz))
+				k.box(Vector3(0.06, slope_len, 0.055), Vector3.ZERO, 0.0)
+				k.xf = rk
+
+
+# ==============================================================================
+# 1a. b1975_house_a: 1975 적벽돌 2층 양옥, 옥상 파란 물탱크와 벽돌 담장·철제 대문
+#     터: 16x16m 안 (14.4 x 14.4m), 앞 -Z, 높이 ~10.2m
+# ==============================================================================
+static func _b1975_house_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var plinth_h: float = 0.54
+	var f1_y: float = base_y + plinth_h  # 0.68
+	var f1_h: float = 2.95
+	var f2_y: float = f1_y + f1_h        # 3.63
+	var f2_h: float = 2.85
+	var roof_y: float = f2_y + f2_h      # 6.48
+	var hx: float = -0.25
+	var hz: float = 1.35
+	var hw: float = 9.0
+	var hd: float = 7.4
+
+	# 1) 대지 바닥(마당 콘크리트 + 좌측 작은 화단 잔디)
+	k.paint(B.CONC_MID, 0.86, 0.0, 0.34)
+	k.box(Vector3(14.4, base_y, 14.4), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(B.LAWN_GREEN, 0.92, 0.0, 0.16)
+	k.box(Vector3(4.6, 0.08, 3.8), Vector3(-4.0, base_y + 0.04, -4.4), 0.0)
+	k.box(Vector3(2.4, 0.08, 5.4), Vector3(5.2, base_y + 0.04, 1.2), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		k.paint(B.GRANITE, 0.80, 0.0, 0.36)
+		k.box(Vector3(hw + 0.3, plinth_h, hd + 0.3), Vector3(hx, base_y + plinth_h * 0.5, hz), 0.0)
+		k.paint(B.BRICK_RED, 0.84, 0.0, 0.38)
+		k.box(Vector3(hw, f1_h + f2_h, hd), Vector3(hx, f1_y + (f1_h + f2_h) * 0.5, hz), 0.0)
+		k.paint(B.CONC_LIGHT, 0.78, 0.0, 0.28)
+		k.box(Vector3(hw + 0.5, 0.28, hd + 0.5), Vector3(hx, f2_y, hz), 0.0)
+		k.box(Vector3(hw + 0.5, 0.85, hd + 0.5), Vector3(hx, roof_y + 0.425, hz), 0.0)
+		B.set_glass(k, true, 0, 0.26)
+		for fy: float in [f1_y + 1.55, f2_y + 1.45]:
+			k.box(Vector3(hw * 0.78, 1.25, hd + 0.08), Vector3(hx, fy, hz), 0.0)
+			k.box(Vector3(hw + 0.08, 1.25, hd * 0.70), Vector3(hx, fy, hz), 0.0)
+		# 옥상 파란 물탱크 + 담장 단순 띠
+		k.paint(TANK_BLUE, 0.48, 0.08, 0.20)
+		k.cyl(0.85, 1.55, Vector3(hx + 2.4, roof_y + 1.35, hz + 1.4), "y", 6)
+		k.paint(B.BRICK_DARK, 0.84, 0.0, 0.38)
+		k.box(Vector3(14.0, 1.45, 0.28), Vector3(0.0, base_y + 0.725, -6.9), 0.0)
+		k.box(Vector3(14.0, 1.45, 0.28), Vector3(0.0, base_y + 0.725, 6.9), 0.0)
+		k.box(Vector3(0.28, 1.45, 13.6), Vector3(-6.9, base_y + 0.725, 0.0), 0.0)
+		k.box(Vector3(0.28, 1.45, 13.6), Vector3(6.9, base_y + 0.725, 0.0), 0.0)
+		return k
+
+	# 2) 화강암 기단 + 1층 적벽돌 본체 (네 면 모두 오목 창문 마감)
+	k.paint(B.GRANITE, 0.80, 0.0, 0.38)
+	k.box(Vector3(hw + 0.32, plinth_h, hd + 0.32), Vector3(hx, base_y + plinth_h * 0.5, hz), 0.0)
+	B.facade_block(k, Vector2(hx, hz), hw, hd, f1_y, 1, f1_h, 3, 2, B.BRICK_RED, 0.84, 0.38, B.TRIM_CREAM, 8201, {
+		"recess": 0.22, "pier_w": 0.65, "corner_w": 0.78, "sill_h": 0.82, "head_h": 0.42,
+		"max_win_w": 1.65, "lit_ratio": 0.65, "mullions": true, "sills": true, "headers": true,
+		"sides": [1, 2, 3]
+	})
+	# 전면 1층: 좌측 넓은 거실창 + 우측 현관 포치와 사람 키 현관문(2.18m)
+	var front_z: float = hz - hd * 0.5
+	k.paint(B.BRICK_RED, 0.84, 0.0, 0.38)
+	k.box(Vector3(hw, f1_h, 0.34), Vector3(hx, f1_y + f1_h * 0.5, front_z + 0.17), 0.0)
+	B.window_unit(k, Vector3(hx - 2.15, f1_y + 1.56, front_z), 0.0, 2.55, 1.58, B.TRIM_CREAM, true, 0, Color(0, 0, 0, 0), true)
+	# 현관 포치 계단 + 캐노피 + 원목 유리문
+	var porch_x: float = hx + 2.35
+	k.paint(B.GRANITE, 0.78, 0.0, 0.34)
+	k.box(Vector3(2.8, plinth_h, 1.75), Vector3(porch_x, base_y + plinth_h * 0.5, front_z - 0.85), 0.0)
+	for st: int in range(3):
+		var sd: float = 0.82 - float(st) * 0.24
+		k.box(Vector3(1.65, 0.17, sd), Vector3(porch_x, base_y + 0.085 + float(st) * 0.17, front_z - 1.72 - sd * 0.5), 0.0)
+	k.paint(Color("#4c2e1c"), 0.56, 0.0, 0.22)
+	k.box(Vector3(1.16, 2.18, 0.14), Vector3(porch_x, f1_y + 1.09, front_z - 0.03), 0.0)
+	B.set_glass(k, true, 0, 0.30)
+	k.box(Vector3(0.54, 1.25, 0.06), Vector3(porch_x, f1_y + 1.32, front_z - 0.09), 0.0)
+	k.paint(B.CONC_LIGHT, 0.74, 0.0, 0.26)
+	k.box(Vector3(3.0, 0.22, 1.90), Vector3(porch_x, f2_y - 0.06, front_z - 0.90), 0.0)
+	k.iron()
+	k.cyl(0.08, f1_h - 0.15, Vector3(porch_x + 1.32, f1_y + (f1_h - 0.15) * 0.5, front_z - 1.68), "y", 8)
+	if lod == 0:
+		k.glow(Color("#ffe2a4"), 0.65, true)
+		k.box(Vector3(0.16, 0.22, 0.14), Vector3(porch_x - 0.86, f1_y + 2.02, front_z - 0.08), 0.0)
+
+	# 1~2층 테라조 콘크리트 슬래브 띠 (0.28m 돌출)
+	k.paint(B.CONC_LIGHT, 0.76, 0.0, 0.28)
+	k.box(Vector3(hw + 0.48, 0.28, hd + 0.48), Vector3(hx, f2_y, hz), 0.0)
+
+	# 3) 2층 적벽돌·크림 콘크리트 본체 + 전면 발코니
+	B.facade_block(k, Vector2(hx, hz), hw, hd, f2_y, 1, f2_h, 3, 2, B.BRICK_RED, 0.84, 0.36, B.TRIM_CREAM, 8202, {
+		"recess": 0.22, "pier_w": 0.62, "corner_w": 0.76, "sill_h": 0.76, "head_h": 0.42,
+		"max_win_w": 1.60, "lit_ratio": 0.52, "mullions": true, "sills": true, "headers": true
+	})
+	B.balcony(k, Vector3(hx - 1.95, f2_y + 0.04, front_z), 0.0, 3.65, 1.10, B.CONC_LIGHT, B.TRIM_WHITE, false)
+
+	# 4) 옥상 (녹색 방수 바닥 + 파라펫 + 파란 FRP 물탱크 + 옥탑 계단실 + 벽돌 굴뚝 + TV 안테나 + 실외기)
+	B.flat_roof_parapet(k, hx, hz, hw, hd, roof_y, 0.96, B.CONC_LIGHT, TILE_RED, ROOF_GREEN)
+	B.rooftop_penthouse(k, Vector3(hx - 2.3, roof_y + 0.16, hz + 1.45), Vector3(2.5, 2.25, 2.6), B.CONC_LIGHT, TILE_RED)
+	_metal_water_tank(k, Vector3(hx + 2.45, roof_y + 0.16, hz + 1.35), 0.86, 1.55, TANK_BLUE, 0.55)
+	B.chimney(k, Vector3(hx + 3.4, roof_y + 0.16, hz - 1.8), 0.68, 0.68, 2.15, B.BRICK_DARK, 1)
+	if lod == 0:
+		_ac_unit(k, Vector3(hx - 2.6, roof_y + 0.16, hz - 2.2), 0.0, 0.95)
+		_ac_unit(k, Vector3(hx + 0.6, roof_y + 0.16, hz - 2.2), 0.0, 0.95)
+		# 옥상 TV 야기 안테나 + 장독대/화분 2개
+		k.steel()
+		k.cyl(0.04, 2.8, Vector3(hx - 2.3, roof_y + 2.41 + 1.4, hz + 1.45), "y", 6)
+		k.box(Vector3(1.25, 0.04, 0.04), Vector3(hx - 2.3, roof_y + 4.95, hz + 1.45), 0.0)
+		k.box(Vector3(0.85, 0.04, 0.04), Vector3(hx - 2.3, roof_y + 4.55, hz + 1.45), 0.0)
+		# 옥상 화분
+		k.paint(TILE_TERRACOTTA, 0.78, 0.0, 0.25)
+		k.box(Vector3(1.6, 0.42, 0.52), Vector3(hx - 0.3, roof_y + 0.37, hz - 2.8), 0.0)
+		B.bush(k, Vector3(hx - 0.3, roof_y + 0.58, hz - 2.8), 0.48, 8211, B.FOLIAGE_B)
+
+	# 5) 4면 벽돌 담장 + 전면 철제 대문 + 마당 나무와 관목
+	var wz: float = 6.9
+	_yard_wall(k, Vector3(-6.9, base_y, -wz), Vector3(0.45, base_y, -wz), 1.55, B.BRICK_RED, TILE_RED, false)
+	_yard_wall(k, Vector3(3.75, base_y, -wz), Vector3(6.9, base_y, -wz), 1.55, B.BRICK_RED, TILE_RED, false)
+	_iron_gate(k, Vector3(2.10, base_y, -wz), 2.80, 1.65, B.BRICK_DARK, Color("#24333a"))
+	_yard_wall(k, Vector3(-6.9, base_y, -wz), Vector3(-6.9, base_y, wz), 1.55, B.BRICK_RED, TILE_RED, false)
+	_yard_wall(k, Vector3(6.9, base_y, -wz), Vector3(6.9, base_y, wz), 1.55, B.BRICK_RED, TILE_RED, false)
+	_yard_wall(k, Vector3(-6.9, base_y, wz), Vector3(6.9, base_y, wz), 1.55, B.BRICK_RED, TILE_RED, false)
+	B.tree_organic(k, Vector3(-4.6, base_y + 0.08, -4.6), 5.0, 1.62, 8221, B.FOLIAGE_A, B.FOLIAGE_B)
+	B.bush(k, Vector3(-2.4, base_y + 0.08, -5.6), 0.56, 8222, B.FOLIAGE_B)
+	B.bush(k, Vector3(5.3, base_y + 0.08, -4.2), 0.54, 8223, B.FOLIAGE_A)
+	return k
+
+
+# ==============================================================================
+# 1b. b1975_house_b: 1975 L자 양옥(청기와 처마 띠, 스텐 물탱크, 구멍블록 담장)
+#     터: 16x16m 안 (14.4 x 14.4m), 앞 -Z, 높이 ~10.4m
+# ==============================================================================
+static func _b1975_house_b(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var plinth_h: float = 0.48
+	var f1_y: float = base_y + plinth_h  # 0.62
+	var f1_h: float = 2.95
+	var f2_y: float = f1_y + f1_h        # 3.57
+	var f2_h: float = 2.85
+	var roof_y: float = f2_y + f2_h      # 6.42
+
+	# 1) 대지 바닥 + 전면 진입로 + 마당 잔디
+	k.paint(B.CONC_LIGHT, 0.85, 0.0, 0.30)
+	k.box(Vector3(14.4, base_y, 14.4), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(B.LAWN_GREEN, 0.92, 0.0, 0.15)
+	k.box(Vector3(5.0, 0.08, 3.6), Vector3(3.6, base_y + 0.04, -4.4), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		k.paint(STONE_WARM, 0.80, 0.0, 0.32)
+		k.box(Vector3(9.6, f1_h + plinth_h, 6.4), Vector3(0.0, base_y + (f1_h + plinth_h) * 0.5, 1.9), 0.0)
+		k.box(Vector3(4.6, f1_h + plinth_h, 3.4), Vector3(-2.5, base_y + (f1_h + plinth_h) * 0.5, -2.5), 0.0)
+		k.paint(TILE_CREAM, 0.78, 0.0, 0.28)
+		k.box(Vector3(9.6, f2_h, 6.4), Vector3(0.0, f2_y + f2_h * 0.5, 1.9), 0.0)
+		k.box(Vector3(4.6, f2_h, 3.4), Vector3(-2.5, f2_y + f2_h * 0.5, -2.5), 0.0)
+		B.set_glass(k, true, 0, 0.26)
+		k.box(Vector3(8.2, 1.25, 6.5), Vector3(0.0, f2_y + 1.45, 1.9), 0.0)
+		k.box(Vector3(9.7, 1.25, 4.8), Vector3(0.0, f2_y + 1.45, 1.9), 0.0)
+		_tile_eave_skirt(k, 0.0, 1.9, 9.6, 6.4, roof_y - 0.1, 0.92, 0.55, ROOF_BLUE)
+		_tile_eave_skirt(k, -2.5, -2.5, 4.6, 3.4, roof_y - 0.1, 0.92, 0.45, ROOF_BLUE)
+		k.paint(TANK_STEEL, 0.32, 0.80, 0.20)
+		k.cyl(0.82, 1.55, Vector3(2.8, roof_y + 1.35, 2.2), "y", 6)
+		k.paint(STONE_WARM, 0.82, 0.0, 0.32)
+		k.box(Vector3(14.0, 1.45, 0.28), Vector3(0.0, base_y + 0.725, -6.9), 0.0)
+		k.box(Vector3(14.0, 1.45, 0.28), Vector3(0.0, base_y + 0.725, 6.9), 0.0)
+		k.box(Vector3(0.28, 1.45, 13.6), Vector3(-6.9, base_y + 0.725, 0.0), 0.0)
+		k.box(Vector3(0.28, 1.45, 13.6), Vector3(6.9, base_y + 0.725, 0.0), 0.0)
+		return k
+
+	# 2) L자 1층 석재 기단 + 황토벽돌 본채(뒤) + 좌측 돌출 차고/응접실 날개(앞)
+	k.paint(B.GRANITE, 0.80, 0.0, 0.36)
+	k.box(Vector3(9.8, plinth_h, 6.6), Vector3(0.0, base_y + plinth_h * 0.5, 1.9), 0.0)
+	k.box(Vector3(4.8, plinth_h, 3.6), Vector3(-2.5, base_y + plinth_h * 0.5, -2.5), 0.0)
+	B.facade_block(k, Vector2(0.0, 1.9), 9.6, 6.4, f1_y, 1, f1_h, 3, 2, B.BRICK_OCHRE, 0.84, 0.36, B.TRIM_CREAM, 8251, {
+		"recess": 0.22, "pier_w": 0.62, "corner_w": 0.74, "sill_h": 0.80, "head_h": 0.42,
+		"max_win_w": 1.55, "lit_ratio": 0.58, "mullions": true, "sills": true, "headers": true
+	})
+	B.facade_block(k, Vector2(-2.5, -2.5), 4.6, 3.4, f1_y, 1, f1_h, 1, 1, B.BRICK_OCHRE, 0.84, 0.36, B.TRIM_CREAM, 8252, {
+		"recess": 0.22, "pier_w": 0.55, "corner_w": 0.68, "sill_h": 0.80, "head_h": 0.42,
+		"max_win_w": 2.20, "lit_ratio": 0.75, "mullions": true, "sills": true, "headers": true,
+		"sides": [0, 2, 3]
+	})
+	# 안쪽 코너 현관 (x = +1.4, z = -1.3) + 계단 + 현관문
+	k.paint(B.GRANITE, 0.76, 0.0, 0.34)
+	k.box(Vector3(2.4, plinth_h, 1.55), Vector3(1.5, base_y + plinth_h * 0.5, -2.05), 0.0)
+	for st: int in range(3):
+		var sd: float = 0.78 - float(st) * 0.22
+		k.box(Vector3(1.55, 0.16, sd), Vector3(1.5, base_y + 0.08 + float(st) * 0.16, -2.82 - sd * 0.5), 0.0)
+	k.paint(Color("#473022"), 0.54, 0.0, 0.22)
+	k.box(Vector3(1.12, 2.18, 0.14), Vector3(1.5, f1_y + 1.09, -1.32), 0.0)
+	B.set_glass(k, true, 0, 0.28)
+	k.box(Vector3(0.56, 1.25, 0.06), Vector3(1.5, f1_y + 1.32, -1.38), 0.0)
+
+	# 3) 2층 크림 회벽(테라조) 본채 + 좌측 돌출 날개 + 코너 발코니
+	k.paint(B.CONC_LIGHT, 0.76, 0.0, 0.26)
+	k.box(Vector3(9.9, 0.24, 6.7), Vector3(0.0, f2_y, 1.9), 0.0)
+	k.box(Vector3(4.9, 0.24, 3.7), Vector3(-2.5, f2_y, -2.5), 0.0)
+	B.facade_block(k, Vector2(0.0, 1.9), 9.6, 6.4, f2_y, 1, f2_h, 3, 2, TILE_CREAM, 0.78, 0.28, B.TRIM_DARK, 8255, {
+		"recess": 0.22, "pier_w": 0.60, "corner_w": 0.74, "sill_h": 0.76, "head_h": 0.42,
+		"max_win_w": 1.55, "lit_ratio": 0.52, "mullions": true, "sills": true, "headers": true
+	})
+	B.facade_block(k, Vector2(-2.5, -2.5), 4.6, 3.4, f2_y, 1, f2_h, 1, 1, TILE_CREAM, 0.78, 0.28, B.TRIM_DARK, 8256, {
+		"recess": 0.22, "pier_w": 0.55, "corner_w": 0.68, "sill_h": 0.76, "head_h": 0.42,
+		"max_win_w": 2.15, "lit_ratio": 0.62, "mullions": true, "sills": true, "headers": true,
+		"sides": [0, 2, 3]
+	})
+	B.balcony(k, Vector3(2.2, f2_y + 0.04, -1.30), 0.0, 4.4, 1.25, B.CONC_LIGHT, B.TRIM_DARK, false)
+
+	# 4) 옥상: 1975 양옥 특유의 청기와 처마 띠 + 평옥상 + 스텐 물탱크 + 계단실 + 굴뚝 + 실외기
+	_tile_eave_skirt(k, 0.0, 1.9, 9.6, 6.4, roof_y - 0.10, 0.95, 0.54, ROOF_BLUE)
+	_tile_eave_skirt(k, -2.5, -2.5, 4.6, 3.4, roof_y - 0.10, 0.95, 0.46, ROOF_BLUE)
+	k.paint(ROOF_GREEN, 0.66, 0.0, 0.24)
+	k.box(Vector3(9.2, 0.16, 6.0), Vector3(0.0, roof_y + 0.85, 1.9), 0.0)
+	k.box(Vector3(4.2, 0.16, 3.0), Vector3(-2.5, roof_y + 0.85, -2.5), 0.0)
+	B.rooftop_penthouse(k, Vector3(-2.4, roof_y + 0.93, 2.3), Vector3(2.3, 2.15, 2.4), TILE_CREAM, ROOF_BLUE)
+	_metal_water_tank(k, Vector3(2.6, roof_y + 0.93, 2.1), 0.84, 1.55, TANK_STEEL, 0.55)
+	B.chimney(k, Vector3(3.6, roof_y + 0.93, 0.2), 0.64, 0.64, 2.05, B.BRICK_OCHRE, 1)
+	if lod == 0:
+		_ac_unit(k, Vector3(-2.5, roof_y + 0.93, -2.4), 0.0, 0.95)
+		k.steel()
+		k.cyl(0.04, 2.6, Vector3(-2.4, roof_y + 3.08 + 1.3, 2.3), "y", 6)
+		k.box(Vector3(1.15, 0.04, 0.04), Vector3(-2.4, roof_y + 5.4, 2.3), 0.0)
+		# 옥상 빨래 건조대(생활감)
+		for lx: float in [0.1, 1.5]:
+			k.cyl(0.03, 1.35, Vector3(lx, roof_y + 1.60, 0.2), "y", 6)
+		k.cyl(0.025, 1.45, Vector3(0.8, roof_y + 2.24, 0.2), "x", 6)
+
+	# 5) 구멍블록 장식 황토/석재 담장 + 철제 대문 + 정원 나무
+	var wz: float = 6.9
+	_yard_wall(k, Vector3(-6.9, base_y, -wz), Vector3(-0.35, base_y, -wz), 1.62, STONE_WARM, ROOF_BLUE, true)
+	_yard_wall(k, Vector3(3.15, base_y, -wz), Vector3(6.9, base_y, -wz), 1.62, STONE_WARM, ROOF_BLUE, true)
+	_iron_gate(k, Vector3(1.40, base_y, -wz), 2.90, 1.65, B.BRICK_OCHRE, Color("#2c3840"))
+	_yard_wall(k, Vector3(-6.9, base_y, -wz), Vector3(-6.9, base_y, wz), 1.58, STONE_WARM, ROOF_BLUE, true)
+	_yard_wall(k, Vector3(6.9, base_y, -wz), Vector3(6.9, base_y, wz), 1.58, STONE_WARM, ROOF_BLUE, true)
+	_yard_wall(k, Vector3(-6.9, base_y, wz), Vector3(6.9, base_y, wz), 1.58, STONE_WARM, ROOF_BLUE, true)
+	B.tree_organic(k, Vector3(4.6, base_y + 0.08, -4.4), 5.2, 1.68, 8261, B.FOLIAGE_B, B.FOLIAGE_A)
+	B.bush(k, Vector3(2.4, base_y + 0.08, -5.6), 0.56, 8262, B.FOLIAGE_A)
+	B.bush(k, Vector3(-5.6, base_y + 0.08, -5.2), 0.55, 8263, B.FOLIAGE_B)
+	return k
+
+
+# ==============================================================================
+# 2. b1975_shop_a: 1975 3층 근린상가, 돌출 간판(도형), 옥상 실외기 다수
+#    터: 16x16m 안 (14.4 x 14.4m), 앞 -Z, 높이 ~13.8m
+# ==============================================================================
+static func _b1975_shop_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var g_h: float = 3.85
+	var f_h: float = 3.10
+	var upper_y: float = base_y + g_h         # 3.99
+	var roof_y: float = upper_y + f_h * 2.0   # 10.19
+	var cx: float = 0.0
+	var cz: float = 0.45
+	var bw: float = 11.8
+	var bd: float = 10.2
+	var front_z: float = cz - bd * 0.5
+	var back_z: float = cz + bd * 0.5
+
+	# 1) 보도 콘크리트 대지
+	k.paint(B.CONC_MID, 0.86, 0.0, 0.36)
+	k.box(Vector3(14.4, base_y, 14.4), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(B.CONC_LIGHT, 0.82, 0.0, 0.28)
+	k.box(Vector3(13.6, 0.04, 2.0), Vector3(0.0, base_y + 0.02, -5.8), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		k.paint(B.CONC_RAW, 0.82, 0.0, 0.38)
+		k.box(Vector3(bw, g_h, bd), Vector3(cx, base_y + g_h * 0.5, cz), 0.0)
+		B.set_glass(k, true, 0, 0.32)
+		k.box(Vector3(bw * 0.86, 2.35, bd + 0.08), Vector3(cx, base_y + 1.45, cz), 0.0)
+		k.paint(TILE_CREAM, 0.80, 0.0, 0.34)
+		k.box(Vector3(bw, f_h * 2.0, bd), Vector3(cx, upper_y + f_h, cz), 0.0)
+		for f: int in range(2):
+			B.set_glass(k, f == 0, 2, 0.25)
+			k.box(Vector3(bw * 0.82, 1.30, bd + 0.08), Vector3(cx, upper_y + float(f) * f_h + 1.55, cz), 0.0)
+			k.box(Vector3(bw + 0.08, 1.30, bd * 0.72), Vector3(cx, upper_y + float(f) * f_h + 1.55, cz), 0.0)
+		# 돌출 간판 + 옥상 계단실·물탱크·실외기 덩어리
+		k.glow(SIGN_ORANGE, 0.28, true)
+		k.box(Vector3(0.85, 6.2, 0.24), Vector3(-bw * 0.5 - 0.50, upper_y + 3.1, front_z + 0.4), 0.0)
+		k.paint(B.CONC_LIGHT, 0.80, 0.0, 0.32)
+		k.box(Vector3(bw, 0.95, bd), Vector3(cx, roof_y + 0.475, cz), 0.0)
+		k.box(Vector3(3.2, 2.5, 3.0), Vector3(3.2, roof_y + 1.25, 2.0), 0.0)
+		k.paint(TANK_BLUE, 0.48, 0.08, 0.20)
+		k.cyl(0.85, 1.6, Vector3(-3.2, roof_y + 1.2, 2.2), "y", 6)
+		return k
+
+	# 2) 1층 1975 상가 (좌측 복고 줄무늬 차양 상점 + 중앙 진열창 상점 + 우측 2·3층 계단 입구)
+	k.paint(B.CONC_RAW, 0.82, 0.0, 0.38)
+	k.box(Vector3(bw, g_h, bd), Vector3(cx, base_y + g_h * 0.5, cz), 0.0)
+	_shop_front_modern(k, Vector3(-3.45, base_y, front_z), 0.0, 4.25, 3.05, B.TRIM_GREEN, 0, 0.85, Color(0, 0, 0, 0), true)
+	_striped_awning(k, Vector3(-3.45, base_y + 3.08, front_z - 0.04), 0.0, 4.25, 1.35, 0.48, SIGN_GREEN, B.TRIM_CREAM, 8, 0.24, false, base_y)
+	_shop_front_modern(k, Vector3(1.15, base_y, front_z), 0.0, 4.20, 3.05, B.TRIM_BRONZE, 2, -0.75, Color("#6e4c36"), true)
+	# 우측 계단실 출입구 (사람 키 2.2m 유리문 + 세로 채광 유리블록)
+	_shop_front_modern(k, Vector3(4.55, base_y, front_z), 0.0, 2.00, 2.75, B.TRIM_DARK, 0, 0.0, B.CONC_MID, true)
+	# 1층 전면 간판 (오른쪽 상점 위 + 계단 입구 위)
+	_geo_sign(k, Vector3(1.15, base_y + 3.45, front_z), 0.0, 4.25, 0.68, 0.20, SIGN_AMBER, Color("#fff2b8"), 0, true)
+	_geo_sign(k, Vector3(-3.45, base_y + 3.55, front_z), 0.0, 4.25, 0.62, 0.18, SIGN_GREEN, Color("#d4f5b8"), 3, true)
+	# 측면·후면 1층 마감
+	for sx: float in [-1.0, 1.0]:
+		for bz: float in [-2.0, 2.2]:
+			B.window_unit(k, Vector3(sx * bw * 0.5, base_y + 2.05, cz + bz), PI * 0.5 if sx < 0.0 else -PI * 0.5, 1.85, 1.65, B.TRIM_DARK, bz < 0.0, 2, Color(0, 0, 0, 0), true)
+	B.window_unit(k, Vector3(-2.6, base_y + 2.05, back_z), PI, 1.95, 1.55, B.TRIM_DARK, false, 2, Color(0, 0, 0, 0), true)
+	B.window_unit(k, Vector3(1.0, base_y + 2.05, back_z), PI, 1.95, 1.55, B.TRIM_DARK, true, 2, Color(0, 0, 0, 0), true)
+	if lod == 0:
+		# 후면 철문 + 배수 파이프
+		k.paint(Color("#474d54"), 0.55, 0.45, 0.30)
+		k.box(Vector3(1.10, 2.15, 0.12), Vector3(4.1, base_y + 1.08, back_z + 0.04), 0.0)
+		k.steel()
+		k.cyl(0.06, roof_y - base_y, Vector3(-5.5, base_y + (roof_y - base_y) * 0.5, back_z + 0.12), "y", 6)
+
+	# 3) 2~3층 적갈색/크림 모자이크 타일 상가 본체 + 수평 차양 콘크리트 띠 + 오목 창문 4면 마감
+	k.paint(B.CONC_LIGHT, 0.78, 0.0, 0.32)
+	k.box(Vector3(bw + 0.34, 0.26, bd + 0.34), Vector3(cx, upper_y, cz), 0.0)
+	B.facade_block(k, Vector2(cx, cz), bw, bd, upper_y, 2, f_h, 4, 3, TILE_CREAM, 0.80, 0.34, B.TRIM_BRONZE, 8301, {
+		"recess": 0.24, "pier_w": 0.58, "corner_w": 0.78, "sill_h": 0.84, "head_h": 0.44,
+		"max_win_w": 1.85, "lit_ratio": 0.55, "glass_style": 2,
+		"mullions": true, "sills": true, "headers": true,
+		"spandrel_col": TILE_BROWN, "spandrel_proj": 0.06
+	})
+	# 2·3층 가로 도형 간판 + 좌·우 돌출 간판 2기!
+	_geo_sign(k, Vector3(-2.6, upper_y + 0.42, front_z - 0.06), 0.0, 5.2, 0.68, 0.18, SIGN_NAVY, Color("#98dcff"), 1, true)
+	_geo_sign(k, Vector3(3.0, upper_y + 0.42, front_z - 0.06), 0.0, 4.4, 0.68, 0.18, SIGN_CORAL, Color("#ffe0b2"), 2, true)
+	_geo_sign(k, Vector3(0.0, upper_y + f_h + 0.42, front_z - 0.06), 0.0, 8.8, 0.68, 0.18, SIGN_TEAL, Color("#b8ffec"), 0, true)
+	# 좌측 세로 돌출 간판 (2~3층 관통) + 우측 소형 돌출 사각 간판
+	_blade_sign(k, Vector3(-bw * 0.5 - 0.06, upper_y + f_h * 1.05, front_z + 0.65), 0.0, 0.92, 6.2, 0.24, [SIGN_ORANGE, SIGN_NAVY, SIGN_AMBER])
+	_blade_sign(k, Vector3(bw * 0.5 + 0.06, upper_y + f_h * 0.65, front_z + 0.85), PI, 0.80, 2.6, 0.22, [SIGN_BURGUNDY, SIGN_TEAL])
+
+	# 4) 옥상: 옥상 실외기 5대(강철 가대+덕트) + 계단실 펜트하우스 + 파란 물탱크 + 옥상 기하 간판 프레임 + 환기구
+	B.flat_roof_parapet(k, cx, cz, bw, bd, roof_y, 0.96, TILE_CREAM, TILE_BROWN, ROOF_GREEN)
+	B.rooftop_penthouse(k, Vector3(3.4, roof_y + 0.16, 2.2), Vector3(3.2, 2.55, 3.0), B.CONC_LIGHT, TILE_BROWN)
+	_metal_water_tank(k, Vector3(-3.3, roof_y + 0.16, 2.3), 0.88, 1.65, TANK_BLUE, 0.55)
+	B.rooftop_hvac(k, Vector3(-0.2, roof_y + 0.16, 2.0), 2.3, 1.10, 1.5)
+	# 옥상 전면 대형 실외기 5대 일렬 배치 (1975 상가 옥상 실외기 특징!)
+	if lod < 2:
+		k.iron()
+		k.box(Vector3(6.4, 0.14, 0.65), Vector3(-1.4, roof_y + 0.23, -2.4), 0.0)
+	if lod == 0:
+		for i: int in range(5):
+			_ac_unit(k, Vector3(-3.8 + float(i) * 1.20, roof_y + 0.30, -2.4), 0.0, 1.12)
+		# 실외기 연결 냉매 덕트 + 옥상 환기통 2개
+		k.paint(Color("#7c848c"), 0.50, 0.55, 0.28)
+		k.box(Vector3(6.2, 0.20, 0.22), Vector3(-1.4, roof_y + 0.36, -1.85), 0.0)
+		for vx: float in [3.2, 4.3]:
+			k.cyl(0.20, 0.65, Vector3(vx, roof_y + 0.48, -2.6), "y", 8)
+			k.cone(0.30, 0.06, 0.22, Vector3(vx, roof_y + 0.90, -2.6), "y", 8)
+		# 뒤쪽 벽면 외벽 실외기 2대 추가
+		_ac_unit(k, Vector3(-3.2, upper_y + 0.35, back_z + 0.26), PI, 0.95)
+		_ac_unit(k, Vector3(2.2, upper_y + f_h + 0.35, back_z + 0.26), PI, 0.95)
+		# 옥상 전면 소형 철골 도형 사인 프레임 (글자 없음)
+		k.iron()
+		for sx: float in [1.4, 4.6]:
+			k.box(Vector3(0.10, 1.95, 0.10), Vector3(sx, roof_y + 1.85, front_z + 0.25), 0.0)
+		_geo_sign(k, Vector3(3.0, roof_y + 2.20, front_z + 0.12), 0.0, 3.6, 1.10, 0.18, SIGN_ORANGE, Color("#fff0b0"), 0, true)
+	return k
+
+
+# ==============================================================================
+# 3. b1975_mart_a: 1975 동네 슈퍼마켓, 넓게 뻗은 줄무늬 천막과 야외 진열대
+#    터: 16x16m 안 (14.6 x 14.6m), 앞 -Z, 높이 ~9.6m
+# ==============================================================================
+static func _b1975_mart_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var g_h: float = 4.15
+	var f2_h: float = 2.95
+	var bw: float = 12.6
+	var bd: float = 9.0
+	var cz: float = 1.55
+	var front_z: float = cz - bd * 0.5  # -2.95
+	var back_z: float = cz + bd * 0.5   # +6.05
+	var f1_top: float = base_y + g_h    # 4.29
+
+	# 1) 아스팔트·콘크리트 앞마당 (천막 아래 진열 공간 확보)
+	k.paint(B.CONC_MID, 0.86, 0.0, 0.34)
+	k.box(Vector3(14.6, base_y, 14.6), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(B.CONC_LIGHT, 0.80, 0.0, 0.26)
+	k.box(Vector3(13.6, 0.04, 3.8), Vector3(0.0, base_y + 0.02, -4.8), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		k.paint(WALL_IVORY, 0.78, 0.0, 0.30)
+		k.box(Vector3(bw, g_h, bd), Vector3(0.0, base_y + g_h * 0.5, cz), 0.0)
+		B.set_glass(k, true, 0, 0.34)
+		k.box(Vector3(11.4, 2.55, 0.10), Vector3(0.0, base_y + 1.55, front_z - 0.02), 0.0)
+		# 넓은 줄무늬 천막 단순 사면 + 상단 큰 슈퍼 간판
+		var tk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, -0.30), Vector3(0.0, 3.15, front_z - 1.55))
+		k.paint(SIGN_ORANGE, 0.74, 0.0, 0.20)
+		k.box(Vector3(12.2, 0.16, 3.25), Vector3.ZERO, 0.0)
+		k.xf = tk
+		k.glow(SIGN_CORAL, 0.26, true)
+		k.box(Vector3(12.2, 1.05, 0.24), Vector3(0.0, f1_top + 0.52, front_z - 0.06), 0.0)
+		# 뒤쪽 2층 살림/창고층 + 옥상 물탱크
+		k.paint(B.BRICK_OCHRE, 0.82, 0.0, 0.34)
+		k.box(Vector3(9.4, f2_h, 5.6), Vector3(-0.8, f1_top + f2_h * 0.5, 2.9), 0.0)
+		k.paint(TANK_BLUE, 0.48, 0.08, 0.20)
+		k.cyl(0.82, 1.55, Vector3(4.6, f1_top + 1.25, 2.8), "y", 6)
+		return k
+
+	# 2) 1층 슈퍼마켓 본체 (사람 키에 맞는 넓은 자동/미닫이 유리문 + 대형 진열창 + 4면 마감)
+	k.paint(WALL_IVORY, 0.78, 0.0, 0.30)
+	k.box(Vector3(bw, g_h, bd), Vector3(0.0, base_y + g_h * 0.5, cz), 0.0)
+	# 전면 대형 진열창 & 중앙 양개 출입문 (폭 11.4m x 높이 3.1m)
+	_shop_front_modern(k, Vector3(-3.75, base_y, front_z), 0.0, 3.9, 3.05, SIGN_ORANGE, 0, -1.2, Color(0, 0, 0, 0), true)
+	_shop_front_modern(k, Vector3(0.0, base_y, front_z), 0.0, 3.4, 3.05, B.TRIM_DARK, 0, 0.0, Color(0, 0, 0, 0), true)
+	_shop_front_modern(k, Vector3(3.75, base_y, front_z), 0.0, 3.9, 3.05, SIGN_ORANGE, 0, 1.2, Color(0, 0, 0, 0), true)
+	# 측면 진열창 + 후면 납품용 창고 철문과 창
+	for sx: float in [-1.0, 1.0]:
+		for bz: float in [-1.4, 2.0, 4.4]:
+			B.window_unit(k, Vector3(sx * bw * 0.5, base_y + 2.15, bz), PI * 0.5 if sx < 0.0 else -PI * 0.5, 1.95, 1.65, B.TRIM_DARK, bz < 1.0, 0, Color(0, 0, 0, 0), true)
+	B.window_unit(k, Vector3(-3.6, base_y + 2.25, back_z), PI, 2.0, 1.45, B.TRIM_DARK, false, 0, Color(0, 0, 0, 0), true)
+	if lod == 0:
+		# 후면 납품 롤업 셔터문 + 철제 차양 + 창고 팔레트 상자
+		k.paint(B.ROOF_METAL, 0.55, 0.62, 0.36)
+		k.box(Vector3(2.8, 2.75, 0.16), Vector3(1.8, base_y + 1.38, back_z + 0.05), 0.0)
+		k.iron()
+		k.box(Vector3(3.2, 0.12, 1.10), Vector3(1.8, base_y + 2.95, back_z + 0.55), 0.0)
+		k.paint(B.TIMBER_WARM, 0.78, 0.0, 0.34)
+		k.box(Vector3(1.15, 0.78, 0.85), Vector3(4.6, base_y + 0.39, back_z + 0.52), 0.0)
+		k.box(Vector3(0.95, 0.68, 0.75), Vector3(4.6, base_y + 1.12, back_z + 0.52), 0.0)
+
+	# 3) 핵심 상징: 앞으로 길게 내려뻗은 줄무늬 대형 천막 (z: -2.95 .. -6.00, 폭 12.2m!)
+	var aw_w: float = 12.2
+	var aw_d: float = 3.05
+	var aw_y0: float = base_y + 3.58
+	var aw_drop: float = 0.88
+	_striped_awning(k, Vector3(0.0, aw_y0, front_z - 0.02), 0.0, aw_w, aw_d, aw_drop, SIGN_ORANGE, B.TRIM_CREAM, 16, 0.34, true, base_y)
+	# 천막 하부 야간 형광등 + 야외 과일/채소 진열대 & 상자 (슈퍼 분위기 핵심!)
+	if lod == 0:
+		k.glow(Color("#fff3d4"), 0.55, true)
+		for lx: float in [-4.0, 0.0, 4.0]:
+			k.box(Vector3(2.2, 0.06, 0.18), Vector3(lx, aw_y0 - aw_drop + 0.22, front_z - aw_d * 0.55), 0.0)
+		# 좌·우 야외 과일/채소 경사 진열대 + 컬러 상자
+		var crate_cols: Array = [Color("#b83a2c"), Color("#d48a28"), Color("#3e7a36"), Color("#c4a832")]
+		for side_x: float in [-4.0, 4.0]:
+			# 목재 진열대 테이블
+			k.paint(B.TIMBER_WARM, 0.76, 0.0, 0.28)
+			k.box(Vector3(3.3, 0.62, 1.05), Vector3(side_x, base_y + 0.31, front_z - 1.35), 0.0)
+			for ci: int in range(4):
+				var cx_c: float = side_x - 1.2 + float(ci) * 0.80
+				# 플라스틱 박스
+				k.paint(Color("#2e587a") if ci % 2 == 0 else Color("#5c4430"), 0.58, 0.0, 0.22)
+				k.box(Vector3(0.68, 0.26, 0.76), Vector3(cx_c, base_y + 0.74, front_z - 1.35), 0.0)
+				# 박스 안 알록달록 과일/채소 덩어리
+				k.paint(crate_cols[(ci + (0 if side_x < 0.0 else 2)) % 4], 0.76, 0.0, 0.10)
+				k.ball(0.28, Vector3(cx_c, base_y + 0.90, front_z - 1.35), 6, Vector3(1.1, 0.55, 1.2))
+		# 출입구 옆 음료/아이스크림 냉장 쇼케이스 1대
+		k.paint(B.STUCCO_WHITE, 0.40, 0.20, 0.16)
+		k.box(Vector3(1.15, 0.92, 0.68), Vector3(-1.85, base_y + 0.46, front_z - 0.55), 0.0)
+		B.set_glass(k, true, 1, 0.26)
+		k.box(Vector3(1.02, 0.06, 0.54), Vector3(-1.85, base_y + 0.94, front_z - 0.55), 0.0)
+
+	# 4) 전면 대형 슈퍼 가로 간판 보드 (천막 바로 위, 폭 12.2m, 순수 도형 엠블럼!)
+	k.paint(B.CONC_LIGHT, 0.76, 0.0, 0.28)
+	k.box(Vector3(bw + 0.18, 1.28, 0.34), Vector3(0.0, f1_top + 0.60, front_z + 0.12), 0.0)
+	_geo_sign(k, Vector3(0.0, f1_top + 0.62, front_z - 0.06), 0.0, 11.8, 1.05, 0.22, SIGN_CORAL, Color("#ffe682"), 0, true)
+	# 좌측 돌출 소형 사인
+	_blade_sign(k, Vector3(-bw * 0.5 - 0.04, f1_top + 0.45, front_z + 0.55), 0.0, 0.82, 1.85, 0.20, [SIGN_AMBER, SIGN_GREEN])
+
+	# 5) 1층 옥상 녹색 방수바닥 + 뒤편 2층 주인집/창고동(단차 실루엣) + 옥상 설비(비워 두지 않음!)
+	B.flat_roof_parapet(k, 0.0, cz, bw, bd, f1_top, 0.85, WALL_IVORY, B.CONC_MID, ROOF_GREEN)
+	# 2층 후면 살림/창고동 (폭 9.4 x 깊이 5.4, z 중심 = +3.1)
+	B.facade_block(k, Vector2(-1.1, 3.1), 9.4, 5.4, f1_top, 1, f2_h, 3, 2, B.BRICK_OCHRE, 0.84, 0.36, B.TRIM_CREAM, 8351, {
+		"recess": 0.22, "pier_w": 0.60, "corner_w": 0.74, "sill_h": 0.78, "head_h": 0.42,
+		"max_win_w": 1.50, "lit_ratio": 0.55, "mullions": true, "sills": true, "headers": true
+	})
+	var f2_top: float = f1_top + f2_h
+	B.flat_roof_parapet(k, -1.1, 3.1, 9.4, 5.4, f2_top, 0.76, B.BRICK_OCHRE, B.CONC_LIGHT, ROOF_GREEN)
+	# 옥상 설비: 1층 우측 테라스에 파란 물탱크 + 실외기 2대, 2층 옥상에 대형 공조기 + 환기구 + 안테나
+	_metal_water_tank(k, Vector3(4.65, f1_top + 0.16, 3.2), 0.85, 1.55, TANK_BLUE, 0.52)
+	B.rooftop_hvac(k, Vector3(-2.6, f2_top + 0.16, 3.1), 2.3, 1.05, 1.5)
+	B.chimney(k, Vector3(2.2, f2_top + 0.16, 4.4), 0.64, 0.64, 1.85, B.BRICK_DARK, 1)
+	if lod == 0:
+		_ac_unit(k, Vector3(4.5, f1_top + 0.16, -0.6), 0.0, 1.05)
+		_ac_unit(k, Vector3(3.1, f1_top + 0.16, -0.6), 0.0, 1.05)
+		_ac_unit(k, Vector3(1.2, f2_top + 0.16, 2.2), 0.0, 0.95)
+		# 1층 테라스 간이 화분 2개 + 2층 옥상 안테나
+		k.paint(TILE_TERRACOTTA, 0.76, 0.0, 0.24)
+		for px: float in [-4.2, -2.0]:
+			k.box(Vector3(1.3, 0.44, 0.54), Vector3(px, f1_top + 0.38, -1.2), 0.0)
+			B.bush(k, Vector3(px, f1_top + 0.60, -1.2), 0.46, 8360 + int(px), B.FOLIAGE_B)
+		k.steel()
+		k.cyl(0.04, 2.5, Vector3(-4.2, f2_top + 1.3, 4.4), "y", 6)
+		k.box(Vector3(1.1, 0.04, 0.04), Vector3(-4.2, f2_top + 3.5, 4.4), 0.0)
 	return k
