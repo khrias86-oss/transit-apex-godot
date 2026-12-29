@@ -40,6 +40,9 @@ class Lab: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         if extra != "" { c.userContentController.addUserScript(WKUserScript(source: extra, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: W, height: H), configuration: c)
         web.customUserAgent = UA[kind]; web.navigationDelegate = self
+        // 창이 다른 창에 가려도 계속 그리게 한다
+        let occ = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+        if web.responds(to: occ) { web.perform(occ, with: nil) }
         win = NSWindow(contentRect: NSRect(x: 40, y: 60, width: W, height: H), styleMask: [.titled], backing: .buffered, defer: false)
         win.title = "게임 자동 시험 \(kind)"; win.contentView = web; win.level = .floating; win.orderFrontRegardless()
         web.load(URLRequest(url: url))
