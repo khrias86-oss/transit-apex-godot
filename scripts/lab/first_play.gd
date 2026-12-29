@@ -209,6 +209,10 @@ func run(m: Node) -> Array:
 	while int(eng.get_player()["lifetime_delivered"]) == 0 and left > 0:
 		await _frames(10)
 		left -= 10
+		# 목표를 이루면 인물이 말을 건다. 사람처럼 눌러 넘긴다
+		if hud.story.visible:
+			await tap(scr * Vector2(0.5, 0.86))
+			left -= 9
 	await _step("안내 4 첫 손님", int(eng.get_player()["lifetime_delivered"]) > 0, "90초 안에 손님이 안 내림")
 	await press("1×")
 	var shown: bool = false

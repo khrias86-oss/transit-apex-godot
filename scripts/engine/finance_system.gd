@@ -256,12 +256,12 @@ static func monthly_upkeep(eng: TycoonEngine, cid: String) -> int:
 	for s: Dictionary in eng.state["stations"]:
 		if s["owner_id"] == cid:
 			total += float(s["cost"]) * Balance.UPKEEP_STATION_RATE
-	return int(total)
+	return int(total * Perks.mult(eng, cid, "upkeep"))
 
 
 static func vehicle_run_cost(eng: TycoonEngine, comp: Dictionary, v: Dictionary) -> int:
 	var years: float = float(int(eng.state["tick"]) - int(v["born"])) / float(TycoonEngine.TICKS_PER_DAY * TycoonEngine.DAYS_PER_MONTH * 12)
-	return int(float(v["run_cost"]) * (1.0 + Balance.VEHICLE_AGE_COST * years) * (1.0 - float(comp["cost_discount"])) * EventSystem.modifier(eng, comp["id"], "run"))
+	return int(float(v["run_cost"]) * (1.0 + Balance.VEHICLE_AGE_COST * years * Perks.mult(eng, comp["id"], "age")) * (1.0 - float(comp["cost_discount"])) * EventSystem.modifier(eng, comp["id"], "run"))
 
 
 static func settle_month(eng: TycoonEngine) -> void:

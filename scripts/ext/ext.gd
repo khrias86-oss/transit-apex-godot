@@ -11,7 +11,9 @@ const MODULES: Dictionary = {
 	"bank": preload("res://scripts/ext/bank.gd"),
 	"goods": preload("res://scripts/ext/commodity_desk.gd"),
 	"trade": preload("res://scripts/ext/foreign_trade.gd"),
-	"mfg": preload("res://scripts/ext/manufacturing.gd")
+	"mfg": preload("res://scripts/ext/manufacturing.gd"),
+	"lab": preload("res://scripts/ext/lab.gd"),
+	"staff": preload("res://scripts/ext/staff.gd")
 }
 
 

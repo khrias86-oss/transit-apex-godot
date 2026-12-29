@@ -28,4 +28,9 @@ static func mult(eng: TycoonEngine, cid: String, kind: String) -> float:
 	for id: String in (eng.state["config"] as Dictionary).get("perks", []):
 		if LIST.has(id) and LIST[id]["kind"] == kind:
 			m *= float(LIST[id]["mult"])
+	# 연구소의 기술과 임원의 솜씨도 같은 자리에서 곱한다
+	var ext: Dictionary = eng.state.get("ext", {})
+	for id: String in ["lab", "staff"]:
+		if ext.has(id):
+			m *= float((ext[id]["fx"] as Dictionary).get(kind, 1.0))
 	return m

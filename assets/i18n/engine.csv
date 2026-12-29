@@ -423,3 +423,119 @@ RSAY_ROE_BACK,시장은 어제를 기억하지 않습니다.,The market does not
 RSAY_ROE_WARM,당신 회사 주식은 팔지 않기로 했습니다. 드문 일이죠.,I have decided not to sell your shares. That is rare.
 RSAY_ROE_COLD,당신의 빚이 얼마인지 저는 알고 있습니다.,I know exactly how much you owe.
 RSAY_ROE_PLAIN,돈은 쉬게 두면 늙습니다. 일하게 하세요.,Idle money grows old. Put it to work.
+Aerial Survey,항공 측량,Aerial Survey
+Aerial Survey · about,하늘에서 땅을 읽어 헛공사를 줄인다,Read the land from above and waste less work
+Concrete Sleepers,콘크리트 침목,Concrete Sleepers
+Concrete Sleepers · about,썩지 않는 침목이 선로를 오래 받친다,Sleepers that never rot
+Welded Rail,장대 레일,Welded Rail
+Welded Rail · about,이음매를 없애 덜컹임이 사라진다,"No joints, no jolts"
+Repair Train,보수 열차,Repair Train
+Repair Train · about,폭풍에 상한 선로를 달마다 알아서 고친다,Fixes storm damage every month on its own
+Tunnel Boring Machine,터널 굴착기,Tunnel Boring Machine
+Tunnel Boring Machine · about,산을 통째로 갉아 길을 낸다,Chews straight through the mountain
+Slab Track,슬래브 궤도,Slab Track
+Slab Track · about,자갈 대신 판 위에 레일을 얹는다,Rail on slabs instead of ballast
+Sensing Track,감지 선로,Sensing Track
+Sensing Track · about,무너지기 전에 먼저 안다. 폭풍 피해가 반으로 준다,Knows before it breaks. Storm damage halves
+Self-Healing Materials,스스로 낫는 재료,Self-Healing Materials
+Self-Healing Materials · about,금이 가면 저절로 메워진다,Cracks close by themselves
+Standard Workshops,표준 정비소,Standard Workshops
+Standard Workshops · about,"어느 차고든 같은 공구, 같은 순서",Same tools and same steps in every depot
+Turbocharged Engines,과급 엔진,Turbocharged Engines
+Turbocharged Engines · about,같은 연료로 더 힘차게 달린다,More power from the same fuel
+Roller Bearings,구름 베어링,Roller Bearings
+Roller Bearings · about,바퀴가 미끄러지듯 구른다,Wheels that glide
+Aluminium Bodies,알루미늄 차체,Aluminium Bodies
+Aluminium Bodies · about,가벼워서 빠르고 덜 먹는다,Lighter means faster and cheaper
+Regenerative Braking,회생 제동,Regenerative Braking
+Regenerative Braking · about,멈추는 힘을 다시 전기로 돌려받는다,Stopping makes electricity
+Predictive Maintenance,예측 정비,Predictive Maintenance
+Predictive Maintenance · about,고장 나기 전에 고쳐 낡은 차도 덜 먹는다,Old vehicles cost less to keep
+Next-Gen Batteries,차세대 배터리,Next-Gen Batteries
+Next-Gen Batteries · about,더 가볍고 더 오래 간다,Lighter and longer lasting
+Self-Driving Fleet,자율 운행,Self-Driving Fleet
+Self-Driving Fleet · about,밤에도 정확한 시각에 문이 열린다,"Doors open on the second, day or night"
+Printed Timetables,인쇄 시간표,Printed Timetables
+Printed Timetables · about,몇 시에 오는지 알면 사람들이 탄다,People ride when they know the time
+Through Tickets,통합 승차권,Through Tickets
+Through Tickets · about,표 한 장으로 끝까지 간다,One ticket all the way
+Container Standard,컨테이너 규격,Container Standard
+Container Standard · about,"배에서 기차로, 기차에서 트럭으로 그대로",Ship to train to truck without unpacking
+Computer Booking,전산 예약,Computer Booking
+Computer Booking · about,전국 창구가 한 좌석표를 본다,Every counter sees the same seats
+Cold Chain,냉장 물류,Cold Chain
+Cold Chain · about,항구의 생선이 산골까지 싱싱하게,Fresh fish in the mountains
+Tap Cards,교통카드,Tap Cards
+Tap Cards · about,대면 끝. 정류장에 서 있는 시간이 준다,"Tap and go, shorter stops"
+Live Arrivals,실시간 도착 안내,Live Arrivals
+Live Arrivals · about,기다림이 짧게 느껴진다,Waiting feels shorter
+Door-to-Door Network,문 앞 배송망,Door-to-Door Network
+Door-to-Door Network · about,마지막 한 구간까지 우리가 맡는다,We carry the last mile too
+Punch-Card Ledgers,천공 카드 장부,Punch-Card Ledgers
+Punch-Card Ledgers · about,은행이 믿는 깔끔한 숫자,Clean numbers that banks trust
+City Council Ties,시의회 협력,City Council Ties
+City Council Ties · about,역 앞에 학교와 시장이 들어선다,Schools and markets move in by the station
+Operations Research,운영 연구,Operations Research
+Operations Research · about,수학으로 배차를 짠다,Dispatching by mathematics
+Credit Desk,신용 관리실,Credit Desk
+Credit Desk · about,더 싸게 빌리는 법을 안다,Knows how to borrow for less
+Station Districts,역세권 개발,Station Districts
+Station Districts · about,역이 도시의 중심이 된다,The station becomes downtown
+"One Company, One Database",하나의 데이터,"One Company, One Database"
+"One Company, One Database · about",모든 역이 같은 화면을 본다,Every station sees one screen
+Carbon Ledger,탄소 장부,Carbon Ledger
+Carbon Ledger · about,아낀 만큼 돈이 된다,What you save becomes money
+Forecasting AI,예측 인공지능,Forecasting AI
+Forecasting AI · about,내일의 승객을 오늘 안다,Knows tomorrow's riders today
+Seo Min-ji,서민지,Seo Min-ji
+Park Tae-oh,박태오,Park Tae-oh
+Clara Weiss,클라라 바이스,Clara Weiss
+Nam Ji-hoon,남지훈,Nam Ji-hoon
+Amara Diallo,아마라 디알로,Amara Diallo
+Oh Yu-na,오유나,Oh Yu-na
+Henrik Dahl,헨리크 달,Henrik Dahl
+Jang Mi-rae,장미래,Jang Mi-rae
+Rafael Souza,하파에우 소자,Rafael Souza
+Lim Dong-wook,임동욱,Lim Dong-wook
+Yuki Arai,아라이 유키,Yuki Arai
+Baek Seung-a,백승아,Baek Seung-a
+Tomas Novak,토마시 노박,Tomas Novak
+Choi Eun-seo,최은서,Choi Eun-seo
+Layla Haddad,라일라 하다드,Layla Haddad
+Ryu Gi-tae,류기태,Ryu Gi-tae
+Greta Lindholm,그레타 린드홀름,Greta Lindholm
+Moon Ha-ram,문하람,Moon Ha-ram
+Samuel Adeyemi,새뮤얼 아데예미,Samuel Adeyemi
+Kwon So-dam,권소담,Kwon So-dam
+Priya Raman,프리야 라만,Priya Raman
+Hwang In-ho,황인호,Hwang In-ho
+Elena Petrova,엘레나 페트로바,Elena Petrova
+Shin Jae-i,신재이,Shin Jae-i
+Marco Bellini,마르코 벨리니,Marco Bellini
+Yang Do-yeon,양도연,Yang Do-yeon
+Noah Whitaker,노아 휘태커,Noah Whitaker
+Ko Eun-bi,고은비,Ko Eun-bi
+Farid Azizi,파리드 아지지,Farid Azizi
+Song Mu-yeol,송무열,Song Mu-yeol
+Ingrid Solberg,잉그리드 솔베르그,Ingrid Solberg
+Ahn Bo-ra,안보라,Ahn Bo-ra
+Diego Fuentes,디에고 푸엔테스,Diego Fuentes
+Jeong Ro-un,정로운,Jeong Ro-un
+Mei-Lin Zhou,저우 메이린,Mei-Lin Zhou
+Cho Han-gyeol,조한결,Cho Han-gyeol
+ERR_LAB_ORDER,앞 기술부터 끝내야 합니다,Finish the earlier technology first
+ERR_LAB_YEAR,%d년부터 연구할 수 있습니다,Available from %d
+MSG_LAB_START,%s 연구를 시작했습니다. %d개월 걸립니다,Research on %s started. %d months to go
+MSG_LAB_AUTO_ON,연구소가 알아서 기술을 고릅니다,The lab will pick its own projects
+MSG_LAB_AUTO_OFF,이제 연구를 직접 고릅니다,You now choose each project
+NEWS_LAB_DONE,연구소가 새 기술을 완성했습니다: %s,The lab has finished a new technology: %s
+MSG_STAFF_HIRED,%s 님이 함께하기로 했습니다,%s has joined the company
+MSG_STAFF_LEFT,%s 님을 내보냈습니다,%s has been let go
+MSG_STAFF_RENEWED,%s 님과 다시 계약했습니다,Contract renewed with %s
+MSG_STAFF_AUTO_ON,계약이 끝나면 저절로 다시 맺습니다,Contracts will renew on their own
+MSG_STAFF_AUTO_OFF,계약이 끝나면 떠납니다. 직접 다시 맺으세요,Executives leave when contracts end unless you renew
+NEWS_STAFF_GROW,%s 님의 솜씨가 %d단계로 늘었습니다,%s has grown to skill %d
+NEWS_STAFF_LEFT,%s 님이 계약을 마치고 떠났습니다,%s has left at the end of the contract
+NEWS_STAFF_TERM,%s 님의 계약이 석 달 뒤 끝납니다,%s has three months left on the contract
+ERR_STAFF_GONE,그 사람은 이미 다른 회사로 갔습니다,That person has taken another job
+ERR_STAFF_EMPTY,비어 있는 자리입니다,That seat is empty

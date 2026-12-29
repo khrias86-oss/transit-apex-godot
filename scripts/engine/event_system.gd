@@ -55,6 +55,8 @@ static func apply_storm_damage(eng: TycoonEngine) -> void:
 	var hurt: Dictionary = {}
 	for _i: int in range(hits):
 		var t: Dictionary = exposed[eng.rng.randi_range(0, exposed.size() - 1)]
+		if t["rail_owner"] == "player" and absf(Ext.noise(eng, ["storm", _i])) > Perks.mult(eng, "player", "storm"):
+			continue
 		t["damaged"] = true
 		hurt[t["rail_owner"]] = int(hurt.get(t["rail_owner"], 0)) + 1
 	for cid: String in hurt:

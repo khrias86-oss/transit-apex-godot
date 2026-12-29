@@ -88,6 +88,10 @@ static func measure(eng: TycoonEngine, kind: String, arg: String = "") -> int:
 			return best
 		"rnd":
 			return Ext.MODULES["mfg"].level(eng, "yield") + Ext.MODULES["mfg"].level(eng, "quality") + Ext.MODULES["mfg"].level(eng, "green")
+		"techs":
+			return (Ext.data(eng, "lab")["done"] as Array).size()
+		"staff":
+			return (Ext.data(eng, "staff")["seats"] as Dictionary).size()
 		"trade_done":
 			return int(Ext.data(eng, "trade")["done"])
 		"side":

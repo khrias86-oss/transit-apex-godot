@@ -26,6 +26,16 @@ static func make(id: String, side: float) -> Portrait:
 	return p
 
 
+# 임원처럼 이야기에 나오지 않는 사람은 번호로 생김새를 정한다. 같은 사람은 늘 같은 얼굴이다
+func _look() -> Dictionary:
+	if LOOK.has(who):
+		return LOOK[who]
+	var h: int = absi(hash(who))
+	return {"hair": ["#1e1c22", "#3a2c22", "#6b4226", "#b9bcc2", "#8a4b2a", "#17120f", "#c9a45c"][h % 7], "skin": ["#efcbb0", "#e8bd98", "#e3b58e", "#c99a74", "#a06c48", "#7a4d33"][(h / 7) % 6],
+		"cloth": ["#2f4d6e", "#3b4148", "#5a1f22", "#26304f", "#2f5a46", "#6d4a92", "#7a5a2a"][(h / 42) % 7], "style": ["bun", "part", "wavy", "afro", "side", "part", "side"][(h / 294) % 7],
+		"extra": ["", "glasses", "earring", "", "beard", "glasses"][(h / 2058) % 6], "tone": ["#6cc0ff", "#4cd7a0", "#ffb36c", "#d79bff", "#ff8076", "#f7b955"][(h / 12348) % 6]}
+
+
 func _oval(c: Vector2, r: Vector2, col: Color, a0: float = 0.0, a1: float = TAU) -> void:
 	var pts := PackedVector2Array()
 	for i: int in range(33):
@@ -36,8 +46,8 @@ func _oval(c: Vector2, r: Vector2, col: Color, a0: float = 0.0, a1: float = TAU)
 
 func _draw() -> void:
 	var u: float = size.x / 100.0
-	var tone := Color(String(Cast.PEOPLE[who]["color"]))
-	var l: Dictionary = LOOK[who]
+	var l: Dictionary = _look()
+	var tone := Color(String(l["tone"]) if l.has("tone") else String(Cast.PEOPLE[who]["color"]))
 	draw_style_box(UiKit.box(tone.darkened(0.62), int(12.0 * u), 0), Rect2(Vector2.ZERO, size))
 	_oval(Vector2(50, 64) * u, Vector2(44, 44) * u, Color(tone, 0.16))
 	var skin := Color(l["skin"])

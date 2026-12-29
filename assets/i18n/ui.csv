@@ -161,7 +161,7 @@ UI_BANK_STANCE,대출 태도,Lending stance
 UI_BEGIN,시작하기,Start
 UI_BEST_WORTH,최고 순자산,Best net worth
 UI_BIZ_BACK,사업 목록,All businesses
-UI_BIZ_INTRO,운송이 본업입니다. 여기는 맡겨 두어도 됩니다.,Transport comes first. These can run themselves.
+UI_BIZ_INTRO,운송이 본업입니다. 부속 사업은 맡겨 두어도 됩니다.,Transport comes first. Side businesses can run themselves.
 UI_BIZ_TRADE,무역,Foreign trade
 UI_BIZ_MFG,제조와 기술,Manufacturing
 UI_BIZ_BANK,은행,Bank
@@ -213,7 +213,7 @@ UI_RND_AUTO_ON,맡겨 두기 켜짐,Automatic research on
 UI_RND_NOW,개발 중,In progress
 UI_RND_START,개발 시작 %s,Research %s
 UI_SHOW,지도에서 보기,Show on map
-UI_SIDE_INCOME,지난달 부사업 이익,Side income last month
+UI_SIDE_INCOME,지난달 부속 사업 이익과 월급,Side income less salaries
 UI_SIGN,계약하기,Sign
 UI_SPACE_LOCK,4막을 끝내면 열림,Finish Act IV
 UI_STOCK_PROFIT,실현한 이익,Realised profit
@@ -343,3 +343,60 @@ UI_ROAD_TUNNEL,도로 터널,Road tunnel
 UI_FAST_ROAD,고속도로,Motorway
 UI_FAST_RAIL,고속선로,High-speed
 UI_GAME_NAME,트랜스포트 타이쿤,Transport Tycoon
+UI_BIZ_LAB,연구소,Research lab
+UI_BIZ_STAFF,임원,Executives
+UI_BIZ_RUN,회사의 힘,Company
+UI_BIZ_SIDE,부속 사업,Side businesses
+UI_LAB_SUM,기술 %d / %d,%d of %d technologies
+UI_LAB_HELP,"새로 나온 기술은 비싸고 시간이 지나면 싸집니다. 앞서갈까요, 기다릴까요?",New technology is expensive and gets cheaper with time. Lead or wait?
+UI_LAB_AUTO_ON,알아서 연구 켜짐,Automatic research on
+UI_LAB_AUTO_OFF,알아서 연구 꺼짐,Automatic research off
+UI_LAB_NOW,연구 중,In progress
+UI_LAB_FROM,%d년부터,From %d
+UI_LAB_GO,%s · %d개월,%s · %d months
+UI_LAB_ALL,이 갈래의 기술을 모두 갖췄습니다,Every technology here is yours
+UI_LAB_WAY,선로,Track
+UI_LAB_FLEET,차량,Vehicles
+UI_LAB_SERVICE,서비스,Service
+UI_LAB_OFFICE,경영,Management
+UI_LAB_TOTAL,지금 받고 있는 효과,Effects right now
+UI_STAFF_SUM,임원 %d / 4,%d of 4 executives
+UI_STAFF_HELP,사람마다 솜씨와 버릇이 다릅니다. 회사가 작을 때는 월급이 부담일 수 있습니다.,Everyone has a skill and a habit. Salaries can hurt a small company.
+UI_STAFF_AUTO_ON,계약 저절로 연장 켜짐,Automatic renewal on
+UI_STAFF_AUTO_OFF,계약 저절로 연장 꺼짐,Automatic renewal off
+UI_STAFF_FIND,지원자,Applicants
+UI_STAFF_NEXT,새 지원자는 여섯 달마다 옵니다,New applicants arrive every six months
+UI_STAFF_PAY,월급,Salary
+UI_STAFF_LEFT,남은 계약,Contract left
+UI_STAFF_HIRE,함께하기 · 계약금 %s,Hire · signing fee %s
+UI_STAFF_SWAP,교체하기 · 계약금 %s,Replace · signing fee %s
+UI_STAFF_FIRE,내보내기,Let go
+UI_STAFF_RENEW,다시 계약,Renew
+UI_STAFF_NONE,비어 있음,Vacant
+SEAT_OPS,운영 본부장,Head of Operations
+SEAT_TECH,기술 본부장,Head of Engineering
+SEAT_SALES,영업 본부장,Head of Sales
+SEAT_MONEY,재무 본부장,Head of Finance
+TRAIT_THRIFTY,짠돌이,Penny-pincher
+TRAIT_EXACT,완벽주의자,Perfectionist
+TRAIT_SOCIAL,마당발,Networker
+TRAIT_GAMBLER,승부사,Gambler
+TRAIT_VETERAN,백전노장,Old hand
+TRAIT_TIRELESS,일벌레,Workaholic
+TRAIT_BUILDER,현장 체질,Site person
+TRAIT_GENTLE,다정한 사람,Kind heart
+TRAIT_HAWK,협상가,Hard bargainer
+TRAIT_INVENTOR,발명가,Inventor
+FX_BUILD,건설비,Building costs
+FX_UPKEEP,시설 유지비,Upkeep
+FX_SPEED,차량 속도,Vehicle speed
+FX_RUN,차량 운영비,Running costs
+FX_AGE,낡은 차 추가 비용,Extra cost of old vehicles
+FX_LOAD,정차 시간,Stop time
+FX_FARE_PAX,여객 운임,Passenger fares
+FX_FARE_FREIGHT,화물 운임,Freight fares
+FX_INTEREST,대출 이자,Loan interest
+FX_GROWTH,도시 성장,City growth
+FX_STORM,폭풍 피해,Storm damage
+FX_STUDY,연구 기간,Research time
+FX_REPAIR,상한 선로 자동 수리,Automatic track repair
