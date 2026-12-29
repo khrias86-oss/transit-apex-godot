@@ -133,3 +133,26 @@ func test_rivals_offer_remember_and_speak() -> void:
 		assert_ne(String(got.get("persona", "")), "rail_baron", "망한 회사는 말을 걸지 않는다")
 		seen[got["id"]] = true
 	assert_gte(seen.size(), 14, "여러 가지 일이 고루 나온다")
+
+
+# 사건 60개: 겹치는 이름이 없고, 시대마다 나올 것이 있으며, 우주 이야기는 우주에서만 나온다
+func test_dilemma_catalogue() -> void:
+	var ids: Dictionary = {}
+	var eras: Dictionary = {}
+	for d: Dictionary in GameData.DILEMMAS:
+		assert_false(ids.has(d["id"]), "겹치는 사건 %s" % d["id"])
+		ids[d["id"]] = d
+		eras[int(d.get("era", 1))] = int(eras.get(int(d.get("era", 1)), 0)) + 1
+		assert_between((d["choices"] as Array).size(), 2, 3)
+		for c: Dictionary in d["choices"]:
+			for part: String in ["_T", "_B", "_" + String(c["id"]).to_upper()]:
+				var key: String = "DIL_" + String(d["id"]) + part
+				assert_ne(tr(key), key, key)
+	assert_gte(ids.size(), 60)
+	for e: int in range(1, 6):
+		assert_gte(int(eras.get(e, 0)), 5, "시대 %d" % e)
+	var eng := TycoonEngine.new({"seed": 5, "width": 60, "height": 60, "ai_count": 0})
+	eng.state["era"] = 5
+	for _i: int in range(80):
+		EventSystem._offer_next(eng)
+		assert_false((ids[eng.state["recent_dilemmas"][-1]] as Dictionary).has("space"), "지구에서 우주 사건이 나왔다")

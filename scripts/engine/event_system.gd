@@ -85,7 +85,7 @@ static func _offer_next(eng: TycoonEngine) -> void:
 	var rivals: Array = []
 	var others: Array = []
 	for d: Dictionary in GameData.DILEMMAS:
-		if recent.has(d["id"]) or (d.has("earth") and Lands.world(eng) != "earth") or int(d.get("era", 1)) > int(eng.state["era"]):
+		if recent.has(d["id"]) or (d.has("earth") and Lands.world(eng) != "earth") or (d.has("space") and Lands.world(eng) != "space") or int(d.get("era", 1)) > int(eng.state["era"]):
 			continue
 		if d.has("persona"):
 			if not RivalSystem.active_rival(eng, d["persona"]).is_empty():
@@ -97,7 +97,7 @@ static func _offer_next(eng: TycoonEngine) -> void:
 		return
 	var id: String = pool[eng.rng.randi_range(0, pool.size() - 1)]
 	recent.append(id)
-	while recent.size() > 9:
+	while recent.size() > 18:
 		recent.pop_front()
 	eng.state["recent_dilemmas"] = recent
 	offer_dilemma(eng, id)

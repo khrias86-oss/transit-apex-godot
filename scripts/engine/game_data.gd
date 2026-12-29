@@ -348,7 +348,7 @@ const DILEMMAS: Array[Dictionary] = [
 	{"id": "HEATWAVE", "era": 4, "earth": true, "choices": [
 		{"id": "paint", "cash": -0.45, "mods": [["run", 0.90, 6]]},
 		{"id": "slow", "cash": 0.0, "mods": [["speed", 0.88, 3]]},
-		{"id": "spray", "cash": -0.25, "mods": []}]},
+		{"id": "spray", "cash": -0.25, "mods": [], "towns": 0.03}]},
 	{"id": "REMOTEWORK", "era": 4, "earth": true, "choices": [
 		{"id": "weekend", "cash": -0.2, "mods": [["fare_pax", 1.22, 5]]},
 		{"id": "trim", "cash": 0.0, "mods": [["run", 0.85, 8]]}]},
