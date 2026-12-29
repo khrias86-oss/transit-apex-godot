@@ -1,0 +1,3 @@
+{
+  "install": "bash tools/ag/cloud_setup.sh"
+}
