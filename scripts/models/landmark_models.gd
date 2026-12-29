@@ -2626,106 +2626,11 @@ static func _ferris_a(lod: int) -> MeshKit:
 	k.glow(NEON_GOLD, 0.84, true)
 	k.cyl(1.20, 5.75, Vector3(0.0, hub_y, 0.0), "z", 14 if lod == 0 else 6)
 
-	# LOD 2 초경량 실루엣 (600 삼각형 이하)
+	# LOD 2 초경량 실루엣 — 회전 바퀴·곤돌라는 MotionModels.ferris_wheel_a(SPIN["ferris_a"])로 분리됨
 	if lod == 2:
-		# 바퀴 링 16각 + 주요 살대 8개 + 8개 캐빈 덩어리
-		var rim_pts2: Array = []
-		for i: int in range(17):
-			var a: float = TAU * float(i) / 16.0
-			rim_pts2.append(Vector3(cos(a) * r_out, hub_y + sin(a) * r_out, 0.0))
-		k.paint(wheel_white, 0.36, 0.72, 0.14)
-		k.tube(rim_pts2, 0.65, 4)
-		for i: int in range(8):
-			var a: float = TAU * float(i) / 8.0
-			k.tube([Vector3(0.0, hub_y, 0.0), Vector3(cos(a) * r_out, hub_y + sin(a) * r_out, 0.0)], 0.22, 3)
-			var cx: float = cos(a) * r_out
-			var cy: float = hub_y + sin(a) * r_out - 1.4
-			k.paint(cabin_cols[i % 4], 0.42, 0.25, 0.12)
-			k.box(Vector3(2.1, 2.3, 2.0), Vector3(cx, cy, 0.0), 0.0)
 		return k
 
-	# 3) 대관람차 거대 원형 강철 트러스 림 (외륜 r_out=19.0m, 내륜 r_in=17.5m, 앞뒤 z=±1.35m)
-	var n_ring: int = 32 if lod == 0 else 16
-	var r_tube_n: int = 6 if lod == 0 else 4
-	k.paint(wheel_white, 0.34, 0.76, 0.12)
-	for sz: float in [-1.0, 1.0]:
-		var pts_out: Array = []
-		var pts_in: Array = []
-		for i: int in range(n_ring + 1):
-			var a: float = TAU * float(i) / float(n_ring)
-			pts_out.append(Vector3(cos(a) * r_out, hub_y + sin(a) * r_out, sz * rim_z))
-			pts_in.append(Vector3(cos(a) * r_in, hub_y + sin(a) * r_in, sz * rim_z))
-		k.tube(pts_out, 0.24, r_tube_n)
-		k.tube(pts_in, 0.20, r_tube_n)
-	# 중앙 내측 보조 원형 트러스 링 (r = 9.5m)
-	if lod == 0:
-		k.paint(wheel_teal, 0.36, 0.74, 0.14)
-		for sz: float in [-1.0, 1.0]:
-			var pts_mid: Array = []
-			for i: int in range(25):
-				var a: float = TAU * float(i) / 24.0
-				pts_mid.append(Vector3(cos(a) * 9.6, hub_y + sin(a) * 9.6, sz * (rim_z * 0.92)))
-			k.tube(pts_mid, 0.14, 5)
-
-	# 4) 16쌍 방사형 인장 강철 스포크 + 외륜 지그재그 트러스 + 야간 림 발광 전구 (LOD 0)
-	var n_spokes: int = 16 if lod == 0 else 8
-	for i: int in range(n_spokes):
-		var a: float = TAU * float(i) / float(n_spokes)
-		var a_next: float = TAU * float(i + 1) / float(n_spokes)
-		var ox: float = cos(a) * r_out
-		var oy: float = hub_y + sin(a) * r_out
-		var ix: float = cos(a) * r_in
-		var iy: float = hub_y + sin(a) * r_in
-		k.paint(wheel_white, 0.34, 0.78, 0.12)
-		for sz: float in [-1.0, 1.0]:
-			# 허브 -> 외륜 방사 스포크
-			k.tube([Vector3(0.0, hub_y, sz * 1.1), Vector3(ox, oy, sz * rim_z)], 0.11, 5 if lod == 0 else 3)
-			if lod == 0:
-				# 외륜-내륜 지그재그 대각 트러스
-				var nx: float = cos(a_next) * r_out
-				var ny: float = hub_y + sin(a_next) * r_out
-				k.tube([Vector3(ix, iy, sz * rim_z), Vector3(nx, ny, sz * rim_z)], 0.075, 4)
-		# 앞뒤 림을 잇는 가로 축 핀 (캐빈이 매달리는 지점!)
-		k.paint(wheel_gold, 0.32, 0.80, 0.12)
-		k.tube([Vector3(ox, oy, -rim_z - 0.15), Vector3(ox, oy, rim_z + 0.15)], 0.11, 6 if lod == 0 else 4)
-		if lod == 0:
-			# 바퀴 외곽 장식 전구 (앞뒤 림을 잇는 황금 스템 위에 밀착 — 떠 있는 부품 0! 꼭대기 45.0m!)
-			var a_mid: float = (a + a_next) * 0.5
-			k.paint(wheel_gold, 0.32, 0.80, 0.12)
-			k.tube([Vector3(ox, oy, 0.0), Vector3(cos(a) * (r_out + 0.42), hub_y + sin(a) * (r_out + 0.42), 0.0)], 0.055, 4)
-			k.glow(NEON_GOLD if i % 2 == 0 else NEON_CYAN, 0.84, true)
-			k.ball(0.26, Vector3(cos(a) * (r_out + 0.42), hub_y + sin(a) * (r_out + 0.42), 0.0), 6)
-			k.glow(NEON_CORAL if i % 2 == 0 else NEON_GOLD, 0.80, true)
-			for sz_b: float in [-rim_z, rim_z]:
-				k.ball(0.20, Vector3(cos(a_mid) * (r_out + 0.22), hub_y + sin(a_mid) * (r_out + 0.22), sz_b), 6)
-
-	# 5) 16개 관람차 캐빈(Gondola Cabins — 중력 방향으로 늘 수직 매달림, 유리 + 축제색 하부 + 야간 실내등!)
-	var n_cab: int = 16 if lod == 0 else 8
-	for i: int in range(n_cab):
-		var a: float = TAU * float(i) / float(n_cab)
-		var px: float = cos(a) * r_out
-		var py: float = hub_y + sin(a) * r_out
-		var c_col: Color = cabin_cols[i % 4]
-		# 매달림 행거 바 (축에서 캐빈 지붕까지)
-		k.paint(wheel_white, 0.36, 0.76, 0.14)
-		k.cyl(0.06, 0.55, Vector3(px, py - 0.28, 0.0), "y", 5)
-		# 캐빈 본체 (폭 2.1m, 높이 2.15m, 깊이 1.85m, 중심 py - 1.55m -> 최저 캐빈 바닥 y=3.37m!)
-		var cy: float = py - 1.55
-		# 캐빈 지붕 캡
-		k.paint(wheel_white, 0.34, 0.35, 0.10)
-		k.box(Vector3(2.15, 0.28, 1.92), Vector3(px, cy + 0.96, 0.0), 0.04 if lod == 0 else 0.0)
-		# 파노라마 유리창 구간 (밤에 따뜻한 관람객 실내등 발광!)
-		B.set_glass(k, true, 0, 0.30)
-		k.box(Vector3(1.96, 1.02, 1.76), Vector3(px, cy + 0.30, 0.0), 0.0)
-		# 축제 컬러 하부 껍데기
-		k.paint(c_col, 0.34, 0.28, 0.10)
-		k.box(Vector3(2.12, 0.86, 1.88), Vector3(px, cy - 0.62, 0.0), 0.05 if lod == 0 else 0.0)
-		if lod == 0:
-			# 캐빈 4모서리 기둥 프레임
-			k.paint(wheel_white, 0.34, 0.55, 0.12)
-			for cx_s: float in [-0.96, 0.96]:
-				for cz_s: float in [-0.86, 0.86]:
-					k.box(Vector3(0.08, 1.04, 0.08), Vector3(px + cx_s, cy + 0.30, cz_s), 0.0)
+	# 3~5) 원형 트러스 림·스포크·장식 전구·16개 관람차 캐빈은 MotionModels.ferris_wheel_a로 분리됨
 
 	# 6) 탑승장 양쪽 계단 + 안전 난간 + 광장 가로등 2개 (LOD 0)
 	if lod == 0:

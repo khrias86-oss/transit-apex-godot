@@ -1096,13 +1096,12 @@ static func _windmill_a(lod: int) -> MeshKit:
 	k.paint(DIRT_PATH, 0.94, 0.0, 0.56)
 	k.box(Vector3(2.4, 0.04, 5.2), Vector3(0.0, base_y + 0.02, -4.8), 0.0)
 
-	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	# LOD 2 초경량 실루엣 (<= 300 삼각형) — 날개는 MotionModels.windmill_rotor_a로 분리
 	if lod == 2:
 		k.paint(STONE_FIELD, 0.88, 0.0, 0.60)
 		k.lathe([[0.0, 3.65], [4.0, 3.10], [tower_h, 2.28]], Vector3(0.0, base_y + 0.20, tz), "y", tn)
 		k.paint(ROOF_SHINGLE, 0.80, 0.0, 0.54)
 		k.lathe([[0.0, 2.48], [1.4, 2.05], [2.7, 0.95], [3.4, 0.10]], Vector3(0.0, cap_y, tz), "y", tn)
-		_windmill_sails(k, Vector3(0.0, hub_y, tz - 2.38), 5.65, lod)
 		return k
 
 	# 2) 위로 갈수록 좁아지는 바랜 자연석 원통 탑신 + 석재 돌림띠
@@ -1189,8 +1188,7 @@ static func _windmill_a(lod: int) -> MeshKit:
 		for sp: Vector3 in [Vector3(2.2, base_y + 0.36, -2.5), Vector3(2.75, base_y + 0.34, -2.2), Vector3(2.45, base_y + 0.35, -2.95)]:
 			k.ball(0.32, sp, 6, Vector3(0.85, 1.18, 0.72))
 
-	# 6) 4날개 전통 격자 풍차 날개 (고정, 45도 X자 배치로 지면 여유 확보)
-	_windmill_sails(k, Vector3(0.0, hub_y, tz - 2.65), 5.85, lod)
+	# 6) 4날개 회전체는 MotionModels.windmill_rotor_a(SPIN["windmill_a"])로 분리됨
 	return k
 
 
@@ -2888,13 +2886,11 @@ static func _windturbine_a(lod: int) -> MeshKit:
 	k.paint(STONE_DARK, 0.88, 0.0, 0.60)
 	k.lathe([[0.0, 3.85], [0.55, 3.45], [0.85, 2.55]], Vector3(0.0, base_y, 0.0), "y", 8 if lod < 2 else 6, 0.5)
 
-	# LOD 2 초경량 실루엣 (<= 300 삼각형)
+	# LOD 2 초경량 실루엣 (<= 300 삼각형) — 스피너와 날개는 MotionModels.windturbine_rotor_a로 분리
 	if lod == 2:
 		k.paint(turb_white, 0.52, 0.18, 0.38)
 		k.lathe([[0.85, 2.15], [hub_y - 0.8, 1.15]], Vector3.ZERO, "y", tn)
 		k.box(Vector3(2.8, 2.6, 6.4), Vector3(0.0, hub_y, 0.6), 0.0)
-		k.cone(1.25, 0.18, 2.4, Vector3(0.0, hub_y, -3.7), "z", 6)
-		_turbine_blades(k, Vector3(0.0, hub_y, -3.1), blade_len, turb_white, turb_red, lod)
 		return k
 
 	# 2) 가늘어지는 55m 강철 원통 타워 (하단 이음 플랜지 + 점검문 + 계단, metal 0.05로 골판 오인 방지)
@@ -2953,18 +2949,7 @@ static func _windturbine_a(lod: int) -> MeshKit:
 		k.ball(0.22, Vector3(sx_a, 3.36, 3.05), 6)
 	k.xf = nac_k
 
-	# 유선형 노즈콘 스피너 허브 (-Z 앞쪽)
-	k.paint(turb_white, 0.46, 0.05, 0.36)
-	k.lathe([
-		[-4.95, 0.06],
-		[-4.65, 0.52],
-		[-4.10, 0.96],
-		[-3.45, 1.24],
-		[-2.45, 1.28],
-	], Vector3(0.0, hub_y, 0.0), "z", mast_n, 0.8)
-
-	# 4) 3개 에어포일 고정 날개 (위쪽 날개 끝 정확히 y = 80.00m!)
-	_turbine_blades(k, Vector3(0.0, hub_y, -3.15), blade_len, turb_white, turb_red, lod)
+	# 4) 스피너 노즈콘과 3개 에어포일 날개는 MotionModels.windturbine_rotor_a(SPIN["windturbine_a"])로 분리됨
 
 	# 5) 지상 소형 승압 변압기 키오스크 + 보호 볼라드 (x = 4.5, z = 4.2)
 	k.paint(STONE_DARK, 0.88, 0.0, 0.58)
