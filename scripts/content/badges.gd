@@ -20,6 +20,8 @@ const FAMILIES: Array = [
 	{"key": "lines", "kind": "lines", "icon": "line", "text": {"ko": "노선 %s개 운행", "en": "Run %s lines"}, "steps": [3, 10, 25], "names": [["삼거리", "Junction"], ["그물", "The Web"], ["지도를 채우다", "Filling the Map"]]},
 	{"key": "track", "kind": "track", "icon": "track", "text": {"ko": "철길 %s칸", "en": "Lay %s tiles of track"}, "steps": [100, 500, 1500], "names": [["첫 못", "First Spike"], ["지평선까지", "To the Horizon"], ["땅을 묶다", "Binding the Land"]]},
 	{"key": "tunnel", "kind": "tunnels", "icon": "build", "text": {"ko": "터널 %s칸", "en": "Dig %s tiles of tunnel"}, "steps": [5, 30], "names": [["산을 뚫다", "Through the Mountain"], ["땅속의 별", "Stars Underground"]]},
+	{"key": "motorway", "kind": "highway", "icon": "build", "text": {"ko": "고속도로 %s칸", "en": "Build %s tiles of motorway"}, "steps": [20, 120], "names": [["막히지 않는 길", "No Red Lights"], ["아우토반의 꿈", "Autobahn Dreams"]]},
+	{"key": "bullet", "kind": "fastrail", "icon": "build", "text": {"ko": "고속선로 %s칸", "en": "Lay %s tiles of high-speed track"}, "steps": [20, 120], "names": [["총알의 길", "Bullet Line"], ["나라를 반으로 접다", "Folding the Map"]]},
 	{"key": "bridge", "kind": "bridges", "icon": "build", "text": {"ko": "다리 %s칸", "en": "Build %s tiles of bridge"}, "steps": [5, 30], "names": [["물 위를 걷다", "Walking on Water"], ["다리 장인", "Bridge Master"]]},
 	{"key": "double", "kind": "double", "icon": "track", "text": {"ko": "복선 %s칸", "en": "Lay %s tiles of double track"}, "steps": [40, 300], "names": [["나란히", "Side by Side"], ["기다림 없는 길", "No Waiting"]]},
 	{"key": "electric", "kind": "electric", "icon": "train", "text": {"ko": "전기 차량 %s대", "en": "Run %s electric vehicles"}, "steps": [5, 40], "names": [["전기가 흐른다", "Current On"], ["조용한 거리", "Quiet Streets"]]},

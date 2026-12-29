@@ -60,7 +60,7 @@ func refresh() -> void:
 		for sid: String in r["station_ids"]:
 			var st: Dictionary = eng._find_station(sid)
 			plats.append([sid, Traffic.platform_count(st)] if not st.is_empty() else [])
-		var sig: int = hash([r["path"], r["kinds"], plats, eng.state["era"] if int(eng.state["era"]) < 2 else 2, world.track_height_sig(r["path"])])
+		var sig: int = hash([r["path"], r["kinds"], plats, eng.state["era"] if int(eng.state["era"]) < 2 else 2, world.track_height_sig(r["path"]), r.get("fast", [])])
 		if _sig.get(r["id"], 0) != sig:
 			_sig[r["id"]] = sig
 			dirty[r["id"]] = true
@@ -281,6 +281,9 @@ func _segment(route: Dictionary, a: Array, b: Array, lots: Dictionary) -> void:
 	var pb: Vector3 = b[0]
 	var ra: Vector3 = a[1]
 	var rb: Vector3 = b[1]
+	# 고속선로는 자갈 대신 콘크리트 판 위에 놓인다
+	var gt: Vector2i = world.world_to_grid(mid)
+	var slab: float = 1.0 if world.engine.tile_at(gt).get("fast_rail", false) else 0.0
 	# 도상: 윗면 폭 3.4m, 비탈. 아래쪽은 땅속까지 내려 틈을 막는다
 	var bed: SurfaceTool = lot["bed"]
 	var prof: Array = [[-0.82, -0.32, 0.0], [-0.44, 0.035, 0.0], [-0.25, 0.05, 0.6], [0.25, 0.05, 0.6], [0.44, 0.035, 0.0], [0.82, -0.32, 0.0]]
@@ -288,7 +291,7 @@ func _segment(route: Dictionary, a: Array, b: Array, lots: Dictionary) -> void:
 		var p0: Array = prof[i]
 		var p1: Array = prof[i + 1]
 		var nrm := Vector3(0, 1, 0) if i in [1, 2, 3] else (ra * (-1.0 if i == 0 else 1.0) * 0.6 + Vector3(0, 0.8, 0)).normalized()
-		_quad(bed, pa + ra * p0[0] + Vector3(0, p0[1], 0), pa + ra * p1[0] + Vector3(0, p1[1], 0), pb + rb * p1[0] + Vector3(0, p1[1], 0), pb + rb * p0[0] + Vector3(0, p0[1], 0), nrm, Color(p0[2], 0, 0), Color(p1[2], 0, 0))
+		_quad(bed, pa + ra * p0[0] + Vector3(0, p0[1], 0), pa + ra * p1[0] + Vector3(0, p1[1], 0), pb + rb * p1[0] + Vector3(0, p1[1], 0), pb + rb * p0[0] + Vector3(0, p0[1], 0), nrm, Color(p0[2], slab, 0), Color(p1[2], slab, 0))
 	# 레일: 머리·허리·바닥
 	var rail: SurfaceTool = lot["rail"]
 	for side: float in [-GAUGE, GAUGE]:
@@ -302,7 +305,7 @@ func _segment(route: Dictionary, a: Array, b: Array, lots: Dictionary) -> void:
 		_strip(rail, pa, ra, pb, rb, side - 0.019, 0.072, side - hw, 0.085, (-ra + Vector3.UP).normalized(), web, 0.8, 0.2)
 	# 침목 간격 0.62m
 	var run: Vector3 = pb - pa
-	var n: int = maxi(1, roundi(run.length() / 0.156))
+	var n: int = maxi(1, roundi(run.length() / 0.156)) if slab < 0.5 else 0
 	for i: int in range(n):
 		var u: float = (float(i) + 0.5) / float(n)
 		var f: Vector3 = run.normalized()

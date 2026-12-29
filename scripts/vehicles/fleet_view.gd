@@ -357,7 +357,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		if mode == "road" and float(rec.get("turn", 0.0)) > 0.0:
 			# 끝 정류장에서 차를 돌린다: 건너편 차로까지 반원을 그린다
 			var u: float = smoothstep(0.0, 1.0, float(rec["turn"]))
-			var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * RoadView.LANE * float(dir)
+			var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * _lane_off(route, lp, clampf(s, 0.0, lp.length)) * float(dir)
 			at = hub + (at - hub).rotated(Vector3.UP, u * PI) - fwd * sin(u * PI) * 0.9
 			fwd = fwd.rotated(Vector3.UP, u * PI)
 		if (mode == "sea" or mode == "air") and float(rec.get("turn", 0.0)) > 0.0:
@@ -404,6 +404,20 @@ func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -
 	return s + float(dir) * (push - half)
 
 
+# 도로 가운데에서 차로까지의 거리. 고속도로는 더 넓고, 이어지는 곳에서 부드럽게 옮겨 간다
+static func _lane_off(route: Dictionary, lp: LanePath, s: float) -> float:
+	var fast: PackedByteArray = route.get("fast", PackedByteArray())
+	if fast.is_empty():
+		return RoadView.LANE
+	var m: float = clampf(lp.index_at(s), 0.0, float(fast.size()) - 0.001)
+	var i: int = floori(m)
+	var x: float = m - float(i)
+	var j: int = clampi(i - 1 if x < 0.5 else i + 1, 0, fast.size() - 1)
+	var here: float = RoadView.FAST_LANE if fast[i] == 1 else RoadView.LANE
+	var there: float = RoadView.FAST_LANE if fast[j] == 1 else RoadView.LANE
+	return lerpf(here, there, absf(x - 0.5))
+
+
 func _point(route: Dictionary, lp: LanePath, s: float, dir: int, mode: String, slot_of: Callable) -> Vector3:
 	var q: float = clampf(s, 0.0, lp.length)
 	var p: Vector3 = lp.at(q)
@@ -412,7 +426,7 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: int, mode: String, s
 	if mode == "rail":
 		p += lp.right(q) * world.tracks.side_at(route, lp, q, dir, slot_of)
 	elif mode == "road":
-		p += lp.right(q) * RoadView.LANE * float(dir) + Vector3(0, RoadView.LIFT, 0)
+		p += lp.right(q) * _lane_off(route, lp, q) * float(dir) + Vector3(0, RoadView.LIFT, 0)
 	elif mode == "sea":
 		p += lp.right(q) * 1.6 * float(dir) * smoothstep(0.0, 14.0, minf(q, lp.length - q))
 	return p

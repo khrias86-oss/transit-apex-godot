@@ -34,6 +34,7 @@ int what_is(vec3 c, float tag, float rough, float metal, float glow) {
 	if (metal >= 0.09 && rough >= 0.40) return 3;
 	if (rough < 0.55) return 0;
 	if (hi < 0.03) return 7;
+	if (c.g > c.r * 1.08 && c.g > c.b * 1.25 && rough > 0.8) return 7;
 	bool warm = c.r > c.g && c.g > c.b;
 	if (warm && sat > 0.66 && c.r > c.g * 2.3) return 1;
 	if (warm && sat > 0.55 && rough < 0.93) return 4;

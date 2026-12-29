@@ -22,6 +22,11 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 	var wanted: Array = specs.filter(func(s: Dictionary) -> bool: return s["id"] == String(opts.get("spec_id", "")))
 	if not wanted.is_empty():
 		specs = wanted
+	elif bool(opts.get("fast", false)) and mode == "rail":
+		# 고속선로를 놓을 때는 그 속도를 낼 수 있는 열차부터 고른다
+		var quick: Array = specs.filter(func(s: Dictionary) -> bool: return float(s["speed"]) > Balance.RAIL_LIMIT)
+		if not quick.is_empty():
+			specs = quick
 	var kind: String = RouteSystem.STATION_KIND[mode]
 	var a: Dictionary = resolve_target(eng, cid, kind, opts["from"])
 	var b: Dictionary = resolve_target(eng, cid, kind, opts["to"])

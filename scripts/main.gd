@@ -243,7 +243,7 @@ func _start_tool(id: String) -> void:
 		hud.line_mode = _mode
 		hud.show_hint(tr("UI_PICK_A"))
 	elif id.begins_with("track:"):
-		_mode = "rail" if id.ends_with("rail2") else id.trim_prefix("track:")
+		_mode = "rail" if id.ends_with("rail2") else id.trim_prefix("track:").get_slice("_", 0)
 		hud.show_hint(tr("UI_PICK_TRACK_A"))
 	elif id == "bulldoze":
 		hud.show_hint(tr("UI_PICK_BULLDOZE"))

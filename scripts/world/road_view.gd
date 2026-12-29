@@ -6,6 +6,8 @@ extends Node3D
 const LIFT: float = 0.045
 const CITY_HALF: float = 1.25    # 도시 차도 폭의 절반(10m ÷ 2 × 0.25)
 const RURAL_HALF: float = 0.90   # 시골 차도 폭의 절반(7.2m)
+const FAST_HALF: float = 1.72    # 고속도로(왕복 4차로, 14m)
+const FAST_LANE: float = 0.98
 const LANE: float = 0.55         # 차가 도로 가운데서 비켜 달리는 거리
 
 var world: WorldBuilder3D
@@ -13,6 +15,7 @@ var _mat: ShaderMaterial
 var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
 const BLOCK: int = 10
+var _fast: float = 0.0           # 지금 그리는 칸이 고속도로면 0.5(셰이더가 차선을 달리 긋는다)
 
 
 func setup(wb: WorldBuilder3D) -> void:
@@ -44,7 +47,7 @@ func refresh() -> void:
 	for key: Vector2i in blocks:
 		var parts: Array = []
 		for t: Dictionary in blocks[key]:
-			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"]])
+			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false)])
 		var sig: int = hash([parts, eng.state["era"]])
 		if _sig.get(key, 0) == sig:
 			continue
@@ -78,7 +81,8 @@ func _build(root: Node3D, tiles: Array) -> void:
 		c.y = world.road_y(t) + LIFT
 		var mask: int = _mask(t)
 		var city: bool = t.get("lot", "") == "road"
-		var half: float = CITY_HALF if city else RURAL_HALF
+		var half: float = _half(t)
+		_fast = 0.5 if t.get("fast_road", false) else 0.0
 		var ways: int = 0
 		for i: int in range(4):
 			ways += (mask >> i) & 1
@@ -107,7 +111,7 @@ func _build(root: Node3D, tiles: Array) -> void:
 			var ey: float = (world.road_y(nt) + world.road_y(t)) * 0.5 + LIFT
 			var far: Vector3 = c + d * 2.0
 			far.y = ey
-			var far_half: float = half if (nt.get("lot", "") == "road") == city else (CITY_HALF + RURAL_HALF) * 0.5
+			var far_half: float = (half + _half(nt)) * 0.5
 			var near_p: Vector3 = c + d * half
 			_ramp(st, near_p, far, half, far_half, ways != 2 or not (straight_h or straight_v), city and ways > 2)
 		if city and ways <= 2 and (straight_h or straight_v):
@@ -129,6 +133,10 @@ func _build(root: Node3D, tiles: Array) -> void:
 	ModelPlacer.place(root, "tree_street", trees, [], 260.0)
 
 
+static func _half(t: Dictionary) -> float:
+	return CITY_HALF if t.get("lot", "") == "road" else (FAST_HALF if t.get("fast_road", false) else RURAL_HALF)
+
+
 # 시골 길의 모퉁이: 두 변의 가운데를 잇는 둥근 길
 func _bend(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int) -> void:
 	var dirs: Array = []
@@ -142,7 +150,7 @@ func _bend(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int) -> void:
 		var e: Vector3 = c + Vector3(d.x, 0, d.y) * 2.0
 		e.y = (world.road_y(nt) + world.road_y(t)) * 0.5 + LIFT
 		ends.append(e)
-		wide.append((CITY_HALF + RURAL_HALF) * 0.5 if nt.get("lot", "") == "road" else RURAL_HALF)
+		wide.append((_half(t) + _half(nt)) * 0.5)
 	var pivot := Vector3(ends[0].x + ends[1].x - c.x, c.y, ends[0].z + ends[1].z - c.z)
 	var from: Vector3 = Vector3(ends[0].x, 0, ends[0].z) - Vector3(pivot.x, 0, pivot.z)
 	var to: Vector3 = Vector3(ends[1].x, 0, ends[1].z) - Vector3(pivot.x, 0, pivot.z)
@@ -166,7 +174,7 @@ func _bend(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int) -> void:
 				hs.append(h * 0.4)
 		for i: int in ([0, 1, 2, 1, 3, 2] if turn > 0.0 else [0, 2, 1, 1, 2, 3]):
 			st.set_normal(Vector3.UP)
-			st.set_color(Color(0, 1, 0, hs[i]))
+			st.set_color(Color(0, 1, _fast, hs[i]))
 			st.set_uv(uv[i])
 			st.add_vertex(pts[i])
 
@@ -203,6 +211,6 @@ func _road(st: SurfaceTool, a: Vector3, b: Vector3, h0: float, h1: float, marks:
 	var half: Array = [h0, h0, h1, h1]
 	for i: int in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
-		st.set_color(Color(0, 1.0 if marks else 0.0, 1.0 if crossing else 0.0, float(half[i]) * 0.4))
+		st.set_color(Color(0, 1.0 if marks else 0.0, 1.0 if crossing else _fast, float(half[i]) * 0.4))
 		st.set_uv(uv[i])
 		st.add_vertex(pts[i])

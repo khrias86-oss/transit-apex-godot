@@ -22,6 +22,8 @@ var _use_tex: ImageTexture
 var _ocean: MeshInstance3D
 var _built := Vector2i.ZERO
 var sink: float = -1.9
+var _cutting: bool = false
+const CUT_RES: int = 8         # 한 칸을 나눈 수
 
 
 func _init() -> void:
@@ -112,6 +114,33 @@ func set_look(look: Dictionary) -> void:
 	sink = 0.4 if airless > 0.0 else -1.9
 	if _ocean != null:
 		_ocean.visible = airless <= 0.0
+
+
+# 터널 입구 자리의 땅을 걷어 낸다. cuts: [가운데, 방향, 반폭, 앞뒤 길이의 절반 두 배]
+# 땅을 걷어 내는 셰이더는 휴대폰에서 느려서, 터널이 있을 때만 바꿔 끼운다
+func set_cuts(cuts: Array) -> void:
+	var on: bool = not cuts.is_empty()
+	if on != _cutting:
+		_cutting = on
+		var plain: Shader = load("res://shaders/terrain.gdshader")
+		if on:
+			var sh := Shader.new()
+			sh.code = plain.code.replace("//CUT ", "")
+			mat.shader = sh
+		else:
+			mat.shader = plain
+	if not on:
+		return
+	var img := Image.create(w * CUT_RES, h * CUT_RES, false, Image.FORMAT_L8)
+	for c: Array in cuts:
+		var mid: Vector3 = c[0]
+		var d: Vector2 = c[1]
+		var wide: float = float(c[2])
+		var size: Vector2 = Vector2(c[3], wide) if d.x != 0.0 else Vector2(wide, c[3])
+		var at := Vector2(mid.x * 0.25 + float(w) * 0.5, mid.z * 0.25 + float(h) * 0.5) * CUT_RES
+		var px: Vector2 = size * 0.25 * CUT_RES
+		img.fill_rect(Rect2i(Vector2i((at - px * 0.5).round()), Vector2i(px.round())), Color.WHITE)
+	mat.set_shader_parameter("cut_map", ImageTexture.create_from_image(img))
 
 
 func set_use(use: Image) -> void:

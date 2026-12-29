@@ -21,6 +21,7 @@ uniform float dryness : hint_range(0.0, 1.0) = 0.25;
 uniform float airless = 0.0;                                       // 달·화성: 물가와 풀을 없앤다
 uniform float snow_cover = 0.0;                                    // 얼음 땅: 평지까지 눈
 uniform float grid_amount = 0.0;
+//CUT uniform sampler2D cut_map : filter_nearest, repeat_disable;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -67,6 +68,7 @@ void vertex() {
 }
 
 void fragment() {
+	//CUT if (texture(cut_map, wpos.xz / (grid_size * tile) + 0.5).r > 0.5) discard;
 	vec3 wn = normalize(wnrm);
 	float h = wpos.y;
 	vec3 dx = dFdx(wpos);

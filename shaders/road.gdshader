@@ -36,7 +36,18 @@ void fragment() {
 		mark = (1.0 - smoothstep(0.07, 0.07 + a, abs(UV.x))) * dash;
 		mark = max(mark, 1.0 - smoothstep(0.06, 0.06 + a, abs(abs(UV.x) - COLOR.a * 10.0 + 0.45)));
 	}
-	if (COLOR.b > 0.5) mark = max(mark, step(0.5, fract(UV.x * 1.0)) * 0.95);
+	bool motor = COLOR.b > 0.25 && COLOR.b < 0.75;
+	if (motor && COLOR.g > 0.5) {
+		// 왕복 4차로: 가운데 분리대, 차로 사이 끊긴 선, 갓길 실선
+		float a = max(px, 0.02);
+		float x = abs(UV.x);
+		float dash = step(fract(UV.y / 16.0), 0.5);
+		mark = (1.0 - smoothstep(0.07, 0.07 + a, abs(x - 3.75))) * dash;
+		mark = max(mark, 1.0 - smoothstep(0.08, 0.08 + a, abs(x - 0.75)));
+		mark = max(mark, 1.0 - smoothstep(0.08, 0.08 + a, abs(x - 6.35)));
+		col = mix(col, vec3(0.24, 0.24, 0.235), 0.35);
+	}
+	if (COLOR.b > 0.75) mark = max(mark, step(0.5, fract(UV.x * 1.0)) * 0.95);
 	col = mix(col, vec3(0.74, 0.73, 0.69), clamp(mark, 0.0, 1.0) * (0.62 + 0.38 * grit));
 	if (COLOR.r > 0.5) {
 		vec2 t = wp.xz * 4.0 / 0.6;
@@ -48,7 +59,7 @@ void fragment() {
 	}
 	ALBEDO = col;
 	// 가로등 아래 고인 불빛. 도시 길의 칸 가운데마다 등이 있다
-	if (COLOR.a > 0.45 || COLOR.r > 0.5) {
+	if (!motor && (COLOR.a > 0.45 || COLOR.r > 0.5)) {
 		vec2 q = mod(wp.xz + 0.0, 4.0) - 2.0;
 		EMISSION = col * vec3(1.0, 0.74, 0.42) * exp(-dot(q, q) * 0.75) * 2.6 * night_factor;
 	}

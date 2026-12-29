@@ -74,6 +74,7 @@ var tracks: TrackView
 var roads: RoadView
 var cities: CityView
 var stations_view: StationView
+var way_view: WayView
 var _chimneys: Array = []
 var _chimney_t: float = 0.0
 var fleet_smoke: SmokeField
@@ -105,6 +106,7 @@ func _create_layers() -> void:
 	roads = RoadView.new(); infra_root.add_child(roads); roads.setup(self)
 	cities = CityView.new(); structures_root.add_child(cities); cities.setup(self)
 	stations_view = StationView.new(); structures_root.add_child(stations_view); stations_view.setup(self)
+	way_view = WayView.new(); structures_root.add_child(way_view); way_view.setup(self)
 	preview_root = Node3D.new(); preview_root.name = "PreviewLayer"; add_child(preview_root)
 	weather_root = Node3D.new(); weather_root.name = "WeatherLayer"; add_child(weather_root)
 
@@ -399,8 +401,8 @@ func _shape_ways() -> bool:
 		var y: float = maxf(0.50, terrain.base[i])
 		if t["terrain"] == "water":
 			y = BRIDGE_Y
-		elif t["terrain"] == "mountain":
-			y = 2.0
+		elif t["tunnel"] != "" or t["terrain"] == "mountain":
+			y = 1.2 if t["terrain"] != "mountain" else 2.0
 		ways[i] = [y, y, GRADE if t["rail_owner"] != "" else ROAD_GRADE, t["terrain"] == "water", String(t.get("lot_town", "")) != ""]
 	# 이웃을 서로 끌어당겨 한도를 맞춘다
 	var ids: Array = ways.keys()
@@ -444,7 +446,19 @@ func _shape_ways() -> bool:
 		var y: float = ways[i][0]
 		_way_y[i] = y
 		var t: Dictionary = tiles[i]
-		if t["terrain"] == "water" or (t["tunnel"] != "" and terrain.base[i] > y + 1.6):
+		if t["terrain"] == "water":
+			continue
+		if t["tunnel"] != "":
+			node[i] = maxf(node[i], y + 2.15) # 굴 위에는 흙이 덮인다
+			# 넓은 굴의 옆구리가 드러나지 않게 이웃 땅도 함께 돋운다
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				var q := Vector2i(int(t["x"]) + d.x, int(t["y"]) + d.y)
+				if q.x < 0 or q.y < 0 or q.x >= _grid_w or q.y >= _grid_h:
+					continue
+				var j: int = q.y * _grid_w + q.x
+				var nt: Dictionary = tiles[j]
+				if not ways.has(j) and nt["terrain"] != "water" and nt["town_id"] == "" and nt["industry_id"] == "" and String(nt.get("lot_town", "")) == "":
+					node[j] = maxf(node[j], y + (1.9 if d.x == 0 or d.y == 0 else 1.4))
 			continue
 		node[i] = y
 	for i: int in range(node.size()):
@@ -505,7 +519,7 @@ func rebuild_all() -> void:
 	for key: Vector2i in _chunk_nodes:
 		(_chunk_nodes[key] as Node3D).queue_free()
 	_chunk_nodes.clear()
-	for part: Node3D in [tracks, roads, cities, stations_view]:
+	for part: Node3D in [tracks, roads, cities, stations_view, way_view]:
 		part.call("clear")
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
 	terrain.set_look(Lands.of(engine)["look"])
@@ -894,6 +908,7 @@ func rebuild_infra() -> void:
 	_shape_ways()
 	roads.refresh()
 	tracks.refresh()
+	way_view.refresh()
 	stations_view.refresh()
 	_mark_nature()
 

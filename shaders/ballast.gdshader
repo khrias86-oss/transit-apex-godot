@@ -45,9 +45,19 @@ void fragment() {
 		NORMAL_MAP = vec3(0.5 - c.xy * 0.45 * near, 1.0);
 		NORMAL_MAP_DEPTH = near;
 	}
+	float rough = 0.95;
+	if (COLOR.g > 0.5) {
+		// 고속선로의 콘크리트 판: 5m마다 이음매
+		vec2 m = wp.xz * 4.0;
+		vec2 g = abs(fract(m / 5.0 + 0.5) - 0.5) * 5.0;
+		float line = 1.0 - smoothstep(0.03, 0.03 + max(px * 4.0, 0.02), min(g.x, g.y));
+		col = vec3(0.46, 0.46, 0.44) * (0.84 + 0.24 * broad) * (1.0 - 0.35 * line * (1.0 - smoothstep(0.1, 0.4, px)));
+		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+		rough = 0.85;
+	}
 	// 레일에서 떨어진 녹
 	col = mix(col, vec3(0.26, 0.17, 0.11), COLOR.r * (0.35 + 0.3 * broad));
 	ALBEDO = col;
-	ROUGHNESS = 0.95;
+	ROUGHNESS = rough;
 	SPECULAR = 0.2;
 }
