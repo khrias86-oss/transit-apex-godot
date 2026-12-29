@@ -1,0 +1,36 @@
+# 공유 상황판
+
+두 AI가 일을 시작할 때 가장 먼저 읽는다. Claude만 고친다. Antigravity는 의견과 결과를 docs/team/inbox/에 남긴다.
+마지막 갱신: 2026-12-29 11:10 (KST), 기준 브랜치 `c-T02-track`
+
+## 한눈에
+- 게임: TRANSIT APEX, Godot 4.7.2, iPad → PC → 휴대폰 순서
+- 목표: 경쟁작(Transport Fever 3, Railway Empire 2) 옆에 놓을 수 있는 수준. 지금은 자가 평가 31/100
+- 지금 단계: 0단계(통제·기준)와 1단계(선로)를 함께 진행. 2단계 '작은 완성품'이 계속할지 정하는 관문
+- main은 2607774 그대로. 사용자만 병합을 정한다
+
+## 지금 하는 일
+| 카드 | 담당 | 브랜치 | 상태 |
+| --- | --- | --- | --- |
+| A14 바다 다시 만들기 | Antigravity | ag-A14 | 진행 |
+| G02 길이와 방향이 있는 승강장 | Claude | c-T02-track | 다음 |
+
+## 최근 끝난 일
+| 카드 | 결과 |
+| --- | --- |
+| G12 | 노선에서 도로·바다를 고를 수 있다 |
+| G01 | 승강장 하나에 열차 하나. 2~6개로 증설. 시험 85개 통과 |
+
+## 건드리지 말 것 (지금 상대가 고치는 중)
+- Claude 작업 중: scripts/engine/traffic.gd, route_system.gd, ops_system.gd, build_system.gd, scripts/world/world_builder_3d.gd의 역·선로 부분
+- Antigravity 작업 중: shaders/water_ocean.gdshader, world_builder_3d.gd의 물 재질 함수
+
+## 알려진 함정
+- Mac의 git은 Xcode 약관 때문에 막힌다. tools/ag/env.sh를 거쳐 쓴다.
+- 웹 렌더러는 화면 깊이 읽기 비용이 크고 메모리가 빠듯하다. 물 셰이더가 단순해진 이유다.
+- class_name이나 번역 CSV를 새로 넣으면 가져오기(import)를 다시 해야 한다. tools/ag/test.sh가 해 준다.
+- world_builder_3d.gd는 1,400줄이 넘는다. 분리(T03) 전에는 서로 다른 함수만 고친다.
+- 화면 시험은 main.use_autosave = false로 사용자 저장을 건드리지 않는다.
+
+## 사용자가 정한 것
+3D 모델은 사지 않고 Claude가 만든다. 지도 한 변 150칸. 패드는 iPad. 열차는 느리게. 바다·차량·선로 그래픽 전면 개선. 실제 상표 금지.

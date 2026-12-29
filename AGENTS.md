@@ -28,6 +28,7 @@
 - 파일 하나가 800줄을 넘으면 나누자고 먼저 제안한다.
 
 ## 두 AI의 분담
+- 시작할 때 docs/team/BOARD.md를 먼저 읽는다. 함께 일하는 방법은 docs/team/README.md에 있다.
 - Claude가 총괄이고 Antigravity가 협업한다. 맡은 폴더, 브랜치 이름, 합격 기준은 docs/plan/CO-DEV.md를 따른다.
 - Antigravity는 ag- 로 시작하는 브랜치에만 올린다. integration 합치기는 Claude만, main 병합은 사용자만 정한다.
 - 대상 순서는 iPad → PC → 휴대폰이다.
