@@ -28,6 +28,10 @@ static func names() -> Array:
 		"station_1975",
 		"station_2000",
 		"station_2020",
+		"tunnel_rail_1",
+		"tunnel_rail_2",
+		"tunnel_road",
+		"tunnel_highway",
 	]
 
 
@@ -37,6 +41,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"station_1975": return _station_1975(lod)
 		"station_2000": return _station_2000(lod)
 		"station_2020": return _station_2020(lod)
+		"tunnel_rail_1": return _tunnel_rail(lod, 5.2)
+		"tunnel_rail_2": return _tunnel_rail(lod, 9.6)
+		"tunnel_road": return _tunnel_road(lod, 9.0, 2)
+		"tunnel_highway": return _tunnel_road(lod, 15.0, 4)
 	return MeshKit.new(lod)
 
 
@@ -1287,4 +1295,294 @@ static func _station_2020(lod: int) -> MeshKit:
 		k.box(Vector3(1.25, 0.54, 2.4), Vector3(4.25, base_y + 0.27, fz), 0.02 if lod == 0 else 0.0)
 		B.bush(k, Vector3(4.25, base_y + 0.54, fz - 0.45), 0.52, 61 if fz > -15.5 else 67, B.FOLIAGE_B)
 		B.bush(k, Vector3(4.25, base_y + 0.54, fz + 0.45), 0.46, 71 if fz > -15.5 else 73, B.FOLIAGE_A)
+	return k
+
+
+# ==============================================================================
+# 공통 터널 부품: 양옆 경사 날개벽 & 상부 안전 난간
+# ==============================================================================
+
+# 양옆으로 벌어지며 낮아지는 날개벽 (볼록 사각 2단 loft)
+static func _tunnel_wing_walls(
+	k: MeshKit,
+	outer_hw: float,
+	top_y: float,
+	flare_x: float,
+	reach_z: float,
+	wall_col: Color,
+	cap_col: Color
+) -> void:
+	var thick: float = 0.95
+	var tip_y: float = 2.35
+	for sx: float in [-1.0, 1.0]:
+		var x0: float = sx * (outer_hw - 0.35)
+		var x1: float = sx * (outer_hw + flare_x)
+		var z0: float = -4.0
+		var z1: float = -4.0 - reach_z
+		var dir: Vector2 = Vector2(x1 - x0, z1 - z0).normalized()
+		var nrm: Vector2 = Vector2(-dir.y, dir.x) * (thick * 0.5)
+		var r_back: Array = [
+			Vector3(x0 - nrm.x, 0.0, z0 - nrm.y),
+			Vector3(x0 + nrm.x, 0.0, z0 + nrm.y),
+			Vector3(x0 + nrm.x, top_y, z0 + nrm.y),
+			Vector3(x0 - nrm.x, top_y, z0 - nrm.y),
+		]
+		var r_front: Array = [
+			Vector3(x1 - nrm.x, 0.0, z1 - nrm.y),
+			Vector3(x1 + nrm.x, 0.0, z1 + nrm.y),
+			Vector3(x1 + nrm.x, tip_y, z1 + nrm.y),
+			Vector3(x1 - nrm.x, tip_y, z1 - nrm.y),
+		]
+		k.paint(wall_col, 0.82, 0.0, 0.42)
+		k.loft([r_back, r_front], true, true, true, 0.3)
+		# 경사진 날개벽 두겁석(coping cap)
+		if k.lod < 2:
+			var cn: Vector2 = nrm * 1.18
+			var c_back: Array = [
+				Vector3(x0 - cn.x, top_y - 0.04, z0 - cn.y),
+				Vector3(x0 + cn.x, top_y - 0.04, z0 + cn.y),
+				Vector3(x0 + cn.x, top_y + 0.24, z0 + cn.y),
+				Vector3(x0 - cn.x, top_y + 0.24, z0 - cn.y),
+			]
+			var c_front: Array = [
+				Vector3(x1 - cn.x, tip_y - 0.04, z1 - cn.y),
+				Vector3(x1 + cn.x, tip_y - 0.04, z1 + cn.y),
+				Vector3(x1 + cn.x, tip_y + 0.24, z1 + cn.y),
+				Vector3(x1 - cn.x, tip_y + 0.24, z1 - cn.y),
+			]
+			k.paint(cap_col, 0.68, 0.0, 0.28)
+			k.loft([c_back, c_front], true, true, true, 0.3)
+		# LOD 0: 날개벽 수직 보강 버트레스 (두겁석 아래로 0.18m 낮춰 돌출 0)
+		if k.lod == 0:
+			k.paint(wall_col.darkened(0.08), 0.84, 0.0, 0.44)
+			for t: float in [0.35, 0.70]:
+				var px: float = lerpf(x0, x1, t)
+				var pz: float = lerpf(z0, z1, t)
+				var py: float = lerpf(top_y, tip_y, t) - 0.20
+				k.box(Vector3(0.42, py, 0.42), Vector3(px - sx * 0.26, py * 0.5, pz - 0.16), 0.015)
+
+
+# 터널 상단 전면 안전 난간 (z_pos, 폭 -half_w..+half_w, 바닥 y_base)
+static func _tunnel_top_railing(k: MeshKit, half_w: float, y_base: float, z_pos: float, col: Color) -> void:
+	if k.lod >= 2:
+		return
+	var rh: float = 1.05
+	k.paint(col, 0.42, 0.68, 0.24)
+	# 상단·중간 수평 레일
+	k.box(Vector3(half_w * 2.0, 0.065, 0.065), Vector3(0.0, y_base + rh, z_pos), 0.0)
+	k.box(Vector3(half_w * 2.0, 0.045, 0.045), Vector3(0.0, y_base + rh * 0.52, z_pos), 0.0)
+	var nposts: int = maxi(4, int(half_w * 2.0 / (1.35 if k.lod == 0 else 2.8)))
+	for i: int in range(nposts + 1):
+		var px: float = -half_w + float(i) * (half_w * 2.0 / float(nposts))
+		k.box(Vector3(0.06, rh, 0.06), Vector3(px, y_base + rh * 0.5, z_pos), 0.0)
+
+
+# ==============================================================================
+# 5~6. tunnel_rail_1 (단선 5.2m) & tunnel_rail_2 (복선 9.6m)
+#      앞(-Z) 입구, z: -4..+4m 개착 상자, 안쪽 높이 6.4m, 바닥 비움, 다듬은 돌 아치
+# ==============================================================================
+static func _tunnel_rail(lod: int, inner_w: float) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var hw: float = inner_w * 0.5
+	var inner_h: float = 6.4
+	var spring_y: float = 4.0 if inner_w < 7.0 else 3.8
+	var rise: float = inner_h - spring_y
+	var wall_t: float = 1.65
+	var outer_hw: float = hw + wall_t
+	var top_y: float = 8.45
+	var stone_main := Color("#8a7860")
+	var stone_trim := Color("#b6a48a")
+	var stone_dark := Color("#5f5242")
+
+	# 1) 양쪽 외벽 (석재 본체 x: ±(hw+0.12)..±outer_hw, z: -4..+4) & 검은 내벽 (x: ±hw..±(hw+0.14))
+	for sx: float in [-1.0, 1.0]:
+		var wall_cx: float = sx * (hw + 0.10 + (wall_t - 0.10) * 0.5)
+		k.paint(stone_main, 0.84, 0.0, 0.44)
+		k.box(Vector3(wall_t - 0.10, top_y, 8.0), Vector3(wall_cx, top_y * 0.5, 0.0), 0.02 if lod == 0 else 0.0)
+		# 안쪽 칠흑 같은 검은 벽면 (깊고 어두운 터널 내부 연출)
+		k.paint(TUNNEL_BLACK, 0.98, 0.0, 0.60)
+		k.box(Vector3(0.14, spring_y + 0.15, 7.65), Vector3(sx * (hw + 0.07), (spring_y + 0.15) * 0.5, 0.12), 0.0)
+
+	# 2) 볼록 방사형 아치 천장 + 다듬은 돌 부소와(Voussoir) 아치 고리 + 스팬드럴 벽체 (오목 캡 0!)
+	var segs: int = 16 if lod == 0 else (8 if lod == 1 else 6)
+	for i: int in range(segs):
+		var a0: float = PI * float(i) / float(segs)
+		var a1: float = PI * float(i + 1) / float(segs)
+		var p0 := Vector2(cos(a0) * hw, spring_y + sin(a0) * rise)
+		var p1 := Vector2(cos(a1) * hw, spring_y + sin(a1) * rise)
+		# 안쪽 검은 아치 라이너 (두께 0.18m, z: -3.72..+3.96)
+		var n0 := Vector2(cos(a0), sin(a0))
+		var n1 := Vector2(cos(a1), sin(a1))
+		var l0: Vector2 = p0 + n0 * 0.18
+		var l1: Vector2 = p1 + n1 * 0.18
+		k.paint(TUNNEL_BLACK, 0.98, 0.0, 0.65)
+		k.extrude([p0, l0, l1, p1], -3.72, 3.96, 0.5)
+		# 아치 위 석재 스팬드럴 벽체 & 지붕(l0..l1 -> top_y, 모든 조각이 볼록 사다리꼴!)
+		k.paint(stone_main, 0.84, 0.0, 0.42)
+		k.extrude([l0, Vector2(l0.x, top_y), Vector2(l1.x, top_y), l1], -4.0, 4.0, 0.35)
+		# 앞면(-Z) 돌출 다듬은 돌 아치(Voussoir Stones, 교차 음영 & 두께 변화)
+		var v_thick: float = 0.82 if (i % 2 == 0 or lod > 0) else 0.92
+		var v0: Vector2 = p0 + n0 * v_thick
+		var v1: Vector2 = p1 + n1 * v_thick
+		k.paint(stone_trim if i % 2 == 0 else stone_trim.darkened(0.08), 0.72, 0.0, 0.34)
+		k.extrude([p0, v0, v1, p1], -4.26, -3.68, 0.3)
+
+	# 3) 터널 깊은 끝 검은 차광벽 (z = +3.90, 바닥은 y=0 비움 유지, 내부가 깊고 검어 보이게)
+	k.paint(TUNNEL_BLACK, 0.99, 0.0, 0.70)
+	k.box(Vector3(inner_w + 0.18, inner_h + 0.12, 0.14), Vector3(0.0, (inner_h + 0.12) * 0.5, 3.92), 0.0)
+
+	# 4) 아치 꼭대기 대형 쐐기돌(Keystone) & 아치 받침 석재 문설주(Jamb) & 버트레스 기둥
+	k.paint(stone_trim.lightened(0.06), 0.66, 0.0, 0.28)
+	var ks_prof: Array = [
+		Vector2(-0.34, inner_h - 0.06), Vector2(0.34, inner_h - 0.06),
+		Vector2(0.50, inner_h + 1.18), Vector2(-0.50, inner_h + 1.18)
+	]
+	k.extrude(ks_prof, -4.42, -3.85, 0.3)
+	# 좌우 아치 문설주(spring_y까지 이어지는 다듬은 돌 기둥) & 버트레스 필라스터
+	for sx: float in [-1.0, 1.0]:
+		var jx: float = sx * (hw + 0.42)
+		k.paint(stone_trim, 0.72, 0.0, 0.34)
+		k.box(Vector3(0.84, spring_y, 0.56), Vector3(jx, spring_y * 0.5, -3.98), 0.02 if lod == 0 else 0.0)
+		k.paint(stone_trim.lightened(0.05), 0.68, 0.0, 0.30)
+		k.box(Vector3(0.96, 0.26, 0.68), Vector3(jx, spring_y - 0.05, -4.02), 0.02 if lod == 0 else 0.0)
+		var px: float = sx * (outer_hw - 0.56)
+		k.paint(stone_dark, 0.80, 0.0, 0.44)
+		k.box(Vector3(1.10, top_y, 0.56), Vector3(px, top_y * 0.5, -4.18), 0.025 if lod == 0 else 0.0)
+		k.paint(stone_trim, 0.70, 0.0, 0.32)
+		k.box(Vector3(1.30, 0.48, 0.72), Vector3(px, 0.24, -4.22), 0.02 if lod == 0 else 0.0)
+		if lod == 0:
+			for b: int in range(6):
+				var by: float = 1.1 + float(b) * 1.15
+				k.paint(stone_trim if b % 2 == 0 else stone_main, 0.76, 0.0, 0.36)
+				k.box(Vector3(1.18, 0.44, 0.14), Vector3(px, by, -4.44), 0.015)
+
+	# 상단 석재 코니스 + 파라펫 벽 + 철제 안전 난간
+	k.paint(stone_trim, 0.70, 0.0, 0.34)
+	k.box(Vector3(outer_hw * 2.0 + 0.55, 0.48, 8.55), Vector3(0.0, top_y + 0.24, -0.18), 0.025 if lod == 0 else 0.0)
+	k.paint(stone_main, 0.80, 0.0, 0.38)
+	k.box(Vector3(outer_hw * 2.0 + 0.15, 0.58, 0.48), Vector3(0.0, top_y + 0.77, -4.12), 0.02 if lod == 0 else 0.0)
+	k.paint(stone_trim, 0.68, 0.0, 0.28)
+	k.box(Vector3(outer_hw * 2.0 + 0.32, 0.16, 0.62), Vector3(0.0, top_y + 1.12, -4.12), 0.015 if lod == 0 else 0.0)
+	_tunnel_top_railing(k, outer_hw, top_y + 1.20, -4.12, Color("#2a2f35"))
+
+	# 5) 양옆 석재 날개벽 (Flaring Wing Walls)
+	_tunnel_wing_walls(k, outer_hw, top_y, 2.2, 3.0, stone_main, stone_trim)
+
+	# 6) LOD 0 철도 터널 세부: 아치 상부 그을음 자국, 입구 표지등, 내부 안내등 & 배수구
+	if lod == 0:
+		# 아치 꼭대기 위 석재 명판(연도·번호판 인상, 글자 없음)
+		k.paint(stone_dark, 0.76, 0.0, 0.45)
+		k.box(Vector3(1.85, 0.56, 0.14), Vector3(0.0, top_y - 0.52, -4.08), 0.015)
+		k.paint(SOOT_DARK, 0.94, 0.0, 0.70)
+		k.box(Vector3(inner_w * 0.42, 0.35, 0.08), Vector3(0.0, inner_h + 0.25, -3.96), 0.0)
+		# 입구 우측 안전등 & 내부 벽면 은은한 호박색 유도등
+		k.iron()
+		k.box(Vector3(0.22, 0.36, 0.22), Vector3(hw + 0.72, 3.6, -4.48), 0.01)
+		k.glow(Color("#ffcf70"), 0.78, true)
+		k.ball(0.11, Vector3(hw + 0.72, 3.55, -4.58), 8)
+		for iz: float in [-1.5, 1.5]:
+			for sx: float in [-1.0, 1.0]:
+				k.glow(Color("#ffb855"), 0.48, false)
+				k.box(Vector3(0.08, 0.18, 0.45), Vector3(sx * (hw - 0.02), 3.3, iz), 0.0)
+	return k
+
+
+# ==============================================================================
+# 7~8. tunnel_road (2차로 9.0m) & tunnel_highway (4차로 15.0m)
+#      앞(-Z) 입구, z: -4..+4m 콘크리트 개착 상자, 안쪽 높이 6.4m, 바닥 비움
+# ==============================================================================
+static func _tunnel_road(lod: int, inner_w: float, lanes: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var hw: float = inner_w * 0.5
+	var inner_h: float = 6.4
+	var wall_t: float = 1.60 if lanes <= 2 else 1.85
+	var outer_hw: float = hw + wall_t
+	var top_y: float = 8.45 if lanes <= 2 else 9.05
+	var conc_wall := Color("#9e9c94")
+	var conc_trim := Color("#bbb9b0")
+	var conc_dark := Color("#6a6964")
+
+	# 1) 콘크리트 개착 상자 외벽(±X) 및 상부 지붕 슬래브(y: 6.52..top_y, z: -4..+4)
+	for sx: float in [-1.0, 1.0]:
+		var wall_cx: float = sx * (hw + 0.12 + (wall_t - 0.12) * 0.5)
+		k.paint(conc_wall, 0.80, 0.0, 0.36)
+		k.box(Vector3(wall_t - 0.12, top_y, 8.0), Vector3(wall_cx, top_y * 0.5, 0.0), 0.02 if lod == 0 else 0.0)
+		# 내부 칠흑 같은 검은 벽면 (x: ±hw..±(hw+0.14), 바닥 y=0 비움)
+		k.paint(TUNNEL_BLACK, 0.98, 0.0, 0.55)
+		k.box(Vector3(0.14, inner_h + 0.12, 7.75), Vector3(sx * (hw + 0.07), (inner_h + 0.12) * 0.5, 0.10), 0.0)
+
+	# 상부 콘크리트 지붕 슬래브 + 앞으로 살짝 돌출된 사선 차양/소음 후드
+	k.paint(conc_wall, 0.80, 0.0, 0.34)
+	k.box(Vector3(outer_hw * 2.0, top_y - (inner_h + 0.12), 8.0), Vector3(0.0, inner_h + 0.12 + (top_y - inner_h - 0.12) * 0.5, 0.0), 0.02 if lod == 0 else 0.0)
+	# 내부 칠흑 같은 검은 천장 & 깊은 끝 검은 차광벽
+	k.paint(TUNNEL_BLACK, 0.98, 0.0, 0.60)
+	k.box(Vector3(inner_w + 0.24, 0.14, 7.80), Vector3(0.0, inner_h + 0.07, 0.08), 0.0)
+	k.box(Vector3(inner_w + 0.20, inner_h + 0.14, 0.14), Vector3(0.0, (inner_h + 0.14) * 0.5, 3.92), 0.0)
+
+	# 2) 앞면(-Z) 콘크리트 포털 프레임(돌출된 굵은 모따기 테두리) + 상부 차양 후드
+	k.paint(conc_trim, 0.74, 0.0, 0.28)
+	# 좌우 콘크리트 입구 기둥
+	for sx: float in [-1.0, 1.0]:
+		k.box(Vector3(1.15, top_y + 0.15, 0.72), Vector3(sx * (hw + 0.62), (top_y + 0.15) * 0.5, -4.22), 0.03 if lod == 0 else 0.0)
+	# 상단 돌출 콘크리트 이마(lintel/visor) + 코니스 + 파라펫 + 아연도금 강관 난간
+	k.box(Vector3(outer_hw * 2.0 + 0.45, 0.62, 0.92), Vector3(0.0, inner_h + 0.34, -4.32), 0.03 if lod == 0 else 0.0)
+	k.box(Vector3(outer_hw * 2.0 + 0.55, 0.42, 8.65), Vector3(0.0, top_y + 0.21, -0.22), 0.025 if lod == 0 else 0.0)
+	k.paint(conc_dark, 0.80, 0.0, 0.38)
+	k.box(Vector3(outer_hw * 2.0 + 0.20, 0.52, 0.42), Vector3(0.0, top_y + 0.68, -4.22), 0.02 if lod == 0 else 0.0)
+	_tunnel_top_railing(k, outer_hw, top_y + 0.94, -4.22, Color("#88929c"))
+
+	# 3) 양옆 콘크리트 옹벽 날개벽 (Flaring Concrete Wing Walls)
+	_tunnel_wing_walls(k, outer_hw, top_y, 2.6 if lanes <= 2 else 3.2, 3.2, conc_wall, conc_trim)
+
+	# 4) 차선 안내 신호등(초록 화살표/표시등), 높이 제한 띠, 입구 쉐브론 경고판, 내부 천장 조명열
+	if lod < 2:
+		# 입구 이마(visor) 위에 차선 표시 신호 박스 (2차로=2개, 4차로=4개 — 방면 표지판과 겹치지 않게 아래단 배치)
+		var lane_w: float = inner_w / float(lanes)
+		var sig_y: float = inner_h + 0.42
+		for i: int in range(lanes):
+			var lx: float = -hw + (float(i) + 0.5) * lane_w
+			k.paint(Color("#20242a"), 0.40, 0.55, 0.15)
+			k.box(Vector3(0.76, 0.58, 0.24), Vector3(lx, sig_y, -4.74), 0.02)
+			k.glow(Color("#44ee88"), 0.88, false)
+			k.box(Vector3(0.46, 0.34, 0.08), Vector3(lx, sig_y, -4.87), 0.0)
+			# 터널 내부 천장 나트륨/LED 조명 띠 (깊이감 극대화!)
+			k.glow(Color("#ffdf94"), 0.78, false)
+			k.box(Vector3(0.24, 0.06, 5.6), Vector3(lx, inner_h - 0.03, 0.55), 0.0)
+		# 입구 양옆 노란/검정 안전 경고 쉐브론 기둥띠
+		for sx: float in [-1.0, 1.0]:
+			var cx: float = sx * (hw + 0.35)
+			k.paint(TAXI_YELLOW, 0.48, 0.0, 0.18)
+			k.box(Vector3(0.42, 1.95, 0.08), Vector3(cx, 1.65, -4.60), 0.0)
+			if lod == 0:
+				k.paint(TAXI_DARK, 0.55, 0.1, 0.2)
+				for s: int in range(4):
+					k.box(Vector3(0.44, 0.18, 0.10), Vector3(cx, 0.90 + float(s) * 0.46, -4.61), 0.0)
+		# 상단 방면 표지판(2차로=파랑 소형, 4차로=녹색 대형) + 4차로 상부 환기 루버(겹침 0!)
+		if lod == 0:
+			if lanes >= 4:
+				k.paint(Color("#2d3238"), 0.55, 0.50, 0.30)
+				k.box(Vector3(11.6, 0.62, 0.22), Vector3(0.0, top_y - 0.42, -4.10), 0.015)
+				k.paint(conc_trim, 0.68, 0.0, 0.25)
+				for g: int in range(9):
+					var gx: float = -5.2 + float(g) * 1.3
+					k.box(Vector3(0.14, 0.62, 0.26), Vector3(gx, top_y - 0.42, -4.12), 0.0)
+				k.paint(Color("#19593a"), 0.38, 0.15, 0.12)
+				k.box(Vector3(4.6, 0.92, 0.16), Vector3(0.0, inner_h + 1.35, -4.16), 0.02)
+				k.paint(Color("#eef2f5"), 0.35, 0.0, 0.08)
+				k.box(Vector3(3.1, 0.14, 0.18), Vector3(0.0, inner_h + 1.46, -4.18), 0.0)
+				k.box(Vector3(2.0, 0.10, 0.18), Vector3(0.0, inner_h + 1.22, -4.18), 0.0)
+			else:
+				k.paint(Color("#204c7a"), 0.38, 0.15, 0.12)
+				k.box(Vector3(3.0, 0.78, 0.16), Vector3(0.0, inner_h + 1.32, -4.16), 0.02)
+				k.paint(Color("#eef2f5"), 0.35, 0.0, 0.08)
+				k.box(Vector3(2.0, 0.12, 0.18), Vector3(0.0, inner_h + 1.40, -4.18), 0.0)
+				k.box(Vector3(1.3, 0.09, 0.18), Vector3(0.0, inner_h + 1.20, -4.18), 0.0)
+			# 양쪽 외벽 콘크리트 수직 리브(거푸집 줄눈) + 내부 비상 소화전함 + 상단 배수구
+			k.paint(conc_dark, 0.85, 0.0, 0.40)
+			for rz: float in [-3.2, -1.6, 0.0, 1.6, 3.2]:
+				k.box(Vector3(outer_hw * 2.0 + 0.12, 0.22, 0.26), Vector3(0.0, top_y + 0.02, rz), 0.0)
+				for sx: float in [-1.0, 1.0]:
+					k.box(Vector3(0.10, top_y - 0.3, 0.14), Vector3(sx * (outer_hw + 0.03), (top_y - 0.3) * 0.5, rz), 0.0)
+			k.paint(Color("#b52822"), 0.42, 0.25, 0.18)
+			k.box(Vector3(0.20, 0.92, 0.58), Vector3(hw - 0.08, 1.35, -2.2), 0.015)
 	return k
