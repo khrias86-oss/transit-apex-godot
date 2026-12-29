@@ -18,6 +18,9 @@ const NAMES: Array = [
 	"ind_farm_b",
 	"ind_livestock_b",
 	"ind_food_plant_b",
+	"ind_quarry_b",
+	"ind_cement_plant_b",
+	"ind_paper_mill_b",
 ]
 
 
@@ -36,6 +39,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"ind_farm_b": _farm_b(k)
 		"ind_livestock_b": _livestock_b(k)
 		"ind_food_plant_b": _food_plant_b(k)
+		"ind_quarry_b": _quarry_b(k)
+		"ind_cement_plant_b": _cement_plant_b(k)
+		"ind_paper_mill_b": _paper_mill_b(k)
 	return k
 
 
@@ -61,6 +67,10 @@ static func anchors(id: String) -> Dictionary:
 			return {"smoke": [Vector3(-18.0, 24.2, 16.5)], "spin": []}
 		"ind_food_plant_b":
 			return {"smoke": [Vector3(19.5, 21.2, 17.5)], "spin": []}
+		"ind_cement_plant_b":
+			return {"smoke": [Vector3(15.5, 33.2, 15.5), Vector3(19.5, 25.2, 12.0)], "spin": []}
+		"ind_paper_mill_b":
+			return {"smoke": [Vector3(4.5, 29.7, 19.2), Vector3(-3.5, 24.7, 19.2)], "spin": []}
 	return {"smoke": [], "spin": []}
 
 
@@ -262,6 +272,45 @@ static func _orchard_tree(k: MeshKit, p: Vector3, scale_h: float = 1.0, fruit_co
 		k.paint(fruit_col.lightened(0.08), 0.88, 0.0, 0.18)
 		k.ball(1.05 * scale_h, p + Vector3(0.75 * scale_h, 2.5 * scale_h, 0.55 * scale_h), 8)
 		k.ball(0.95 * scale_h, p + Vector3(-0.7 * scale_h, 2.6 * scale_h, -0.5 * scale_h), 8)
+
+
+# 대형 리브 돔 저장고(시멘트 클링커 돔 등): 원형 콘크리트 옹벽 + 돔 껍질 + 방사 리브 + 정상 환기탑
+static func _ribbed_dome(k: MeshKit, c: Vector3, r: float, h: float, dome_col: Color, rib_col: Color) -> void:
+	var seg: int = 24 if k.lod == 0 else (12 if k.lod == 1 else 10)
+	var wall_h: float = h * 0.28
+	var dome_h: float = h - wall_h
+	# 하부 원형 콘크리트 옹벽
+	k.paint(M.C_CONCRETE_DARK, 0.86, 0.0, 0.45)
+	k.lathe([[0.0, r * 1.03], [0.4, r], [wall_h, r]], c, "y", seg, 0.5)
+	# 돔 지붕 본체(부드러운 포물선 프로파일)
+	k.paint(dome_col, 0.62, 0.22, 0.32)
+	var prof: Array = []
+	var steps: int = 7 if k.lod == 0 else (4 if k.lod == 1 else 3)
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var ang: float = t * PI * 0.5
+		prof.append([wall_h + sin(ang) * dome_h, maxf(0.25, cos(ang) * r)])
+	k.lathe(prof, c, "y", seg, 0.9)
+	# 정상부 환기 란턴 + 회사 색 띠
+	k.paint(rib_col, 0.55, 0.42, 0.35)
+	k.cyl(r * 0.22, 1.8, c + Vector3(0.0, h + 0.7, 0.0), "y", 12 if k.lod < 2 else 6)
+	k.cone(r * 0.26, 0.12, 0.85, c + Vector3(0.0, h + 1.9, 0.0), "y", 12 if k.lod < 2 else 6)
+	if k.lod >= 2:
+		return
+	k.livery(1, 0.4, 0.12, 0.22)
+	k.cyl(r + 0.06, 0.75, c + Vector3(0.0, wall_h - 0.15, 0.0), "y", seg)
+	# 방사형 외골격 강철 리브(LOD 0 전용)
+	if k.lod == 0:
+		k.paint(rib_col, 0.52, 0.48, 0.35)
+		for i: int in range(12):
+			var a: float = TAU * float(i) / 12.0
+			var pts: Array = []
+			for s: int in range(6):
+				var t: float = float(s) / 5.0
+				var phi: float = t * PI * 0.47
+				var rr: float = cos(phi) * (r + 0.08)
+				pts.append(c + Vector3(cos(a) * rr, wall_h + sin(phi) * (dome_h + 0.06), sin(a) * rr))
+			k.tube(pts, 0.12, 5)
 
 
 # 용광로 단위(주상실 + 용광로 몸체 + 철골 재킷 + 점검 플랫폼 + 야간등)
@@ -1139,3 +1188,331 @@ static func _food_plant_b(k: MeshKit) -> void:
 
 	M.fence_perimeter(k, 24.0, 24.0, 7.0, 2.0)
 	_lamps_4(k, 21.2, 9.5)
+
+
+# ==============================================================================
+# 9. 채석장 둘째 모습 (ind_quarry_b) — 48m x 48m
+# A(후방 일자형 돌벽 + 우측 파쇄기)와 달리:
+#   - 좌측(-X)과 좌후(+Z)를 감싸는 L자형 원형극장 계단식 화강암·석회석 절개지(4단)
+#   - 우측 중앙 2단 강철 진동 선별·파쇄 타워(높이 13m) + 방사형 컨베이어 3줄
+#   - 전면 3종 입도별 쇄석·모래 원뿔 야적장 + 좌측 앞 계근대·배차 사무실 + 굴착기
+# ==============================================================================
+static func _quarry_b(k: MeshKit) -> void:
+	M.base_pad(k, 48.0, 48.0, Color("#9d988c"), Color("#827d72"))
+
+	# 1. 좌측(-X)과 후면(+Z)을 L자로 감싸는 3단 자연 절개 석회암·화강암 절벽(들쭉날쭉한 절개면, 뒤집힌 면 0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 113
+	var cols: Array = [Color("#a6a090"), Color("#948e80"), Color("#b0a997")]
+	# 뒤쪽 절개벽 3단(X=-24..+12, Z=edge..+24)
+	for lv: int in range(3):
+		var y0: float = 0.14 + float(lv) * 3.3
+		var high: float = 3.3
+		var edge: float = 8.0 + float(lv) * 4.8
+		var x_end: float = 12.0 - float(lv) * 2.5
+		var n: int = 16 if k.lod == 0 else (8 if k.lod == 1 else 4)
+		var rows: int = 2 if k.lod < 2 else 1
+		var grid: Array = []
+		for i: int in range(n + 1):
+			var line: Array = []
+			var frac: float = float(i) / float(n)
+			var bay: float = sin(frac * 7.5 + y0) * 1.15
+			var px: float = lerpf(-24.0, x_end, frac)
+			for r: int in range(rows + 1):
+				var f: float = float(r) / float(rows)
+				line.append(Vector3(px, y0 + high * f, edge + bay + f * 0.9 + rng.randf_range(-0.45, 0.45) * (0.35 if r == 0 else 1.0)))
+			line.append(Vector3(px, y0 + high, 24.0))
+			grid.append(line)
+		for i: int in range(n):
+			k.paint(cols[lv].darkened(rng.randf_range(0.0, 0.18)), 0.95, 0.0, 0.48)
+			for r: int in range(rows + 1):
+				k.quad(grid[i + 1][r], grid[i + 1][r + 1], grid[i][r + 1], grid[i][r])
+		k.paint(cols[lv].darkened(0.18), 0.95, 0.0, 0.48)
+		for s: float in [-1.0, 1.0]:
+			var e: Array = grid[n] if s > 0.0 else grid[0]
+			var back_p := Vector3(e[0].x, y0, 24.0)
+			if s > 0.0:
+				k.quad(back_p, e[rows + 1], e[rows], e[0])
+			else:
+				k.quad(e[0], e[rows], e[rows + 1], back_p)
+		k.quad(Vector3(-24.0, y0, 24.0), Vector3(-24.0, y0 + high, 24.0), Vector3(x_end, y0 + high, 24.0), Vector3(x_end, y0, 24.0))
+	# 좌측 직각 날개 절개벽 3단(X=-24..x_edge, Z=-10..+8, 바깥 법선 +X / +Y / -Z / -X 검증)
+	for lv: int in range(3):
+		var y0: float = 0.14 + float(lv) * 3.3
+		var high: float = 3.3
+		var x_edge: float = -6.0 - float(lv) * 4.5
+		var z_start: float = -10.5 + float(lv) * 2.5
+		var z_end: float = 8.4 + float(lv) * 4.8
+		var n: int = 10 if k.lod == 0 else (5 if k.lod == 1 else 3)
+		var rows: int = 2 if k.lod == 0 else 1
+		var grid: Array = []
+		for i: int in range(n + 1):
+			var line: Array = []
+			var frac: float = float(i) / float(n)
+			var bay: float = cos(frac * 6.5 + y0) * 1.0
+			var pz: float = lerpf(z_start, z_end, frac)
+			for r: int in range(rows + 1):
+				var f: float = float(r) / float(rows)
+				line.append(Vector3(x_edge - bay - f * 0.9 + rng.randf_range(-0.4, 0.4) * (0.35 if r == 0 else 1.0), y0 + high * f, pz))
+			line.append(Vector3(-24.0, y0 + high, pz))
+			grid.append(line)
+		for i: int in range(n):
+			k.paint(cols[lv].darkened(rng.randf_range(0.0, 0.18)), 0.95, 0.0, 0.48)
+			for r: int in range(rows + 1):
+				k.quad(grid[i + 1][r], grid[i + 1][r + 1], grid[i][r + 1], grid[i][r])
+		k.paint(cols[lv].darkened(0.18), 0.95, 0.0, 0.48)
+		var e0: Array = grid[0]
+		k.quad(Vector3(-24.0, y0, z_start), e0[0], e0[rows], e0[rows + 1])
+		k.quad(Vector3(-24.0, y0, z_start), Vector3(-24.0, y0 + high, z_start), Vector3(-24.0, y0 + high, z_end), Vector3(-24.0, y0, z_end))
+
+	# 2. 우측 중앙 2단 강철 진동 선별·파쇄 타워(X=+11.5, Z=+2.5, 높이 12.8m)
+	var st := Vector3(11.5, 0.14, 2.5)
+	k.paint(Color("#475664"), 0.56, 0.48, 0.42)
+	k.box(Vector3(6.4, 4.6, 6.4), st + Vector3(0.0, 6.8, 0.0), 0.0)
+	k.paint(Color("#c9942a"), 0.48, 0.32, 0.38)
+	k.box(Vector3(5.2, 2.6, 5.2), st + Vector3(0.0, 10.4, 0.0), 0.0)
+	if k.lod >= 2:
+		M.cargo_pile(k, Vector3(15.5, 0.14, -14.0), Vector2(9.5, 8.5), 4.6, Color("#b9b4a8"), 12, false)
+		M.cargo_pile(k, Vector3(3.0, 0.14, -15.0), Vector2(8.5, 8.0), 4.0, Color("#8d8a82"), 15, false)
+		M.cargo_pile(k, Vector3(-7.0, 0.14, -15.5), Vector2(7.5, 7.5), 3.4, Color("#d4c39c"), 19, false)
+		return
+	# 타워 하부 철골 기둥 + 투입 호퍼 + 상단 안전 난간(LOD 0)
+	k.paint(M.C_STEEL_DARK, 0.55, 0.58, 0.45)
+	for sx: float in [-2.6, 2.6]:
+		for sz: float in [-2.6, 2.6]:
+			k.box(Vector3(0.45, 4.8, 0.45), st + Vector3(sx, 2.4, sz), 0.0)
+	k.lathe([[11.5, 1.5], [13.4, 2.9]], st, "y", 8)
+	M.window_recess_z(k, -1.0, st.x, st.y + 7.2, st.z - 3.2, 3.6, 1.4, true)
+	if k.lod == 0:
+		k.paint(M.C_SAFETY_Y, 0.5, 0.2, 0.3)
+		for sz: float in [-3.1, 3.1]:
+			k.box(Vector3(6.4, 0.08, 0.08), st + Vector3(0.0, 10.1, sz), 0.0)
+		for sx: float in [-3.1, 3.1]:
+			k.box(Vector3(0.08, 0.08, 6.4), st + Vector3(sx, 10.1, 0.0), 0.0)
+	# 1차 투입 피더 호퍼(우측 뒤, X=+18.2, Z=+15.8) -> 완만한 경사로 선별 타워 진입
+	var fd := Vector3(18.2, 0.14, 15.8)
+	k.paint(M.C_CONCRETE_DARK, 0.86, 0.0, 0.48)
+	k.box(Vector3(5.2, 3.4, 5.2), fd + Vector3(0.0, 1.7, 0.0), 0.0)
+	k.paint(M.C_RUST, 0.62, 0.42, 0.48)
+	k.lathe([[3.3, 1.1], [5.2, 2.4]], fd, "y", 8)
+	M.conveyor(k, fd + Vector3(-1.4, 3.2, -2.0), st + Vector3(2.2, 10.6, 2.2), 1.3, false, 1 if k.lod == 0 else 0)
+
+	# 3. 3방향 방사형 적치 컨베이어 + 3종 입도별 쇄석·자갈·모래 더미
+	M.cargo_pile(k, Vector3(15.5, 0.14, -14.0), Vector2(9.5, 8.5), 4.6, Color("#b9b4a8"), 12, false)
+	M.cargo_pile(k, Vector3(3.0, 0.14, -15.0), Vector2(8.5, 8.0), 4.0, Color("#8d8a82"), 15, false)
+	M.cargo_pile(k, Vector3(-7.0, 0.14, -15.5), Vector2(7.5, 7.5), 3.4, Color("#d4c39c"), 19, false)
+	M.conveyor(k, st + Vector3(1.4, 5.2, -2.8), Vector3(15.0, 5.8, -13.0), 1.2, false, 1 if k.lod == 0 else 0)
+	M.conveyor(k, st + Vector3(-1.2, 5.0, -2.8), Vector3(3.5, 5.2, -14.0), 1.2, false, 1 if k.lod == 0 else 0)
+	M.conveyor(k, st + Vector3(-2.8, 4.6, -1.8), Vector3(-6.2, 4.6, -14.2), 1.1, false, 2 if k.lod == 0 else 0)
+
+	# 4. 작업 굴착기 + 광산 덤프트럭(LOD 0) + 좌측 앞 계근대·배차 사무실 + 산재 암석 블록
+	if k.lod == 0:
+		B._excavator(k, Vector3(1.5, 0.16, 1.5), -1.1)
+		# 계근대 위 대형 노란 채석장 덤프트럭
+		var dt := Vector3(-18.5, 0.42, -17.5)
+		k.rubber()
+		for dz: float in [-2.2, 1.8]:
+			k.cyl(0.95, 3.2, dt + Vector3(0.0, 0.95, dz), "x", 14, 0.08)
+		k.paint(Color("#d89c1c"), 0.42, 0.25, 0.35)
+		k.box(Vector3(2.9, 1.2, 6.2), dt + Vector3(0.0, 1.7, -0.2), 0.05)
+		k.box(Vector3(3.2, 1.7, 4.4), dt + Vector3(0.0, 3.1, 0.8), 0.06)
+		k.box(Vector3(1.6, 1.4, 1.6), dt + Vector3(-0.6, 2.9, -2.3), 0.05)
+		k.lit_glass()
+		k.box(Vector3(1.3, 0.8, 0.08), dt + Vector3(-0.6, 3.0, -3.12), 0.0)
+		k.paint(Color("#b5afa2"), 0.92, 0.0, 0.3)
+		k.cone(1.6, 0.3, 1.1, dt + Vector3(0.0, 4.2, 0.9), "y", 8)
+	# 계근대(Weighbridge) + 사무 컨테이너
+	k.paint(M.C_STEEL_DARK, 0.65, 0.45, 0.4)
+	k.box(Vector3(3.8, 0.28, 9.6), Vector3(-18.5, 0.28, -17.5), 0.0)
+	k.paint(M.C_SAFETY_Y, 0.5, 0.15, 0.25)
+	for sx: float in [-20.4, -16.6]:
+		k.box(Vector3(0.18, 0.34, 9.6), Vector3(sx, 0.32, -17.5), 0.0)
+	k.paint(Color("#d8d5ca"), 0.72, 0.05, 0.3)
+	k.box(Vector3(5.6, 3.0, 3.2), Vector3(-13.2, 1.64, -20.0), 0.0)
+	M.window_recess_z(k, -1.0, -13.2, 1.9, -21.6, 3.8, 1.1, true)
+	# 채굴 바닥 산재 암석 덩어리(각진 바위, bevel 0)
+	for i: int in range(14 if k.lod == 0 else 2):
+		k.paint(Color("#9e988a").darkened(rng.randf_range(0.0, 0.2)), 0.94, 0.0, 0.42)
+		var s: float = rng.randf_range(0.45, 1.25)
+		k.at(Vector3(rng.randf_range(-5.0, 6.5), 0.14 + s * 0.32, rng.randf_range(-6.5, 4.5)), Vector3(rng.randf(), rng.randf() * 6.0, rng.randf()))
+		k.box(Vector3(s, s * 0.78, s * 1.15), Vector3.ZERO, 0.0)
+		k.home()
+	# 조명탑(절개지 밖 평지에 배치)
+	M.lamp_post(k, Vector3(-21.2, 0.14, -21.2), 9.5, PI * 0.25)
+	M.lamp_post(k, Vector3(21.2, 0.14, -21.2), 9.5, -PI * 0.25)
+	M.lamp_post(k, Vector3(21.2, 0.14, 21.2), 9.5, -PI * 0.75)
+
+
+# ==============================================================================
+# 10. 시멘트 공장 둘째 모습 (ind_cement_plant_b) — 48m x 48m
+# A(후방 단일 X축 회전 가마 + 좌후 예열탑 + 중앙 4사일로)와 달리:
+#   - 좌측 전면 초대형 리브 콘크리트 클링커 저장 돔(Clinker Dome, 지름 17.2m, 높이 14m)
+#   - 중앙~우측 남북(Z축) 평행 쌍둥이 회전 가마 2기 + 우측 후방 예열탑(27m)·쌍굴뚝
+#   - 좌측 후방 3연동 출하 사일로 + 전면 철도 인입선 + 우측 앞 포장·출하동
+# ==============================================================================
+static func _cement_plant_b(k: MeshKit) -> void:
+	M.base_pad(k, 48.0, 48.0, Color("#96948c"), M.C_CONCRETE_DARK)
+
+	if k.lod == 2:
+		_ribbed_dome(k, Vector3(-12.5, 0.14, -9.5), 8.6, 13.8, Color("#c8c5bc"), Color("#6b737a"))
+		k.paint(Color("#a8a59b"), 0.75, 0.15, 0.5)
+		for kx: float in [2.5, 8.2]:
+			k.at(Vector3(kx, 5.4, -0.5), Vector3(-0.055, 0.0, 0.0))
+			k.cyl(1.55, 24.0, Vector3.ZERO, "z", 12)
+			k.home()
+		k.paint(Color("#8c9298"), 0.58, 0.38, 0.44)
+		k.box(Vector3(8.5, 26.5, 8.0), Vector3(14.5, 13.39, 15.5), 0.0)
+		M.chimney(k, Vector3(15.5, 26.6, 15.5), 0.9, 0.68, 6.4, false, true)
+		M.chimney(k, Vector3(19.5, 0.14, 12.0), 1.35, 0.7, 25.0, false, true)
+		for sz: float in [6.5, 12.8, 19.0]:
+			M.silo(k, Vector3(-17.5, 0.14, sz), 2.7, 17.5, Color("#c5c2b8"), false)
+		return
+
+	M.ground_patch(k, Vector3(4.0, 0.0, -17.5), Vector2(36.0, 9.5), M.C_ASPHALT, 0.9)
+	M.rail_spur(k, Vector3(-22.5, 0.14, -20.5), Vector3(22.5, 0.14, -20.5))
+
+	# 1. 좌측 전면 초대형 리브 콘크리트 클링커 저장 돔(X=-12.5, Z=-9.5, 지름 17.2m, 높이 13.8m)
+	_ribbed_dome(k, Vector3(-12.5, 0.14, -9.5), 8.6, 13.8, Color("#cbc7be"), Color("#5d666e"))
+
+	# 2. 중앙~우측 남북(Z축) 평행 쌍둥이 회전 가마(Rotary Kilns, X=+2.5 & +8.2, 길이 25m)
+	for kx: float in [2.5, 8.2]:
+		k.paint(Color("#aba79d"), 0.72, 0.18, 0.48)
+		k.at(Vector3(kx, 5.5, -0.5), Vector3(-0.055, 0.0, 0.0))
+		k.cyl(1.55, 25.0, Vector3.ZERO, "z", 20 if k.lod == 0 else 10)
+		if k.lod == 0:
+			k.paint(M.C_STEEL_DARK, 0.5, 0.6, 0.45)
+			for dz: float in [-8.5, 0.0, 8.5]:
+				k.cyl(1.88, 0.72, Vector3(0.0, 0.0, dz), "z", 18)
+		k.home()
+		# 가마 지지 콘크리트 교각 3개씩
+		k.paint(M.C_CONCRETE, 0.85, 0.0, 0.45)
+		for pz: float in [-9.0, -0.5, 8.0]:
+			var ph: float = 3.8 + (pz + 9.0) * 0.055
+			k.box(Vector3(3.0, ph, 1.8), Vector3(kx, 0.14 + ph * 0.5, pz), 0.04)
+	# 전면 클링커 냉각기 하우스(가마 앞단 Z=-14.0)
+	k.paint(Color("#7a8086"), 0.62, 0.35, 0.42)
+	k.box(Vector3(10.6, 6.2, 5.6), Vector3(5.35, 3.24, -14.0), 0.04)
+	M.window_recess_z(k, -1.0, 5.35, 4.2, -16.8, 7.2, 1.4, true)
+
+	# 3. 우측 후방 27m 사이클론 예열탑 + 상부 굴뚝(33m) + 우측 독립 적백 굴뚝(25m)
+	var pt := Vector3(13.5, 0.14, 15.5)
+	for py: float in [6.5, 13.0, 19.5, 26.0]:
+		k.paint(Color("#bab7ac"), 0.8, 0.0, 0.4)
+		k.box(Vector3(9.4, 0.5, 8.6), pt + Vector3(0.0, py, 0.0), 0.02)
+	k.paint(Color("#8c9298"), 0.55, 0.42, 0.44)
+	for sx: float in [-4.2, 4.2]:
+		for sz: float in [-3.8, 3.8]:
+			k.box(Vector3(0.62, 26.2, 0.62), pt + Vector3(sx, 13.1, sz), 0.02)
+	if k.lod == 0:
+		for i: int in range(3):
+			var cyc: Vector3 = pt + Vector3(-1.4 if i % 2 == 0 else 1.4, 6.5 + float(i) * 6.5, 0.0)
+			k.paint(Color("#c0b9a8"), 0.6, 0.25, 0.48)
+			k.lathe([[0.0, 0.48], [2.4, 1.8], [4.5, 1.8], [5.0, 0.85]], cyc, "y", 14, 0.5)
+			M.smooth_pipe(k, [cyc + Vector3(0.0, 5.0, 0.0), cyc + Vector3(0.0, 6.2, 0.0), cyc + Vector3(2.8 if i % 2 == 0 else -2.8, 6.6, 0.0)], 0.52, 0.5, 8)
+		k.paint(M.C_SAFETY_Y, 0.5, 0.2, 0.3)
+		for sz: float in [-4.2, 4.2]:
+			k.box(Vector3(9.4, 0.08, 0.08), pt + Vector3(0.0, 27.2, sz), 0.0)
+		for sx: float in [-4.6, 4.6]:
+			k.box(Vector3(0.08, 0.08, 8.6), pt + Vector3(sx, 27.2, 0.0), 0.0)
+	M.chimney(k, Vector3(15.5, 26.6, 15.5), 0.9, 0.68, 6.4, false, true)
+	M.chimney(k, Vector3(19.5, 0.14, 12.0), 1.38, 0.72, 25.0, false, true)
+	k.paint(M.C_STEEL_DARK, 0.55, 0.55, 0.45)
+	M.smooth_pipe(k, [Vector3(16.0, 7.5, 13.5), Vector3(19.5, 7.5, 12.0)], 0.6, 0.6, 8)
+	# 두 가마 후단을 예열탑에 연결하는 대형 고온 가스 덕트
+	M.smooth_pipe(k, [Vector3(2.5, 6.6, 12.0), Vector3(2.5, 8.2, 15.5), Vector3(9.5, 8.2, 15.5)], 0.72, 0.9, 10 if k.lod == 0 else 6)
+	M.smooth_pipe(k, [Vector3(8.2, 6.6, 12.0), Vector3(8.2, 8.2, 15.5), Vector3(9.8, 8.2, 15.5)], 0.72, 0.9, 10 if k.lod == 0 else 6)
+
+	# 4. 좌측 후방 3연동 대형 시멘트 출하 사일로(X=-17.5, Z=+6.5, +12.8, +19.0) + 돔 연결 컨베이어
+	for sz: float in [6.5, 12.8, 19.0]:
+		M.silo(k, Vector3(-17.5, 0.14, sz), 2.75, 17.5, Color("#c7c4ba"), false)
+	k.paint(Color("#8c9298"), 0.55, 0.35, 0.38)
+	k.box(Vector3(3.6, 2.4, 16.5), Vector3(-17.5, 19.0, 12.75), 0.03)
+	k.livery(1, 0.42, 0.12, 0.25)
+	k.box(Vector3(3.8, 0.75, 16.7), Vector3(-17.5, 19.6, 12.75), 0.01)
+	M.conveyor(k, Vector3(-12.5, 14.5, -5.0), Vector3(-16.2, 18.8, 6.0), 1.6, true, 1)
+	M.conveyor(k, Vector3(0.4, 4.6, -13.5), Vector3(-11.2, 14.2, -9.5), 1.5, true, 1)
+
+	# 5. 우측 전면 포장·출하동 + 석회석 야적 더미
+	M.gabled_hall(k, Vector3(17.5, 0.14, -7.5), 9.6, 5.8, 2.4, 14.5, Color("#9ba1a6"), Color("#676e74"), true, 0.0, true)
+	M.industrial_door_z(k, Vector3(17.5, 0.14, -14.75), -1.0, 4.2, 4.2)
+	M.cargo_pile(k, Vector3(-6.0, 0.14, 14.5), Vector2(10.5, 9.0), 4.2, Color("#ccc5b4"), 89, true)
+
+	M.fence_perimeter(k, 24.0, 24.0, 6.5, 2.0)
+	_lamps_4(k, 21.2, 10.5)
+
+
+# ==============================================================================
+# 11. 제지 공장 둘째 모습 (ind_paper_mill_b) — 48m x 48m
+# A(후방 동서 초지기동 + 좌전 통나무 갠트리 + 우측 단일 침전지)와 달리:
+#   - 우측 남북(Z축) 관통 초대형 아치형 초지기동(길이 34m) + 중앙 후방 회수 보일러 타워(22m)·쌍굴뚝
+#   - 좌측 전면 쌍둥이 원형 폐수 침전지(Clarifier Basins, 반지름 5.2m x 2)
+#   - 좌측 후방 거대 황금 우드칩 야적 더미 + 고압 펄프 증해탑(19.5m) + 고가 칩 컨베이어 + 대형 종이 롤 야적
+# ==============================================================================
+static func _paper_mill_b(k: MeshKit) -> void:
+	M.base_pad(k, 48.0, 48.0, M.C_CONCRETE, M.C_CONCRETE_DARK)
+
+	if k.lod == 2:
+		_barrel_hall(k, Vector3(13.5, 0.14, 1.5), 13.5, 8.8, 3.2, 34.0, Color("#7d978c"), Color("#3c5048"), 0.0, false, false)
+		k.paint(Color("#9aaea4"), 0.65, 0.15, 0.35)
+		k.box(Vector3(9.5, 20.5, 9.5), Vector3(0.0, 10.39, 13.5), 0.0)
+		_clarifier_basin(k, Vector3(-15.5, 0.14, -12.5), 5.2, 2.0, Color("#3f635a"))
+		_clarifier_basin(k, Vector3(-4.0, 0.14, -13.5), 4.8, 2.0, Color("#3f635a"))
+		M.silo(k, Vector3(-10.5, 0.14, 12.5), 2.4, 18.5, Color("#cdd3cf"), true)
+		M.cargo_pile(k, Vector3(-16.5, 0.14, 12.0), Vector2(10.5, 11.5), 5.2, Color("#c79b52"), 101, false)
+		M.chimney(k, Vector3(4.5, 0.14, 19.2), 1.45, 0.8, 29.5, false, true)
+		M.chimney(k, Vector3(-3.5, 0.14, 19.2), 1.2, 0.68, 24.5, false, true)
+		return
+
+	M.ground_patch(k, Vector3(-15.5, 0.0, 12.0), Vector2(15.0, 18.0), Color("#7d6b4c"), 0.94)
+	M.ground_patch(k, Vector3(1.0, 0.0, -4.0), Vector2(12.0, 16.0), M.C_ASPHALT, 0.9)
+
+	# 1. 우측 남북 관통 초대형 아치형 초지기동(Paper Machine Hall, X=+13.5, Z=+1.5, 길이 34m)
+	_barrel_hall(k, Vector3(13.5, 0.14, 1.5), 13.5, 8.8, 3.2, 34.0, Color("#7c968b"), Color("#394d45"), 0.0, true, true)
+	k.livery(1, 0.38, 0.12, 0.24)
+	k.box(Vector3(0.16, 0.9, 34.2), Vector3(6.68, 7.9, 1.5), 0.01)
+	k.box(Vector3(0.16, 0.9, 34.2), Vector3(20.32, 7.9, 1.5), 0.01)
+	M.industrial_door_z(k, Vector3(13.5, 0.14, -15.5), -1.0, 5.2, 4.8)
+	# 초지기동 지붕 증기 배출 후드 4기
+	for vz: float in [-9.0, -2.0, 5.0, 12.0]:
+		k.paint(M.C_GALV, 0.44, 0.68, 0.28)
+		k.cyl(0.75, 1.3, Vector3(13.5, 14.1, vz), "y", 10)
+		k.cone(1.0, 0.16, 0.48, Vector3(13.5, 14.95, vz), "y", 10)
+
+	# 2. 중앙 후방 21m 회수 보일러 타워(Recovery Boiler) + 쌍둥이 적백 굴뚝(29.5m + 24.5m)
+	k.paint(Color("#9aaea4"), 0.62, 0.18, 0.34)
+	k.box(Vector3(9.4, 20.5, 9.2), Vector3(0.0, 10.39, 12.5), 0.04)
+	k.paint(Color("#43544c"), 0.58, 0.32, 0.35)
+	k.box(Vector3(9.8, 0.55, 9.6), Vector3(0.0, 20.8, 12.5), 0.02)
+	for wy: float in [6.5, 12.0, 17.5]:
+		M.window_recess_z(k, -1.0, 0.0, wy, 7.9, 6.2, 1.6, true)
+		if k.lod == 0:
+			M.window_recess_z(k, 1.0, 0.0, wy, 17.1, 6.2, 1.6, true)
+	M.chimney(k, Vector3(4.5, 0.14, 19.2), 1.48, 0.80, 29.5, false, true)
+	M.chimney(k, Vector3(-3.5, 0.14, 19.2), 1.22, 0.68, 24.5, false, true)
+	k.paint(M.C_STEEL_DARK, 0.55, 0.55, 0.42)
+	M.smooth_pipe(k, [Vector3(2.8, 11.0, 16.5), Vector3(4.5, 11.0, 19.2)], 0.65, 0.6, 8)
+	M.smooth_pipe(k, [Vector3(-2.2, 10.0, 16.5), Vector3(-3.5, 10.0, 19.2)], 0.55, 0.6, 8)
+
+	# 3. 좌측 전면 쌍둥이 원형 폐수 침전지(Clarifier Basins, X=-15.5, Z=-12.5 / X=-4.0, Z=-13.5)
+	_clarifier_basin(k, Vector3(-15.5, 0.14, -12.5), 5.2, 2.0, Color("#3e645a"), 0.45)
+	_clarifier_basin(k, Vector3(-4.0, 0.14, -13.5), 4.8, 2.0, Color("#466e62"), -0.85)
+	M.pipe_rack(k, Vector3(-15.5, 0.14, -6.5), Vector3(6.2, 0.14, -6.5), 4.5, 3, [Color("#7c968b"), M.C_GALV, M.C_SAFETY_Y])
+
+	# 4. 좌측 후방 거대 우드칩 야적 더미 + 고압 펄프 증해탑 2기 + 고가 칩 컨베이어
+	M.cargo_pile(k, Vector3(-17.0, 0.14, 13.0), Vector2(10.5, 12.0), 5.2, Color("#c79b52"), 101, true)
+	M.silo(k, Vector3(-9.5, 0.14, 12.5), 2.35, 18.5, Color("#cfd5d1"), true)
+	M.silo(k, Vector3(-9.5, 0.14, 5.8), 1.95, 14.5, Color("#b9c4be"), true)
+	M.conveyor(k, Vector3(-15.5, 2.5, 7.2), Vector3(-9.5, 19.4, 12.0), 1.5, true, 1)
+	M.pipe_rack(k, Vector3(-7.0, 0.14, 11.5), Vector3(6.5, 0.14, 11.5), 8.2, 3, [Color("#d0d6d2"), Color("#7c968b"), M.C_SAFETY_Y])
+
+	# 5. 중앙 전면 점보 백색 종이 롤 출하 야적장 + 캐노피
+	for i: int in range(8 if k.lod == 0 else 4):
+		var rx: float = -1.8 + float(i % 2) * 2.5
+		var rz: float = -4.2 + float(i / 2) * 2.5
+		k.paint(Color("#efede6"), 0.8, 0.0, 0.1)
+		k.cyl(0.95, 2.2, Vector3(rx, 1.24, rz), "y", 16 if k.lod == 0 else 8, 0.05)
+		k.paint(Color("#6b4a2f"), 0.8, 0.0, 0.2)
+		k.cyl(0.18, 2.25, Vector3(rx, 1.24, rz), "y", 8)
+
+	M.fence_perimeter(k, 24.0, 24.0, 6.5, 2.0)
+	_lamps_4(k, 21.2, 10.5)
