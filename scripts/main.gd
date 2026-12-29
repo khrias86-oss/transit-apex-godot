@@ -54,6 +54,7 @@ func _ready() -> void:
 
 
 func _connect_signals() -> void:
+	engine.world_rebuilt.connect(_fit_sky)
 	engine.sfx_requested.connect(func(s: String) -> void: audio_mgr.play(s))
 	engine.weather_changed.connect(func(w: String) -> void: ($SkyRig as SkyRig).set_weather(w))
 	engine.weather_changed.connect(func(w: String) -> void: cab_driving.set_rain_mode(w == "rain" or w == "storm"))
@@ -107,6 +108,11 @@ func _connect_signals() -> void:
 	hud.drive_horn.connect(func() -> void: cab_driving.trigger_horn())
 	hud.drive_exit.connect(_stop_driving)
 	cab_driving.horn_blasted.connect(func() -> void: audio_mgr.play("horn", -3.0))
+
+
+func _fit_sky() -> void:
+	($SkyRig as SkyRig).set_world(Lands.of(engine)["look"].get("sky", ""))
+	camera_rig._apply_lighting_preset(camera_rig.lighting_mode)
 
 
 func _buzz(ms: int) -> void:
@@ -296,7 +302,7 @@ func _refresh_plan() -> void:
 		return
 	var pins: Array = [_from] + _via + [_to]
 	if tool == "line":
-		var specs: Array = GameData.get_available_vehicles(_mode, int(engine.state["era"]))
+		var specs: Array = GameData.get_available_vehicles(_mode, int(engine.state["era"]), Lands.world(engine))
 		var pick: Dictionary = specs[posmod(specs.size() - 1 - int(hud.plan_opts["spec"]), specs.size())]
 		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": pick["id"], "count": hud.plan_opts["count"]})
 		hud.show_line_quote(_quote, "%s → %s" % [_place_name(_from), _place_name(_to)])

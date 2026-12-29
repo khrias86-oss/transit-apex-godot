@@ -98,6 +98,10 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 			"office": pool = OFFICES[era]
 			"public": pool = PUBLIC if i > 1 else [PUBLIC[0]]
 			_: pool = ["park_a", "park_b", "plaza_a"]
+		if Lands.world(world.engine) == "space":
+			pool = {"house": ["colony_dome_a", "colony_dome_b", "colony_tube"], "shop": ["colony_hub", "colony_dome_b"], "office": ["colony_tower", "colony_hub"], "public": ["colony_landing", "colony_hub"]}.get(kind, ["colony_garden"])
+			if _known(pool).is_empty():
+				pool = ["b2020_lab_a", "b2020_lab_b"]
 		pool = _known(pool)
 		if pool.is_empty():
 			continue

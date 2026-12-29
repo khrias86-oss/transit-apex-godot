@@ -11,7 +11,7 @@ const MAX_AUTO_VEHICLES: int = 4
 # opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성)
 static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionary:
 	var mode: String = opts["mode"]
-	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]))
+	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng))
 	if specs.is_empty():
 		return _invalid("ERR_NO_VEHICLE")
 	var wanted: Array = specs.filter(func(s: Dictionary) -> bool: return s["id"] == String(opts.get("spec_id", "")))
@@ -116,7 +116,7 @@ static func _invalid(code: String, args: Array = []) -> Dictionary:
 
 
 static func _pick_spec(eng: TycoonEngine, mode: String, wanted: String) -> Dictionary:
-	var options: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]))
+	var options: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng))
 	for s: Dictionary in options:
 		if s["id"] == wanted:
 			return s
@@ -329,7 +329,7 @@ static func _accepts_at(eng: TycoonEngine, cells: Array, radius: int) -> Diction
 	var out: Dictionary = {}
 	for town: Dictionary in eng.state["towns"]:
 		if TownSystem.cover(town, cells, float(radius), int(eng.state["width"])) > 0.0:
-			for c: String in GameData.TOWN_ACCEPTED:
+			for c: String in GameData.accepted_by_towns(Lands.world(eng)):
 				if int(GameData.CARGOS[c]["era"]) <= int(eng.state["era"]):
 					out[c] = true
 	for ind: Dictionary in eng.state["industries"]:

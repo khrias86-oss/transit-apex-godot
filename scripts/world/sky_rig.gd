@@ -270,6 +270,47 @@ func set_weather(kind: String) -> void:
 	_apply_atmosphere()
 
 
+# 하늘의 종류: ""(지구), "moon"(공기 없음), "mars"(붉은 먼지)
+var sky_kind: String = ""
+
+func set_world(kind: String) -> void:
+	sky_kind = kind
+	_ensure_nodes()
+	_apply_atmosphere()
+
+
+# 공기가 없는 달: 낮에도 하늘이 검고 별이 보이며 그림자가 짙다. 화성: 옅은 갈색 하늘과 먼지.
+func _apply_alien() -> void:
+	var day: float = 1.0 - night_factor
+	if sky_kind == "moon":
+		for key: String in ["zenith_color", "mid_sky_color", "horizon_color", "anti_solar_color", "fog_color", "sun_glow_color"]:
+			sky_material.set_shader_parameter(key, Color(0.004, 0.005, 0.008))
+		sky_material.set_shader_parameter("ground_color", Color(0.02, 0.02, 0.02))
+		sky_material.set_shader_parameter("star_intensity", 1.2)
+		sky_material.set_shader_parameter("milky_way_intensity", 1.0)
+		sky_material.set_shader_parameter("sun_glow_strength", 0.15)
+		environment.fog_enabled = false
+		environment.volumetric_fog_enabled = false
+		environment.ambient_light_color = Color(0.55, 0.60, 0.70)
+		environment.ambient_light_energy = lerpf(0.30, 0.22, day)
+		environment.ambient_light_sky_contribution = 0.0
+		sun_light.light_color = Color(1.0, 0.98, 0.95)
+		sun_light.light_energy *= 1.25
+	else:
+		sky_material.set_shader_parameter("zenith_color", Color(0.46, 0.33, 0.24).lerp(Color(0.02, 0.02, 0.03), night_factor))
+		sky_material.set_shader_parameter("mid_sky_color", Color(0.66, 0.48, 0.34).lerp(Color(0.03, 0.03, 0.04), night_factor))
+		sky_material.set_shader_parameter("horizon_color", Color(0.80, 0.62, 0.45).lerp(Color(0.05, 0.04, 0.05), night_factor))
+		sky_material.set_shader_parameter("fog_color", Color(0.76, 0.56, 0.40).lerp(Color(0.05, 0.04, 0.05), night_factor))
+		environment.fog_enabled = true
+		environment.fog_light_color = Color(0.72, 0.52, 0.37).lerp(Color(0.05, 0.04, 0.05), night_factor)
+		environment.fog_density *= 1.8
+		sun_light.light_color = Color(1.0, 0.90, 0.78)
+		sun_light.light_energy *= 0.8
+	sky_material.set_shader_parameter("cloud_coverage", 0.0)
+	sky_material.set_shader_parameter("cloud_density", 0.0)
+	sky_material.set_shader_parameter("cloud_cirrus_amount", 0.0)
+
+
 func set_quality(level: int) -> void:
 	quality_level = clampi(level, 0, 2)
 	_ensure_nodes()
@@ -519,6 +560,9 @@ func _apply_atmosphere() -> void:
 	var weather_night_boost: float = 0.28 if current_weather == "storm" else (0.10 if current_weather == "rain" else 0.0)
 	night_factor = clampf(maxf(float(s["night"]), weather_night_boost), 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("night_factor", night_factor)
+	environment.fog_enabled = true
+	if sky_kind != "":
+		_apply_alien()
 	if not is_equal_approx(night_factor, _last_emitted_night):
 		_last_emitted_night = night_factor
 		night_changed.emit(night_factor)

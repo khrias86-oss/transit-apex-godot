@@ -21,6 +21,7 @@ var _img: Image
 var _use_tex: ImageTexture
 var _ocean: MeshInstance3D
 var _built := Vector2i.ZERO
+var sink: float = -1.9
 
 
 func _init() -> void:
@@ -61,6 +62,22 @@ func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> 
 
 
 # 칸 쓰임(도시·밭·숲). 땅 색을 정한다.
+# 땅의 성격에 맞춰 색·눈·물을 바꾼다
+func set_look(look: Dictionary) -> void:
+	var airless: float = look.get("airless", 0.0)
+	mat.set_shader_parameter("dryness", look.get("dry", 0.25))
+	mat.set_shader_parameter("ground_tint", look.get("ground", Vector3(0.98, 1.02, 0.86)))
+	mat.set_shader_parameter("sand_color", look.get("sand", Color(0.70, 0.62, 0.46)))
+	mat.set_shader_parameter("rock_tint", look.get("rock", Vector3(0.86, 0.82, 0.76)))
+	mat.set_shader_parameter("snow_line", look.get("snow", 6.4))
+	mat.set_shader_parameter("airless", airless)
+	mat.set_shader_parameter("snow_cover", look.get("snow_cover", 0.0))
+	mat.set_shader_parameter("sink", 0.4 if airless > 0.0 else -1.9)
+	sink = 0.4 if airless > 0.0 else -1.9
+	if _ocean != null:
+		_ocean.visible = airless <= 0.0
+
+
 func set_use(use: Image) -> void:
 	_use_tex = ImageTexture.create_from_image(use)
 	mat.set_shader_parameter("tile_use", _use_tex)
@@ -183,5 +200,5 @@ func sample(wx: float, wz: float) -> float:
 		var n: float = crag_at(wx, wz)
 		y += n * clampf((y - 1.35) * 0.30, 0.0, 1.5)
 		if ox + oz > 0.0:
-			y = lerpf(y, -1.9, smoothstep(0.0, 8.0, sqrt(ox * ox + oz * oz) + n * 1.5))
+			y = lerpf(y, sink, smoothstep(0.0, 8.0, sqrt(ox * ox + oz * oz) + n * 1.5))
 	return y

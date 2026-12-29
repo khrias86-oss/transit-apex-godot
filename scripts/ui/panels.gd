@@ -49,7 +49,7 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 			if wait_pct >= 25:
 				items.append(UiKit.label(_tr("UI_WAIT_HINT"), "Dim", true))
 		var rid: String = r["id"]
-		var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]))
+		var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]), Lands.world(eng))
 		var spec: Dictionary = specs[specs.size() - 1]
 		items.append(UiKit.row([
 			UiKit.button("+1 %s" % Msg.money(int(spec["cost"])), _act(hud, {"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec["id"]}), "", "", true),

@@ -36,7 +36,7 @@ static func _on_new_month(eng: TycoonEngine) -> void:
 
 static func advance_to_era(eng: TycoonEngine, new_era: int) -> void:
 	eng.state["era"] = new_era
-	for kind: String in GameData.get_new_era_industries(new_era):
+	for kind: String in (GameData.get_new_era_industries(new_era) if Lands.world(eng) == "earth" else [] as Array[String]):
 		WorldGen.try_place_industry(eng, kind)
 	for st: Dictionary in eng.state["stations"]:
 		BuildSystem.refresh_station_catchment(eng, st)

@@ -18,8 +18,10 @@ static func generate_world(eng: TycoonEngine) -> void:
 	var kinds: Array[String] = []
 	for e: int in range(1, start_era + 1):
 		kinds.append_array(GameData.get_new_era_industries(e))
+	if Lands.world(eng) == "space":
+		kinds = GameData.space_industries()
 	var want: int = industry_count(w, h)
-	if want <= 8:
+	if want <= 8 and Lands.world(eng) == "earth":
 		kinds.clear()
 		kinds.append_array(["coal_mine", "coal_mine", "iron_mine", "forest_camp", "steel_mill", "goods_factory", "goods_factory"])
 		for e: int in range(2, start_era + 1):
@@ -55,9 +57,11 @@ static func _terrain(eng: TycoonEngine, w: int, h: int, preset: String) -> Array
 	ridge.frequency = 0.013
 	ridge.fractal_octaves = 3
 
-	var water_thr: float = -0.05 if preset == "archipelago" else (-0.34 if preset == "highland" else -0.22)
-	var hill_thr: float = 0.14 if preset == "highland" else 0.28
-	var mtn_thr: float = 0.36 if preset == "highland" else 0.50
+	var land_def: Dictionary = Lands.LIST.get(preset, Lands.LIST["balanced"])
+	var water_thr: float = land_def["water"]
+	var hill_thr: float = land_def["hill"]
+	var mtn_thr: float = land_def["mtn"]
+	var no_sea: bool = water_thr < -5.0
 	var river_horiz: bool = eng.rng.randf() < 0.5
 	var river_center: float = eng.rng.randf_range(0.38, 0.62)
 	var river_phase: float = eng.rng.randf_range(0.0, TAU)
@@ -72,25 +76,28 @@ static func _terrain(eng: TycoonEngine, w: int, h: int, preset: String) -> Array
 			var edge: float = maxf(absf(nx), absf(ny))
 			if preset == "archipelago":
 				n -= pow(edge, 2.2) * 0.45
-			elif edge > 0.80:
+			elif edge > 0.80 and not no_sea:
 				n -= (edge - 0.80) * 1.9
 			if big:
 				# 능선이 이어지는 산맥. 바닷가까지 내려오지 않게 땅 높이로 눌러 준다
 				var r: float = maxf(0.0, ridge.get_noise_2d(float(x), float(y)) - (0.34 if preset == "highland" else 0.46))
-				n = n * 0.62 + r * 1.9 * clampf((n - water_thr) * 3.0, 0.0, 1.0)
+				n = n * 0.62 + r * 1.9 * (1.0 if no_sea else clampf((n - water_thr) * 3.0, 0.0, 1.0))
 			land[y * w + x] = n
 	var river := PackedByteArray()
 	river.resize(w * h)
 	if big:
-		for _i: int in range(2 if preset == "archipelago" else 6):
+		for _i: int in range(int(land_def["rivers"])):
 			_carve_river(eng, land, river, w, h, water_thr, mtn_thr)
-	elif preset != "archipelago":
+	elif preset != "archipelago" and not no_sea:
 		for y: int in range(h):
 			for x: int in range(w):
 				var along: float = float(x) if river_horiz else float(y)
 				var mid: float = float(h if river_horiz else w) * river_center + sin(along * 0.23 + river_phase) * 2.3
 				if absf((float(y) if river_horiz else float(x)) - mid) < 0.9:
 					river[y * w + x] = 1
+
+	for _i: int in range(int((land_def["rule"] as Dictionary).get("craters", 0)) * w * h / 22500):
+		_dig_crater(eng, land, w, h, hill_thr, mtn_thr)
 
 	var tiles: Array[Dictionary] = []
 	for y: int in range(h):
@@ -107,7 +114,7 @@ static func _terrain(eng: TycoonEngine, w: int, h: int, preset: String) -> Array
 			elif n >= hill_thr:
 				terrain = "hill"
 				elev = 3 if n > (hill_thr + mtn_thr) * 0.5 else 2
-			elif fnoise.get_noise_2d(float(x), float(y)) > 0.14:
+			elif fnoise.get_noise_2d(float(x), float(y)) > float(land_def["forest"]):
 				terrain = "forest"
 			tiles.append({
 				"x": x, "y": y,
@@ -119,7 +126,7 @@ static func _terrain(eng: TycoonEngine, w: int, h: int, preset: String) -> Array
 	for y: int in range(h):
 		for x: int in range(w):
 			var t: Dictionary = tiles[y * w + x]
-			if t["terrain"] == "grass" or (big and t["terrain"] == "forest"):
+			if not no_sea and (t["terrain"] == "grass" or (big and t["terrain"] == "forest")):
 				for d: Vector2i in SmartPathfinder.DIRS:
 					var nx: int = x + d.x
 					var ny: int = y + d.y
@@ -127,6 +134,20 @@ static func _terrain(eng: TycoonEngine, w: int, h: int, preset: String) -> Array
 						t["terrain"] = "coast"
 						break
 	return tiles
+
+
+# 운석 구덩이: 가장자리는 둥근 언덕, 안쪽은 평평하다. 큰 것은 드물다.
+static func _dig_crater(eng: TycoonEngine, land: PackedFloat32Array, w: int, h: int, hill_thr: float, mtn_thr: float) -> void:
+	var r: float = 2.0 + pow(eng.rng.randf(), 3.5) * 13.0
+	var c := Vector2(eng.rng.randf_range(0.0, float(w)), eng.rng.randf_range(0.0, float(h)))
+	for y: int in range(maxi(0, int(c.y - r * 1.4)), mini(h, int(c.y + r * 1.4) + 1)):
+		for x: int in range(maxi(0, int(c.x - r * 1.4)), mini(w, int(c.x + r * 1.4) + 1)):
+			var d: float = c.distance_to(Vector2(x, y)) / r
+			var i: int = y * w + x
+			if d < 0.78:
+				land[i] = 0.0
+			elif d < 1.12:
+				land[i] = maxf(land[i], (mtn_thr if r > 9.0 and d > 0.88 and d < 1.0 else hill_thr) + 0.02)
 
 
 # 높은 곳에서 시작해 낮은 쪽으로 구불구불 흘러 바다나 다른 강에 닿는다. 아래로 갈수록 넓어진다.
@@ -176,7 +197,7 @@ static func _carve_river(eng: TycoonEngine, land: PackedFloat32Array, river: Pac
 static func _place_towns(eng: TycoonEngine, start_era: int) -> void:
 	var w: int = eng.state["width"]
 	var h: int = eng.state["height"]
-	var city_names: Array[String] = GameData.GLOBAL_TOWNS.duplicate()
+	var city_names: Array[String] = (GameData.COLONIES if Lands.world(eng) == "space" else GameData.GLOBAL_TOWNS).duplicate()
 	for i: int in range(city_names.size() - 1, 0, -1):
 		var j: int = eng.rng.randi_range(0, i)
 		var tmp: String = city_names[i]
@@ -207,7 +228,7 @@ static func _place_towns(eng: TycoonEngine, start_era: int) -> void:
 		var pop: int = eng.rng.randi_range(1600, 5200) + (start_era - 1) * 2000
 		if big:
 			pop = eng.rng.randi_range(14000, 24000) if n < 2 else (eng.rng.randi_range(5000, 10000) if n < 6 else eng.rng.randi_range(1500, 3800))
-			pop = int(float(pop) * (1.0 + 0.55 * float(start_era - 1)))
+			pop = int(float(pop) * (1.0 + 0.55 * float(start_era - 1))) if Lands.world(eng) == "earth" else pop / 2
 		var town: Dictionary = {
 			"id": tid, "name": city_names[n], "x": x, "y": y, "population": pop,
 			"service_score": 0, "served": 0, "era_style": start_era

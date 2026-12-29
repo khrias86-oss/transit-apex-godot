@@ -17,6 +17,8 @@ const GLOBAL_TOWNS: Array[String] = [
 	"Montreal"
 ]
 
+const COLONIES: Array[String] = ["Tranquility", "Tycho Rim", "Aitken", "Copernicus", "Serenity", "Hadley", "Mare Crisium", "Shackleton", "Clavius", "Kepler Dome", "Plato", "Daedalus"]
+
 const AI_PRESETS: Array[Dictionary] = [
 	{"name": "Continental Rail Group", "color": Color("#ef4444"), "persona": "rail_baron"},
 	{"name": "SkyBridge Global", "color": Color("#8b5cf6"), "persona": "aero_logistics"},
@@ -39,6 +41,15 @@ const CARGOS: Dictionary = {
 	"timber": {"name": "Timber", "ko": "목재", "price": 250, "time_sens": 0.18, "era": 1, "carbon": 0.0},
 	"steel": {"name": "Steel", "ko": "강철", "price": 420, "time_sens": 0.25, "era": 1, "carbon": 0.0},
 	"goods": {"name": "Consumer Goods", "ko": "소비재", "price": 460, "time_sens": 0.45, "era": 1, "carbon": 0.0},
+	"grain": {"name": "Grain", "ko": "곡물", "price": 210, "time_sens": 0.2, "era": 1, "carbon": 0.0},
+	"livestock": {"name": "Livestock", "ko": "가축", "price": 300, "time_sens": 0.7, "era": 1, "carbon": 0.0},
+	"food": {"name": "Food", "ko": "식료품", "price": 430, "time_sens": 0.75, "era": 1, "carbon": 0.0},
+	"stone": {"name": "Stone & Sand", "ko": "석재·모래", "price": 190, "time_sens": 0.05, "era": 1, "carbon": 0.0},
+	"cement": {"name": "Cement", "ko": "시멘트", "price": 300, "time_sens": 0.15, "era": 1, "carbon": 0.1},
+	"paper": {"name": "Paper", "ko": "종이", "price": 380, "time_sens": 0.3, "era": 1, "carbon": 0.0},
+	"glass": {"name": "Glass", "ko": "유리", "price": 450, "time_sens": 0.25, "era": 2, "carbon": 0.0},
+	"machinery": {"name": "Machinery", "ko": "기계", "price": 640, "time_sens": 0.3, "era": 2, "carbon": 0.0},
+	"plastics": {"name": "Plastics", "ko": "플라스틱", "price": 470, "time_sens": 0.25, "era": 2, "carbon": 0.08},
 	"crude_oil": {"name": "Crude Oil", "ko": "원유", "price": 360, "time_sens": 0.15, "era": 2, "carbon": 0.22},
 	"fuel": {"name": "Refined Fuel", "ko": "정제유", "price": 520, "time_sens": 0.35, "era": 2, "carbon": 0.15},
 	"containers": {"name": "Containers", "ko": "컨테이너", "price": 540, "time_sens": 0.40, "era": 2, "carbon": 0.0},
@@ -49,12 +60,20 @@ const CARGOS: Dictionary = {
 	"lithium": {"name": "Lithium & Rare Earth", "ko": "리튬", "price": 650, "time_sens": 0.30, "era": 4, "carbon": 0.0},
 	"batteries": {"name": "EV Batteries", "ko": "EV배터리", "price": 980, "time_sens": 0.65, "era": 4, "carbon": 0.0},
 	"evs": {"name": "Electric Vehicles", "ko": "전기차", "price": 1150, "time_sens": 0.60, "era": 4, "carbon": 0.0},
+	"ice": {"name": "Water Ice", "ko": "얼음", "price": 240, "time_sens": 0.1, "era": 5, "carbon": 0.0, "world": "space"},
+	"regolith": {"name": "Regolith", "ko": "월면토", "price": 180, "time_sens": 0.05, "era": 5, "carbon": 0.0, "world": "space"},
+	"oxygen": {"name": "Oxygen", "ko": "산소", "price": 620, "time_sens": 0.7, "era": 5, "carbon": 0.0, "world": "space"},
+	"habitat": {"name": "Habitat Modules", "ko": "거주 모듈", "price": 980, "time_sens": 0.3, "era": 5, "carbon": 0.0, "world": "space"},
+	"helium3": {"name": "Helium-3", "ko": "헬륨-3", "price": 1450, "time_sens": 0.4, "era": 5, "carbon": 0.0, "world": "space"},
 	"hydrogen": {"name": "Green Hydrogen", "ko": "그린수소", "price": 1280, "time_sens": 0.75, "era": 5, "carbon": 0.0}
 }
 
+const SPACE_ACCEPTED: Array[String] = ["passengers", "mail", "oxygen", "food", "habitat", "helium3", "ice", "machinery"]
+
 const TOWN_ACCEPTED: Array[String] = [
 	"passengers", "mail", "goods", "fuel", "containers",
-	"semiconductors", "pharma", "ecommerce", "evs", "hydrogen"
+	"semiconductors", "pharma", "ecommerce", "evs", "hydrogen",
+	"food", "paper", "cement", "machinery"
 ]
 
 const INDUSTRIES: Dictionary = {
@@ -62,17 +81,32 @@ const INDUSTRIES: Dictionary = {
 	"iron_mine": {"place": "hill", "name": "Iron Ore Quarry", "ko": "철광산", "produces": ["iron"], "accepts": [], "rate": 4.2, "val": 360000, "fund": 460000, "era": 1, "retrofits": ["silicon_quarry", "lithium_mine"], "color": Color("#9a3412")},
 	"forest_camp": {"place": "forest", "name": "Alpine Timber Mill", "ko": "목재 단지", "produces": ["timber"], "accepts": [], "rate": 4.0, "val": 280000, "fund": 360000, "era": 1, "retrofits": [], "color": Color("#3f6212")},
 	"steel_mill": {"name": "Integrated Steelworks", "ko": "제철소", "produces": ["steel"], "accepts": ["coal", "iron"], "rate": 3.8, "val": 520000, "fund": 680000, "era": 1, "retrofits": ["gigafactory", "ev_plant"], "color": Color("#475569")},
-	"goods_factory": {"name": "Industrial Goods Plant", "ko": "소비재 공장", "produces": ["goods"], "accepts": ["steel", "timber", "fuel"], "rate": 4.0, "val": 480000, "fund": 640000, "era": 1, "retrofits": ["fulfillment", "ev_plant"], "color": Color("#c2410c")},
+	"goods_factory": {"name": "Industrial Goods Plant", "ko": "소비재 공장", "produces": ["goods"], "accepts": ["steel", "timber", "fuel", "paper", "glass", "plastics"], "rate": 4.0, "val": 480000, "fund": 640000, "era": 1, "retrofits": ["fulfillment", "ev_plant"], "color": Color("#c2410c")},
+	"farm": {"place": "farm", "name": "Prairie Farm", "ko": "농장", "produces": ["grain"], "accepts": [], "rate": 4.6, "val": 240000, "fund": 320000, "era": 1, "retrofits": ["livestock"], "color": Color("#a3812f")},
+	"livestock": {"place": "farm", "name": "Cattle Ranch", "ko": "목장", "produces": ["livestock"], "accepts": ["grain"], "rate": 3.4, "val": 260000, "fund": 340000, "era": 1, "retrofits": ["farm"], "color": Color("#7c5a34")},
+	"food_plant": {"place": "", "name": "Food Works", "ko": "식품 공장", "produces": ["food"], "accepts": ["grain", "livestock"], "rate": 4.0, "val": 420000, "fund": 560000, "era": 1, "retrofits": [], "color": Color("#b45309")},
+	"quarry": {"place": "hill", "name": "Stone Quarry", "ko": "채석장", "produces": ["stone"], "accepts": [], "rate": 4.8, "val": 260000, "fund": 340000, "era": 1, "retrofits": [], "color": Color("#78716c")},
+	"cement_plant": {"place": "", "name": "Cement Works", "ko": "시멘트 공장", "produces": ["cement"], "accepts": ["stone", "coal"], "rate": 3.8, "val": 440000, "fund": 580000, "era": 1, "retrofits": [], "color": Color("#9ca3af")},
+	"paper_mill": {"place": "", "name": "Paper Mill", "ko": "제지 공장", "produces": ["paper"], "accepts": ["timber"], "rate": 3.8, "val": 400000, "fund": 540000, "era": 1, "retrofits": [], "color": Color("#65a30d")},
+	"glass_works": {"place": "", "name": "Glass Works", "ko": "유리 공장", "produces": ["glass"], "accepts": ["stone", "fuel"], "rate": 3.4, "val": 520000, "fund": 680000, "era": 2, "retrofits": [], "color": Color("#0ea5e9")},
+	"machine_works": {"place": "", "name": "Machine Works", "ko": "기계 공장", "produces": ["machinery"], "accepts": ["steel", "glass"], "rate": 3.2, "val": 720000, "fund": 920000, "era": 2, "retrofits": ["ev_plant"], "color": Color("#475569")},
 	"oil_rig": {"place": "coast", "name": "Coastal Oil Terminal", "ko": "원유 기지", "produces": ["crude_oil"], "accepts": [], "rate": 4.6, "val": 450000, "fund": 580000, "era": 2, "retrofits": ["hydrogen_plant"], "color": Color("#1e293b")},
-	"refinery": {"name": "Petrochemical Refinery", "ko": "정유소", "produces": ["fuel"], "accepts": ["crude_oil"], "rate": 4.2, "val": 620000, "fund": 780000, "era": 2, "retrofits": ["hydrogen_plant", "biolab"], "color": Color("#991b1b")},
-	"container_hub": {"place": "coast", "name": "Global Container Hub", "ko": "컨테이너 허브", "produces": ["containers"], "accepts": ["goods", "steel", "semiconductors"], "rate": 4.4, "val": 680000, "fund": 850000, "era": 2, "retrofits": [], "color": Color("#0369a1")},
+	"refinery": {"name": "Petrochemical Refinery", "ko": "정유소", "produces": ["fuel", "plastics"], "accepts": ["crude_oil"], "rate": 4.2, "val": 620000, "fund": 780000, "era": 2, "retrofits": ["hydrogen_plant", "biolab"], "color": Color("#991b1b")},
+	"container_hub": {"place": "coast", "name": "Global Container Hub", "ko": "컨테이너 허브", "produces": ["containers"], "accepts": ["goods", "steel", "semiconductors", "machinery", "paper"], "rate": 4.4, "val": 680000, "fund": 850000, "era": 2, "retrofits": [], "color": Color("#0369a1")},
 	"silicon_quarry": {"place": "hill", "name": "High-Purity Silicon Plant", "ko": "실리콘 정제소", "produces": ["silicon"], "accepts": [], "rate": 3.6, "val": 600000, "fund": 760000, "era": 3, "retrofits": [], "color": Color("#1d4ed8")},
 	"semi_fab": {"name": "Semiconductor Foundry Fab", "ko": "반도체 팹", "produces": ["semiconductors"], "accepts": ["silicon", "fuel"], "rate": 3.4, "val": 1150000, "fund": 1450000, "era": 3, "retrofits": [], "color": Color("#1e40af")},
 	"biolab": {"name": "Bio-Pharma Campus", "ko": "바이오 캠퍼스", "produces": ["pharma"], "accepts": ["fuel", "goods"], "rate": 3.2, "val": 960000, "fund": 1200000, "era": 3, "retrofits": [], "color": Color("#0f766e")},
 	"fulfillment": {"name": "E-Commerce Mega-Hub", "ko": "풀필먼트 허브", "produces": ["ecommerce"], "accepts": ["goods", "semiconductors", "containers"], "rate": 4.8, "val": 820000, "fund": 1050000, "era": 3, "retrofits": [], "color": Color("#b45309")},
 	"lithium_mine": {"place": "hill", "name": "Lithium Extraction Basin", "ko": "리튬 채굴장", "produces": ["lithium"], "accepts": [], "rate": 3.8, "val": 880000, "fund": 1100000, "era": 4, "retrofits": [], "color": Color("#047857")},
 	"gigafactory": {"name": "Battery Gigafactory", "ko": "배터리 기가팩토리", "produces": ["batteries"], "accepts": ["lithium", "steel"], "rate": 3.6, "val": 1350000, "fund": 1700000, "era": 4, "retrofits": [], "color": Color("#065f46")},
-	"ev_plant": {"name": "Autonomous EV Assembly", "ko": "스마트 EV 공장", "produces": ["evs"], "accepts": ["batteries", "semiconductors", "steel"], "rate": 3.4, "val": 1650000, "fund": 2100000, "era": 4, "retrofits": [], "color": Color("#0369a1")},
+	"ev_plant": {"name": "Autonomous EV Assembly", "ko": "스마트 EV 공장", "produces": ["evs"], "accepts": ["batteries", "semiconductors", "steel", "machinery", "glass"], "rate": 3.4, "val": 1650000, "fund": 2100000, "era": 4, "retrofits": [], "color": Color("#0369a1")},
+	"ice_mine": {"place": "hill", "name": "Ice Mine", "ko": "얼음 광산", "produces": ["ice"], "accepts": [], "rate": 4.8, "val": 900000, "fund": 1100000, "era": 5, "world": "space", "retrofits": [], "color": Color("#9ccbe0")},
+	"regolith_mine": {"place": "", "name": "Regolith Strip Mine", "ko": "월면토 채굴장", "produces": ["regolith"], "accepts": [], "rate": 5.0, "val": 820000, "fund": 1000000, "era": 5, "world": "space", "retrofits": [], "color": Color("#8f8c86")},
+	"oxygen_plant": {"place": "", "name": "Oxygen Plant", "ko": "산소 공장", "produces": ["oxygen", "hydrogen"], "accepts": ["ice"], "rate": 4.0, "val": 1300000, "fund": 1650000, "era": 5, "world": "space", "retrofits": [], "color": Color("#5fb4d6")},
+	"moon_foundry": {"place": "", "name": "Solar Foundry", "ko": "태양로 제련소", "produces": ["steel", "machinery"], "accepts": ["regolith"], "rate": 3.4, "val": 1400000, "fund": 1800000, "era": 5, "world": "space", "retrofits": [], "color": Color("#c98a3a")},
+	"habitat_yard": {"place": "", "name": "Habitat Yard", "ko": "거주 모듈 조립장", "produces": ["habitat"], "accepts": ["steel", "regolith", "machinery"], "rate": 3.0, "val": 1700000, "fund": 2200000, "era": 5, "world": "space", "retrofits": [], "color": Color("#d7d3c4")},
+	"hydroponics": {"place": "", "name": "Hydroponic Farm", "ko": "수경 농장", "produces": ["food"], "accepts": ["ice"], "rate": 3.8, "val": 1000000, "fund": 1250000, "era": 5, "world": "space", "retrofits": [], "color": Color("#5a9b4c")},
+	"helium_works": {"place": "hill", "name": "Helium-3 Extractor", "ko": "헬륨-3 추출기", "produces": ["helium3"], "accepts": ["regolith"], "rate": 2.6, "val": 2100000, "fund": 2700000, "era": 5, "world": "space", "retrofits": [], "color": Color("#8d7bd1")},
 	"hydrogen_plant": {"place": "coast", "name": "Green Hydrogen Electrolyzer", "ko": "그린수소 플랜트", "produces": ["hydrogen"], "accepts": [], "rate": 4.2, "val": 1800000, "fund": 2250000, "era": 5, "retrofits": [], "color": Color("#0e7490")}
 }
 
@@ -105,6 +139,10 @@ const VEHICLES: Array[Dictionary] = [
 	{"id": "air_jet_2", "name": "Skylark Jetliner", "mode": "air", "era": 2, "cost": 340000, "run": 8200, "speed": 6.4, "cap": 68, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 38.0, "kw": 0, "carries": "pax", "look": "plane", "max_kmh": 820, "color": Color("#f3f5f7"), "accent": Color("#1d6ea5")},
 	{"id": "air_cargo_3", "name": "Whaleback Freighter", "mode": "air", "era": 3, "cost": 520000, "run": 10800, "speed": 6.6, "cap": 110, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 56.0, "kw": 0, "carries": "freight", "look": "plane", "max_kmh": 860, "color": Color("#33404d"), "accent": Color("#5fa8c9")},
 	{"id": "air_drone_5", "name": "Hybrid VTOL Airliner", "mode": "air", "era": 5, "cost": 680000, "run": 9600, "speed": 7.2, "cap": 150, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 40.0, "kw": 0, "carries": "all", "look": "plane", "max_kmh": 900, "color": Color("#2b8c9e"), "accent": Color("#eef4f6")},
+	# 달과 화성
+	{"id": "space_tram_5", "name": "Dustline Pressure Train", "mode": "rail", "era": 5, "cost": 360000, "run": 7000, "speed": 3.6, "cap": 110, "cars": 4, "cars_min": 1, "cars_max": 8, "car_m": 16.0, "loco_m": 18.0, "kw": 4200, "carries": "all", "look": "space", "max_kmh": 210, "color": Color("#d9dde0"), "accent": Color("#e08a2c"), "world": "space"},
+	{"id": "space_rover_5", "name": "Six-Wheel Hauler", "mode": "road", "era": 5, "cost": 150000, "run": 5200, "speed": 1.1, "cap": 36, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 11.0, "kw": 300, "carries": "all", "look": "rover", "max_kmh": 64, "color": Color("#e4e2da"), "accent": Color("#d2632b"), "world": "space"},
+	{"id": "space_hopper_5", "name": "Suborbital Hopper", "mode": "air", "era": 5, "cost": 820000, "run": 13000, "speed": 6.0, "cap": 70, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.0, "kw": 0, "carries": "all", "look": "hopper", "max_kmh": 1900, "color": Color("#eceff1"), "accent": Color("#3f7fbf"), "world": "space"},
 	# HYPERLOOP
 	{"id": "hyper_pod_5", "name": "Vacuum Tube Mach-1 Pod", "mode": "hyperloop", "era": 5, "cost": 760000, "run": 11000, "speed": 11.5, "cap": 180, "cars": 4, "cars_min": 1, "cars_max": 4, "car_m": 12.0, "loco_m": 14.0, "kw": 0, "carries": "all", "look": "pod", "max_kmh": 1100, "color": Color("#dce9ef"), "accent": Color("#2391a8")}
 ]
@@ -215,17 +253,28 @@ static func get_vehicle_spec(spec_id: String) -> Dictionary:
 			return v
 	return VEHICLES[0]
 
-static func get_available_vehicles(mode: String, era: int) -> Array[Dictionary]:
+static func get_available_vehicles(mode: String, era: int, world: String = "earth") -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
-	for v in VEHICLES:
-		if v["mode"] == mode and int(v["era"]) <= era:
+	for v: Dictionary in VEHICLES:
+		var home: String = v.get("world", "earth")
+		# 진공관은 어디서나 달린다
+		if v["mode"] == mode and int(v["era"]) <= era and (home == world or v["mode"] == "hyperloop"):
 			res.append(v)
 	return res
 
+
+static func accepted_by_towns(world: String) -> Array[String]:
+	return SPACE_ACCEPTED if world == "space" else TOWN_ACCEPTED
+
+
+static func space_industries() -> Array[String]:
+	return ["ice_mine", "oxygen_plant", "regolith_mine", "moon_foundry", "hydroponics", "habitat_yard", "helium_works", "ice_mine", "regolith_mine"]
+
+
 static func get_new_era_industries(era: int) -> Array[String]:
 	match era:
-		1: return ["coal_mine", "iron_mine", "forest_camp", "steel_mill", "goods_factory", "coal_mine", "forest_camp"]
-		2: return ["oil_rig", "refinery", "container_hub"]
+		1: return ["coal_mine", "iron_mine", "steel_mill", "farm", "livestock", "food_plant", "forest_camp", "paper_mill", "goods_factory", "quarry", "cement_plant", "coal_mine", "farm", "forest_camp"]
+		2: return ["oil_rig", "refinery", "container_hub", "glass_works", "machine_works"]
 		3: return ["silicon_quarry", "semi_fab", "biolab", "fulfillment"]
 		4: return ["lithium_mine", "gigafactory", "ev_plant"]
 		5: return ["hydrogen_plant"]

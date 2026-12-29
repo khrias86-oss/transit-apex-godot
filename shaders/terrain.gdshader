@@ -19,6 +19,7 @@ uniform vec3 rock_tint = vec3(0.86, 0.82, 0.76);
 uniform float snow_line = 6.4;
 uniform float dryness : hint_range(0.0, 1.0) = 0.25;
 uniform float airless = 0.0;                                       // 달·화성: 물가와 풀을 없앤다
+uniform float snow_cover = 0.0;                                    // 얼음 땅: 평지까지 눈
 uniform float grid_amount = 0.0;
 
 varying vec3 wpos;
@@ -66,7 +67,10 @@ void fragment() {
 
 	vec3 near_col = texture(ground_albedo, wpos.xz * 0.23).rgb;
 	vec3 far_col = texture(ground_albedo, wpos.xz * 0.047 + vec2(0.41, 0.23)).rgb;
-	vec3 col = mix(near_col, far_col, 0.5) * ground_tint;
+	vec3 col = mix(near_col, far_col, 0.5);
+	// 풀이 없는 땅은 밝기만 빌려 먼지로 쓴다
+	col = mix(col, vec3(0.30 + 0.9 * (dot(col, vec3(0.33)) - 0.15)) * (0.72 + 0.45 * patchy), airless);
+	col *= ground_tint;
 	// 마른 풀과 짙은 풀이 넓게 섞인다
 	col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1))) * vec3(1.42, 1.18, 0.62), smoothstep(0.45, 0.78, patchy) * (0.30 + dryness) * (1.0 - airless));
 	col = mix(col, col * vec3(0.62, 0.74, 0.55), use.b * 0.55);
@@ -113,6 +117,11 @@ void fragment() {
 		rock = mix(rock, vec3(0.90, 0.93, 0.97), snow);
 		col = mix(col, rock, rock_w);
 		rough = mix(rough, mix(0.86, 0.55, snow), rock_w);
+	}
+	if (snow_cover > 0.0) {
+		float sn = snow_cover * smoothstep(0.42, 0.75, wn.y) * smoothstep(0.30, 0.62, h + (patchy - 0.4) * 0.5) * (1.0 - 0.75 * use.r);
+		col = mix(col, vec3(0.80, 0.85, 0.90) * (0.92 + 0.14 * fine), sn * (0.86 + 0.14 * fine));
+		rough = mix(rough, 0.6, sn);
 	}
 	if (grid_amount > 0.001) {
 		vec2 g = wpos.xz / tile + grid_size * 0.5;

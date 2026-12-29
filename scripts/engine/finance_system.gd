@@ -277,7 +277,7 @@ static func settle_month(eng: TycoonEngine) -> void:
 				if not route.is_empty():
 					route["cost"] += c
 		var upkeep: int = monthly_upkeep(eng, comp["id"])
-		var interest: int = int(float(comp["loan"]) * float(Balance.RATING_APR[comp["credit_rating"]]) / 12.0)
+		var interest: int = int(float(comp["loan"]) * float(Balance.RATING_APR[comp["credit_rating"]]) / 12.0 * Perks.mult(eng, comp["id"], "interest"))
 		var due: int = 0
 		var active_bonds: Array = []
 		for b: Dictionary in comp["bonds"]:

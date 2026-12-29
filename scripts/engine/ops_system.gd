@@ -196,7 +196,7 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 	elif int(v["path_index"]) == last:
 		v["direction"] = -1
 	var moved: int = 0 if st.is_empty() else _unload(eng, v, route, st)
-	v["timer"] = int(float(Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK) * _overhang(v, st))
+	v["timer"] = int(float(Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK) * _overhang(v, st) * Perks.mult(eng, v["owner_id"], "load"))
 	if not st.is_empty():
 		st["last_visit"] = int(eng.state["tick"])
 		st["last_speed"] = float(v["speed"])
@@ -230,6 +230,8 @@ static func _unload(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dic
 	comp["cash"] += earned
 	comp["monthly_rev"] += earned
 	comp["lifetime_delivered"] += moved
+	var by_mode: Dictionary = comp.get_or_add("by_mode", {})
+	by_mode[route["mode"]] = int(by_mode.get(route["mode"], 0)) + moved
 	route["total_profit"] += earned
 	route["rev"] += earned
 	v["total_profit"] += earned
@@ -273,6 +275,8 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 		amount += float(Ext.MODULES["trade"].on_delivery(eng, st, cargo_id, qty))
 	amount *= 1.0 + Balance.VERTICAL_BONUS * synergy
 	SupplySystem.credit_town(eng, st, cargo_id, qty)
+	var by_cargo: Dictionary = comp.get_or_add("by_cargo", {})
+	by_cargo[cargo_id] = int(by_cargo.get(cargo_id, 0)) + qty
 
 	var tag: String = ""
 	for sub: Dictionary in eng.state["subsidies"]:

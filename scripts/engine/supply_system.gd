@@ -105,7 +105,7 @@ static func update_ratings(eng: TycoonEngine) -> void:
 
 
 static func credit_town(eng: TycoonEngine, st: Dictionary, cargo_id: String, qty: int) -> void:
-	if not GameData.TOWN_ACCEPTED.has(cargo_id):
+	if not GameData.accepted_by_towns(Lands.world(eng)).has(cargo_id):
 		return
 	for town: Dictionary in eng.state["towns"]:
 		if (st.get("cover", {}) as Dictionary).has(town["id"]):
@@ -119,7 +119,7 @@ static func grow_towns(eng: TycoonEngine) -> void:
 		var need: float = maxf(40.0, float(town["population"]) * Balance.TOWN_SERVICE_NEED)
 		var score: float = clampf(float(town.get("served", 0)) / need, 0.0, 1.0)
 		town["service_score"] = roundi(lerpf(float(town["service_score"]), score * 100.0, 0.4))
-		var rate: float = Balance.TOWN_GROWTH_BASE + Balance.TOWN_GROWTH_SERVED * float(town["service_score"]) / 100.0
+		var rate: float = Balance.TOWN_GROWTH_BASE + Balance.TOWN_GROWTH_SERVED * float(town["service_score"]) / 100.0 * Perks.mult(eng, "player", "growth")
 		town["population"] = int(town["population"]) + int(float(town["population"]) * rate) + 2
 		town["served"] = 0
 		if town.has("lots") and TownSystem.grow(eng, town):

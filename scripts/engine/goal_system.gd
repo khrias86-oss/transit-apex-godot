@@ -10,8 +10,17 @@ static func current(eng: TycoonEngine) -> Dictionary:
 
 
 static func progress(eng: TycoonEngine, goal: Dictionary) -> int:
+	return measure(eng, goal["kind"], goal.get("arg", ""))
+
+
+static func _mine(eng: TycoonEngine, test: Callable) -> int:
+	return (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["owner_id"] == "player" and test.call(v)).size()
+
+
+# 목표·임무·업적이 함께 쓰는 잣대. 새 종류는 여기에만 더하면 된다.
+static func measure(eng: TycoonEngine, kind: String, arg: String = "") -> int:
 	var me: Dictionary = eng.get_player()
-	match String(goal["kind"]):
+	match kind:
 		"lines":
 			var active: Dictionary = {}
 			for v: Dictionary in eng.state["vehicles"]:
@@ -22,12 +31,27 @@ static func progress(eng: TycoonEngine, goal: Dictionary) -> int:
 			return int(me["lifetime_delivered"])
 		"freight":
 			return int(me["freight_delivered"])
+		"cargo":
+			return int((me.get("by_cargo", {}) as Dictionary).get(arg, 0))
+		"mode":
+			return int((me.get("by_mode", {}) as Dictionary).get(arg, 0))
 		"net_month":
 			return maxi(0, int(me["report"].get("net", 0)))
 		"fleet":
-			return (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["owner_id"] == "player").size()
+			return _mine(eng, func(_v: Dictionary) -> bool: return true)
+		"trains":
+			return _mine(eng, func(v: Dictionary) -> bool: return v["mode"] == "rail")
+		"hsr":
+			return _mine(eng, func(v: Dictionary) -> bool: return v["spec_id"] == "rail_hsr_3")
+		"electric":
+			return _mine(eng, func(v: Dictionary) -> bool: return v["spec_id"] in ["rail_electric_2", "rail_hsr_3", "rail_ev_4", "bus_ev_4", "road_ev_4"])
 		"towns":
 			return connected_towns(eng, "player").size()
+		"city":
+			var top: int = 0
+			for t: Dictionary in connected_towns(eng, "player"):
+				top = maxi(top, int(t["population"]))
+			return top
 		"supplied":
 			var n: int = 0
 			for ind: Dictionary in eng.state["industries"]:
@@ -36,6 +60,55 @@ static func progress(eng: TycoonEngine, goal: Dictionary) -> int:
 			return n
 		"worth":
 			return maxi(0, eng.get_valuation(me))
+		"tunnels", "double", "bridges", "track":
+			var n: int = 0
+			for t: Dictionary in eng.state["tiles"]:
+				if t["rail_owner"] == "player":
+					if kind == "track" or (kind == "tunnels" and t["tunnel"] != "") or (kind == "bridges" and t["bridge"] != "") or (kind == "double" and int(t["rail_level"]) == 2):
+						n += 1
+			return n
+		"airports":
+			return (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == "player" and s["kind"] == "airport").size()
+		"stations":
+			return (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == "player").size()
+		"public":
+			return 1 if me["is_public"] else 0
+		"takeover":
+			return (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool: return c["acquired_by"] == "player").size()
+		"plants":
+			return Ext.MODULES["mfg"].plants(eng).size()
+		"chain":
+			var best: int = 0
+			for ind: Dictionary in eng.state["industries"]:
+				best = maxi(best, Ext.MODULES["mfg"].chain(eng, ind))
+			return best
+		"rnd":
+			return Ext.MODULES["mfg"].level(eng, "yield") + Ext.MODULES["mfg"].level(eng, "quality") + Ext.MODULES["mfg"].level(eng, "green")
+		"trade_done":
+			return int(Ext.data(eng, "trade")["done"])
+		"side":
+			var on: int = 1 if Ext.data(eng, "bank")["open"] else 0
+			on += 1 if not (Ext.data(eng, "stock")["own"] as Dictionary).is_empty() else 0
+			on += 1 if not (Ext.data(eng, "goods")["own"] as Dictionary).is_empty() else 0
+			on += 1 if not Ext.MODULES["mfg"].plants(eng).is_empty() else 0
+			on += 1 if int(Ext.data(eng, "trade")["done"]) > 0 else 0
+			return on
+		"stock_profit":
+			return maxi(0, int(Ext.data(eng, "stock")["profit"]))
+		"goods_profit":
+			return maxi(0, int(Ext.data(eng, "goods")["profit"]))
+		"bank_deposits":
+			return int(Ext.data(eng, "bank")["deposits"])
+		"survive":
+			return Ext.month_no(eng) if int(me["cash"]) >= 0 else 0
+		"all_modes":
+			var modes: Dictionary = {}
+			for v: Dictionary in eng.state["vehicles"]:
+				if v["owner_id"] == "player":
+					modes[v["mode"]] = true
+			return modes.size()
+		"era":
+			return int(eng.state["era"])
 	return 0
 
 
@@ -54,6 +127,9 @@ static func connected_towns(eng: TycoonEngine, cid: String) -> Array:
 
 
 static func check(eng: TycoonEngine) -> void:
+	if not (eng.state.get("mission", {}) as Dictionary).is_empty():
+		MissionSystem.check(eng)
+		return
 	var goal: Dictionary = current(eng)
 	if goal.is_empty() or progress(eng, goal) < int(goal["target"]):
 		return

@@ -12,6 +12,8 @@ signal weather_changed(weather: String)
 signal sfx_requested(sfx_name: String)
 signal routes_changed
 signal goal_completed(goal: Dictionary)
+signal mission_step(info: Dictionary)
+signal mission_done(info: Dictionary)
 signal game_ended(info: Dictionary)
 signal month_passed
 
@@ -48,7 +50,9 @@ func new_game(partial: Dictionary = {}) -> void:
 		"start_era": int(partial.get("start_era", 1)),
 		"ai_count": clampi(int(partial.get("ai_count", 2)), 0, 3),
 		"ai_difficulty": String(partial.get("ai_difficulty", "balanced")),
-		"company_name": String(partial.get("company_name", "Apex Global Transit"))
+		"company_name": String(partial.get("company_name", "Apex Global Transit")),
+		"mission": String(partial.get("mission", "")),
+		"perks": (partial.get("perks", []) as Array).duplicate()
 	}
 	rng.seed = cfg["seed"]
 	var start_era: int = cfg["start_era"]
@@ -104,6 +108,7 @@ func new_game(partial: Dictionary = {}) -> void:
 	occ_plat.clear()
 	wishes.clear()
 	WorldGen.generate_world(self)
+	MissionSystem.begin(self)
 	_push_news("NEWS_WELCOME", [], "era")
 	world_rebuilt.emit()
 

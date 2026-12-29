@@ -12,7 +12,7 @@ static func add_modifier(eng: TycoonEngine, cid: String, kind: String, mult: flo
 
 
 static func modifier(eng: TycoonEngine, cid: String, kind: String) -> float:
-	var m: float = 1.0
+	var m: float = Perks.mult(eng, cid, kind)
 	for x: Dictionary in eng.state["modifiers"]:
 		if x["cid"] == cid and x["kind"] == kind:
 			m *= float(x["mult"])

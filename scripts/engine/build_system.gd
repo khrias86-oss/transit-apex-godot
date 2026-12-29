@@ -10,6 +10,7 @@ const INFRA_FIELDS: Array = ["rail_owner", "rail_level", "road_owner", "bridge",
 # 건설 전 견적. 화면 미리보기와 실제 건설이 같은 함수를 쓰므로 금액이 어긋나지 않는다.
 static func quote_path(eng: TycoonEngine, cid: String, mode: String, points: Array, strategy: String, is_double: bool) -> Dictionary:
 	var prev: Dictionary = SmartPathfinder.preview_build_chain(eng.state, mode, points, cid, strategy)
+	prev["cost"] = int(float(prev["cost"]) * Perks.mult(eng, cid, "build"))
 	prev["total_cost"] = int(prev["cost"])
 	if not prev["valid"] or not is_double or mode != "rail":
 		return prev
@@ -389,7 +390,7 @@ static func refresh_station_catchment(eng: TycoonEngine, st: Dictionary) -> void
 			covers[town["id"]] = share
 			supplies["passengers"] = true
 			supplies["mail"] = true
-			for c: String in GameData.TOWN_ACCEPTED:
+			for c: String in GameData.accepted_by_towns(Lands.world(eng)):
 				if int(GameData.CARGOS[c]["era"]) <= int(eng.state["era"]):
 					accepts[c] = true
 	for ind: Dictionary in eng.state["industries"]:

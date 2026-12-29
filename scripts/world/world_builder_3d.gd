@@ -508,6 +508,7 @@ func rebuild_all() -> void:
 	for part: Node3D in [tracks, roads, cities, stations_view]:
 		part.call("clear")
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
+	terrain.set_look(Lands.of(engine)["look"])
 	_shape_ways()
 	rebuild_structures()
 	rebuild_infra()
@@ -553,7 +554,7 @@ func _use_image() -> Image:
 			c.r = 0.25 if t.get("lot", "") in ["house", "park"] else 1.0
 		elif t["terrain"] == "forest":
 			c.b = 1.0
-		elif t["terrain"] == "grass":
+		elif t["terrain"] == "grass" and Lands.of(engine)["look"].get("crops", true):
 			for town: Dictionary in towns:
 				if Vector2(town["x"], town["y"]).distance_to(Vector2(t["x"], t["y"])) < 9.0 + TownSystem.radius_of(town) + 3.0 * terrain.crag_at(float(t["x"]) * 6.0, float(t["y"]) * 6.0):
 					c.g = 1.0
@@ -800,6 +801,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	var grass: Array = []
 	var rock: Array = []
 	var tuft_n: int = 0
+	var wood: float = Lands.of(engine)["look"].get("trees", 1.0)
 	var rng := RandomNumberGenerator.new()
 	for y: int in range(key.y * CHUNK_TILES, mini(_grid_h, (key.y + 1) * CHUNK_TILES)):
 		for x: int in range(key.x * CHUNK_TILES, mini(_grid_w, (key.x + 1) * CHUNK_TILES)):
@@ -810,6 +812,7 @@ func _plant_chunk(key: Vector2i) -> void:
 			rng.seed = hash([engine.state["config"]["seed"], x, y])  # 칸마다 고정된 씨앗이라 다시 심어도 같은 숲이 된다
 			var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 			var trees: int = 10 if terr == "forest" else (3 if terr == "hill" else (2 if terr == "grass" and rng.randf() < 0.22 else 0))
+			trees = roundi(float(trees) * wood + rng.randf_range(-0.49, 0.49)) if wood < 1.0 else trees
 			for _i: int in range(trees):
 				var p := c + Vector2(rng.randf_range(-1.9, 1.9), rng.randf_range(-1.9, 1.9))
 				var sc: float = rng.randf_range(0.52, 0.92)

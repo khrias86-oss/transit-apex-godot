@@ -436,7 +436,7 @@ func _add_mode_row() -> void:
 		return
 	var picks: Array = []
 	for m: String in RouteSystem.STATION_KIND:
-		if GameData.get_available_vehicles(m, int(engine.state["era"])).is_empty():
+		if GameData.get_available_vehicles(m, int(engine.state["era"]), Lands.world(engine)).is_empty():
 			continue
 		var b: Button = UiKit.button(tr("UI_MODE_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "On" if m == line_mode else "", MODE_ICONS[m], true)
 		b.name = "Mode_" + m
