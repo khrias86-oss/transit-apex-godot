@@ -55,11 +55,28 @@ const LEAF_PALM_MID := Color("#335922")
 const LEAF_PALM_LIT := Color("#4b732d")
 const COCONUT_COL := Color("#4a331d")
 
+const LEAF_BUSH_DARK := Color("#173314")
+const LEAF_BUSH_MID := Color("#264b1d")
+const LEAF_BUSH_LIT := Color("#3b6628")
+const LEAF_BUSHB_DARK := Color("#183520")
+const LEAF_BUSHB_MID := Color("#264c2e")
+const LEAF_BUSHB_LIT := Color("#38643c")
+const BLOSSOM_CREAM := Color("#bfa672")
+const BLOSSOM_ROSE := Color("#9e2e40")
+const BLOSSOM_CORAL := Color("#b04a28")
+
+const REED_STEM := Color("#2e481c")
+const REED_BLADE := Color("#3d5922")
+const REED_CATTAIL := Color("#422212")
+const REED_PLUME := Color("#94815c")
+const REED_BASE := Color("#233815")
+
 
 static func names() -> Array:
 	return [
 		"oak_a", "oak_b", "birch_a", "poplar_a", "maple_a",
 		"spruce_a", "spruce_b", "pine_a", "palm_a",
+		"bush_a", "bush_b", "reed_a",
 	]
 
 
@@ -75,6 +92,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"spruce_b": _spruce_b(k)
 		"pine_a": _pine_a(k)
 		"palm_a": _palm_a(k)
+		"bush_a": _bush_a(k)
+		"bush_b": _bush_b(k)
+		"reed_a": _reed_a(k)
 	return k
 
 
@@ -970,3 +990,224 @@ static func _palm_a(k: MeshKit) -> void:
 		var yaw: float = float(i) * PI * 0.5 + 0.88
 		k.paint(_tint_leaf(pal[2], 0.95 + float(i) * 0.02, 0.3), 0.78, 0.0, 0.08)
 		_palm_frond(k, top_pt + Vector3(0, 0.16, 0), yaw, 1.00, 3.1, 1.22, 1.65, 9, 6, 960 + i * 13)
+
+
+# ===== 10. bush_a (2m, 낮고 넓게 퍼진 야생 활엽 관목) =====
+static func _bush_a(k: MeshKit) -> void:
+	var pal: Array = [LEAF_BUSH_DARK, LEAF_BUSH_MID, LEAF_BUSH_LIT]
+	if k.lod == 2:
+		# 땅에 바짝 붙은 2개 울퉁불퉁 관목 덩어리 (3x5=30 x 2 = 60 tris)
+		k.paint(LEAF_BUSH_MID, 0.88, 0.0, 0.08)
+		_blob(k, Vector3(-0.32, 0.56, 0.14), Vector3(1.52, 0.92, 1.32), 3, 5, 0.18, 1001, 1.25, Vector3.ZERO, 0.38)
+		k.paint(LEAF_BUSH_LIT, 0.85, 0.0, 0.06)
+		_blob(k, Vector3(0.58, 0.72, -0.20), Vector3(1.18, 1.05, 1.08), 3, 5, 0.18, 1002, 1.25, Vector3(0, 0.7, 0), 0.32)
+		return
+
+	if k.lod == 1:
+		# 땅에 단단히 닿은 9개 잎 뭉치 3x6(324) + 밑동 가지 2개(24) = ~348 tris
+		k.paint(BARK_OAK_DARK, 0.92, 0.0, 0.30)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(-0.5, 0.38, 0.2)], [0.09, 0.04], 4, 0.0, 0.0, 1003, false, true)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.55, 0.42, -0.2)], [0.09, 0.04], 4, 0.0, 0.0, 1004, false, true)
+		var c1: Array = [
+			[Vector3(0.0, 0.52, 0.0), Vector3(1.05, 0.72, 0.96), Vector3(0, 0.2, 0), 0, 1010],
+			[Vector3(0.38, 1.12, -0.15), Vector3(0.84, 0.68, 0.78), Vector3(0.05, 1.3, 0), 2, 1011],
+			[Vector3(-0.58, 0.96, 0.28), Vector3(0.78, 0.62, 0.74), Vector3(-0.04, 2.2, 0), 2, 1012],
+		]
+		_ring_blobs(c1, 6, 0.44, 0.98, Vector3(0.72, 0.58, 0.68), 0, 1, 1015, 0.3, 0.18, 0.24)
+		_foliage_clusters(k, c1, pal, 3, 6, 0.20, 0.86, 0.08, 1.25, 0.35)
+		return
+
+	# LOD 0: 밑동 5갈래 잔가지(~130) + 32개 땅에 밀착해 넓게 퍼진 잎 뭉치 4x7(1,792) ≈ 1,922 tris (높이 ~1.9m, 폭 ~3.3m)
+	k.paint(BARK_OAK_DARK, 0.92, 0.0, 0.32)
+	for bi: int in range(5):
+		var ba: float = float(bi) * TAU / 5.0 + 0.25
+		_taper_tube(k, [
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(cos(ba) * 0.48, 0.32, sin(ba) * 0.48),
+			Vector3(cos(ba) * 0.96, 0.66, sin(ba) * 0.96),
+		], [0.09, 0.06, 0.03], 5, 0.20, 0.0, 1020 + bi, true, true)
+	var c0: Array = [
+		[Vector3(0.0, 0.50, 0.0), Vector3(0.86, 0.62, 0.82), Vector3(0, 0.4, 0), 0, 1030],
+		[Vector3(0.42, 1.10, -0.18), Vector3(0.68, 0.56, 0.64), Vector3(0.05, 1.2, 0), 2, 1031],
+		[Vector3(-0.55, 0.92, 0.26), Vector3(0.66, 0.52, 0.62), Vector3(-0.04, 2.0, 0), 1, 1032],
+		[Vector3(0.28, 1.46, -0.12), Vector3(0.46, 0.40, 0.44), Vector3(0.03, 0.8, 0), 2, 1033],
+	]
+	_ring_blobs(c0, 9, 0.34, 1.08, Vector3(0.58, 0.46, 0.55), 0, 1, 1040, 0.2, 0.16, 0.28)
+	_ring_blobs(c0, 9, 0.72, 0.88, Vector3(0.54, 0.46, 0.52), 0, 1, 1060, 0.6, 0.22, 0.26)
+	_ring_blobs(c0, 7, 1.06, 0.58, Vector3(0.48, 0.42, 0.46), 1, 2, 1080, 0.1, 0.20, 0.24, Vector2(0.18, -0.06))
+	_ring_blobs(c0, 3, 1.34, 0.32, Vector3(0.38, 0.36, 0.36), 2, 2, 1095, 0.5, 0.14, 0.20, Vector2(0.22, -0.08))
+	_foliage_clusters(k, c0, pal, 4, 7, 0.23, 0.86, 0.08, 1.28, 0.36)
+
+
+# ===== 11. bush_b (2m, 선명한 꽃송이가 점점이 핀 2봉 정원 관목) =====
+static func _bush_b(k: MeshKit) -> void:
+	var pal: Array = [LEAF_BUSHB_DARK, LEAF_BUSHB_MID, LEAF_BUSHB_LIT]
+	var fpal: Array = [BLOSSOM_CREAM, BLOSSOM_ROSE, BLOSSOM_CORAL]
+	if k.lod == 2:
+		# 땅에 밀착한 2봉 덤불(30+20) + 꽃 포인트(16) = 66 tris
+		k.paint(LEAF_BUSHB_MID, 0.86, 0.0, 0.08)
+		_blob(k, Vector3(-0.28, 0.72, 0.12), Vector3(1.12, 1.15, 1.08), 3, 5, 0.14, 1101, 1.25, Vector3.ZERO, 0.38)
+		k.paint(LEAF_BUSHB_LIT, 0.84, 0.0, 0.06)
+		_blob(k, Vector3(0.62, 0.54, -0.26), Vector3(0.86, 0.82, 0.84), 2, 5, 0.14, 1102, 1.25, Vector3(0, 0.8, 0), 0.38)
+		k.paint(BLOSSOM_ROSE, 0.74, 0.0, 0.04)
+		_blob(k, Vector3(-0.22, 1.56, 0.32), Vector3(0.36, 0.28, 0.34), 2, 4, 0.10, 1103, 1.1)
+		return
+
+	if k.lod == 1:
+		# 땅에 단단히 닿은 7개 잎 뭉치 3x6(252) + 4개 꽃 송이 2x5(80) + 밑동 가지 2개(24) = 356 tris
+		k.paint(BARK_MAPLE, 0.90, 0.0, 0.30)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(-0.25, 0.45, 0.1)], [0.08, 0.04], 4, 0.0, 0.0, 1108, false, true)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.45, 0.38, -0.2)], [0.08, 0.04], 4, 0.0, 0.0, 1109, false, true)
+		var c1: Array = [
+			[Vector3(-0.18, 0.62, 0.08), Vector3(0.86, 0.82, 0.82), Vector3(0, 0.2, 0), 0, 1110],
+			[Vector3(-0.28, 1.38, 0.12), Vector3(0.66, 0.62, 0.64), Vector3(0.05, 1.2, 0), 2, 1111],
+		]
+		_ring_blobs(c1, 5, 0.50, 0.74, Vector3(0.62, 0.60, 0.60), 0, 1, 1115, 0.4, 0.22, 0.22)
+		_foliage_clusters(k, c1, pal, 3, 6, 0.18, 0.85, 0.08, 1.25, 0.36)
+		for fi: int in range(4):
+			var fa: float = float(fi) * PI * 0.5 + 0.35
+			var frad: float = 0.68 if fi % 2 == 0 else 0.56
+			k.paint(fpal[fi % 3], 0.72, 0.0, 0.04)
+			_blob(k, Vector3(-0.15 + cos(fa) * frad, 0.88 + float(fi % 2) * 0.42, 0.06 + sin(fa) * frad), Vector3(0.20, 0.17, 0.19), 2, 5, 0.14, 1125 + fi, 1.1)
+		return
+
+	# LOD 0: 4갈래 밑동 가지(~104) + 26개 2봉 덤불 잎 뭉치(1,456) + 16개 겉면 꽃송이(480) ≈ 2,040 tris
+	k.paint(BARK_MAPLE, 0.90, 0.0, 0.30)
+	for bi: int in range(4):
+		var ba: float = float(bi) * PI * 0.5 + 0.4
+		_taper_tube(k, [
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(cos(ba) * 0.32, 0.38, sin(ba) * 0.32),
+			Vector3(cos(ba) * 0.62, 0.82, sin(ba) * 0.62),
+		], [0.085, 0.055, 0.028], 5, 0.20, 0.0, 1130 + bi, true, true)
+	var c0: Array = [
+		[Vector3(-0.22, 0.60, 0.08), Vector3(0.76, 0.74, 0.74), Vector3(0, 0.3, 0), 0, 1140],
+		[Vector3(0.62, 0.52, -0.34), Vector3(0.66, 0.62, 0.64), Vector3(0.04, 1.4, 0), 1, 1141],
+		[Vector3(-0.28, 1.56, 0.12), Vector3(0.52, 0.48, 0.50), Vector3(-0.03, 2.2, 0), 2, 1142],
+	]
+	_ring_blobs(c0, 7, 0.42, 0.82, Vector3(0.52, 0.50, 0.50), 0, 1, 1145, 0.2, 0.16, 0.22)
+	_ring_blobs(c0, 8, 0.88, 0.70, Vector3(0.48, 0.46, 0.46), 1, 2, 1160, 0.7, 0.20, 0.22, Vector2(-0.14, 0.05))
+	_ring_blobs(c0, 5, 1.32, 0.48, Vector3(0.42, 0.40, 0.40), 1, 2, 1175, 0.3, 0.18, 0.20, Vector2(-0.22, 0.10))
+	_ring_blobs(c0, 3, 1.66, 0.26, Vector3(0.32, 0.30, 0.31), 2, 2, 1185, 0.9, 0.14, 0.18, Vector2(-0.24, 0.10))
+	_foliage_clusters(k, c0, pal, 4, 7, 0.21, 0.85, 0.08, 1.28, 0.36)
+	# 관목 바깥면에 선명하게 피어난 꽃송이 16개 (잎에 묻히지 않게 표면에 밀착 배치)
+	for fi: int in range(16):
+		var sd: int = 1200 + fi * 19
+		var fa: float = float(fi) * 2.39996 + 0.3
+		var elev: float = float(fi) / 15.0
+		var rr: float = lerpf(1.20, 0.38, elev)
+		var yy: float = lerpf(0.62, 1.82, elev)
+		var ox: float = lerpf(0.0, -0.24, elev)
+		var fp := Vector3(ox + cos(fa) * rr, yy, sin(fa) * rr)
+		var fr: float = 0.15 + float((sd * 37) % 100) * 0.0007
+		k.paint(_tint_leaf(fpal[fi % 3], 0.94 + float(fi % 3) * 0.04, 0.05), 0.72, 0.0, 0.03)
+		_blob(k, fp, Vector3(fr * 1.15, fr * 0.92, fr * 1.1), 3, 5, 0.16, sd, 1.15)
+
+
+# ===== 12. reed_a (물가 갈대·부들 무더기, 1.8m) =====
+static func _reed_blade(k: MeshKit, base: Vector3, yaw: float, height: float, bend: float, width: float, segs: int, ring_pts: int) -> void:
+	var dir_xz := Vector3(cos(yaw), 0.0, sin(yaw))
+	var right_xz := Vector3(-sin(yaw), 0.0, cos(yaw))
+	var rings: Array = []
+	for i: int in range(segs + 1):
+		var t: float = float(i) / float(segs)
+		var reach: float = bend * t * t
+		var yy: float = height * (t - 0.18 * t * t * t)
+		var pos: Vector3 = base + dir_xz * reach + Vector3(0.0, yy, 0.0)
+		var is_tip: bool = i == segs
+		var hw: float = 0.003 if is_tip else maxf(0.012, width * 0.5 * (1.0 - 0.82 * t))
+		var th: float = 0.003 if is_tip else maxf(0.008, 0.022 * (1.0 - 0.75 * t))
+		var ring: Array = []
+		if ring_pts == 4:
+			ring = [
+				pos + dir_xz * th,
+				pos - right_xz * hw,
+				pos - dir_xz * th,
+				pos + right_xz * hw,
+			]
+		else:
+			ring = [
+				pos + dir_xz * th,
+				pos - right_xz * hw - dir_xz * (th * 0.6),
+				pos + right_xz * hw - dir_xz * (th * 0.6),
+			]
+		rings.append(ring)
+	k.loft(rings, true, false, false, 0.95)
+
+
+static func _reed_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 3가닥 굵은 갈대 잎(36) + 줄기에 붙은 2개 부들 줄기·이삭(24) = 60 tris (공중 부유 0)
+		for i: int in range(3):
+			var a: float = float(i) * TAU / 3.0 + 0.3
+			k.paint(REED_BLADE if i % 2 == 0 else REED_STEM, 0.82, 0.0, 0.06)
+			_reed_blade(k, Vector3(cos(a) * 0.14, 0.0, sin(a) * 0.14), a, 1.55, 0.58, 0.30, 2, 3)
+		for i: int in range(2):
+			var a: float = float(i) * PI + 0.9
+			var base_p := Vector3(cos(a) * 0.12, 0.0, sin(a) * 0.12)
+			var tip_p := Vector3(cos(a) * 0.24, 1.58 + float(i) * 0.14, sin(a) * 0.24)
+			k.paint(REED_STEM, 0.84, 0.0, 0.06)
+			_taper_tube(k, [base_p, tip_p], [0.036, 0.022], 3, 0.0, 0.0, 1245 + i, false, false)
+			k.paint(REED_CATTAIL, 0.92, 0.0, 0.05)
+			_taper_tube(k, [tip_p - Vector3(0, 0.26, 0), tip_p + Vector3(0, 0.06, 0)], [0.062, 0.048], 3, 0.0, 0.0, 1250 + i, false, false)
+		return
+
+	if k.lod == 1:
+		# 밑동 짧은 풀잎 4장(48) + 7가닥 줄기(168) + 5개 부들/갈대 이삭(100) + 2장 긴 잎(24) = 340 tris
+		for i: int in range(7):
+			var a: float = float(i) * 2.39996 + 0.2
+			var rr: float = 0.06 + float(i % 3) * 0.10
+			var h: float = lerpf(1.25, 1.72, float(i) / 6.0)
+			var lean: float = 0.15 + float(i % 3) * 0.09
+			var p0 := Vector3(cos(a) * rr, 0.0, sin(a) * rr)
+			var p1 := p0 + Vector3(cos(a) * lean * 0.4, h * 0.52, sin(a) * lean * 0.4)
+			var p2 := p0 + Vector3(cos(a) * lean, h, sin(a) * lean)
+			k.paint(_tint_leaf(REED_STEM, 0.92 + float(i % 3) * 0.06, 0.0), 0.84, 0.0, 0.06)
+			_taper_tube(k, [p0, p1, p2], [0.028, 0.020, 0.011], 4, 0.0, 0.0, 1260 + i, false, false)
+			if i < 5:
+				var is_plume: bool = i >= 3
+				k.paint(REED_PLUME if is_plume else REED_CATTAIL, 0.90, 0.0, 0.05)
+				var head_pos: Vector3 = p2 + Vector3(cos(a) * 0.02, -0.14 if not is_plume else 0.0, sin(a) * 0.02)
+				var hr := Vector3(0.052, 0.19, 0.052) if is_plume else Vector3(0.044, 0.16, 0.044)
+				_blob(k, head_pos, hr, 2, 5, 0.16 if is_plume else 0.06, 1270 + i, 1.1)
+		for j: int in range(6):
+			var a: float = float(j) * TAU / 6.0 + 0.4
+			k.paint(REED_BLADE if j % 2 == 0 else REED_BASE, 0.80, 0.0, 0.06)
+			_reed_blade(k, Vector3(cos(a) * 0.16, 0.0, sin(a) * 0.16), a, 0.72 if j < 3 else 1.20, 0.48 if j < 3 else 0.62, 0.15, 2, 3)
+		return
+
+	# LOD 0: 15가닥 휜 줄기(540) + 18장 3D 칼날 잎(576) + 부들 9개(432) + 뾰족한 갈대 이삭 6개(288) ≈ 1,836 tris (높이 ~1.82m)
+	for i: int in range(15):
+		var sd: int = 1310 + i * 17
+		var a: float = float(i) * 2.39996 + 0.15
+		var rr: float = 0.04 + 0.24 * sqrt(float(i) / 14.0)
+		var h: float = lerpf(1.16, 1.74, float((sd * 37) % 100) * 0.01)
+		var lean: float = 0.14 + 0.24 * (rr / 0.28)
+		var p0 := Vector3(cos(a) * rr, 0.0, sin(a) * rr)
+		var p1 := p0 + Vector3(cos(a) * lean * 0.18, h * 0.35, sin(a) * lean * 0.18)
+		var p2 := p0 + Vector3(cos(a) * lean * 0.55, h * 0.70, sin(a) * lean * 0.55)
+		var p3 := p0 + Vector3(cos(a) * lean, h, sin(a) * lean)
+		k.paint(_tint_leaf(REED_STEM, 0.88 + float((sd * 23) % 100) * 0.0024, float(i % 3 - 1) * 0.2), 0.84, 0.0, 0.06)
+		_taper_tube(k, [p0, p1, p2, p3], [0.025, 0.020, 0.015, 0.008], 4, 0.0, 0.0, sd, false, true)
+		var tip_dir: Vector3 = (p3 - p2).normalized()
+		var tip_rot := Vector3(tip_dir.z * 0.42, a, -tip_dir.x * 0.42)
+		if i < 9:
+			# 짙은 벨벳 갈색 부들(cattail) 이삭
+			k.paint(_tint_leaf(REED_CATTAIL, 0.92 + float(i % 3) * 0.06, 0.0), 0.93, 0.0, 0.05)
+			var cpos: Vector3 = p3 - tip_dir * 0.15
+			_blob(k, cpos, Vector3(0.038, 0.145, 0.038), 4, 6, 0.05, sd + 3, 1.2, tip_rot)
+		else:
+			# 뾰족하고 따뜻한 베이지 갈대 깃털 이삭(면봉 느낌 제거)
+			k.paint(_tint_leaf(REED_PLUME, 0.90 + float(i % 3) * 0.05, 0.15), 0.88, 0.0, 0.05)
+			var ppos: Vector3 = p3 + tip_dir * 0.02
+			_conifer_whorl(k, ppos - tip_dir * 0.12, 0.062, 0.24, 5, 0.04, 6, sd + 5, tip_rot, false)
+	# 18장 사방으로 뻗어 밑동부터 풍성하게 감싸는 3D 칼날 잎
+	for j: int in range(18):
+		var sd: int = 1360 + j * 13
+		var a: float = float(j) * TAU / 18.0 + 0.22
+		var is_low: bool = j % 3 == 0
+		var rr: float = 0.06 + float(j % 3) * 0.09
+		var bh: float = (0.58 + float((sd * 31) % 100) * 0.0032) if is_low else (0.92 + float((sd * 43) % 100) * 0.0050)
+		var bend: float = (0.42 + float((sd * 53) % 100) * 0.0030) if is_low else (0.46 + float((sd * 61) % 100) * 0.0040)
+		k.paint(_tint_leaf(REED_BASE if is_low else REED_BLADE, 0.86 + float(j % 4) * 0.06, float(j % 3 - 1) * 0.2), 0.80, 0.0, 0.06)
+		_reed_blade(k, Vector3(cos(a) * rr, 0.0, sin(a) * rr), a, bh, bend, 0.115 if is_low else 0.105, 4, 4)
