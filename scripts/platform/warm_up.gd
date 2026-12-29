@@ -109,6 +109,7 @@ func run(main: Node) -> void:
 	main.world_builder.clear_preview()
 	main.hud.close_panel()
 	main.hud.story.visible = false
+	main.hud._modal.visible = false
 	Career.d = keep[0]
 	Career.path = keep[1]
 	main.use_autosave = keep[2]

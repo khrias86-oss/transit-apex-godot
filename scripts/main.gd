@@ -19,6 +19,7 @@ var engine: TycoonEngine
 var _accum: float = 0.0
 var _hud_accum: float = 0.0
 var _slow_time: float = 0.0
+var warming: bool = false    # 그래픽을 미리 준비하는 동안. 인물이 말을 걸지 않는다
 var use_autosave: bool = true  # 시험은 꺼서 사용자의 저장 파일을 읽지도 쓰지도 않는다
 var _save_in: float = 0.0  # 명령 뒤 잠시 뒤에 자동 저장. 브라우저는 종료를 알려 주지 않을 때가 있다
 
@@ -74,7 +75,10 @@ func _ready() -> void:
 	if WarmUp.wanted() and (use_autosave or OS.get_cmdline_user_args().has("--warm")):
 		var warm := WarmUp.new()
 		add_child(warm)
+		warming = true
 		await warm.run(self)
+		warming = false
+		get_tree().paused = false
 		engine.new_game({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE, "company_name": tr("UI_COMPANY_NAME")})
 		warm.queue_free()
 	var had_save: bool = false
@@ -195,7 +199,7 @@ func _new_game(cfg: Dictionary) -> void:
 
 
 func _talk(lines: Array) -> void:
-	if not lines.is_empty():
+	if not lines.is_empty() and not warming:
 		hud.story.play(lines)
 
 
@@ -221,7 +225,7 @@ var _advice_month: int = 0
 
 
 func _advise() -> void:
-	if hud.guide_at >= 0 or hud.story.visible or hud.paper.visible or hud.title.visible or tool != "" or camera_rig.driving_locked or Soak.wanted():
+	if warming or hud.guide_at >= 0 or hud.story.visible or hud.paper.visible or hud.title.visible or tool != "" or camera_rig.driving_locked or Soak.wanted():
 		return
 	var seen: Dictionary = Career.d["seen"]
 	_advice_month = mini(_advice_month, Ext.month_no(engine))
