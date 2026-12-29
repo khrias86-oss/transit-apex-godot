@@ -112,8 +112,21 @@ func _step(id: String, ok: bool, why: String = "") -> void:
 	print("FIRST ", log[-1], " ", why if not ok else "")
 	if not ok:
 		fails.append(id + (": " + why if why != "" else ""))
+		_who_blocks()
 	if snap.is_valid():
 		await snap.call(id)
+
+
+# 막혔을 때 화면 가운데를 덮고 있는 것을 적어 둔다
+func _who_blocks() -> void:
+	var at: Vector2 = get_viewport().get_visible_rect().size * Vector2(0.45, 0.55)
+	var over: Array = []
+	for c: Node in get_tree().root.find_children("*", "Control", true, false):
+		var k: Control = c
+		if k.is_visible_in_tree() and k.mouse_filter != Control.MOUSE_FILTER_IGNORE and k.get_global_rect().has_point(at):
+			over.append("%s(%d)" % [k.get_path(), k.mouse_filter])
+	var rig: CameraRig3D = main.camera_rig
+	print("FIRST 가린 것 ", over, " 손가락 ", rig._touches, " 잠김 ", rig.driving_locked, " 초점 ", get_window().has_focus(), " 카메라 처리 ", rig.can_process(), " ", rig.is_processing_unhandled_input())
 
 
 func _on_screen(p: Vector2i) -> Vector2:

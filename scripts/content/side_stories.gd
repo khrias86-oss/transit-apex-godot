@@ -53,7 +53,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s03", "chapter": 1, "arc": {"ko": "윤 기관장의 젊은 날", "en": "Young Engineer Yoon"}, "part": 3,
-		"era": 1, "map": "highland", "seed": 211, "cash": 1250000, "rivals": 1, "gold": 26, "silver": 40, "xp": 120,
+		"era": 1, "map": "highland", "seed": 211, "cash": 1250000, "rivals": 1, "gold": 36, "silver": 54, "xp": 120,
 		"title": {"ko": "눈 고개의 교행선", "en": "Passing Loop on Snow Pass"},
 		"brief": {"ko": "가파른 고원 외길에 열차가 몰렸다. 복선과 교행선을 놓아 화물 흐름을 뚫는다.", "en": "Trains crowd a steep highland single track. Lay double track and passing loops to free the freight."},
 		"goals": [["trains", 10], ["double", 42], ["freight", 1100]],
