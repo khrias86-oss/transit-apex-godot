@@ -108,10 +108,10 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s06", "chapter": 2, "arc": {"ko": "등대지기와 섬 우편", "en": "The Lighthouse Keeper and Island Mail"}, "part": 2,
-		"era": 1, "map": "delta", "seed": 362, "cash": 1500000, "rivals": 1, "gold": 34, "silver": 48, "xp": 140,
+		"era": 1, "map": "delta", "seed": 362, "cash": 1800000, "rivals": 1, "gold": 34, "silver": 48, "xp": 140,
 		"title": {"ko": "첫 프로펠러의 그림자", "en": "Shadow of the First Prop"},
 		"brief": {"ko": "물길만으로는 먼 섬이 너무 멀다. 뱃길 곁에 프로펠러기를 띄워 하늘 우편망을 연다.", "en": "Water alone leaves distant towns far behind. Pair coastal ferries with early propliners to open airmail."},
-		"goals": [["mode", 1900, "sea"], ["mode", 650, "air"], ["fleet", 13]],
+		"goals": [["mode", 1100, "sea"], ["mode", 500, "air"], ["fleet", 13]],
 		"talk": [
 			["volk", {"ko": "바다 위를 낮은 프로펠러로 건너시겠다고요? 귀엽네요. 바람이 세지면 제 날개 아래로 피하셔도 돼요.", "en": "Crossing the straits in an old twin-prop? Charming. Duck under my wings if the crosswind bites."}],
 			["kang", {"ko": "비행기 정비비가 배 세 척 맞먹습니다. 좌석이 비는 날이 없도록 항구와 공항을 꼭 붙여서 놓으시죠.", "en": "One plane eats the upkeep of three ferries. Keep every airfield tight to a busy harbour so seats stay full."}]
@@ -143,7 +143,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s08", "chapter": 2, "arc": {"ko": "등대지기와 섬 우편", "en": "The Lighthouse Keeper and Island Mail"}, "part": 4,
-		"era": 2, "map": "archipelago", "seed": 451, "cash": 2800000, "rivals": 2, "gold": 22, "silver": 36, "xp": 190,
+		"era": 2, "map": "archipelago", "seed": 451, "cash": 2800000, "rivals": 2, "gold": 18, "silver": 30, "xp": 190,
 		"title": {"ko": "등대 불빛이 닿는 곳", "en": "Where the Lantern Reaches"},
 		"brief": {"ko": "제트기와 대형 선박으로 모든 섬을 하나로 묶는다. 외딴 등대에도 변함없는 항로를 남긴다.", "en": "Unite the archipelago with jet airfields and heavy shipping, keeping a steady lane past the lone lighthouse."},
 		"goals": [["airports", 4], ["mode", 6000, "air"], ["mode", 2600, "sea"]],
@@ -215,7 +215,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s12", "chapter": 3, "arc": {"ko": "이네스의 터널", "en": "Ines's Tunnel"}, "part": 4,
-		"era": 3, "map": "balanced", "seed": 631, "cash": 5000000, "rivals": 2, "gold": 24, "silver": 38, "xp": 250,
+		"era": 3, "map": "balanced", "seed": 631, "cash": 5000000, "rivals": 2, "gold": 22, "silver": 34, "xp": 250,
 		"title": {"ko": "구멍 너머의 점심", "en": "Lunch Beyond the Ridge"},
 		"brief": {"ko": "산악 고속선을 대륙 본선과 하나로 잇는다. 개통 첫날, 오래전 도면을 반려했던 손님이 표를 끊는다.", "en": "Join the mountain high-speed corridor to the main trunk. On opening day, an old critic buys a ticket."},
 		"goals": [["hsr", 8], ["mode", 32000, "rail"], ["net_month", 650000]],
@@ -235,7 +235,7 @@ const MISSIONS: Array[Dictionary] = [
 	# ===== 4묶음 · 크레인 회장의 비밀 장부 (경쟁과 주식) =====
 	{
 		"id": "s13", "chapter": 4, "arc": {"ko": "크레인 회장의 비밀 장부", "en": "Chairman Crane's Secret Ledger"}, "part": 1,
-		"era": 2, "map": "balanced", "seed": 677, "cash": 2600000, "rivals": 2, "gold": 30, "silver": 46, "xp": 200,
+		"era": 2, "map": "balanced", "seed": 677, "cash": 2600000, "rivals": 2, "gold": 16, "silver": 28, "xp": 200,
 		"title": {"ko": "검은 표지의 분기 보고", "en": "The Black-Bound Quarterly"},
 		"brief": {"ko": "콘티넨털 금고에 비밀 장부가 있다는 소문이 돈다. 회사를 상장하고 재무 체력을 키운다.", "en": "Rumours whisper of a second ledger locked in Continental's safe. Go public and fortify your balance sheet."},
 		"goals": [["public", 1], ["side", 1], ["worth", 5500000]],
@@ -253,7 +253,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s14", "chapter": 4, "arc": {"ko": "크레인 회장의 비밀 장부", "en": "Chairman Crane's Secret Ledger"}, "part": 2,
-		"era": 3, "map": "desert", "seed": 719, "cash": 5000000, "rivals": 2, "gold": 26, "silver": 40, "xp": 240,
+		"era": 3, "map": "desert", "seed": 719, "cash": 5000000, "rivals": 2, "gold": 34, "silver": 48, "xp": 240,
 		"title": {"ko": "사막 위의 운임 전쟁", "en": "Fare War on the Sand"},
 		"brief": {"ko": "마모가 심한 사막 지대에서 고부가 반도체 화물과 수출 시장을 두고 치열한 경쟁을 벌인다.", "en": "Fight rivals across harsh desert routes for high-value semiconductor freight and export contracts."},
 		"goals": [["cargo", 1700, "semiconductors"], ["trade_done", 4], ["net_month", 550000]],
@@ -270,7 +270,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s15", "chapter": 4, "arc": {"ko": "크레인 회장의 비밀 장부", "en": "Chairman Crane's Secret Ledger"}, "part": 3,
-		"era": 3, "map": "balanced", "seed": 761, "cash": 4600000, "rivals": 3, "gold": 30, "silver": 44, "xp": 260,
+		"era": 3, "map": "balanced", "seed": 761, "cash": 4600000, "rivals": 3, "gold": 24, "silver": 36, "xp": 260,
 		"rules": {"phase": "recession", "run_mult": 1.2},
 		"title": {"ko": "적자 노선의 행방", "en": "Where the Losing Lines Went"},
 		"brief": {"ko": "경기 침체로 주주들이 적자 지선 폐쇄를 압박한다. 불황을 버티며 다섯 도시를 끝까지 지켜 낸다.", "en": "A downturn spurs shareholders to axe rural lines. Weather the slump and keep five towns connected."},
@@ -289,7 +289,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s16", "chapter": 4, "arc": {"ko": "크레인 회장의 비밀 장부", "en": "Chairman Crane's Secret Ledger"}, "part": 4,
-		"era": 4, "map": "delta", "seed": 803, "cash": 7500000, "rivals": 3, "gold": 36, "silver": 54, "xp": 290,
+		"era": 4, "map": "delta", "seed": 803, "cash": 7500000, "rivals": 3, "gold": 52, "silver": 72, "xp": 290,
 		"title": {"ko": "열리지 않던 금고", "en": "The Safe That Never Opened"},
 		"brief": {"ko": "거대 경쟁사를 인수하고 가치사슬을 완성한다. 마침내 크레인 회장의 검은 장부가 책상 위에 놓인다.", "en": "Acquire a rival and complete a value chain. At last, Chairman Crane's black ledger lies open on the desk."},
 		"goals": [["takeover", 1], ["chain", 2], ["worth", 24000000]],
@@ -309,7 +309,7 @@ const MISSIONS: Array[Dictionary] = [
 	# ===== 5묶음 · 달에서 온 편지 (우주) =====
 	{
 		"id": "s17", "chapter": 5, "arc": {"ko": "달에서 온 편지", "en": "A Letter from the Moon"}, "part": 1,
-		"era": 5, "map": "moon", "seed": 829, "cash": 13000000, "rivals": 0, "gold": 16, "silver": 28, "xp": 320,
+		"era": 5, "map": "moon", "seed": 829, "cash": 13000000, "rivals": 0, "gold": 12, "silver": 22, "xp": 320,
 		"title": {"ko": "고요한 역의 첫 우편물", "en": "First Mail at the Quiet Station"},
 		"brief": {"ko": "달 기지 네 곳을 얼음과 우편 노선으로 잇는다. 첫 우편 자루 속에서 낡은 지구 소인이 발견된다.", "en": "Link four lunar bases with water ice and mail runs. Inside the first pouch sits an old Earth postmark."},
 		"goals": [["cargo", 2800, "ice"], ["cargo", 600, "mail"], ["towns", 4]],
@@ -326,7 +326,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s18", "chapter": 5, "arc": {"ko": "달에서 온 편지", "en": "A Letter from the Moon"}, "part": 2,
-		"era": 5, "map": "moon", "seed": 853, "cash": 13500000, "rivals": 0, "gold": 24, "silver": 38, "xp": 350,
+		"era": 5, "map": "moon", "seed": 853, "cash": 13500000, "rivals": 0, "gold": 16, "silver": 28, "xp": 350,
 		"title": {"ko": "검은 하늘 아래 진공관", "en": "Vacuum Tube Under a Black Sky"},
 		"brief": {"ko": "공기 없는 달 표면에 진공관과 산소 공급망을 놓는다. 오래된 봉투의 발신처를 추적한다.", "en": "Lay vacuum-tube corridors and oxygen lines across the airless Moon while tracing the mysterious envelope."},
 		"goals": [["mode", 6500, "hyperloop"], ["cargo", 2200, "oxygen"], ["net_month", 850000]],
@@ -344,7 +344,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s19", "chapter": 5, "arc": {"ko": "달에서 온 편지", "en": "A Letter from the Moon"}, "part": 3,
-		"era": 5, "map": "mars", "seed": 877, "cash": 15000000, "rivals": 0, "gold": 38, "silver": 56, "xp": 380,
+		"era": 5, "map": "mars", "seed": 877, "cash": 15000000, "rivals": 0, "gold": 28, "silver": 44, "xp": 380,
 		"title": {"ko": "붉은 모래 너머의 중계소", "en": "Relay Station Past the Red Sand"},
 		"brief": {"ko": "화성 거점에 산소와 거주 모듈을 대어 1만 5천 명의 도시로 키운다. 우주 우편 중계망이 완성된다.", "en": "Supply Martian domes with oxygen and habitats to grow a city of 15,000, finishing the deep-space mail relay."},
 		"goals": [["cargo", 550, "oxygen"], ["cargo", 380, "habitat"], ["city", 15000]],
@@ -361,7 +361,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s20", "chapter": 5, "arc": {"ko": "달에서 온 편지", "en": "A Letter from the Moon"}, "part": 4,
-		"era": 5, "map": "moon", "seed": 893, "cash": 16000000, "rivals": 0, "gold": 34, "silver": 50, "xp": 450,
+		"era": 5, "map": "moon", "seed": 893, "cash": 16000000, "rivals": 0, "gold": 10, "silver": 20, "xp": 450,
 		"title": {"ko": "지구로 부치는 답장", "en": "Reply Addressed to Earth"},
 		"brief": {"ko": "달의 네 가지 운송 수단을 모두 굴리고 헬륨-3 망을 완성한다. 1949년의 편지에 답장을 띄운다.", "en": "Run all four lunar modes, move Helium-3 across five bases, and send a reply back to 1949."},
 		"goals": [["towns", 5], ["cargo", 600, "helium3"], ["all_modes", 4], ["net_month", 960000]],
