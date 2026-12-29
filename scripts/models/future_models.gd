@@ -48,6 +48,10 @@ static func names() -> Array:
 		"b2035_house_b",
 		"b2035_slab_a",
 		"b2035_slab_b",
+		"b2035_shop_a",
+		"b2035_shop_b",
+		"b2035_market_a",
+		"b2035_farm_a",
 	]
 
 
@@ -57,6 +61,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"b2035_house_b": return _b2035_house_b(lod)
 		"b2035_slab_a": return _b2035_slab_a(lod)
 		"b2035_slab_b": return _b2035_slab_b(lod)
+		"b2035_shop_a": return _b2035_shop_a(lod)
+		"b2035_shop_b": return _b2035_shop_b(lod)
+		"b2035_market_a": return _b2035_market_a(lod)
+		"b2035_farm_a": return _b2035_farm_a(lod)
 	return MeshKit.new(lod)
 
 
@@ -1008,4 +1016,711 @@ static func _b2035_slab_b(lod: int) -> MeshKit:
 		k.cyl(0.06, 2.8, Vector3(1.8, top_y + cr_h + 1.4, tz3 + 0.8), "y", 6)
 		k.glow(Color("#ff3a28"), 0.86, true)
 		k.ball(0.22, Vector3(1.8, top_y + cr_h + 2.85, tz3 + 0.8), 6)
+	return k
+
+
+# ==============================================================================
+# 상업 공용 도우미: 2035 따뜻한 목재·도형 간판 및 1층 쇼윈도
+# ==============================================================================
+
+# 글자 없는 2035 도형 간판 (따뜻한 나무 테두리 + 은은한 야간 발광 도형 심볼)
+static func _future_sign(k: MeshKit, pos: Vector3, rot_y: float, w: float, h: float, bg_col: Color, accent_col: Color, motif: int = 0) -> void:
+	if k.lod >= 2:
+		return
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, rot_y), pos)
+	k.paint(TIMBER_DARK, 0.70, 0.0, 0.16)
+	k.box(Vector3(w + 0.10, h + 0.10, 0.14), Vector3(0.0, 0.0, -0.07), 0.0)
+	k.glow(bg_col, 0.08, true)
+	k.box(Vector3(w, h, 0.05), Vector3(0.0, 0.0, -0.14), 0.0)
+	if k.lod == 0:
+		var zf: float = -0.175
+		k.glow(accent_col, 0.34, true)
+		if motif % 3 == 0:
+			# 잎사귀/태양 원형 심볼 + 가로 막대 2개
+			k.cyl(minf(h * 0.32, 0.24), 0.04, Vector3(-w * 0.34, 0.0, zf), "z", 10)
+			k.glow(LIGHT_WARM, 0.28, true)
+			k.box(Vector3(w * 0.44, h * 0.18, 0.03), Vector3(w * 0.08, h * 0.14, zf), 0.0)
+			k.box(Vector3(w * 0.30, h * 0.14, 0.03), Vector3(w * 0.01, -h * 0.16, zf), 0.0)
+		elif motif % 3 == 1:
+			# 마름모 심볼 + 균형 막대
+			var dk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(-w * 0.32, 0.0, zf))
+			var ds: float = minf(h * 0.42, 0.32)
+			k.box(Vector3(ds, ds, 0.035), Vector3.ZERO, 0.0)
+			k.xf = dk
+			k.glow(LIGHT_WARM, 0.28, true)
+			k.box(Vector3(w * 0.46, h * 0.20, 0.03), Vector3(w * 0.10, 0.0, zf), 0.0)
+		else:
+			# 삼연 원형 도형 (농산물/장터 심볼)
+			for i: int in range(-1, 2):
+				k.cyl(minf(h * 0.26, 0.20), 0.04, Vector3(float(i) * w * 0.24, 0.0, zf), "z", 8)
+	k.xf = keep
+
+
+# 2035 1층 대형 목재·유리 상점 전면 (로컬 -Z 방향 정면, y=0 바닥 기준)
+static func _future_storefront(k: MeshKit, pos: Vector3, rot_y: float, w: float, h: float, door_off: float = 0.0, with_canopy: bool = true) -> void:
+	if k.lod >= 2:
+		return
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, rot_y), pos)
+	# 외곽 목재 프레임
+	k.paint(TIMBER_DARK, 0.72, 0.0, 0.16)
+	k.box(Vector3(w, 0.18, 0.24), Vector3(0.0, h - 0.09, -0.08), 0.0)
+	k.box(Vector3(w, 0.32, 0.24), Vector3(0.0, 0.16, -0.08), 0.0)
+	for sx: float in [-1.0, 1.0]:
+		k.box(Vector3(0.20, h, 0.24), Vector3(sx * (w * 0.5 - 0.10), h * 0.5, -0.08), 0.0)
+	# 대형 통유리 (벽 바깥 밀착 + 따뜻한 실내등)
+	B.set_glass(k, true, 3, 0.34)
+	k.box(Vector3(w - 0.36, h - 0.48, 0.06), Vector3(0.0, 0.32 + (h - 0.48) * 0.5, -0.09), 0.0)
+	# 사람 키 출입문(2.25m) + 세로 창살
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.14)
+	k.box(Vector3(1.24, 2.30, 0.14), Vector3(door_off, 1.15, -0.14), 0.0)
+	B.set_glass(k, true, 3, 0.36)
+	k.box(Vector3(0.96, 1.98, 0.06), Vector3(door_off, 1.14, -0.20), 0.0)
+	if k.lod == 0:
+		k.brass()
+		k.box(Vector3(0.04, 0.36, 0.08), Vector3(door_off + 0.38, 1.08, -0.24), 0.0)
+		k.paint(TIMBER_DARK, 0.72, 0.0, 0.14)
+		var divs: int = maxi(2, int(w / 1.6))
+		for i: int in range(1, divs):
+			var mx: float = -w * 0.5 + float(i) * (w / float(divs))
+			if absf(mx - door_off) > 0.72:
+				k.box(Vector3(0.06, h - 0.48, 0.10), Vector3(mx, 0.32 + (h - 0.48) * 0.5, -0.13), 0.0)
+	# 목재 루버 햇빛 차양 캐노피
+	if with_canopy:
+		k.paint(TIMBER_CLT, 0.68, 0.0, 0.14)
+		k.box(Vector3(w - 0.10, 0.12, 1.15), Vector3(0.0, h - 0.16, -0.64), 0.0)
+		if k.lod == 0:
+			k.glow(LIGHT_WARM, 0.46, true)
+			k.box(Vector3(w - 0.60, 0.04, 0.30), Vector3(0.0, h - 0.24, -0.60), 0.0)
+	k.xf = keep
+
+
+# ==============================================================================
+# 5. b2035_shop_a: 2035 목조·유리 에코 상가 (3층, 곡선 목재 루버 + 옥상 햇빛 파고라 정원)
+#    터: 14.6 x 14.6m (16x16m 안), 앞 -Z, 높이 ~16.2m
+# ==============================================================================
+static func _b2035_shop_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var g_h: float = 4.25
+	var f_h: float = 3.45
+	var y_up: float = base_y + g_h             # 4.39
+	var roof_y: float = y_up + f_h * 2.0       # 11.29 (3층 + 옥상 카페 정원)
+	var bw: float = 12.2
+	var bd: float = 10.6
+	var cz: float = 0.65
+	var f_front: float = cz - bd * 0.5         # -4.65
+	var f_back: float = cz + bd * 0.5          # +5.95
+
+	# 1) 밝은 화강석 보도블록 대지 + 전면 야외 목재 카페 데크
+	k.paint(STONE_PAVE, 0.80, 0.0, 0.20)
+	k.box(Vector3(14.6, base_y, 14.6), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(TIMBER_DARK, 0.74, 0.0, 0.18)
+	k.box(Vector3(12.8, 0.08, 2.3), Vector3(0.0, base_y + 0.04, -5.85), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		k.paint(PLASTER_CREAM, 0.74, 0.0, 0.18)
+		k.box(Vector3(bw, g_h + f_h * 2.0, bd), Vector3(0.0, base_y + (g_h + f_h * 2.0) * 0.5, cz), 0.0)
+		B.set_glass(k, true, 3, 0.30)
+		k.box(Vector3(bw * 0.88, g_h * 0.76, bd + 0.08), Vector3(0.0, base_y + 1.9, cz), 0.0)
+		for f: int in range(2):
+			var fy: float = y_up + float(f) * f_h + 1.75
+			k.box(Vector3(bw * 0.86, 2.15, bd + 0.08), Vector3(0.0, fy, cz), 0.0)
+			k.box(Vector3(bw + 0.08, 2.15, bd * 0.80), Vector3(0.0, fy, cz), 0.0)
+		k.paint(TIMBER_LIGHT, 0.68, 0.0, 0.16)
+		k.box(Vector3(5.8, f_h * 2.0, 0.35), Vector3(2.8, y_up + f_h, f_front - 0.20), 0.0)
+		k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+		k.box(Vector3(bw, 0.35, bd), Vector3(0.0, roof_y + 0.18, cz), 0.0)
+		_wood_pergola(k, Vector3(-2.0, roof_y + 0.2, cz + 0.4), 5.6, 4.4, 2.8, false, false)
+		B.tree_organic(k, Vector3(3.6, roof_y + 0.2, cz - 1.8), 4.2, 1.45, 7601, LEAF_BRIGHT, LEAF_MID)
+		return k
+
+	# 2) 1층 따뜻한 석회·목재 상가 + 양면 대형 통유리 쇼윈도 + 도형 간판 + 카페 벤치/화단
+	k.paint(PLASTER_CREAM, 0.74, 0.0, 0.18)
+	k.box(Vector3(bw, g_h, bd), Vector3(0.0, base_y + g_h * 0.5, cz), 0.0)
+	_future_storefront(k, Vector3(-3.1, base_y, f_front), 0.0, 5.2, 3.55, 1.0, true)
+	_future_storefront(k, Vector3(3.1, base_y, f_front), 0.0, 5.2, 3.55, -1.0, true)
+	_future_storefront(k, Vector3(-bw * 0.5, base_y, cz - 1.6), PI * 0.5, 5.0, 3.55, 0.0, true)
+	_future_storefront(k, Vector3(bw * 0.5, base_y, cz - 1.6), -PI * 0.5, 5.0, 3.55, 0.0, true)
+	# 측면 뒤쪽·후면 창문 및 출입문(4면 마감!)
+	_warm_window(k, Vector3(-bw * 0.5, base_y + 2.0, cz + 3.0), PI * 0.5, 2.4, 2.1, true, 0.20, 1, false)
+	_warm_window(k, Vector3(bw * 0.5, base_y + 2.0, cz + 3.0), -PI * 0.5, 2.4, 2.1, false, 0.20, 1, false)
+	_warm_window(k, Vector3(-2.6, base_y + 2.0, f_back), PI, 2.6, 2.0, true, 0.20, 2, false)
+	_warm_window(k, Vector3(1.2, base_y + 2.0, f_back), PI, 2.2, 2.0, false, 0.20, 1, false)
+	if lod == 0:
+		k.paint(TIMBER_DARK, 0.72, 0.0, 0.18)
+		k.box(Vector3(1.3, 2.3, 0.16), Vector3(4.2, base_y + 1.15, f_back + 0.05), 0.0)
+		B.bench_unit(k, Vector3(-3.4, base_y + 0.08, -6.25), 0.0)
+		B.bench_unit(k, Vector3(3.4, base_y + 0.08, -6.25), 0.0)
+		for px: float in [-5.8, 0.0, 5.8]:
+			k.paint(CLAY_WARM, 0.80, 0.0, 0.18)
+			k.box(Vector3(1.35, 0.52, 0.80), Vector3(px, base_y + 0.30, -6.20), 0.0)
+			B.bush(k, Vector3(px, base_y + 0.56, -6.20), 0.48, 7610 + int(px), LEAF_BRIGHT)
+	_future_sign(k, Vector3(-3.1, base_y + 3.92, f_front), 0.0, 4.2, 0.58, Color("#2c5e4c"), Color("#ffe6a8"), 0)
+	_future_sign(k, Vector3(3.1, base_y + 3.92, f_front), 0.0, 4.2, 0.58, CLAY_TERRA, Color("#fff2cc"), 1)
+
+	# 3) 2~3층 넓은 오목 유리 파사드 + 물결치듯 깊이가 변하는 따뜻한 삼나무 수직 루버 + 화단 띠!
+	B.facade_block(k, Vector2(0.0, cz), bw, bd, y_up, 2, f_h, 4, 3, PLASTER_CREAM, 0.74, 0.16, TIMBER_DARK, 7620, {
+		"recess": 0.26, "pier_w": 0.46, "corner_w": 0.68, "sill_h": 0.48, "head_h": 0.36,
+		"max_win_w": 2.40, "lit_ratio": 0.62, "glass_style": 3, "office_mode": true,
+		"mullions": true, "sills": true, "headers": true,
+		"spandrel_col": TIMBER_CLT, "spandrel_proj": 0.10
+	})
+	# 전면·측면 유기적 곡선 깊이 삼나무 핀 루버 (2층 우측·3층 좌측 교차 배치로 큰 유리와 나무가 50:50 조화!)
+	var step_l: float = 0.34 if lod == 0 else 0.78
+	k.paint(TIMBER_LIGHT, 0.66, 0.0, 0.14)
+	for f: int in range(2):
+		var fy: float = y_up + float(f) * f_h
+		var lx0: float = 0.25 if f == 0 else -5.55
+		var lx1: float = 5.55 if f == 0 else -0.25
+		var x: float = lx0
+		while x <= lx1 + 0.01:
+			var t: float = (x - lx0) / maxf(0.1, lx1 - lx0)
+			var wave_d: float = 0.20 + 0.26 * sin(t * PI)
+			k.box(Vector3(0.08, f_h - 0.36, wave_d), Vector3(x, fy + f_h * 0.5, f_front - wave_d * 0.5 - 0.04), 0.0)
+			x += step_l
+	# 2·3층 전면 녹지 화단 발코니 (루버 반대쪽 열린 유리창 앞에 배치!)
+	_green_balcony(k, Vector3(-2.8, y_up, f_front), 0.0, 4.8, 1.15, CLAY_SAND, 7625, false, 0.0)
+	_green_balcony(k, Vector3(2.8, y_up + f_h, f_front), 0.0, 4.8, 1.15, CLAY_SAND, 7626, false, 0.0)
+
+	# 4) 옥상 햇빛 파고라 카페 정원 (유리 난간 + 목재 데크 + 잔디 + 대형 목재 파고라 + 태양광 + 나무 2그루)
+	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+	k.box(Vector3(bw - 0.2, 0.22, bd - 0.2), Vector3(0.0, roof_y + 0.11, cz), 0.0)
+	k.paint(TIMBER_DARK, 0.72, 0.0, 0.18)
+	k.box(Vector3(bw - 1.2, 0.26, 4.6), Vector3(0.0, roof_y + 0.13, f_front + 2.8), 0.0)
+	# 옥상 강화유리 난간 + 집성목 핸드레일
+	k.paint(Color("#4c7482"), 0.08, 0.32, 0.0)
+	k.box(Vector3(bw - 0.16, 1.02, 0.05), Vector3(0.0, roof_y + 0.72, f_front + 0.08), 0.0)
+	k.box(Vector3(bw - 0.16, 1.02, 0.05), Vector3(0.0, roof_y + 0.72, f_back - 0.08), 0.0)
+	for sx: float in [-1.0, 1.0]:
+		k.box(Vector3(0.05, 1.02, bd - 0.20), Vector3(sx * (bw * 0.5 - 0.08), roof_y + 0.72, cz), 0.0)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.box(Vector3(bw, 0.08, 0.10), Vector3(0.0, roof_y + 1.25, f_front + 0.08), 0.0)
+	k.box(Vector3(bw, 0.08, 0.10), Vector3(0.0, roof_y + 1.25, f_back - 0.08), 0.0)
+	for sx: float in [-1.0, 1.0]:
+		k.box(Vector3(0.10, 0.08, bd), Vector3(sx * (bw * 0.5 - 0.08), roof_y + 1.25, cz), 0.0)
+	# 옥상 파고라 + 태양광 + 계단실 + 공조기 + 나무 2그루 + 텃밭
+	_wood_pergola(k, Vector3(-2.1, roof_y + 0.22, cz + 0.6), 5.6, 4.6, 2.85, true, true)
+	_solar_panel(k, Vector3(-2.1, roof_y + 3.16, cz + 0.6), 0.0, 5.1, 3.8, 0.20)
+	B.rooftop_penthouse(k, Vector3(3.6, roof_y + 0.22, cz + 2.6), Vector3(3.4, 2.75, 3.0), PLASTER_CREAM, TIMBER_CLT)
+	B.rooftop_hvac(k, Vector3(3.6, roof_y + 0.22, cz - 0.3), 2.0, 1.05, 1.4)
+	_garden_bed(k, Vector3(0.2, roof_y + 0.22, f_front + 1.35), 0.0, 3.6, 1.15, 0.48, 7630)
+	B.tree_organic(k, Vector3(-4.0, roof_y + 0.22, f_front + 1.8), 4.2, 1.45, 7631, LEAF_BRIGHT, LEAF_MID)
+	B.tree_organic(k, Vector3(3.9, roof_y + 0.22, f_front + 1.8), 3.9, 1.35, 7632, LEAF_MID, LEAF_BRIGHT)
+	return k
+
+
+# ==============================================================================
+# 6. b2035_shop_b: 2035 둥근 테라코타·목재 아트리움 상가 (4층, 계단식 오픈 테라스 + 채광 천창)
+#    터: 14.6 x 14.6m (16x16m 안), 앞 -Z, 높이 ~19.0m
+# ==============================================================================
+static func _b2035_shop_b(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.14
+	var f1_h: float = 4.20
+	var f2_h: float = 3.50
+	var f3_h: float = 3.45
+	var f4_h: float = 3.45
+	var y2: float = base_y + f1_h              # 4.34
+	var y3: float = y2 + f2_h                  # 7.84
+	var roof_y: float = y3 + f3_h + f4_h       # 14.74
+
+	# 1) 따뜻한 화강석 광장 바닥
+	k.paint(STONE_WARM, 0.80, 0.0, 0.22)
+	k.box(Vector3(14.6, base_y, 14.6), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(STONE_PAVE, 0.80, 0.0, 0.20)
+	k.box(Vector3(13.6, 0.06, 13.6), Vector3(0.0, base_y + 0.03, 0.0), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		_printed_clay_body(k, 0.0, 0.2, 12.6, 11.4, base_y, f1_h + f2_h, 1.8, CLAY_TERRA, 0.01)
+		_printed_clay_body(k, 0.0, 1.35, 11.4, 8.8, y3, f3_h + f4_h, 1.6, CLAY_SAND, 0.01)
+		B.set_glass(k, true, 3, 0.30)
+		k.box(Vector3(10.0, 2.8, 11.5), Vector3(0.0, base_y + 2.0, 0.2), 0.0)
+		k.box(Vector3(9.2, 2.2, 8.9), Vector3(0.0, y3 + 3.2, 1.35), 0.0)
+		# 옥상 유리 아치 아트리움 천창
+		B.set_glass(k, true, 3, 0.32)
+		var ap2: Array = MeshKit.arch_profile(5.4, roof_y, roof_y + 0.8, roof_y + 2.4, 5)
+		k.extrude(ap2, -1.6, 4.2, 0.5)
+		k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+		k.box(Vector3(10.4, 0.32, 2.4), Vector3(0.0, y3 + 0.16, -4.1), 0.0)
+		return k
+
+	# 2) 1~2층 넓은 둥근 테라코타 포디엄 (w=12.6, d=11.4, cz=0.2)
+	var pw: float = 12.6
+	var pd: float = 11.4
+	var pcz: float = 0.20
+	var p_front: float = pcz - pd * 0.5        # -5.50
+	var p_back: float = pcz + pd * 0.5         # +5.90
+	var pc_b: int = 4 if lod == 0 else 2
+	# 1층 테라코타 아케이드 몸체 + 전면·측면 통유리 쇼윈도
+	k.paint(CLAY_TERRA, 0.78, 0.0, 0.18)
+	var p1_0: Array = _rounded_ring(0.0, pcz, pw, pd, base_y, 1.85, pc_b)
+	var p1_1: Array = _rounded_ring(0.0, pcz, pw, pd, y2, 1.85, pc_b)
+	k.loft([p1_0, p1_1], true, true, true, 0.5)
+	_future_storefront(k, Vector3(-2.35, base_y, p_front), 0.0, 4.4, 3.55, 0.8, true)
+	_future_storefront(k, Vector3(2.35, base_y, p_front), 0.0, 4.4, 3.55, -0.8, true)
+	_future_storefront(k, Vector3(-pw * 0.5, base_y, pcz - 1.2), PI * 0.5, 4.8, 3.55, 0.0, false)
+	_future_storefront(k, Vector3(pw * 0.5, base_y, pcz - 1.2), -PI * 0.5, 4.8, 3.55, 0.0, false)
+	_warm_window(k, Vector3(-pw * 0.5, base_y + 2.0, pcz + 2.6), PI * 0.5, 2.2, 2.0, true, 0.20, 1, false)
+	_warm_window(k, Vector3(pw * 0.5, base_y + 2.0, pcz + 2.6), -PI * 0.5, 2.2, 2.0, false, 0.20, 1, false)
+	_warm_window(k, Vector3(-2.2, base_y + 2.0, p_back), PI, 2.6, 2.0, true, 0.20, 2, false)
+	_warm_window(k, Vector3(2.2, base_y + 2.0, p_back), PI, 2.6, 2.0, false, 0.20, 2, false)
+	_future_sign(k, Vector3(0.0, base_y + 3.92, p_front), 0.0, 5.2, 0.58, TIMBER_DARK, Color("#ffe29a"), 2)
+
+	# 2층 둥근 황토 몸체 + 4면 오목 큰 창 + 목재 수평 처마 띠
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, pcz, pw + 0.4, pd + 0.4, y2 - 0.12, 1.95, pc_b), _rounded_ring(0.0, pcz, pw + 0.4, pd + 0.4, y2 + 0.14, 1.95, pc_b)], true, true, true, 0.45)
+	k.paint(CLAY_WARM, 0.78, 0.0, 0.18)
+	k.loft([_rounded_ring(0.0, pcz, pw - 0.2, pd - 0.2, y2 + 0.12, 1.80, pc_b), _rounded_ring(0.0, pcz, pw - 0.2, pd - 0.2, y3, 1.80, pc_b)], true, true, true, 0.5)
+	if lod == 0:
+		for sx: float in [-2.6, 0.0, 2.6]:
+			_warm_window(k, Vector3(sx, y2 + 1.85, p_front + 0.10), 0.0, 2.05, 2.20, sx <= 0.5, 0.22, 1, true)
+			_warm_window(k, Vector3(sx, y2 + 1.85, p_back - 0.10), PI, 2.05, 2.10, sx >= -0.5, 0.22, 1, false)
+		for sz: float in [-2.1, 0.4, 2.9]:
+			_warm_window(k, Vector3(-pw * 0.5 + 0.10, y2 + 1.85, sz), PI * 0.5, 1.95, 2.15, sz < 1.0, 0.22, 1, true)
+			_warm_window(k, Vector3(pw * 0.5 - 0.10, y2 + 1.85, sz), -PI * 0.5, 1.95, 2.15, sz > -1.0, 0.22, 1, true)
+	else:
+		# LOD 1 경량 창 띠 (25% 이하 예산 엄수)
+		B.set_glass(k, true, 3, 0.28)
+		k.box(Vector3(7.6, 2.1, pd - 0.08), Vector3(0.0, y2 + 1.85, pcz), 0.0)
+		k.box(Vector3(pw - 0.08, 2.1, 6.8), Vector3(0.0, y2 + 1.85, pcz), 0.0)
+
+	# 3) 3층 전면 후퇴 오픈 테라스(z = -5.4 ~ -2.8) + 3~4층 둥근 크림·목재 상층부!
+	var uw: float = 11.4
+	var ud: float = 8.6
+	var ucz: float = 1.45
+	var u_front: float = ucz - ud * 0.5        # -2.85
+	var u_back: float = ucz + ud * 0.5         # +5.75
+	# 3층 전면 테라스 목재 데크 + 강화유리 난간 + 화단 + 테라스 나무 2그루
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, pcz, pw + 0.35, pd + 0.35, y3 - 0.12, 1.92, pc_b), _rounded_ring(0.0, pcz, pw + 0.35, pd + 0.35, y3 + 0.16, 1.92, pc_b)], true, true, true, 0.45)
+	k.paint(Color("#4c7482"), 0.08, 0.32, 0.0)
+	k.box(Vector3(9.4, 0.96, 0.05), Vector3(0.0, y3 + 0.64, p_front + 0.18), 0.0)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.box(Vector3(9.5, 0.08, 0.10), Vector3(0.0, y3 + 1.14, p_front + 0.18), 0.0)
+	_garden_bed(k, Vector3(-2.6, y3 + 0.16, p_front + 1.15), 0.0, 2.8, 1.05, 0.48, 7641)
+	_garden_bed(k, Vector3(2.6, y3 + 0.16, p_front + 1.15), 0.0, 2.8, 1.05, 0.48, 7642)
+	_balcony_tree(k, Vector3(-4.4, y3 + 0.16, p_front + 1.45), 3.2, 1.05, 7643)
+	_balcony_tree(k, Vector3(4.4, y3 + 0.16, p_front + 1.45), 3.0, 1.00, 7644)
+	if lod == 0:
+		B.bench_unit(k, Vector3(0.0, y3 + 0.16, p_front + 1.45), 0.0)
+		B.bench_unit(k, Vector3(-3.8, base_y + 0.06, -6.25), 0.0)
+		B.bench_unit(k, Vector3(3.8, base_y + 0.06, -6.25), 0.0)
+	_future_sign(k, Vector3(0.0, y3 + 0.02, p_front - 0.14), 0.0, 4.4, 0.48, Color("#2c5e4c"), Color("#ffe6a8"), 0)
+
+	# 3~4층 둥근 상층부 몸체 + 4면 오목 창 + 목재 루버
+	k.paint(CLAY_SAND, 0.76, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, ucz, uw, ud, y3 + 0.14, 1.65, pc_b), _rounded_ring(0.0, ucz, uw, ud, roof_y, 1.65, pc_b)], true, true, true, 0.5)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, ucz, uw + 0.35, ud + 0.35, y3 + f3_h - 0.12, 1.72, pc_b), _rounded_ring(0.0, ucz, uw + 0.35, ud + 0.35, y3 + f3_h + 0.12, 1.72, pc_b)], true, true, true, 0.45)
+	if lod == 0:
+		for f: int in range(2):
+			var wy: float = y3 + 1.80 + float(f) * f3_h
+			for sx: float in [-2.7, 0.0, 2.7]:
+				_warm_window(k, Vector3(sx, wy, u_front), 0.0, 1.95, 2.05, (f + int(sx)) % 2 == 0, 0.22, 1, true)
+				_warm_window(k, Vector3(sx, wy, u_back), PI, 1.95, 2.00, (f + int(sx)) % 2 != 0, 0.22, 1, false)
+			for sz: float in [-0.6, 2.5]:
+				_warm_window(k, Vector3(-uw * 0.5, wy, sz), PI * 0.5, 2.10, 2.05, f == 0, 0.22, 1, true)
+				_warm_window(k, Vector3(uw * 0.5, wy, sz), -PI * 0.5, 2.10, 2.05, f == 1, 0.22, 1, true)
+	else:
+		for f: int in range(2):
+			var wy: float = y3 + 1.80 + float(f) * f3_h
+			B.set_glass(k, f == 0, 3, 0.28)
+			k.box(Vector3(7.4, 2.0, ud + 0.08), Vector3(0.0, wy, ucz), 0.0)
+			k.box(Vector3(uw + 0.08, 2.0, 5.2), Vector3(0.0, wy, ucz), 0.0)
+
+	# 4) 옥상 중앙 목재·유리 아치 아트리움 채광 천창 + 옥상 정원 + 태양광 + 공조기
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, ucz, uw + 0.45, ud + 0.45, roof_y - 0.12, 1.75, pc_b), _rounded_ring(0.0, ucz, uw + 0.50, ud + 0.50, roof_y + 0.20, 1.78, pc_b)], true, true, true, 0.45)
+	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+	k.box(Vector3(uw - 1.4, 0.14, ud - 1.4), Vector3(0.0, roof_y + 0.22, ucz), 0.0)
+	# 중앙 유리 아치 아트리움 (밤에 따뜻하게 빛나는 유리 채광 지붕!)
+	B.set_glass(k, true, 3, 0.34)
+	var atr_p: Array = MeshKit.arch_profile(5.2, roof_y + 0.20, roof_y + 0.85, roof_y + 2.65, 10 if lod == 0 else 5)
+	k.extrude(atr_p, ucz - 2.6, ucz + 2.6, 0.5)
+	if lod == 0:
+		# 아트리움 외부 목재 아치 리브 5개
+		k.paint(TIMBER_CLT, 0.68, 0.0, 0.14)
+		var rib_p: Array = MeshKit.arch_profile(5.45, roof_y + 0.20, roof_y + 0.90, roof_y + 2.78, 10)
+		for iz: int in range(-2, 3):
+			var rz: float = ucz + float(iz) * 1.25
+			k.extrude(rib_p, rz - 0.07, rz + 0.07, 0.4)
+	_solar_panel(k, Vector3(-3.6, roof_y + 0.26, ucz + 0.6), 0.0, 2.2, 3.6, 0.24)
+	B.rooftop_hvac(k, Vector3(3.6, roof_y + 0.26, ucz + 1.4), 1.9, 1.05, 1.4)
+	_balcony_tree(k, Vector3(3.6, roof_y + 0.26, ucz - 1.8), 3.4, 1.15, 7649)
+	return k
+
+
+# ==============================================================================
+# 7. b2035_market_a: 2035 그물 지붕 장터 (유기적 목재 그리드셸 지붕 + 노점 6개 + 광장 나무)
+#    터: 14.8 x 14.8m (16x16m 안), 앞 -Z, 높이 ~11.8m
+# ==============================================================================
+static func _market_roof_y(x: float, z: float) -> float:
+	# 사방 처마는 낮고 중앙과 대각선이 우아하게 솟아오르는 유기적 물결 그물 지붕 높이 함수
+	var r2: float = (x * x + z * z) / 56.0
+	var dome: float = maxf(0.0, 1.0 - r2 * 0.58) * 3.1
+	var wave: float = 0.65 * cos(x * 0.48) * cos(z * 0.48)
+	return 5.45 + dome + wave
+
+
+static func _b2035_market_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.16
+
+	# 1) 2색 따뜻한 화강석·목재 장터 광장 바닥
+	k.paint(STONE_WARM, 0.80, 0.0, 0.22)
+	k.box(Vector3(14.8, base_y, 14.8), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(STONE_PAVE, 0.80, 0.0, 0.20)
+	k.box(Vector3(13.8, 0.06, 13.8), Vector3(0.0, base_y + 0.03, 0.0), 0.0)
+	# 중앙 십자 목재 보행로
+	k.paint(TIMBER_DARK, 0.74, 0.0, 0.18)
+	k.box(Vector3(3.2, 0.08, 14.0), Vector3(0.0, base_y + 0.04, 0.0), 0.0)
+	k.box(Vector3(14.0, 0.08, 3.2), Vector3(0.0, base_y + 0.04, 0.0), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		# 4모서리 V-기둥 + 곡면 그물 지붕 쉘 + 노점 덩어리
+		k.paint(TIMBER_CLT, 0.70, 0.0, 0.18)
+		for sx: float in [-5.2, 5.2]:
+			for sz: float in [-5.2, 5.2]:
+				k.cyl(0.24, 5.8, Vector3(sx, base_y + 2.9, sz), "y", 5)
+		# 5x5 물결 지붕 판
+		var g2: int = 4
+		var r2: Array = []
+		for iz: int in range(g2 + 1):
+			var row: Array = []
+			var pz: float = -6.6 + float(iz) * (13.2 / float(g2))
+			for ix: int in range(g2 + 1):
+				var px: float = -6.6 + float(ix) * (13.2 / float(g2))
+				row.append(Vector3(px, _market_roof_y(px, pz), pz))
+			r2.append(row)
+		k.paint(TIMBER_LIGHT, 0.66, 0.0, 0.16)
+		for iz: int in range(g2):
+			for ix: int in range(g2):
+				var a: Vector3 = r2[iz][ix]
+				var b: Vector3 = r2[iz][ix + 1]
+				var c: Vector3 = r2[iz + 1][ix + 1]
+				var d: Vector3 = r2[iz + 1][ix]
+				k.quad(a, b, c, d)
+				k.quad(d, c, b, a)
+		# 노점 4덩어리 + 야간 따뜻한 중심 불빛
+		for sx: float in [-4.0, 4.0]:
+			for sz: float in [-3.4, 3.4]:
+				k.paint(CLAY_TERRA if sx < 0 else LEAF_BRIGHT, 0.78, 0.0, 0.16)
+				k.box(Vector3(2.8, 1.5, 2.2), Vector3(sx, base_y + 0.8, sz), 0.0)
+		k.glow(LIGHT_WARM, 0.55, true)
+		k.cyl(1.4, 0.4, Vector3(0.0, 6.2, 0.0), "y", 6)
+		return k
+
+	# 2) 핵심 상징 1: V자형 분지 목재 기둥(Tree Columns, 6기) — 그물 지붕을 우아하게 지지!
+	var col_bases: Array = [
+		Vector2(-5.4, -4.8), Vector2(5.4, -4.8),
+		Vector2(-5.4, 0.0), Vector2(5.4, 0.0),
+		Vector2(-5.4, 4.8), Vector2(5.4, 4.8)
+	]
+	for cb: Vector2 in col_bases:
+		# 화강석 주춧돌 받침
+		k.paint(STONE_DARK, 0.78, 0.0, 0.24)
+		k.cyl(0.42, 0.55, Vector3(cb.x, base_y + 0.28, cb.y), "y", 10 if lod == 0 else 6)
+		# 밑동 집성목 기둥 -> 중간(y=3.2m)에서 3갈래 나뭇가지처럼 지붕 그물에 접합!
+		k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+		var fork_y: float = 3.15
+		k.cyl(0.24, fork_y - base_y - 0.35, Vector3(cb.x, base_y + 0.35 + (fork_y - base_y - 0.35) * 0.5, cb.y), "y", 10 if lod == 0 else 6)
+		var branches: Array = [
+			Vector2(cb.x * 0.72, cb.y),
+			Vector2(cb.x, cb.y - 1.45),
+			Vector2(cb.x, cb.y + 1.45)
+		] if lod == 0 else [Vector2(cb.x * 0.74, cb.y), Vector2(cb.x, cb.y + (1.3 if cb.y <= 0.0 else -1.3))]
+		for br: Vector2 in branches:
+			var bx: float = clampf(br.x, -6.5, 6.5)
+			var bz: float = clampf(br.y, -6.5, 6.5)
+			var top_pt := Vector3(bx, _market_roof_y(bx, bz) - 0.04, bz)
+			k.tube([Vector3(cb.x, fork_y, cb.y), top_pt], 0.13, 6 if lod == 0 else 4)
+
+	# 3) 핵심 상징 2: 유기적 목재 그물 지붕 (외골격 Timber Gridshell이 스킨 위·아래 모두 선명히 드러남!)
+	var g_n: int = 8 if lod == 0 else 4
+	var half_span: float = 6.75
+	var grid_pts: Array = []
+	for iz: int in range(g_n + 1):
+		var row: Array = []
+		var pz: float = -half_span + float(iz) * (half_span * 2.0 / float(g_n))
+		for ix: int in range(g_n + 1):
+			var px: float = -half_span + float(ix) * (half_span * 2.0 / float(g_n))
+			row.append(Vector3(px, _market_roof_y(px, pz), pz))
+		grid_pts.append(row)
+
+	# (A) 채광 유리 막을 먼저 그물 갈비뼈 중앙 높이(y - 0.04)에 깔고, 그 위(+0.06)로 목재 그물망이 입체적으로 솟아오르게!
+	for iz: int in range(g_n):
+		for ix: int in range(g_n):
+			var a: Vector3 = grid_pts[iz][ix] - Vector3(0.0, 0.04, 0.0)
+			var b: Vector3 = grid_pts[iz][ix + 1] - Vector3(0.0, 0.04, 0.0)
+			var c: Vector3 = grid_pts[iz + 1][ix + 1] - Vector3(0.0, 0.04, 0.0)
+			var d: Vector3 = grid_pts[iz + 1][ix] - Vector3(0.0, 0.04, 0.0)
+			var is_center: bool = ix >= 1 and ix < g_n - 1 and iz >= 1 and iz < g_n - 1
+			if is_center:
+				# 중앙 채광 유리 막 (밤에 균일하고 은은한 따뜻한 불빛이 그물 격자 사이로 배어 나옴!)
+				B.set_glass(k, true, 3, 0.18)
+			else:
+				k.paint(PLASTER_CREAM, 0.56, 0.05, 0.10)
+			k.quad(a, b, c, d)
+			k.quad(d - Vector3(0, 0.05, 0), c - Vector3(0, 0.05, 0), b - Vector3(0, 0.05, 0), a - Vector3(0, 0.05, 0))
+
+	# (B) X방향·Z방향 교차 목재 격자 그물 갈비뼈(스킨 위 +0.06m로 뚜렷이 돌출된 외골격 그물!)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.14)
+	var rib_r: float = 0.11 if lod == 0 else 0.12
+	var t_seg: int = 6 if lod == 0 else 4
+	for iz: int in range(g_n + 1):
+		var pts_x: Array = []
+		for ix: int in range(g_n + 1):
+			pts_x.append(grid_pts[iz][ix] + Vector3(0.0, 0.06, 0.0))
+		k.tube(pts_x, rib_r if (iz == 0 or iz == g_n) else rib_r * 0.88, t_seg)
+	for ix: int in range(g_n + 1):
+		var pts_z: Array = []
+		for iz: int in range(g_n + 1):
+			pts_z.append(grid_pts[iz][ix] + Vector3(0.0, 0.06, 0.0))
+		k.tube(pts_z, rib_r if (ix == 0 or ix == g_n) else rib_r * 0.88, t_seg)
+
+	# (C) LOD 0 전용: 전체 칸을 교차하는 대각선 다이아그리드 목재 그물망! (위·옆 어디서 봐도 선명한 그물 지붕!)
+	if lod == 0:
+		k.paint(TIMBER_DARK, 0.70, 0.0, 0.14)
+		for iz: int in range(0, g_n, 2):
+			for ix: int in range(0, g_n, 2):
+				var off := Vector3(0.0, 0.09, 0.0)
+				var p00: Vector3 = grid_pts[iz][ix] + off
+				var p11: Vector3 = grid_pts[iz + 1][ix + 1] + off
+				var p22: Vector3 = grid_pts[iz + 2][ix + 2] + off
+				var p20: Vector3 = grid_pts[iz][ix + 2] + off
+				var p02: Vector3 = grid_pts[iz + 2][ix] + off
+				k.tube([p00, p11, p22], 0.072, 4)
+				k.tube([p20, p11, p02], 0.072, 4)
+
+	# 4) 그물 지붕 아래 활기찬 친환경 장터 노점(Stalls) 4구역 + 중앙 원형 쉼터 화단 & 나무 + 야간 펜던트 등!
+	# 중앙 원형 석조 벤치 화단 + 작은 실내 장터 나무
+	k.paint(CLAY_SAND, 0.78, 0.0, 0.18)
+	k.cyl(1.65, 0.52, Vector3(0.0, base_y + 0.26, 0.0), "y", 16 if lod == 0 else 8)
+	k.paint(TIMBER_CLT, 0.70, 0.0, 0.16)
+	k.cyl(1.75, 0.10, Vector3(0.0, base_y + 0.54, 0.0), "y", 16 if lod == 0 else 8)
+	_balcony_tree(k, Vector3(0.0, base_y + 0.56, 0.0), 4.4, 1.45, 7701)
+
+	# 4개 코너 구역 노점 가판대 (과일/채소/꽃/베이커리 — 색색 농산물 상자 + 목재 매대 + 야간 따뜻한 펜던트 등!)
+	var stall_pos: Array = [
+		[Vector3(-3.3, base_y + 0.06, -3.5), 0.0, CROP_BERRY, CROP_GOLD],
+		[Vector3(3.3, base_y + 0.06, -3.5), 0.0, CROP_GREEN, LEAF_BRIGHT],
+		[Vector3(-3.3, base_y + 0.06, 3.5), PI, CROP_GOLD, CLAY_TERRA],
+		[Vector3(3.3, base_y + 0.06, 3.5), PI, LEAF_BRIGHT, CROP_BERRY],
+	]
+	for si: int in range(stall_pos.size()):
+		var sp: Vector3 = stall_pos[si][0]
+		var srot: float = float(stall_pos[si][1])
+		var ca: Color = stall_pos[si][2]
+		var cb_c: Color = stall_pos[si][3]
+		var sk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.UP, srot), sp)
+		# 목재 카운터 매대 + 뒤쪽 진열 선반
+		k.paint(TIMBER_CLT, 0.72, 0.0, 0.18)
+		k.box(Vector3(3.0, 0.96, 1.35), Vector3(0.0, 0.48, 0.0), 0.0)
+		k.paint(TIMBER_LIGHT, 0.68, 0.0, 0.14)
+		k.box(Vector3(3.15, 0.10, 1.48), Vector3(0.0, 1.00, 0.0), 0.0)
+		# 노점 뒤쪽 목재 프레임 & 도형 표지판
+		for sx: float in [-1.4, 1.4]:
+			k.box(Vector3(0.10, 2.35, 0.10), Vector3(sx, 1.18, 0.55), 0.0)
+		k.box(Vector3(3.0, 0.12, 0.12), Vector3(0.0, 2.35, 0.55), 0.0)
+		if lod == 0:
+			# 경사진 농산물 나무 상자 3개 + 과일/채소 더미
+			for ci: int in range(-1, 2):
+				var cx_s: float = float(ci) * 0.92
+				k.paint(TIMBER_DARK, 0.76, 0.0, 0.20)
+				k.box(Vector3(0.76, 0.22, 0.85), Vector3(cx_s, 1.14, -0.05), 0.0)
+				k.paint(ca if ci % 2 == 0 else cb_c, 0.82, 0.0, 0.10)
+				k.ball(0.28, Vector3(cx_s, 1.32, -0.05), 5, Vector3(1.25, 0.68, 1.25))
+			# 노점 위 따뜻한 펜던트 등 2개
+			for lx: float in [-0.75, 0.75]:
+				k.iron()
+				k.cyl(0.02, 0.55, Vector3(lx, 2.65, -0.15), "y", 5)
+				k.glow(LIGHT_WARM, 0.72, true)
+				k.ball(0.16, Vector3(lx, 2.34, -0.15), 6)
+		else:
+			k.paint(ca, 0.82, 0.0, 0.12)
+			k.box(Vector3(2.6, 0.36, 0.90), Vector3(0.0, 1.22, -0.05), 0.0)
+		k.xf = sk
+	# 정면(-Z)과 후면(+Z) 입구 지붕 처마에 견고히 매달린 장터 도형 안내 간판 (현수 봉 2개 연결, 떠 있지 않음!)
+	for sz_s: float in [-1.0, 1.0]:
+		var sign_z: float = sz_s * 6.05
+		var sign_y: float = 4.95
+		var rot_s: float = 0.0 if sz_s < 0.0 else PI
+		_future_sign(k, Vector3(0.0, sign_y, sign_z), rot_s, 3.6, 0.64, Color("#2c5e4c"), Color("#ffe6a8"), 2)
+		k.iron()
+		for hx: float in [-1.45, 1.45]:
+			var roof_h: float = _market_roof_y(hx, sign_z)
+			var bar_h: float = maxf(0.4, roof_h - sign_y - 0.30)
+			k.cyl(0.045, bar_h, Vector3(hx, sign_y + 0.30 + bar_h * 0.5, sign_z), "y", 5)
+	if lod == 0:
+		for sx: float in [-5.8, 5.8]:
+			B.bush(k, Vector3(sx, base_y + 0.06, -6.2), 0.65, 7720 + int(sx), LEAF_BRIGHT)
+			B.bush(k, Vector3(sx, base_y + 0.06, 6.2), 0.65, 7725 + int(sx), LEAF_MID)
+		# 그물 지붕 아래 중앙 따뜻한 링 조명 (밤에 그물 지붕 전체를 포근하게 밝힘!)
+		k.glow(LIGHT_AMBER, 0.65, true)
+		var ring_pts: Array = []
+		for i: int in range(13):
+			var a: float = TAU * float(i) / 12.0
+			ring_pts.append(Vector3(cos(a) * 2.4, 5.45, sin(a) * 2.4))
+		k.tube(ring_pts, 0.075, 5)
+	return k
+
+
+# ==============================================================================
+# 8. b2035_farm_a: 2035 유리 벽 속 층층이 밭 (높이 40m 수직 스마트 농장 타워)
+#    터: 14.8 x 14.8m (16x16m 안), 앞 -Z, 높이 ~40.5m
+# ==============================================================================
+static func _b2035_farm_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.16
+	var lob_h: float = 4.60
+	var f_h: float = 3.45
+	var n_floors: int = 9       # 2~10층 = 9개 수직 재배층 (4.76 + 31.05 = 35.81m + 4.4m 유리 온실 = ~40.2m!)
+	var y_farm: float = base_y + lob_h
+	var roof_y: float = y_farm + float(n_floors) * f_h   # 35.81m
+	var bw: float = 11.4
+	var bd: float = 10.6
+	var cz: float = 0.30
+
+	# 1) 따뜻한 화강석·잔디 기단
+	k.paint(STONE_WARM, 0.80, 0.0, 0.22)
+	k.box(Vector3(14.8, base_y, 14.8), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+	k.box(Vector3(14.0, 0.06, 14.0), Vector3(0.0, base_y + 0.03, 0.0), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하)
+	if lod == 2:
+		# 유리 코어 + 층층이 초록 밭 띠 + 목재 코너 기둥 + 상부 유리 온실 돔
+		B.set_glass(k, false, 3)
+		k.box(Vector3(bw, roof_y - base_y, bd), Vector3(0.0, (base_y + roof_y) * 0.5, cz), 0.0)
+		for f: int in range(0, n_floors, 2):
+			var fy: float = y_farm + float(f) * f_h + 1.4
+			k.paint(CROP_GREEN if f % 4 == 0 else LEAF_BRIGHT, 0.90, 0.0, 0.10)
+			k.box(Vector3(bw + 0.12, 1.35, bd + 0.12), Vector3(0.0, fy, cz), 0.0)
+			k.glow(LIGHT_GROW, 0.32, true)
+			k.box(Vector3(bw + 0.14, 0.22, bd + 0.14), Vector3(0.0, fy + 1.05, cz), 0.0)
+		k.paint(TIMBER_CLT, 0.70, 0.0, 0.16)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.box(Vector3(0.75, roof_y - base_y, 0.75), Vector3(sx * (bw * 0.5), (base_y + roof_y) * 0.5, cz + sz * (bd * 0.5)), 0.0)
+		B.set_glass(k, true, 3, 0.28)
+		var dome2: Array = MeshKit.arch_profile(bw - 1.0, roof_y, roof_y + 1.2, roof_y + 4.4, 5)
+		k.extrude(dome2, cz - bd * 0.44, cz + bd * 0.44, 0.5)
+		return k
+
+	# 2) 1층 농산물 직거래 마켓 & 투명 유리 로비 + 도형 간판 + 조경수
+	B.modern_lobby(k, 0.0, cz, bw + 0.6, bd + 0.4, lob_h, TIMBER_CLT, TIMBER_LIGHT, 3, 1.9)
+	_future_sign(k, Vector3(0.0, base_y + lob_h - 0.52, cz - bd * 0.5 - 0.24), 0.0, 4.8, 0.60, Color("#295c38"), Color("#c8ff9e"), 2)
+	B.tree_organic(k, Vector3(-5.6, base_y + 0.06, -5.8), 4.8, 1.55, 7801, LEAF_BRIGHT, LEAF_MID)
+	B.tree_organic(k, Vector3(5.6, base_y + 0.06, -5.8), 4.4, 1.45, 7802, LEAF_MID, LEAF_BRIGHT)
+
+	# 3) 핵심 상징: 유리 벽 속 층층이 밭 (9개 재배층, 높이 35.8m)
+	# 안쪽 중앙 작업·공조 코어 (작게 두어 사방 바깥쪽 재배 선반이 깊고 입체적으로 드러남!)
+	k.paint(PLASTER_CREAM, 0.74, 0.0, 0.16)
+	k.box(Vector3(4.2, float(n_floors) * f_h, 3.8), Vector3(0.0, y_farm + float(n_floors) * f_h * 0.5, cz), 0.0)
+
+	# 4모서리 굵은 집성목·알루미늄 구조 기둥 + 유리 코너 윙
+	var h_farm: float = float(n_floors) * f_h
+	var cy_farm: float = y_farm + h_farm * 0.5
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.68, h_farm, 0.68), Vector3(sx * (bw * 0.5 - 0.20), cy_farm, cz + sz * (bd * 0.5 - 0.20)), 0.0)
+	# 외곽 수직 투명 유리 멀리온 & 알루미늄 커튼월 기둥 (4면 모두 유리 온실 프레임 느낌!)
+	k.paint(ALUM_WARM, 0.34, 0.76, 0.12)
+	for ix: int in [-2, -1, 0, 1, 2]:
+		var px: float = float(ix) * (bw * 0.19)
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.14, h_farm, 0.22), Vector3(px, cy_farm, cz + sz * (bd * 0.5 + 0.04)), 0.0)
+	for iz: int in [-2, -1, 0, 1, 2]:
+		var pz: float = cz + float(iz) * (bd * 0.19)
+		for sx: float in [-1.0, 1.0]:
+			k.box(Vector3(0.22, h_farm, 0.14), Vector3(sx * (bw * 0.5 + 0.04), cy_farm, pz), 0.0)
+
+	# 매 층 바닥 슬래브 + 유리 난간 띠 + 안쪽 2단 수경재배 선반 + 풍성한 초록 작물 열 + 은은한 식물 생장등!
+	var step_f: int = 1 if lod == 0 else 2
+	for f: int in range(n_floors):
+		var fy: float = y_farm + float(f) * f_h
+		# 층간 화이트/목재 바닥 슬래브
+		k.paint(PLASTER_CREAM, 0.72, 0.0, 0.16)
+		k.box(Vector3(bw + 0.16, 0.28, bd + 0.16), Vector3(0.0, fy + 0.14, cz), 0.0)
+		# 층 하단·상단 청록 유리 커튼월 띠 (유리 벽의 반짝이는 질감을 확실히 전달!)
+		B.set_glass(k, false, 3)
+		k.box(Vector3(bw + 0.06, 0.62, bd + 0.06), Vector3(0.0, fy + 0.58, cz), 0.0)
+		k.box(Vector3(bw + 0.06, 0.34, bd + 0.06), Vector3(0.0, fy + f_h - 0.18, cz), 0.0)
+		# 안쪽으로 들어간 층층이 수경재배 밭 선반 (하단 밭 + 상단 밭 2단!)
+		if f % step_f != 0 and lod == 1:
+			continue
+		var tiers_in_floor: Array = [0.68, 1.88] if lod == 0 else [1.15]
+		for ti: int in range(tiers_in_floor.size()):
+			var ty: float = fy + float(tiers_in_floor[ti])
+			# 흰색 수경재배 트레이 링(앞·뒤·좌·우 4면 둘레에 빈틈없이!)
+			k.paint(PLASTER_CREAM, 0.55, 0.10, 0.10)
+			k.box(Vector3(bw - 1.2, 0.16, 1.45), Vector3(0.0, ty, cz - bd * 0.5 + 1.15), 0.0)
+			k.box(Vector3(bw - 1.2, 0.16, 1.45), Vector3(0.0, ty, cz + bd * 0.5 - 1.15), 0.0)
+			k.box(Vector3(1.45, 0.16, bd - 2.6), Vector3(-bw * 0.5 + 1.15, ty, cz), 0.0)
+			k.box(Vector3(1.45, 0.16, bd - 2.6), Vector3(bw * 0.5 - 1.15, ty, cz), 0.0)
+			# 트레이 위 풍성한 초록 작물 이랑 (4면 어디서 봐도 초록 밭이 층층이 보임!)
+			var crop_col: Color = CROP_GREEN if (f + ti) % 3 == 0 else (LEAF_BRIGHT if (f + ti) % 3 == 1 else LEAF_MID)
+			k.paint(crop_col, 0.90, 0.0, 0.08)
+			k.box(Vector3(bw - 1.4, 0.52, 1.22), Vector3(0.0, ty + 0.32, cz - bd * 0.5 + 1.15), 0.0)
+			k.box(Vector3(bw - 1.4, 0.52, 1.22), Vector3(0.0, ty + 0.32, cz + bd * 0.5 - 1.15), 0.0)
+			k.box(Vector3(1.22, 0.52, bd - 2.8), Vector3(-bw * 0.5 + 1.15, ty + 0.32, cz), 0.0)
+			k.box(Vector3(1.22, 0.52, bd - 2.8), Vector3(bw * 0.5 - 1.15, ty + 0.32, cz), 0.0)
+			# LOD 0 전용: 트레이 위 둥근 작물 덩어리 + 천장 은은한 생장 LED 바(밤에 유리 타워 속 밭이 환상적으로 빛남!)
+			if lod == 0:
+				for ci: int in range(-2, 3):
+					var cx_p: float = float(ci) * 1.85
+					k.paint(LEAF_BRIGHT if (ci + f) % 2 == 0 else CROP_GREEN, 0.90, 0.0, 0.08)
+					k.ball(0.36, Vector3(cx_p, ty + 0.58, cz - bd * 0.5 + 1.15), 5, Vector3(1.5, 0.75, 1.1))
+					k.ball(0.36, Vector3(cx_p, ty + 0.58, cz + bd * 0.5 - 1.15), 5, Vector3(1.5, 0.75, 1.1))
+			# 식물 생장등 LED 스트립 (따뜻한 햇빛색/연분홍, 밤에도 층층이 밭이 또렷이 빛나도록!)
+			var led_col: Color = LIGHT_WARM if f % 2 == 0 else LIGHT_GROW
+			k.glow(led_col, 0.56, true)
+			k.box(Vector3(bw - 1.5, 0.14, 0.22), Vector3(0.0, ty + 0.96, cz - bd * 0.5 + 0.72), 0.0)
+			k.box(Vector3(bw - 1.5, 0.14, 0.22), Vector3(0.0, ty + 0.96, cz + bd * 0.5 - 0.72), 0.0)
+			k.box(Vector3(0.22, 0.14, bd - 2.6), Vector3(-bw * 0.5 + 0.72, ty + 0.96, cz), 0.0)
+			k.box(Vector3(0.22, 0.14, bd - 2.6), Vector3(bw * 0.5 - 0.72, ty + 0.96, cz), 0.0)
+	# 중앙 재배 코어 외벽 은은한 야간 반사 빛 (유리 벽 속 층층이 밭이 밤에도 깊이감 있게 보임!)
+	k.glow(LIGHT_WARM, 0.22, true)
+	k.box(Vector3(4.32, float(n_floors) * f_h - 0.4, 3.92), Vector3(0.0, y_farm + float(n_floors) * f_h * 0.5, cz), 0.0)
+
+	# 우측(+X) 외부 수직 유리 승강기 샤프트 + 구리 양액·빗물 순환 파이프 2줄!
+	B.set_glass(k, true, 3, 0.28)
+	k.box(Vector3(1.35, h_farm + 2.2, 2.35), Vector3(bw * 0.5 + 0.55, cy_farm + 1.1, cz), 0.0)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.box(Vector3(1.48, 0.32, 2.50), Vector3(bw * 0.5 + 0.55, roof_y + 2.2, cz), 0.0)
+	if lod == 0:
+		k.copper()
+		for dz: float in [-1.55, 1.55]:
+			k.cyl(0.13, h_farm, Vector3(bw * 0.5 + 0.35, cy_farm, cz + dz), "y", 8)
+
+	# 4) 옥상 대형 아치형 유리 온실 돔(35.8m -> 40.3m!) + 빗물 탱크 + 태양광 + 항공등
+	k.paint(PLASTER_CREAM, 0.72, 0.0, 0.16)
+	k.box(Vector3(bw + 0.24, 0.32, bd + 0.24), Vector3(0.0, roof_y + 0.16, cz), 0.0)
+	B.set_glass(k, true, 3, 0.30)
+	var gh_p: Array = MeshKit.arch_profile(bw - 1.4, roof_y + 0.30, roof_y + 1.35, roof_y + 4.45, 12 if lod == 0 else 6)
+	k.extrude(gh_p, cz - bd * 0.42, cz + bd * 0.42, 0.5)
+	# 온실 외부 집성목 아치 리브
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.14)
+	var gr_p: Array = MeshKit.arch_profile(bw - 1.1, roof_y + 0.30, roof_y + 1.40, roof_y + 4.60, 12 if lod == 0 else 6)
+	var n_ribs: int = 5 if lod == 0 else 3
+	for ri: int in range(n_ribs):
+		var rz: float = cz - bd * 0.40 + float(ri) * (bd * 0.80 / float(n_ribs - 1))
+		k.extrude(gr_p, rz - 0.09, rz + 0.09, 0.4)
+	# 옥상 좌측 구석 빗물 탱크 + 상단 태양광 + 항공등 (아치 정면과 겹치지 않게 좌측 뒤 배치)
+	k.paint(ALUM_WARM, 0.34, 0.78, 0.14)
+	k.cyl(0.75, 2.0, Vector3(-4.85, roof_y + 1.3, cz + bd * 0.42), "y", 12 if lod == 0 else 6)
+	_solar_panel(k, Vector3(0.0, roof_y + 4.65, cz), 0.0, 4.4, 5.2, 0.16)
+	if lod == 0:
+		k.bright_steel()
+		k.cyl(0.06, 2.0, Vector3(0.0, roof_y + 5.6, cz + 2.4), "y", 6)
+		k.glow(Color("#ff3a28"), 0.86, true)
+		k.ball(0.20, Vector3(0.0, roof_y + 6.65, cz + 2.4), 6)
 	return k
