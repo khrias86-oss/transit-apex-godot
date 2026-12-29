@@ -271,7 +271,125 @@ const DILEMMAS: Array[Dictionary] = [
 		{"id": "ignore", "cash": 0.0, "mods": [["fare_freight", 0.8, 6]]}]},
 	{"id": "FUTURES", "persona": "apex_financier", "choices": [
 		{"id": "sign", "cash": -0.6, "mods": [["run", 0.75, 14]], "mood": 1},
-		{"id": "sell", "cash": 0.6, "mods": [], "mood": -1}]}
+		{"id": "sell", "cash": 0.6, "mods": [], "mood": -1}]},
+	# E1 추가 사건: 시대 1~5 지구 30개 + 시대 5 우주 6개
+	{"id": "LASTTRAIN", "era": 1, "earth": true, "choices": [
+		{"id": "extra", "cash": -0.5, "mods": [], "towns": 0.03},
+		{"id": "shelter", "cash": -0.2, "mods": [["run", 1.05, 4]]},
+		{"id": "leave", "cash": 0.0, "mods": [["fare_pax", 0.90, 4]]}]},
+	{"id": "STALLS", "era": 1, "earth": true, "choices": [
+		{"id": "clear", "cash": -0.1, "mods": [["speed", 1.10, 4]]},
+		{"id": "arcade", "cash": -0.5, "mods": [], "towns": 0.04},
+		{"id": "rent", "cash": 0.35, "mods": [["speed", 0.92, 4]]}]},
+	{"id": "RETIRE", "era": 1, "earth": true, "choices": [
+		{"id": "parade", "cash": -0.35, "mods": [["fare_pax", 1.25, 4]]},
+		{"id": "mentor", "cash": -0.25, "mods": [["run", 0.85, 8]]}]},
+	{"id": "STEAMKEEP", "era": 1, "earth": true, "choices": [
+		{"id": "keep", "cash": -0.45, "mods": [["fare_pax", 1.25, 6]]},
+		{"id": "scrap", "cash": 0.35, "mods": []}]},
+	{"id": "ONSEN", "era": 1, "earth": true, "choices": [
+		{"id": "direct", "cash": -0.3, "mods": [["fare_pax", 1.30, 5]]},
+		{"id": "coupon", "cash": 0.5, "mods": []}]},
+	{"id": "HOLIDAY", "era": 1, "earth": true, "choices": [
+		{"id": "extra", "cash": -0.2, "mods": [["fare_pax", 1.35, 3], ["run", 1.15, 3]]},
+		{"id": "surge", "cash": 0.45, "mods": [["fare_pax", 0.90, 4]]},
+		{"id": "stand", "cash": 0.25, "mods": []}]},
+	{"id": "BIRDS", "era": 2, "earth": true, "choices": [
+		{"id": "slow", "cash": 0.0, "mods": [["speed", 0.85, 4]], "towns": 0.03},
+		{"id": "barrier", "cash": -0.5, "mods": [], "towns": 0.03}]},
+	{"id": "NOISE", "era": 2, "earth": true, "choices": [
+		{"id": "wall", "cash": -0.55, "mods": [], "towns": 0.03},
+		{"id": "curfew", "cash": 0.0, "mods": [["fare_freight", 0.85, 5]]},
+		{"id": "grind", "cash": -0.35, "mods": [["run", 0.92, 6]]}]},
+	{"id": "PORTQUEUE", "era": 2, "earth": true, "choices": [
+		{"id": "nightshift", "cash": -0.3, "mods": [["fare_freight", 1.35, 5]]},
+		{"id": "demurrage", "cash": 0.4, "mods": []}]},
+	{"id": "DINING", "era": 2, "earth": true, "choices": [
+		{"id": "kitchen", "cash": -0.35, "mods": [["fare_pax", 1.25, 6], ["run", 1.08, 6]]},
+		{"id": "bento", "cash": 0.35, "mods": []}]},
+	{"id": "BRIDGEPAINT", "era": 2, "earth": true, "choices": [
+		{"id": "overhaul", "cash": -0.7, "mods": [["run", 0.85, 10]]},
+		{"id": "patch", "cash": -0.25, "mods": []}]},
+	{"id": "BICYCLE", "era": 2, "earth": true, "choices": [
+		{"id": "rack", "cash": -0.3, "mods": [["fare_pax", 1.15, 6]]},
+		{"id": "rental", "cash": 0.25, "mods": []}]},
+	{"id": "SUBCABLE", "era": 3, "earth": true, "choices": [
+		{"id": "lease", "cash": 0.55, "mods": []},
+		{"id": "fiber", "cash": -0.2, "mods": [["run", 0.82, 12]]}]},
+	{"id": "CLEANROOM", "era": 3, "earth": true, "choices": [
+		{"id": "damp", "cash": -0.5, "mods": [["fare_freight", 1.35, 8]]},
+		{"id": "escort", "cash": 0.6, "mods": [["speed", 0.95, 4]]}]},
+	{"id": "COLDCHAIN", "era": 3, "earth": true, "choices": [
+		{"id": "express", "cash": -0.3, "mods": [["fare_freight", 1.30, 5]], "towns": 0.02},
+		{"id": "grant", "cash": 0.25, "mods": [], "towns": 0.02},
+		{"id": "priority", "cash": 0.0, "mods": [["fare_freight", 1.25, 6]]}]},
+	{"id": "LOSTFOUND", "era": 3, "earth": true, "choices": [
+		{"id": "concert", "cash": -0.25, "mods": [["fare_pax", 1.20, 5]]},
+		{"id": "reward", "cash": -0.2, "mods": [["speed", 1.08, 10]]}]},
+	{"id": "MOBILEAPP", "era": 3, "earth": true, "choices": [
+		{"id": "open", "cash": -0.3, "mods": [], "towns": 0.02},
+		{"id": "backup", "cash": -0.45, "mods": [["run", 0.92, 10]]}]},
+	{"id": "NIGHTPOST", "era": 3, "earth": true, "choices": [
+		{"id": "hub", "cash": -0.4, "mods": [["fare_freight", 1.35, 7]]},
+		{"id": "space", "cash": 0.5, "mods": []}]},
+	{"id": "SOLARROOF", "era": 4, "earth": true, "choices": [
+		{"id": "install", "cash": -0.65, "mods": [["run", 0.78, 12]]},
+		{"id": "rentroof", "cash": 0.3, "mods": []}]},
+	{"id": "CARBONTAG", "era": 4, "earth": true, "choices": [
+		{"id": "cert", "cash": -0.35, "mods": [["fare_pax", 1.22, 6]]},
+		{"id": "offset", "cash": -0.25, "mods": [], "towns": 0.05},
+		{"id": "audit", "cash": -0.2, "mods": [["run", 0.85, 12]]}]},
+	{"id": "BATTERYREC", "era": 4, "earth": true, "choices": [
+		{"id": "storage", "cash": -0.4, "mods": [["run", 0.82, 12]]},
+		{"id": "sellpack", "cash": 0.35, "mods": []}]},
+	{"id": "SILENTCAR", "era": 4, "earth": true, "choices": [
+		{"id": "quiet", "cash": -0.15, "mods": [["fare_pax", 1.15, 5]]},
+		{"id": "work", "cash": -0.4, "mods": [["fare_pax", 1.20, 6]]}]},
+	{"id": "HEATWAVE", "era": 4, "earth": true, "choices": [
+		{"id": "paint", "cash": -0.45, "mods": [["run", 0.90, 6]]},
+		{"id": "slow", "cash": 0.0, "mods": [["speed", 0.88, 3]]},
+		{"id": "spray", "cash": -0.25, "mods": []}]},
+	{"id": "REMOTEWORK", "era": 4, "earth": true, "choices": [
+		{"id": "weekend", "cash": -0.2, "mods": [["fare_pax", 1.22, 5]]},
+		{"id": "trim", "cash": 0.0, "mods": [["run", 0.85, 8]]}]},
+	{"id": "H2SAFETY", "era": 5, "earth": true, "choices": [
+		{"id": "tour", "cash": -0.3, "mods": [], "towns": 0.04},
+		{"id": "sensor", "cash": -0.4, "mods": [["run", 0.85, 12]]}]},
+	{"id": "TUBEVIEW", "era": 5, "earth": true, "choices": [
+		{"id": "oled", "cash": -0.45, "mods": [["fare_pax", 1.25, 6]]},
+		{"id": "lounge", "cash": -0.2, "mods": [["fare_pax", 1.18, 6]]}]},
+	{"id": "AUTODRIVER", "era": 5, "earth": true, "choices": [
+		{"id": "retrain", "cash": -0.45, "mods": [["speed", 1.12, 8]]},
+		{"id": "copilots", "cash": 0.0, "mods": [["fare_pax", 1.12, 6], ["run", 1.12, 6]]},
+		{"id": "fund", "cash": -0.5, "mods": [["run", 0.80, 10]]}]},
+	{"id": "DRONEROOF", "era": 5, "earth": true, "choices": [
+		{"id": "pads", "cash": -0.4, "mods": [["fare_freight", 1.35, 7]]},
+		{"id": "license", "cash": 0.55, "mods": []}]},
+	{"id": "OLDTRACK", "era": 5, "earth": true, "choices": [
+		{"id": "park", "cash": -0.25, "mods": [], "towns": 0.05},
+		{"id": "railbike", "cash": 0.45, "mods": []}]},
+	{"id": "TIMEZONE", "era": 5, "earth": true, "choices": [
+		{"id": "sleeper", "cash": -0.4, "mods": [["fare_pax", 1.25, 6]]},
+		{"id": "early", "cash": -0.1, "mods": [["fare_pax", 1.18, 6]]}]},
+	{"id": "LUNARWED", "era": 5, "space": true, "choices": [
+		{"id": "charter", "cash": -0.3, "mods": [], "towns": 0.05},
+		{"id": "vip", "cash": 0.45, "mods": []}]},
+	{"id": "DUSTSEAL", "era": 5, "space": true, "choices": [
+		{"id": "coat", "cash": -0.55, "mods": [["run", 0.85, 8]]},
+		{"id": "wash", "cash": -0.35, "mods": [["speed", 1.05, 6]]},
+		{"id": "clean", "cash": 0.0, "mods": [["run", 1.08, 6]]}]},
+	{"id": "EARTHVIEW", "era": 5, "space": true, "choices": [
+		{"id": "domecar", "cash": -0.45, "mods": [["fare_pax", 1.25, 6]]},
+		{"id": "photo", "cash": 0.45, "mods": []}]},
+	{"id": "SOLARFLARE", "era": 5, "space": true, "choices": [
+		{"id": "shield", "cash": -0.45, "mods": [["run", 0.92, 6]]},
+		{"id": "pause", "cash": 0.0, "mods": [["speed", 0.80, 2]]}]},
+	{"id": "GREENHOUSE", "era": 5, "space": true, "choices": [
+		{"id": "fresh", "cash": -0.2, "mods": [["fare_freight", 1.25, 5]], "towns": 0.02},
+		{"id": "feast", "cash": -0.1, "mods": [], "towns": 0.05}]},
+	{"id": "LOWGRAV", "era": 5, "space": true, "choices": [
+		{"id": "maglock", "cash": -0.45, "mods": [["speed", 1.12, 10]]},
+		{"id": "straps", "cash": 0.0, "mods": [["fare_freight", 1.15, 6]]}]}
 ]
 
 static func get_era_for_year(year: int) -> int:

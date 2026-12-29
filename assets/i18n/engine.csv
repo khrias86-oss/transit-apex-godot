@@ -540,3 +540,156 @@ NEWS_STAFF_TERM,%s 님의 계약이 석 달 뒤 끝납니다,%s has three months
 ERR_STAFF_GONE,그 사람은 이미 다른 회사로 갔습니다,That person has taken another job
 ERR_STAFF_EMPTY,비어 있는 자리입니다,That seat is empty
 ERR_BANNED,이 도전에서는 쓸 수 없는 이동 수단입니다,Not allowed in this trial
+DIL_LASTTRAIN_T,산골 학생들의 막차,Stranded students
+DIL_LASTTRAIN_B,눈발 속에 막차를 놓친 산골 학생들이 역 대합실에서 떨고 있습니다.,Hill-town students missed the last train in the snow.
+DIL_LASTTRAIN_EXTRA,임시열차 운행,Run extra train
+DIL_LASTTRAIN_SHELTER,난방 켜고 대기,Keep hall warm
+DIL_LASTTRAIN_LEAVE,규정대로 마감,Close on time
+DIL_STALLS_T,역 앞 노점상,Station vendors
+DIL_STALLS_B,역 앞 국밥집과 노점 때문에 통로가 좁아졌습니다. 시에서 정비를 요청합니다.,Food stalls crowd the forecourt. The city asks for action.
+DIL_STALLS_CLEAR,모두 철거한다,Clear them out
+DIL_STALLS_ARCADE,상가 자리를 준다,Build an arcade
+DIL_STALLS_RENT,자릿세를 받는다,Charge stall rent
+DIL_RETIRE_T,노기관사의 마지막 운행,Driver's final run
+DIL_RETIRE_B,40년 무사고 기관사가 정년을 맞았습니다. 동료들이 꽃장식 열차를 원합니다.,A forty-year veteran retires. Crews want a farewell run.
+DIL_RETIRE_PARADE,고별 열차 운행,Farewell train
+DIL_RETIRE_MENTOR,후배 교관 위촉,Hire as mentor
+DIL_STEAMKEEP_T,옛 증기기관차 보존,Old steam engine
+DIL_STEAMKEEP_B,"퇴역한 1호 증기기관차를 고철로 팔지, 관광 열차로 살릴지 정해야 합니다.",Our first steam engine is retired. Scrap it or restore it?
+DIL_STEAMKEEP_KEEP,관광 열차 복원,Restore for tours
+DIL_STEAMKEEP_SCRAP,고철로 매각,Sell for scrap
+DIL_ONSEN_T,온천 마을 임시열차,Hot spring special
+DIL_ONSEN_B,단풍철 온천 마을 여관 주인들이 주말 직통 열차를 열어 달라고 청합니다.,Autumn inns ask for a weekend express to the hot springs.
+DIL_ONSEN_DIRECT,주말 직통 편성,Weekend express
+DIL_ONSEN_COUPON,연계 승차권 판매,Joint passes
+DIL_HOLIDAY_T,명절 귀성 표 전쟁,Holiday ticket rush
+DIL_HOLIDAY_B,명절을 앞두고 역 창구마다 밤샘 줄이 섰습니다. 표가 턱없이 모자랍니다.,Queues snake outside every counter ahead of the holiday.
+DIL_HOLIDAY_EXTRA,임시 편성 투입,Add relief trains
+DIL_HOLIDAY_SURGE,명절 할증 적용,Holiday surcharge
+DIL_HOLIDAY_STAND,입석표만 확대,Standing tickets
+DIL_BIRDS_T,철새 이동 길목,Migratory birds
+DIL_BIRDS_B,새로 놓은 습지 구간이 철새 쉼터와 겹쳤습니다. 환경 단체가 서행을 요구합니다.,Our wetland line crosses a flyway. Groups ask us to slow down.
+DIL_BIRDS_SLOW,이동철 서행 운행,Slow for season
+DIL_BIRDS_BARRIER,방음·차광벽 설치,Build screen walls
+DIL_NOISE_T,심야 소음 민원,Night noise
+DIL_NOISE_B,철길 옆 아파트 주민들이 밤마다 들리는 화물 열차 소음에 항의합니다.,Trackside residents protest the rumble of night freight.
+DIL_NOISE_WALL,방음벽을 세운다,Build noise walls
+DIL_NOISE_CURFEW,심야 운행 축소,Cut night runs
+DIL_NOISE_GRIND,레일 연마 정비,Grind the rails
+DIL_PORTQUEUE_T,항구 컨테이너 적체,Port backlog
+DIL_PORTQUEUE_B,컨테이너선이 한꺼번에 몰려 부두 야적장이 꽉 찼습니다. 화주들이 발을 구릅니다.,Container ships crowded the docks and shippers are frantic.
+DIL_PORTQUEUE_NIGHTSHIFT,야간 하역 가동,Run night shifts
+DIL_PORTQUEUE_DEMURRAGE,체선료로 수익 확보,Charge yard fees
+DIL_DINING_T,식당차 요리사,Dining car chef
+DIL_DINING_B,유명 요리사가 장거리 열차에 식당차를 다시 열자고 제안했습니다.,A famed chef wants to revive dining cars on long-haul trains.
+DIL_DINING_KITCHEN,식당차 편성,Add dining cars
+DIL_DINING_BENTO,역 도시락 브랜드화,Station bentos
+DIL_BRIDGEPAINT_T,철교 녹 제거 공사,Rusting bridge
+DIL_BRIDGEPAINT_B,"강을 건너는 큰 철교에 녹이 슬었습니다. 지금 칠할지, 통째로 보강할지 골라야 합니다.",Salt air rusted the river bridge. Repaint now or overhaul?
+DIL_BRIDGEPAINT_OVERHAUL,전면 방청 보강,Full overhaul
+DIL_BRIDGEPAINT_PATCH,부분 도색만 진행,Patch worst spots
+DIL_BICYCLE_T,자전거 승차 요청,Bikes on board
+DIL_BICYCLE_B,주말 여행객들이 자전거를 싣고 탈 수 있는 전용 칸을 만들어 달라고 합니다.,Weekend riders want bicycle racks on regional trains.
+DIL_BICYCLE_RACK,거치대 개조,Fit bike racks
+DIL_BICYCLE_RENTAL,역 앞 대여점 제휴,Partner rentals
+DIL_SUBCABLE_T,해저 케이블 공사,Undersea cable
+DIL_SUBCABLE_B,통신사가 우리 철길과 항구 부지를 지나 해저 광케이블을 묻겠다고 합니다.,A telecom asks to lay undersea fibre along our rail and port.
+DIL_SUBCABLE_LEASE,통행 사용료 받기,Charge access fee
+DIL_SUBCABLE_FIBER,광통신망 공동 사용,Share the fibre
+DIL_CLEANROOM_T,반도체 무진동 수송,Zero-shock chips
+DIL_CLEANROOM_B,반도체 공장이 미세 진동도 없는 특수 화물 편성을 맡겨 보겠다고 합니다.,A chip fab offers a contract for vibration-free wafer runs.
+DIL_CLEANROOM_DAMP,방진 대차 개조,Fit damped bogies
+DIL_CLEANROOM_ESCORT,저속 호송 계약,Slow escorted run
+DIL_COLDCHAIN_T,긴급 의약품 냉장 운송,Urgent cold-chain
+DIL_COLDCHAIN_B,보건 당국이 영하 온도를 지켜야 하는 의약품을 전국에 급히 보내 달라고 합니다.,Clinics need chilled medicine delivered across the region fast.
+DIL_COLDCHAIN_EXPRESS,냉장 급행 투입,Chilled express
+DIL_COLDCHAIN_GRANT,실비 지원 받기,Take cost grant
+DIL_COLDCHAIN_PRIORITY,화물 우선 통행,Priority slots
+DIL_LOSTFOUND_T,역 유실물 바이올린,Lost violin
+DIL_LOSTFOUND_B,역무원이 밤새 찾아낸 어린이의 바이올린 이야기가 신문에 크게 실렸습니다.,A clerk found a child's lost violin and the story went viral.
+DIL_LOSTFOUND_CONCERT,대합실 음악회,Hall concert
+DIL_LOSTFOUND_REWARD,직원 포상금 지급,Reward the staff
+DIL_MOBILEAPP_T,전산 발권 오류,Ticketing outage
+DIL_MOBILEAPP_B,출근길 온라인 발권 서버가 멈춰 승객들이 개찰구 앞에 몰려들었습니다.,The online booking server crashed during the morning rush.
+DIL_MOBILEAPP_OPEN,개찰구 무료 개방,Open gates free
+DIL_MOBILEAPP_BACKUP,긴급 복구팀 투입,Emergency repair
+DIL_NIGHTPOST_T,새벽 택배 허브,Dawn parcel hub
+DIL_NIGHTPOST_B,온라인 상점들이 밤사이 화물을 싣고 새벽에 도착하는 특송 노선을 원합니다.,Online shops want overnight parcel runs arriving by dawn.
+DIL_NIGHTPOST_HUB,심야 분류장 개장,Night sorting hub
+DIL_NIGHTPOST_SPACE,남는 화물칸 임대,Rent spare bays
+DIL_SOLARROOF_T,역사 지붕 태양광,Station solar roofs
+DIL_SOLARROOF_B,넓은 역사와 차고 지붕에 태양광 패널을 깔자는 제안이 올라왔습니다.,Engineers suggest solar panels across station and depot roofs.
+DIL_SOLARROOF_INSTALL,직접 설비 투자,Build and own
+DIL_SOLARROOF_RENTROOF,지붕만 임대,Lease roof space
+DIL_CARBONTAG_T,친환경 승차권 인증,Green ticket badge
+DIL_CARBONTAG_B,시가 승차권에 탄소 절감량을 찍어 주는 친환경 인증 캠페인을 열었습니다.,The city launches a badge showing carbon saved per trip.
+DIL_CARBONTAG_CERT,친환경 인증 참여,Join badge plan
+DIL_CARBONTAG_OFFSET,나무 심기 기부,Fund tree planting
+DIL_CARBONTAG_AUDIT,에너지 효율 점검,Efficiency audit
+DIL_BATTERYREC_T,노후 배터리 교체,Ageing batteries
+DIL_BATTERYREC_B,전기 버스 배터리가 수명에 다다랐습니다. 새 팩으로 바꿀지 재활용할지 정합니다.,Electric bus batteries are fading. Replace or repurpose them?
+DIL_BATTERYREC_STORAGE,역 전력 저장 재활용,Station power bank
+DIL_BATTERYREC_SELLPACK,전문 업체에 매각,Sell to recyclers
+DIL_SILENTCAR_T,조용한 객실 운영,Quiet car
+DIL_SILENTCAR_B,출근길 통화 소리에 지친 승객들이 대화 금지 객실을 만들어 달라고 합니다.,Commuters tired of phone calls ask for a quiet carriage.
+DIL_SILENTCAR_QUIET,조용한 칸 지정,Designate quiet
+DIL_SILENTCAR_WORK,업무용 좌석 개조,Fit work desks
+DIL_HEATWAVE_T,폭염 속 선로 팽창,Heatwave rails
+DIL_HEATWAVE_B,한여름 폭염에 강철 레일이 휘어질 위험이 커졌습니다. 대책을 세워야 합니다.,Scorching heat threatens to buckle steel rails across the map.
+DIL_HEATWAVE_PAINT,레일 차열 도장,Paint rails white
+DIL_HEATWAVE_SLOW,낮 시간 서행,Slow afternoon
+DIL_HEATWAVE_SPRAY,선로 살수 작업,Spray cool water
+DIL_REMOTEWORK_T,통근객 감소 대응,Fewer commuters
+DIL_REMOTEWORK_B,재택근무가 늘며 평일 출근객이 줄고 주말 교외 나들이객이 늘었습니다.,Remote work cut weekday rushes but boosted weekend day trips.
+DIL_REMOTEWORK_WEEKEND,주말 관광 증편,Boost weekends
+DIL_REMOTEWORK_TRIM,평일 배차 최적화,Trim weekdays
+DIL_H2SAFETY_T,수소 충전소 설명회,Hydrogen depot
+DIL_H2SAFETY_B,새 수소 충전소 안전을 걱정하는 이웃 주민들이 공개 점검을 요구합니다.,Neighbours worry about the hydrogen depot and ask for a tour.
+DIL_H2SAFETY_TOUR,안전 체험관 개방,Host safety tour
+DIL_H2SAFETY_SENSOR,이중 감지기 추가,Add extra sensors
+DIL_TUBEVIEW_T,하이퍼루프 풍경 화면,Pod sky screens
+DIL_TUBEVIEW_B,창문 없는 진공관 객실이 답답하다는 의견이 많습니다. 객실 개선을 고민합니다.,Riders find windowless vacuum pods claustrophobic.
+DIL_TUBEVIEW_OLED,파노라마 화면 설치,Panoramic screens
+DIL_TUBEVIEW_LOUNGE,탑승 라운지 확충,Expand lounges
+DIL_AUTODRIVER_T,자율 운행 전환 협약,Automation pact
+DIL_AUTODRIVER_B,무인 차량 도입을 앞두고 숙련 운전사들이 일자리 대책을 요구합니다.,Veteran drivers ask for a plan as autonomous fleets grow.
+DIL_AUTODRIVER_RETRAIN,관제사 재교육,Retrain staff
+DIL_AUTODRIVER_COPILOTS,안전 요원 동승,Safety stewards
+DIL_AUTODRIVER_FUND,전직 지원금 지급,Transition pay
+DIL_DRONEROOF_T,옥상 배송 거점,Rooftop pads
+DIL_DRONEROOF_B,도심 빌딩들이 옥상을 소형 화물 이착륙장으로 쓰게 해 주겠다고 합니다.,City towers offer rooftop pads for last-mile aerial cargo.
+DIL_DRONEROOF_PADS,옥상 거점 개설,Open rooftop pads
+DIL_DRONEROOF_LICENSE,관제 소프트웨어 판매,License software
+DIL_OLDTRACK_T,폐선 숲길 공원,Old line park
+DIL_OLDTRACK_B,고속선 개통 뒤 남은 옛 철길을 시민 공원으로 꾸미자는 서명이 모였습니다.,Citizens petition to turn an unused branch line into a park.
+DIL_OLDTRACK_PARK,숲길 공원 기부,Donate as a park
+DIL_OLDTRACK_RAILBIKE,레일바이크 운영,Run rail-bikes
+DIL_TIMEZONE_T,대륙 횡단 침대편,Sleeper pods
+DIL_TIMEZONE_B,장거리 출장객들이 밤에 자면서 이동하는 침대형 고속 편성을 원합니다.,Business travellers want overnight sleeper pods across the map.
+DIL_TIMEZONE_SLEEPER,침대 객실 개조,Fit sleeper pods
+DIL_TIMEZONE_EARLY,새벽 첫차 증편,Add dawn runs
+DIL_LUNARWED_T,달 기지 첫 결혼식,First lunar wedding
+DIL_LUNARWED_B,달 돔에서 첫 결혼식이 열립니다. 하객들을 태울 전세 여압 열차를 부탁받았습니다.,The first lunar wedding is set. Guests need a charter train.
+DIL_LUNARWED_CHARTER,축하 전세편 후원,Sponsor charter
+DIL_LUNARWED_VIP,전망 객차 대여,Rent view car
+DIL_DUSTSEAL_T,월면 먼지 마모,Lunar dust wear
+DIL_DUSTSEAL_B,날카로운 월면토 먼지가 차축과 출입문 패킹을 빠르게 갉아먹고 있습니다.,Sharp regolith dust is chewing through axle seals and doors.
+DIL_DUSTSEAL_COAT,정전기 방진 코팅,Dust coating
+DIL_DUSTSEAL_WASH,에어샤워 세차장,Air-shower bay
+DIL_DUSTSEAL_CLEAN,수시 수동 청소,Clean more often
+DIL_EARTHVIEW_T,지구돋이 전망 편성,Earthrise tour
+DIL_EARTHVIEW_B,분화구 능선 너머 지구가 떠오르는 시간대에 전망 열차를 띄우자는 제안입니다.,Tourists want a crater-rim run timed to the glowing Earthrise.
+DIL_EARTHVIEW_DOMECAR,유리 돔 객차 투입,Glass-dome cars
+DIL_EARTHVIEW_PHOTO,촬영 전용 정차,Photo-stop pass
+DIL_SOLARFLARE_T,태양풍 경보 발령,Solar flare alert
+DIL_SOLARFLARE_B,"강한 태양풍이 다가옵니다. 운행을 잠시 멈출지, 차폐 칸만 달릴지 정합니다.",A solar storm nears. Pause service or run shielded pods?
+DIL_SOLARFLARE_SHIELD,차폐 판재 긴급 보강,Add extra shields
+DIL_SOLARFLARE_PAUSE,지하 대피·감속,Shelter and slow
+DIL_GREENHOUSE_T,달 기지 첫 딸기,First lunar berries
+DIL_GREENHOUSE_B,수경 농장에서 첫 생과일을 거뒀습니다. 기지마다 신선하게 배달해 달라고 합니다.,Hydroponic domes harvested fresh berries for the colonies.
+DIL_GREENHOUSE_FRESH,급행 신선 수송,Express chilled
+DIL_GREENHOUSE_FEAST,기지 축제에 기증,Donate to feast
+DIL_LOWGRAV_T,저중력 화물 고정,Low-g cargo lock
+DIL_LOWGRAV_B,낮은 중력 탓에 급제동 시 화물이 뜨는 일이 잦습니다. 새 고정 장치가 나왔습니다.,Cargo shifts under low gravity when braking. New locks are out.
+DIL_LOWGRAV_MAGLOCK,자석 고정장치 도입,Magnetic locks
+DIL_LOWGRAV_STRAPS,기존 묶음 강화,Tighter straps
