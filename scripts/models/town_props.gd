@@ -2200,9 +2200,9 @@ static func _pool_a(k: MeshKit) -> void:
 			var bz: float = lerpf(pz - 4.70, pz + 4.70, float(bi) / 10.0)
 			_enamel(k, buoy_cols[(bi + li) % 3], 0.36, 0.04)
 			k.cyl(0.058, 0.26, Vector3(lx, 0.295, bz), "z", 6)
-	# 앞쪽(-Z) 출발대 3기(레인 중앙마다)
-	for si: int in range(3):
-		var sx: float = px - 3.15 + float(si) * 2.10 + 1.05
+	# 앞쪽(-Z) 출발대 4기(4개 레인 중앙마다 정확히 정렬)
+	for si: int in range(4):
+		var sx: float = px - 3.15 + float(si) * 2.10
 		var sz: float = pz - pd * 0.5 - 0.36
 		k.steel()
 		k.cyl(0.065, 0.44, Vector3(sx, deck_h + 0.22, sz), "y", 8)
