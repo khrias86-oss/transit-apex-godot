@@ -843,7 +843,7 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 		var h: float = sample_height(c.x + d.x, c.y + d.y)
 		low = minf(low, h)
 		high = maxf(high, h)
-	if high - low > (0.9 if t["terrain"] in ["hill", "coast"] else 0.45) or low < (0.2 if t["terrain"] == "coast" else 0.4) or _is_blocked_by_infra(c.x, c.y, 3.2):
+	if high - low > (0.9 if t["terrain"] in ["hill", "coast"] else 0.45) or low < (-0.3 if t["terrain"] == "coast" else 0.4) or sample_height(c.x, c.y) < 0.3 or _is_blocked_by_infra(c.x, c.y, 3.2):
 		return ""
 	var era: int = int(engine.state["era"])
 	var bag: Array = []
