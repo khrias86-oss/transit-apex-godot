@@ -35,8 +35,8 @@ p{margin:6px 0 14px;max-width:60ch}
 <script>
 {
   // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
-  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin'], 'application/octet-stream', 27738988]};
-  const total = 34435351;
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin'], 'application/octet-stream', 27829772]};
+  const total = 34529583;
   const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
   let got = 0;
   // 휴대폰과 태블릿은 메모리가 적다: 화면을 덜 촘촘하게 그리고 정밀 모형을 받지 않는다. 지난번에 켜다 꺼졌으면 한 단계 더 낮춘다
@@ -78,7 +78,7 @@ p{margin:6px 0 14px;max-width:60ch}
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {
-    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 27738988, 'index.wasm': 39514754}});
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 27829772, 'index.wasm': 39514754}});
     const ready = () => { boot.remove(); setTimeout(() => { try { localStorage.removeItem('lsm-loading'); } catch (e) {} }, 15000); };
     const hd = async () => {
       if (!HD) return;
