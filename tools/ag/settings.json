@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "command(tools/ag/test.sh)",
+      "command(tools/ag/shot.sh)",
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(git show)",
+      "command(git add)",
+      "command(git commit)",
+      "command(ls)",
+      "command(cat)",
+      "command(grep)",
+      "command(rg)",
+      "command(find)",
+      "command(wc)",
+      "command(head)",
+      "command(tail)"
+    ],
+    "deny": [
+      "command(sudo)",
+      "command(git push)",
+      "command(git reset)",
+      "command(git rebase)",
+      "command(git merge)",
+      "command(regex:git commit .*--amend.*)",
+      "command(regex:find .*-(delete|exec).*)",
+      "command(rm)",
+      "command(curl)",
+      "command(wget)",
+      "write_file(.git/)",
+      "write_file(tests/unit/)",
+      "write_file(tools/ag/)"
+    ]
+  }
+}
