@@ -1,0 +1,52 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+// 자갈 도상. 가까이서는 돌 하나하나, 멀리서는 고른 회갈색으로 보인다.
+uniform sampler2D noise : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec3 stone_a : source_color = vec3(0.47, 0.44, 0.40);
+uniform vec3 stone_b : source_color = vec3(0.30, 0.275, 0.25);
+
+varying vec3 wp;
+varying vec3 wn;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = NORMAL;
+}
+
+vec3 cell(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float best = 8.0;
+	vec2 id = vec2(0.0);
+	vec2 to = vec2(0.0);
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		vec2 g = vec2(float(x), float(y));
+		vec2 h = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5);
+		vec2 d = g + h - f;
+		float l = dot(d, d);
+		if (l < best) { best = l; id = i + g; to = d; }
+	}
+	return vec3(to, fract(sin(dot(id, vec2(41.3, 289.1))) * 13758.5));
+}
+
+void fragment() {
+	float px = length(fwidth(wp));
+	float near = 1.0 - smoothstep(0.010, 0.05, px);
+	float broad = texture(noise, wp.xz * 0.09).r;
+	vec3 col = mix(stone_b, stone_a, 0.35 + 0.5 * broad);
+	if (near > 0.01) {
+		vec2 q = abs(wn.y) > 0.5 ? wp.xz : (abs(wn.x) > abs(wn.z) ? wp.zy : wp.xy);
+		vec3 c = cell(q * 13.0);
+		float edge = clamp(1.0 - dot(c.xy, c.xy) * 1.5, 0.0, 1.0);
+		vec3 stone = mix(stone_b, stone_a, c.z) * (0.45 + 0.75 * edge);
+		col = mix(col, stone, near);
+		NORMAL_MAP = vec3(0.5 - c.xy * 0.45 * near, 1.0);
+		NORMAL_MAP_DEPTH = near;
+	}
+	// 레일에서 떨어진 녹
+	col = mix(col, vec3(0.26, 0.17, 0.11), COLOR.r * (0.35 + 0.3 * broad));
+	ALBEDO = col;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.2;
+}

@@ -1,0 +1,163 @@
+class_name RoadView
+extends Node3D
+
+# 도로. 칸마다 이웃과 이어지는 모양대로 차도·보도·차선·횡단보도를 깐다. 도시 길은 보도와 가로등이 있고, 시골 길은 갓길만 있다.
+
+const LIFT: float = 0.045
+const CITY_HALF: float = 1.25    # 도시 차도 폭의 절반(10m ÷ 2 × 0.25)
+const RURAL_HALF: float = 0.90   # 시골 차도 폭의 절반(7.2m)
+const LANE: float = 0.55         # 차가 도로 가운데서 비켜 달리는 거리
+
+var world: WorldBuilder3D
+var _mat: ShaderMaterial
+var _sig: Dictionary = {}
+var _nodes: Dictionary = {}
+const BLOCK: int = 10
+
+
+func setup(wb: WorldBuilder3D) -> void:
+	world = wb
+	_mat = ShaderMaterial.new()
+	_mat.shader = load("res://shaders/road.gdshader")
+	_mat.set_shader_parameter("noise", ModelLib.noise())
+
+
+func clear() -> void:
+	for c: Node in get_children():
+		c.queue_free()
+	_sig.clear()
+	_nodes.clear()
+
+
+func refresh() -> void:
+	var eng: TycoonEngine = world.engine
+	var blocks: Dictionary = {}
+	for t: Dictionary in eng.state["tiles"]:
+		if t["road_owner"] != "":
+			var key := Vector2i(int(t["x"]) / BLOCK, int(t["y"]) / BLOCK)
+			(blocks.get_or_add(key, []) as Array).append(t)
+	for key: Vector2i in _nodes.keys():
+		if not blocks.has(key):
+			_nodes[key].queue_free()
+			_nodes.erase(key)
+			_sig.erase(key)
+	for key: Vector2i in blocks:
+		var parts: Array = []
+		for t: Dictionary in blocks[key]:
+			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"]])
+		var sig: int = hash([parts, eng.state["era"]])
+		if _sig.get(key, 0) == sig:
+			continue
+		_sig[key] = sig
+		if _nodes.has(key):
+			_nodes[key].queue_free()
+		var root := Node3D.new()
+		add_child(root)
+		_nodes[key] = root
+		_build(root, blocks[key])
+
+
+# 이어진 이웃: 1 오른쪽, 2 왼쪽, 4 아래, 8 위
+func _mask(t: Dictionary) -> int:
+	var m: int = 0
+	for i: int in range(4):
+		var q: Vector2i = Vector2i(t["x"], t["y"]) + SmartPathfinder.DIRS[i]
+		if world.on_map(Vector2(q)) and world.engine.tile_at(q)["road_owner"] != "":
+			m |= 1 << i
+	return m
+
+
+func _build(root: Node3D, tiles: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lamps: Array = []
+	var trees: Array = []
+	var era: int = int(world.engine.state["era"])
+	for t: Dictionary in tiles:
+		var c: Vector3 = world.tile_center(t["x"], t["y"])
+		c.y = world.road_y(t) + LIFT
+		var mask: int = _mask(t)
+		var city: bool = t.get("lot", "") == "road"
+		var half: float = CITY_HALF if city else RURAL_HALF
+		var ways: int = 0
+		for i: int in range(4):
+			ways += (mask >> i) & 1
+		if city:
+			_flat(st, c + Vector3(0, -0.01, 0), Vector3(2, 0, 0), Vector3(0, 0, 2), Color(1, 0, 0), 8.0)
+		# 가운데
+		var straight_h: bool = mask == 3 or mask == 1 or mask == 2 or mask == 0
+		var straight_v: bool = mask == 12 or mask == 4 or mask == 8
+		var top: Vector3 = Vector3(0, 0.0, 0)
+		if straight_h:
+			_lane(st, c + top, Vector3(1, 0, 0), half, half, half, true)
+		elif straight_v:
+			_lane(st, c + top, Vector3(0, 0, 1), half, half, half, true)
+		else:
+			_flat(st, c + top, Vector3(half, 0, 0), Vector3(0, 0, half), Color(0, 0, 0, half * 0.4), half * 4.0)
+		for i: int in range(4):
+			var d2: Vector2i = SmartPathfinder.DIRS[i]
+			var d := Vector3(d2.x, 0, d2.y)
+			if (mask >> i) & 1 == 0:
+				continue
+			var q: Vector2i = Vector2i(t["x"], t["y"]) + d2
+			var nt: Dictionary = world.engine.tile_at(q)
+			var ey: float = (world.road_y(nt) + world.road_y(t)) * 0.5 + LIFT
+			var far: Vector3 = c + d * 2.0
+			far.y = ey
+			var far_half: float = half if (nt.get("lot", "") == "road") == city else (CITY_HALF + RURAL_HALF) * 0.5
+			var near_p: Vector3 = c + d * half
+			_ramp(st, near_p, far, half, far_half, ways != 2 or not (straight_h or straight_v), city and ways > 2)
+		if city and hash([t["x"], t["y"]]) % 2 == 0 and ways <= 2 and (straight_h or straight_v):
+			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
+			for k: float in [-1.0, 1.0]:
+				lamps.append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.12)))
+		if city and ways == 2 and (straight_h or straight_v) and hash([t["y"], t["x"]]) % 3 != 0:
+			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
+			var along := Vector3(1, 0, 0) if straight_h else Vector3(0, 0, 1)
+			for k: float in [-1.0, 1.0]:
+				for z: float in [-1.1, 1.1]:
+					trees.append(Transform3D(Basis(Vector3.UP, float(hash([t["x"], z, k]) % 628) * 0.01).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.42) + along * z))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 150.0)
+	ModelPlacer.place(root, "tree_street", trees, [], 260.0)
+
+
+func _flat(st: SurfaceTool, c: Vector3, x: Vector3, z: Vector3, col: Color, meters: float) -> void:
+	var pts: Array = [c - x - z, c + x - z, c + x + z, c - x + z]
+	var uv: Array = [Vector2(-meters, -meters), Vector2(meters, -meters), Vector2(meters, meters), Vector2(-meters, meters)]
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP); st.set_color(col); st.set_uv(uv[i]); st.add_vertex(pts[i])
+
+
+func _lane(st: SurfaceTool, c: Vector3, d: Vector3, reach: float, h0: float, h1: float, marks: bool) -> void:
+	_road(st, c - d * reach, c + d * reach, h0, h1, marks, false)
+
+
+func _ramp(st: SurfaceTool, a: Vector3, b: Vector3, h0: float, h1: float, stop_line: bool, crossing: bool) -> void:
+	if crossing:
+		var d: Vector3 = (b - a)
+		var cut: Vector3 = a + d.normalized() * 0.62
+		_road(st, a, cut, h0, h0, false, true)
+		_road(st, cut, b, h0, h1, true, false)
+	else:
+		_road(st, a, b, h0, h1, true, false)
+
+
+# a에서 b로 가는 차도 한 토막. 반폭은 h0에서 h1로 바뀐다.
+func _road(st: SurfaceTool, a: Vector3, b: Vector3, h0: float, h1: float, marks: bool, crossing: bool) -> void:
+	var f := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var r := Vector3(-f.z, 0, f.x)
+	var pts: Array = [a - r * h0, a + r * h0, b + r * h1, b - r * h1]
+	var along0: float = (a.x * absf(f.x) + a.z * absf(f.z)) * 4.0
+	var along1: float = (b.x * absf(f.x) + b.z * absf(f.z)) * 4.0
+	var uv: Array = [Vector2(-h0 * 4.0, along0), Vector2(h0 * 4.0, along0), Vector2(h1 * 4.0, along1), Vector2(-h1 * 4.0, along1)]
+	var half: Array = [h0, h0, h1, h1]
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.set_color(Color(0, 1.0 if marks else 0.0, 1.0 if crossing else 0.0, float(half[i]) * 0.4))
+		st.set_uv(uv[i])
+		st.add_vertex(pts[i])
