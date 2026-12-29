@@ -750,6 +750,42 @@ func show_play_ui(on: bool) -> void:
 	refresh()
 
 
+# 미니게임을 화면 가득 연다. 끝나면 기록과 경험을 보여 주고 돌아온다.
+func play_arcade(id: String) -> void:
+	var g: Dictionary = ArcadeGame.find(id)
+	var game: ArcadeGame = ArcadeGame.make(id)
+	var frame := Control.new()
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(frame)
+	_root.move_child(_modal, -1)
+	frame.add_child(game)
+	var points: Label = UiKit.label("0", "Number")
+	points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	points.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 14, 6, UiKit.LINE))
+	bar.add_child(UiKit.row([UiKit.label(Cast.t(g["name"]), "Title"), points, UiKit.button("", func() -> void: game.finish(), "Ghost", "close")]))
+	frame.add_child(bar)
+	var m: Vector4 = _margins()
+	bar.position = Vector2(m.x, m.y)
+	bar.size = Vector2(get_viewport().get_visible_rect().size.x - m.x - m.z, 0)
+	game.draw.connect(func() -> void: points.text = str(game.score))
+	game.over.connect(func(score: int) -> void:
+		var r: Dictionary = Career.finish_arcade(id, score, g["tiers"])
+		var rows: Array = [UiKit.stat(tr("UI_AR_SCORE"), str(score), UiKit.GOLD if r["new"] else UiKit.TEXT), UiKit.stat(tr("UI_AR_BEST"), str(int(r["best"])))]
+		if int(r["xp"]) > 0:
+			rows.append(UiKit.stat(tr("UI_XP"), "+%d" % int(r["xp"]), UiKit.GOLD))
+		rows.append(UiKit.button(tr("UI_AR_AGAIN"), func() -> void:
+			_modal.visible = false
+			frame.queue_free()
+			play_arcade(id), "Primary"))
+		rows.append(UiKit.button(tr("UI_CLOSE"), func() -> void:
+			_modal.visible = false
+			frame.queue_free()
+			title.show_page()))
+		_open_modal(Cast.t(g["name"]), "", rows))
+
+
 func busy() -> bool:
 	return title.visible or story.visible or _modal.visible
 

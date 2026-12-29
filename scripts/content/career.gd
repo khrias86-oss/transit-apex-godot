@@ -69,6 +69,19 @@ static func finish_mission(id: String, medal: String) -> Dictionary:
 	return {"xp": maxi(0, gain), "level_up": up}
 
 
+# 미니게임 기록. 새 단계(tiers)를 넘을 때만 경험을 준다. 같은 점수를 되풀이해도 더 주지 않는다.
+static func finish_arcade(id: String, score: int, tiers: Array) -> Dictionary:
+	var best: int = int((d["arcade"] as Dictionary).get(id, 0))
+	var gain: int = 0
+	for i: int in range(tiers.size()):
+		if score >= int(tiers[i]) and best < int(tiers[i]):
+			gain += 20 + i * 20
+	d["arcade"][id] = maxi(best, score)
+	var up: int = add_xp(gain)
+	save_file()
+	return {"best": maxi(best, score), "new": score > best, "xp": gain, "level_up": up}
+
+
 # 앞 편을 끝내면 다음 편이 열린다. 막마다 한 편은 건너뛸 수 있어 막히지 않는다
 static func unlocked(id: String) -> bool:
 	var missing: int = 0

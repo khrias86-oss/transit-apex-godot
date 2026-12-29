@@ -85,7 +85,15 @@ func show_page() -> void:
 	scroll.add_child(body)
 	var split: BoxContainer = VBoxContainer.new() if tall else HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
-	split.add_child(menu)
+	if tall:
+		split.add_child(menu)
+	else:
+		var rail := ScrollContainer.new()
+		rail.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		rail.custom_minimum_size.x = menu.custom_minimum_size.x
+		menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rail.add_child(menu)
+		split.add_child(rail)
 	split.add_child(scroll)
 	_root.add_child(split)
 	match page:
@@ -94,6 +102,7 @@ func show_page() -> void:
 		"career": _career(body)
 		"badges": _badges(body, s)
 		"album": _album(body, s)
+		"arcade": _arcade(body)
 
 
 func _menu(s: Vector2) -> VBoxContainer:
@@ -114,7 +123,7 @@ func _menu(s: Vector2) -> VBoxContainer:
 			close()
 			resumed.emit(), "Primary", "play"))
 	var tabs: Array = []
-	for t: Array in [["campaign", "goal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"]]:
+	for t: Array in [["campaign", "goal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"]]:
 		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "On" if page == t[0] else "", t[1] if s.x > s.y else "")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if s.x > s.y else HORIZONTAL_ALIGNMENT_CENTER
 		tabs.append(b)
@@ -335,6 +344,25 @@ func _album(body: VBoxContainer, s: Vector2) -> void:
 		grid.add_child(card)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(grid)
+
+
+func _arcade(body: VBoxContainer) -> void:
+	body.add_child(UiKit.label(tr("UI_T_ARCADE"), "Title"))
+	body.add_child(UiKit.label(tr("UI_AR_INTRO"), "Dim", true))
+	for g: Dictionary in ArcadeGame.LIST:
+		var best: int = int((Career.d["arcade"] as Dictionary).get(g["id"], 0))
+		var stars: HBoxContainer = UiKit.row([], 4)
+		for i: int in range(4):
+			var dot := MedalDot.new()
+			dot.won = best >= int(g["tiers"][i])
+			dot.tone = [MEDALS["bronze"], MEDALS["silver"], MEDALS["gold"], UiKit.SKY][i]
+			stars.add_child(dot)
+		var open_now: bool = Career.level() >= int(g["level"])
+		var head: Label = UiKit.label(Cast.t(g["name"]), "Title")
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b: Button = UiKit.button(tr("UI_BEGIN") if open_now else tr("UI_LEVEL_NEED") % int(g["level"]), func() -> void: hud.play_arcade(g["id"]), "Primary", "play")
+		b.disabled = not open_now
+		body.add_child(UiKit.card([UiKit.row([head, stars]), UiKit.label(Cast.t(g["text"]), "Dim", true), UiKit.stat(tr("UI_AR_BEST"), str(best)), b]))
 
 
 func _notification(what: int) -> void:

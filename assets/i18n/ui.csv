@@ -324,3 +324,12 @@ UI_VOL_MUSIC,음악,Music
 UI_VOL_WORLD,주변과 차량,World and vehicles
 UI_VOL_SFX,효과음,Effects
 UI_GUIDE_DONE,길잡이를 마쳤습니다. 이제 마음껏 경영하세요.,Guide complete. The company is yours.
+UI_T_ARCADE,미니게임,Minigames
+UI_AR_INTRO,쉬어 갈 때 한 판씩. 새 단계를 넘으면 경험을 얻습니다. 본게임의 돈과는 상관없습니다.,A round when you need a break. New tiers give experience and never money.
+UI_AR_BEST,최고 기록,Best
+UI_AR_SCORE,이번 점수,Score
+UI_AR_AGAIN,한 판 더,Play again
+UI_AR_SPIN,돌리기,Rotate
+UI_AR_SEND,보내기,Send off
+UI_AR_NEXT,다음,Next
+UI_AR_CRASH,충돌!,Crash!
