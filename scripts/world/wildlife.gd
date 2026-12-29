@@ -9,6 +9,7 @@ const CELL: int = 9               # 이만한 칸마다 하나씩 살펴본다
 
 var world: WorldBuilder3D
 var _spots: Array = []            # {kind, at, seed, …}
+var _nodes: Array[Node] = []
 var _sets: Dictionary = {}
 var _t: float = 0.0
 var _sig: int = 0
@@ -26,8 +27,10 @@ func clear() -> void:
 	if _pasture != null:
 		_pasture.queue_free()
 		_pasture = null
-	for id: String in _sets:
-		_sets[id].visible_instance_count = 0
+	for node: Node in _nodes:
+		node.queue_free()
+	_nodes.clear()
+	_sets.clear()
 
 
 # 땅의 생김새에서 자리를 정한다. 같은 지도면 언제나 같은 자리다
@@ -155,5 +158,6 @@ func _put(put: Dictionary, id: String, at: Transform3D) -> void:
 		node.custom_aabb = AABB(Vector3(-400, -5, -400), Vector3(800, 60, 800))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id.begins_with("gull") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(node)
+		_nodes.append(node)
 		_sets[id] = mm
 	(put.get_or_add(id, []) as Array).append(at)

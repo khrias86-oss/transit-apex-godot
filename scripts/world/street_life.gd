@@ -14,6 +14,7 @@ const WALK_SPEED: float = 0.36     # 시속 약 5km
 var world: WorldBuilder3D
 var fleet: FleetView
 var _towns: Dictionary = {}        # 도시 id → {cars, people, roads, sig}
+var _nodes: Array[Node] = []
 var _sets: Dictionary = {}         # 모형 → MultiMesh
 var _t: float = 0.0
 var _look_in: float = 0.0
@@ -25,8 +26,10 @@ func setup(wb: WorldBuilder3D) -> void:
 
 func clear() -> void:
 	_towns.clear()
-	for id: String in _sets:
-		_sets[id].visible_instance_count = 0
+	for node: Node in _nodes:
+		node.queue_free()
+	_nodes.clear()
+	_sets.clear()
 
 
 func _process(delta: float) -> void:
@@ -293,4 +296,5 @@ func _ready_set(id: String) -> void:
 	node.custom_aabb = AABB(Vector3(-400, -5, -400), Vector3(800, 30, 800))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if id.begins_with("car") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	_nodes.append(node)
 	_sets[id] = mm

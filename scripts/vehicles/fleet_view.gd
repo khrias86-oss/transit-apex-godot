@@ -44,6 +44,7 @@ var hidden_vehicle: String = ""
 var _shape: int = -1
 var _lanes: Dictionary = {}           # 노선 id → LanePath(도로·바다·하늘)
 var _seen: Dictionary = {}            # 차량 id → 화면용 기록
+var _builds: int = 0
 var _sets: Dictionary = {}            # "모형/단계" → {node, buf, n}
 var _queue: Dictionary = {}           # 이번 프레임에 정류장마다 서 있는 차 수
 var _infra: int = -1
@@ -231,6 +232,12 @@ func _process(delta: float) -> void:
 	if engine == null or world == null or engine.state.is_empty() or world.tracks == null:
 		return
 	_t += delta
+	if _builds != world.builds:
+		_builds = world.builds
+		for key: String in _sets:
+			(_sets[key]["node"] as Node).queue_free()
+		_sets.clear()
+		_seen.clear()
 	# 길 높이는 땅을 다시 고른 뒤에 정해진다. 그 전에 만든 곡선을 쓰면 굴 위 산등성이를 달린다
 	if _infra != engine.infra_version or _shape != world.shape_version:
 		_infra = engine.infra_version

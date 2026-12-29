@@ -514,6 +514,9 @@ func get_track_surface_y(wx: float, wz: float) -> float:
 	return way_y(Vector2(g)) + 0.09
 
 
+var builds: int = 0                # 세상을 통째로 다시 지은 횟수
+
+
 func rebuild_all() -> void:
 	if engine == null or engine.state.is_empty():
 		return
@@ -523,6 +526,8 @@ func rebuild_all() -> void:
 	for key: Vector2i in _chunk_nodes:
 		(_chunk_nodes[key] as Node3D).queue_free()
 	_chunk_nodes.clear()
+	ModelLib.forget()
+	builds += 1
 	for part: Node3D in [tracks, roads, cities, stations_view, way_view, streets, wildlife]:
 		part.call("clear")
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())

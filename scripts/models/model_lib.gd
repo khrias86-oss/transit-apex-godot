@@ -83,6 +83,11 @@ static func mesh(id: String, lod: int) -> Mesh:
 	return _cache[key]
 
 
+# 새 판을 시작할 때 부른다. 지난 판에서만 쓰던 모형을 놓아 준다. 아직 쓰는 것은 읽기 창고가 그대로 돌려준다
+static func forget() -> void:
+	_cache.clear()
+
+
 # 하나씩 놓는 모형용. 회사 색은 재질 값으로 준다
 static func material() -> ShaderMaterial:
 	if _mat == null:
