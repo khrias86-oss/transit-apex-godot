@@ -7,6 +7,8 @@ extends RefCounted
 # 세부 시대별 구현은 building_models_2.gd ~ building_models_6.gd에 분리한다.
 
 const M2 := preload("res://scripts/models/building_models_2.gd")
+const M3 := preload("res://scripts/models/building_models_3.gd")
+const M4 := preload("res://scripts/models/building_models_4.gd")
 
 # ===== 공용 색상 팔레트 (ACES 톤매핑 + 직사광선 기준 보정) =====
 const BRICK_RED := Color("#6b2d22")
@@ -403,6 +405,14 @@ static func curtain_wall_block(
 	var win_h: float = maxf(0.6, floor_h - spandrel_h - 0.08)
 	var bay_wx: float = w / float(bays_x)
 	var bay_wz: float = d / float(bays_z)
+	# LOD 0 전용: 층별 유리 중간 얇은 수평 창살(트랜섬)로 고층 파사드 정밀도 향상
+	if k.lod == 0:
+		k.paint(mullion_col, 0.34, metal_val, 0.14)
+		for f: int in range(floors):
+			if f == mech_floor:
+				continue
+			var ty: float = y0 + float(f) * floor_h + floor_h * 0.62
+			k.box(Vector3(w + fin_proj * 0.6, 0.07, d + fin_proj * 0.6), Vector3(cx, ty, cz), 0.0)
 	for f: int in range(floors):
 		if f == mech_floor:
 			continue
@@ -761,14 +771,15 @@ static func modern_lobby(k: MeshKit, cx: float, cz: float, w: float, d: float, h
 	k.box(Vector3(w + 0.06, 0.42, d + 0.06), Vector3(cx, h - 0.21, cz), 0.0)
 	var can_w: float = clampf(w * 0.46, 3.2, 8.5)
 	var can_y: float = minf(h - 0.65, 3.35)
+	var eff_cd: float = minf(canopy_depth, maxf(0.95, 6.85 - (d * 0.5 - cz)))
 	k.paint(canopy_col, 0.35, 0.65, 0.15)
-	k.box(Vector3(can_w, 0.22, canopy_depth), Vector3(cx, can_y, cz - d * 0.5 - canopy_depth * 0.42), 0.02 if k.lod == 0 else 0.0)
+	k.box(Vector3(can_w, 0.22, eff_cd), Vector3(cx, can_y, cz - d * 0.5 - eff_cd * 0.42), 0.02 if k.lod == 0 else 0.0)
 	if k.lod == 0:
 		k.glow(Color("#fff2d6"), 0.55, true)
-		k.box(Vector3(can_w * 0.78, 0.05, canopy_depth * 0.55), Vector3(cx, can_y - 0.12, cz - d * 0.5 - canopy_depth * 0.42), 0.0)
+		k.box(Vector3(can_w * 0.78, 0.05, eff_cd * 0.55), Vector3(cx, can_y - 0.12, cz - d * 0.5 - eff_cd * 0.42), 0.0)
 		k.bright_steel()
 		for sx: float in [-can_w * 0.38, can_w * 0.38]:
-			k.tube([Vector3(cx + sx, h - 0.25, cz - d * 0.5), Vector3(cx + sx, can_y + 0.08, cz - d * 0.5 - canopy_depth * 0.82)], 0.025, 6)
+			k.tube([Vector3(cx + sx, h - 0.25, cz - d * 0.5), Vector3(cx + sx, can_y + 0.08, cz - d * 0.5 - eff_cd * 0.82)], 0.025, 6)
 		k.paint(TRIM_ALUM, 0.28, 0.85, 0.1)
 		k.cyl(1.15, 2.45, Vector3(cx, 1.225, cz - d * 0.5 + inset * 0.5), "y", 14)
 		set_glass(k, true, glass_style, 0.30)
@@ -1111,11 +1122,19 @@ static func fence_segment(k: MeshKit, a: Vector3, b: Vector3, h: float = 0.92, c
 static func names() -> Array:
 	var out: Array = []
 	out.append_array(M2.names())
+	out.append_array(M3.names())
+	out.append_array(M4.names())
 	return out
 
 
 static func build(id: String, lod: int) -> MeshKit:
 	var k: MeshKit = M2.build(id, lod)
+	if k != null:
+		return k
+	k = M3.build(id, lod)
+	if k != null:
+		return k
+	k = M4.build(id, lod)
 	if k != null:
 		return k
 	return MeshKit.new(lod)
