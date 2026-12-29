@@ -90,7 +90,7 @@ func _audit(id: String) -> void:
 							if side < wide and along < (float(a[2]) + float(b[2])) * 0.45 and absf(d.y) < 0.8:
 								var k: String = kind[all[i][0]]
 								overlaps[k] = int(overlaps.get(k, 0)) + 1
-								if int(overlaps[k]) <= 3:
+								if int(overlaps[k]) <= 12:
 									print("LOG %s 겹침 %s %s f%d 자리 %s 옆 %.2f 앞뒤 %.2f 상태 %s %s" % [id, all[i][0], all[j][0], f, main.world_builder.world_to_grid(a[0]), side, along, _state(all[i][0]), _state(all[j][0])])
 	for k: String in worst:
 		print("LOG %s %s" % [id, "%s: %s" % [k, (worst[k] as Array).slice(0, 4).map(func(w: Array) -> String: return "%.2f(%s.%d f%d %s)" % w)]])

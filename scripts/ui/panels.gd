@@ -48,7 +48,7 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 				items.append(UiKit.stat(_tr("UI_PLATFORM_WAIT"), "%d%%" % plat_pct, UiKit.BAD if plat_pct >= 15 else UiKit.TEXT))
 				items.append(UiKit.label(_tr("UI_PLATFORM_HINT"), "Dim", true))
 			if wait_pct >= 25:
-				items.append(UiKit.label(_tr("UI_WAIT_HINT"), "Dim", true))
+				items.append(UiKit.label(_tr("UI_WAIT_MANY" if (BuildSystem.quote_double(eng, r)["tiles"] as Array).is_empty() else "UI_WAIT_HINT"), "Dim", true))
 		var rid: String = r["id"]
 		var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]), Lands.world(eng))
 		items.append(UiKit.row([

@@ -310,6 +310,8 @@ func _process(delta: float) -> void:
 	var night: float = world._night_factor
 	var lamp_list: Array = []
 	_queue.clear()
+	_parked = _parking
+	_parking = []
 	_line_up_ships()
 	var alive: Dictionary = {}
 	for v: Dictionary in engine.state["vehicles"]:
@@ -339,6 +341,10 @@ func _process(delta: float) -> void:
 			l.look_at_from_position(lamp_list[i][1], lamp_list[i][1] + lamp_list[i][2], Vector3.UP)
 			l.light_energy = 5.0 * night
 
+
+const PASS_ROOM: float = 0.76    # 서 있는 차를 비켜 갈 때 옆으로 옮기는 거리
+var _parked: Array = []          # 지난 화면의 도로 차마다 [번호, 자리, 앞, 길이, 빠르기(서 있으면 -1)]
+var _parking: Array = []
 
 # 움직임 검사(tests/visual/move_audit.gd)가 켠다. 그 화면에서 그린 차마다 [자리, 앞, 길이]
 var trace: bool = false
@@ -426,6 +432,15 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		rec["rail_dir"] = dir
 		if rec.has("cross"):
 			lane_side = float(dir) * lerpf(-1.0, 1.0, smoothstep(0.0, half + 8.0, float(rec["cross"])))
+	elif mode == "road":
+		# 서 있거나 느린 차를 뚫지 않고 길 가운데 쪽으로 비켜 지나간다
+		var here: Vector3 = _point(route, lp, clampf(mid, 0.0, lp.length), lane_side, mode, Callable())
+		var parked: bool = v["state"] == "loading" or v["state"] == "waiting"
+		var pace: float = -1.0 if parked else snappedf(float(rec["speed"]), 0.05)
+		var want: float = 0.0 if parked else _pass_by(v["id"], here, lp.ahead(clampf(mid, 0.0, lp.length)) * float(dir), total, pace)
+		rec["pass"] = lerpf(float(rec.get("pass", want)), want, clampf(delta * 5.0, 0.0, 1.0))
+		lane_side *= 1.0 - float(rec["pass"]) * PASS_ROOM / _lane_off(route, lp, clampf(mid, 0.0, lp.length))
+		_parking.append([v["id"], here, lp.ahead(clampf(mid, 0.0, lp.length)) * float(dir), total, pace])
 	elif float(rec.get("turn", 0.0)) > 0.0 and mode == "sea":
 		lane_side = float(dir) * (1.0 - 2.0 * smoothstep(0.0, 1.0, float(rec["turn"])))
 	if rail and v["state"] in ["waiting", "loading"] and not slot.has(route["halts"][i] if route.has("halts") else "") and route["kinds"][i] == Traffic.STATION and (v["body"] as Array).is_empty():
@@ -528,6 +543,20 @@ func _line_up_ships() -> void:
 			var at: float = maxf(own, free + float(e[1]))
 			(e[4] as Dictionary)["berth_want"] = minf(at - own, float(e[5]) * 0.4) * float(e[3])
 			free = at + float(e[1]) + 1.5
+
+
+# 서 있거나 느린 차 옆을 지나는 정도(0~1). 다가가며 서서히 비키고 지나치면 돌아온다
+func _pass_by(id: String, at: Vector3, fwd: Vector3, len: float, pace: float) -> float:
+	var most: float = 0.0
+	for p: Array in _parked:
+		# 빠른 쪽이 비켜 앞지른다. 빠르기가 같으면 번호가 뒤인 쪽
+		if p[0] == id or fwd.dot(p[2]) < 0.6 or float(p[4]) > pace or (float(p[4]) == pace and String(p[0]) > id):
+			continue
+		var d: Vector3 = (p[1] as Vector3) - at
+		var reach: float = (len + float(p[3])) * 0.5
+		if absf(d.y) < 0.8 and absf(d.dot(fwd.cross(Vector3.UP))) < 0.6:
+			most = maxf(most, 1.0 - smoothstep(reach, reach + 1.8, absf(d.dot(fwd))))
+	return most
 
 
 # 정류장에 먼저 온 차가 있으면 그 뒤에 줄을 선다. 방향이 바뀌면 차를 돌리기 시작한다.

@@ -23,7 +23,8 @@ UI_LINE_BROKEN,선로가 끊겨 멈췄습니다,Stopped: the track is broken
 UI_LAST_MONTH,지난달,Last month
 UI_VEHICLES,차량,Vehicles
 UI_SIGNAL_WAIT,신호 대기,Waiting at signals
-UI_WAIT_HINT,열차가 서로 기다립니다. 복선이나 교행 구간(3칸 이상)을 놓으세요.,Trains are blocking each other. Add double track or a passing loop (3+ tiles).
+UI_WAIT_HINT,외길에서 열차가 서로 기다립니다. 복선으로 바꾸면 풀립니다.,Trains wait for each other on single track. Double the line to free them.
+UI_WAIT_MANY,복선인데도 열차가 밀립니다. 승강장을 늘리거나 열차를 줄이세요.,Trains still queue on double track. Add platforms or run fewer trains.
 UI_CLOSE_LINE,노선 닫기,Close line
 UI_CLOSE_LINE_B,차량을 팔아 %s를 돌려받습니다. 선로와 역은 남습니다.,You get %s back for the vehicles. Track and stations stay.
 UI_WAIT_FULL_ON,가득 찰 때까지 대기: 켬,Wait full: on
