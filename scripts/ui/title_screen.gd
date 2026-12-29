@@ -384,6 +384,8 @@ func _album(body: VBoxContainer, s: Vector2) -> void:
 			ph.once()
 			items.append(ph)
 		items.append(UiKit.label(Album.title(c) if have else "?", "Strong", true))
+		if have and ResourceLoader.exists("res://scripts/content/lore.gd"):
+			items.append(UiKit.label(Cast.t((load("res://scripts/content/lore.gd") as GDScript).get_script_constant_map()["TEXT"].get(c["id"], "")), "", true))
 		items.append(UiKit.label(tr("UI_FOUND_IN") % int(got[c["id"]]["year"]) if have else tr("UI_HINT_" + String(c["set"]).to_upper()), "Dim", true))
 		var card: PanelContainer = UiKit.card(items)
 		card.modulate.a = 1.0 if have else 0.5
