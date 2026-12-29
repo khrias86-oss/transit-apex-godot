@@ -11,7 +11,7 @@ static func names() -> Array:
 		"car_1975", "car_1975_taxi",
 		"car_2000", "car_2000_suv", "car_2000_van",
 		"car_2020", "car_2020_ev", "moto_a",
-		"walker_a", "walker_b"
+		"walker_a", "walker_b", "walker_c", "walker_d", "walker_e"
 	]
 
 
@@ -29,8 +29,11 @@ static func build(id: String, lod: int) -> MeshKit:
 		"car_2020": _car_2020(k)
 		"car_2020_ev": _car_2020_ev(k)
 		"moto_a": _moto_a(k)
-		"walker_a": _walker_legacy(k, false)
-		"walker_b": _walker_legacy(k, true)
+		"walker_a": _walker(k, "casual")
+		"walker_b": _walker(k, "coat")
+		"walker_c": _walker(k, "child")
+		"walker_d": _walker(k, "skirt")
+		"walker_e": _walker(k, "suit")
 	return k
 
 
@@ -2449,22 +2452,264 @@ static func _moto_a(k: MeshKit) -> void:
 		k.box(Vector3(0.20, 0.07, 0.10), Vector3(0, 1.44, -0.07), 0.0)
 
 
-# ===== 임시 구형 행인 빌더 (행인 5종 구현 전 호환용) =====
+# =========================================================================
+# 행인 5종 : walker_a(평상복), walker_b(롱코트), walker_c(아이), walker_d(치마+가방), walker_e(정장+서류가방)
+# 키 1.2~1.85m, 걷는 자세, 머리·목·어깨·손·신발이 모두 또렷이 드러난다. 윗도리 색은 livery(1).
+# 삼각형 예산: lod 0 500~900 / lod 1 150~250 / lod 2 60 이하.
+# =========================================================================
+
+# 3개 관절(시작-중간-끝)을 부드럽게 잇는 1조각 팔/다리 로프트(관절 틈새 없이 자연스러운 굽힘)
+static func _bend_limb(k: MeshKit, p0: Vector3, p1: Vector3, p2: Vector3, r0: float, r1: float, r2: float, n: int = 7) -> void:
+	var pts: Array = [p0, p1, p2]
+	var rads: Array = [r0, r1, r2]
+	var rings: Array = []
+	for i: int in range(3):
+		var d: Vector3 = (pts[mini(2, i + 1)] - pts[maxi(0, i - 1)]).normalized()
+		var ref: Vector3 = Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.FORWARD
+		var sx: Vector3 = ref.cross(d).normalized()
+		var sz: Vector3 = sx.cross(d).normalized()
+		var ring: Array = []
+		var r: float = rads[i]
+		for j: int in range(n):
+			var a: float = TAU * float(j) / float(n)
+			ring.append(pts[i] + (sx * cos(a) + sz * sin(a)) * r)
+		rings.append(ring)
+	k.loft(rings, true, true, true, 1.1)
 
 
-static func _walker_legacy(k: MeshKit, coat: bool) -> void:
-	k.paint(Color("#2c3140") if not coat else Color("#4a4038"), 0.85, 0.0, 0.1)
-	for s: float in [-1.0, 1.0]:
-		k.at(Vector3(s * 0.1, 0.42, 0), Vector3(s * 0.32, 0, 0))
-		k.box(Vector3(0.15, 0.88, 0.18), Vector3.ZERO, 0.0)
+static func _walker(k: MeshKit, kind: String) -> void:
+	# 유형별 신체 비례와 색상 설정(키 1.25m ~ 1.83m)
+	var h: float = 1.76
+	var head_r: float = 0.108
+	var sh_w: float = 0.215
+	var hip_w: float = 0.102
+	var pants_col := Color("#2a3548")
+	var skin_col := Color("#dea982")
+	var hair_col := Color("#261d18")
+	var shoe_col := Color("#25272d")
+	var stride: float = 1.0
+	match kind:
+		"coat":
+			h = 1.70; head_r = 0.106; sh_w = 0.205; hip_w = 0.096
+			pants_col = Color("#36312d"); skin_col = Color("#e2b38e"); hair_col = Color("#543622"); shoe_col = Color("#2e2018")
+			stride = -0.78
+		"child":
+			h = 1.25; head_r = 0.104; sh_w = 0.155; hip_w = 0.080
+			pants_col = Color("#2d4a6e"); skin_col = Color("#e6b692"); hair_col = Color("#3a261a"); shoe_col = Color("#d8d5cc")
+			stride = 1.05
+		"skirt":
+			h = 1.65; head_r = 0.102; sh_w = 0.185; hip_w = 0.092
+			pants_col = Color("#232938"); skin_col = Color("#e0ae88"); hair_col = Color("#44281a"); shoe_col = Color("#241b1a")
+			stride = 0.90
+		"suit":
+			h = 1.83; head_r = 0.110; sh_w = 0.230; hip_w = 0.106
+			pants_col = Color("#222630"); skin_col = Color("#d8a47c"); hair_col = Color("#1e1a18"); shoe_col = Color("#181514")
+			stride = 1.0
+
+	var y_ankle: float = 0.065 * (h / 1.75)
+	var y_knee: float = h * 0.275
+	var y_hip: float = h * 0.505
+	var y_waist: float = h * 0.595
+	var y_chest: float = h * 0.725
+	var y_sh: float = h * 0.805
+	var y_neck: float = h * 0.840
+	var y_head: float = h - head_r * 1.12
+
+	# LOD 2: 60 삼각형 이하(정확히 48 삼각형: 상체 + 좌/우 다리 + 머리)
+	if k.lod >= 2:
+		_cloth(k, pants_col)
+		k.at(Vector3(-hip_w, y_hip * 0.5, -0.07 * stride), Vector3(-0.22 * stride, 0, 0))
+		k.box(Vector3(sh_w * 0.52, y_hip, 0.13), Vector3.ZERO, 0.0)
 		k.home()
-	k.livery(1, 0.85, 0.0, 0.1)
-	k.lathe([[0.62 if coat else 0.80, 0.24 if coat else 0.18], [1.1, 0.19], [1.42, 0.23], [1.5, 0.1]], Vector3.ZERO, "y", 8, 0.8)
-	for s: float in ([-1.0, 1.0] if k.lod < 2 else []):
-		k.at(Vector3(s * 0.27, 1.12, 0), Vector3(-s * 0.4, 0, s * 0.08))
-		k.box(Vector3(0.1, 0.62, 0.12), Vector3.ZERO, 0.0)
+		k.at(Vector3(hip_w, y_hip * 0.5, 0.07 * stride), Vector3(0.22 * stride, 0, 0))
+		k.box(Vector3(sh_w * 0.52, y_hip, 0.13), Vector3.ZERO, 0.0)
 		k.home()
-	k.paint(Color("#d9ab86"), 0.7, 0.0, 0.05)
-	k.ball(0.125, Vector3(0, 1.64, 0), 8, Vector3(0.9, 1.15, 1.0))
-	k.paint(Color("#2a211c") if not coat else Color("#5b3a24"), 0.8, 0.0, 0.1)
-	k.ball(0.135, Vector3(0, 1.70, 0.02), 8, Vector3(0.95, 0.85, 1.0))
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(sh_w * 2.05, y_sh - y_hip + 0.08, 0.22), Vector3(0, (y_sh + y_hip) * 0.5, 0), 0.0)
+		_cloth(k, skin_col)
+		k.box(Vector3(head_r * 1.75, head_r * 2.1, head_r * 1.8), Vector3(0, y_head, 0), 0.0)
+		return
+
+	# LOD 1: 150 ~ 250 삼각형(간결한 6각 상체 + 경사 팔다리 + 신발 + 머리/목 + 소품)
+	if k.lod == 1:
+		for idx: int in range(2):
+			var s: float = -1.0 if idx == 0 else 1.0
+			var fwd: float = -s * stride
+			var hip := Vector3(s * hip_w, y_hip, 0.0)
+			var foot := Vector3(s * hip_w, y_ankle, fwd * 0.17 * (h / 1.75))
+			_cloth(k, skin_col if kind == "skirt" else pants_col)
+			_strut(k, hip, foot, 0.095 * (h / 1.75), 0.105 * (h / 1.75))
+			_cloth(k, shoe_col)
+			k.box(Vector3(0.095, 0.068, 0.20) * (h / 1.75), Vector3(foot.x, y_ankle * 0.55, foot.z - 0.03), 0.0)
+		if kind == "skirt":
+			_cloth(k, pants_col)
+			k.lathe([[y_knee + 0.04, sh_w * 1.15], [y_waist, sh_w * 0.68]], Vector3.ZERO, "y", 6, 0.9, true)
+		k.livery(1, 0.50, 0.0, 0.05)
+		var y_hem: float = y_knee + 0.14 if kind == "coat" else (y_waist - 0.03 if kind == "skirt" else y_hip - 0.02)
+		k.lathe([[y_hem, sh_w * (1.05 if kind == "coat" else 0.78)], [y_chest, sh_w * 0.85], [y_sh + 0.02, sh_w * 0.92], [y_neck, sh_w * 0.38]], Vector3.ZERO, "y", 6, 0.9, true)
+		for idx: int in range(2):
+			var s: float = -1.0 if idx == 0 else 1.0
+			var arm_fwd: float = s * stride
+			if kind == "suit" and s > 0.0:
+				arm_fwd = 0.08
+			var sh_p := Vector3(s * sh_w, y_sh - 0.02, 0.0)
+			var hand_p := Vector3(s * (sh_w + 0.03), y_hip + 0.02, arm_fwd * 0.18 * (h / 1.75))
+			k.livery(1, 0.50, 0.0, 0.05)
+			_strut(k, sh_p, hand_p, 0.072 * (h / 1.75), 0.072 * (h / 1.75))
+			_cloth(k, skin_col)
+			k.box(Vector3(0.055, 0.065, 0.055) * (h / 1.75), hand_p, 0.0)
+		_cloth(k, skin_col)
+		k.box(Vector3(0.075, 0.08, 0.075) * (h / 1.75), Vector3(0, y_neck + 0.02, 0), 0.0)
+		k.box(Vector3(head_r * 1.75, head_r * 2.05, head_r * 1.85), Vector3(0, y_head, 0), 0.0)
+		_cloth(k, hair_col)
+		k.box(Vector3(head_r * 1.88, head_r * 1.05, head_r * 1.95), Vector3(0, y_head + head_r * 0.58, 0.015), 0.0)
+		if kind == "child":
+			_cloth(k, Color("#3a5d8a"))
+			k.box(Vector3(0.22, 0.26, 0.12), Vector3(0, y_chest - 0.03, 0.14), 0.0)
+		elif kind == "skirt":
+			_cloth(k, Color("#6b3c28"))
+			k.box(Vector3(0.08, 0.20, 0.24), Vector3(sh_w + 0.07, y_hip - 0.12, 0.04), 0.0)
+		elif kind == "suit":
+			_cloth(k, Color("#3b281c"))
+			k.box(Vector3(0.09, 0.28, 0.38), Vector3(sh_w + 0.06, y_hip - 0.14, 0.02), 0.0)
+		return
+
+	# === LOD 0 (500 ~ 900 삼각형: 자연스러운 걷는 자세, 머리·목·어깨·손·신발·소품 전부 표현) ===
+	var sc: float = h / 1.75
+	# 1. 다리 2개(골반→무릎 굽힘→발목 3단 곡면 로프트) + 신발 2개(발뒤꿈치·앞코 구분)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.11 - 0.03) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.025 * sc if fwd > 0.0 else 0.0), fwd * 0.20 * sc)
+		if kind == "skirt":
+			_cloth(k, skin_col, 0.04)
+			_bend_limb(k, hip, knee, ankle, 0.056 * sc, 0.046 * sc, 0.035 * sc, 6)
+		else:
+			_cloth(k, pants_col, 0.06)
+			_bend_limb(k, hip, knee, ankle, 0.070 * sc, 0.056 * sc, 0.044 * sc, 6)
+		var pitch: float = 0.20 if fwd > 0.0 else -0.06
+		k.at(Vector3(ankle.x, ankle.y - 0.025 * sc, ankle.z - 0.035 * sc), Vector3(pitch, 0, 0))
+		_cloth(k, shoe_col, 0.10)
+		k.box(Vector3(0.092, 0.058, 0.205) * sc, Vector3.ZERO, 0.0)
+		k.box(Vector3(0.084, 0.040, 0.065) * sc, Vector3(0, -0.008 * sc, -0.11 * sc), 0.0)
+		k.home()
+
+	# 2. 골반 / A라인 치마 / 상체 윗도리(livery 1, 8각 부드러운 인체 단면 로프트)
+	if kind == "skirt":
+		_cloth(k, pants_col, 0.05)
+		var sk_rings: Array = []
+		for st: Array in [
+			[y_knee + 0.04, 0.195 * sc, 0.185 * sc],
+			[y_hip - 0.02,  0.168 * sc, 0.145 * sc],
+			[y_waist + 0.02, 0.132 * sc, 0.102 * sc],
+		]:
+			var ring: Array = []
+			for j: int in range(8):
+				var a: float = TAU * float(j) / 8.0
+				ring.append(Vector3(cos(a) * float(st[1]), float(st[0]), sin(a) * float(st[2])))
+			sk_rings.append(ring)
+		k.loft(sk_rings, true, true, true, 1.0)
+	else:
+		_cloth(k, pants_col, 0.06)
+		k.box(Vector3(hip_w * 2.15, 0.12 * sc, 0.145 * sc), Vector3(0, y_hip + 0.02, 0), 0.0)
+
+	k.livery(1, 0.50, 0.0, 0.05)
+	var torso_st: Array = []
+	if kind == "coat":
+		torso_st = [
+			[y_knee + 0.14, 0.225 * sc, 0.215 * sc],
+			[y_hip,         0.186 * sc, 0.155 * sc],
+			[y_waist + 0.02, 0.168 * sc, 0.125 * sc],
+			[y_chest,       0.194 * sc, 0.128 * sc],
+			[y_sh - 0.015 * sc, sh_w * 1.02, 0.114 * sc],
+			[y_neck,        0.072 * sc, 0.068 * sc],
+		]
+	elif kind == "skirt":
+		torso_st = [
+			[y_waist - 0.01, 0.138 * sc, 0.106 * sc],
+			[y_chest,        0.172 * sc, 0.118 * sc],
+			[y_sh - 0.015 * sc, sh_w * 1.00, 0.102 * sc],
+			[y_neck,         0.065 * sc, 0.062 * sc],
+		]
+	else:
+		torso_st = [
+			[y_hip - 0.02,   0.164 * sc, 0.120 * sc],
+			[y_waist + 0.02, 0.160 * sc, 0.114 * sc],
+			[y_chest,        0.196 * sc, 0.128 * sc],
+			[y_sh - 0.015 * sc, sh_w * 1.02, 0.114 * sc],
+			[y_neck,         0.072 * sc, 0.068 * sc],
+		]
+	var t_rings: Array = []
+	for st: Array in torso_st:
+		var ring: Array = []
+		for j: int in range(8):
+			var a: float = TAU * float(j) / 8.0
+			ring.append(Vector3(cos(a) * float(st[1]), float(st[0]), sin(a) * float(st[2])))
+		t_rings.append(ring)
+	k.loft(t_rings, true, true, true, 1.0)
+
+	# 3. 양어깨 + 양팔(다리와 반대 방향 자연스러운 스윙 + 팔꿈치 굽힘) + 손 2개
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var arm_fwd: float = s * stride
+		var carry_right: bool = (s > 0.0 and (kind == "suit" or kind == "skirt"))
+		if carry_right:
+			arm_fwd = 0.08
+		var sh_p := Vector3(s * (sh_w * 0.90), y_sh - 0.042 * sc, 0.0)
+		var elb_p := Vector3(s * (sh_w + 0.022 * sc), y_waist + 0.05 * sc, arm_fwd * 0.08 * sc + 0.02 * sc)
+		var wrist_p := Vector3(s * (sh_w + 0.028 * sc), y_hip + 0.02 * sc, arm_fwd * 0.22 * sc - (0.04 * sc if not carry_right else 0.0))
+		if kind == "skirt" and carry_right:
+			wrist_p = Vector3(s * (sh_w + 0.035 * sc), y_waist - 0.02 * sc, -0.10 * sc)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.ball(0.052 * sc, sh_p, 6)
+		_bend_limb(k, sh_p, elb_p, wrist_p, 0.046 * sc, 0.039 * sc, 0.032 * sc, 6)
+		_cloth(k, skin_col, 0.04)
+		k.ball(0.035 * sc, wrist_p + Vector3(0, -0.026 * sc, -0.015 * sc), 6, Vector3(0.85, 1.15, 0.95))
+
+	# 4. 목 + 머리(부드러운 계란형) + 유형별 헤어스타일
+	_cloth(k, skin_col, 0.04)
+	k.cyl(0.046 * sc, 0.085 * sc, Vector3(0, y_neck + 0.025 * sc, 0), "y", 7)
+	k.ball(head_r, Vector3(0, y_head, -0.005), 8, Vector3(0.90, 1.12, 0.98))
+	_cloth(k, hair_col, 0.08)
+	k.ball(head_r * 1.04, Vector3(0, y_head + head_r * 0.30, 0.018), 8, Vector3(0.96, 0.92, 1.04))
+	if kind == "skirt":
+		k.ball(head_r * 0.72, Vector3(0, y_head - head_r * 0.10, head_r * 0.92), 6, Vector3(0.82, 1.25, 0.85))
+	elif kind == "coat":
+		_cloth(k, Color("#c8b89a"), 0.05)
+		k.cyl(0.088 * sc, 0.068 * sc, Vector3(0, y_neck + 0.01 * sc, 0.0), "y", 8)
+
+	# 5. 유형별 시그니처 소품(아이 배낭, 여성 핸드백, 정장 와이셔츠/넥타이 + 서류가방)
+	if kind == "child":
+		_cloth(k, Color("#3a6394"), 0.06)
+		k.box(Vector3(0.21, 0.26, 0.11), Vector3(0, y_chest - 0.04, 0.13), 0.0)
+		_cloth(k, Color("#d4a438"), 0.06)
+		k.box(Vector3(0.17, 0.08, 0.03), Vector3(0, y_chest - 0.09, 0.19), 0.0)
+		_cloth(k, Color("#243d5c"), 0.06)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.028, 0.22, 0.024), Vector3(s * 0.085, y_chest + 0.01, -0.09), 0.0)
+	elif kind == "skirt":
+		var bx: float = sh_w + 0.05 * sc
+		var by: float = y_hip - 0.08 * sc
+		var bz: float = -0.10 * sc
+		_cloth(k, Color("#6e3a24"), 0.08)
+		k.box(Vector3(0.085, 0.20, 0.25), Vector3(bx, by, bz), 0.0)
+		k.box(Vector3(0.022, 0.11, 0.022), Vector3(bx, by + 0.14, bz - 0.07), 0.0)
+		k.box(Vector3(0.022, 0.11, 0.022), Vector3(bx, by + 0.14, bz + 0.07), 0.0)
+		k.brass()
+		k.box(Vector3(0.092, 0.026, 0.04), Vector3(bx, by + 0.04, bz), 0.0)
+	elif kind == "suit":
+		_cloth(k, Color("#ebeae4"), 0.04)
+		_strut(k, Vector3(0, y_chest - 0.03, -0.125 * sc), Vector3(0, y_sh - 0.01, -0.112 * sc), 0.085, 0.016)
+		_cloth(k, Color("#7a1f24"), 0.04)
+		_strut(k, Vector3(0, y_chest - 0.08, -0.129 * sc), Vector3(0, y_sh - 0.02, -0.116 * sc), 0.030, 0.018)
+		var gx: float = sh_w + 0.04 * sc
+		var gy: float = y_hip - 0.17 * sc
+		var gz: float = 0.02 * sc
+		_cloth(k, Color("#3a261a"), 0.08)
+		k.box(Vector3(0.085, 0.27, 0.39), Vector3(gx, gy, gz), 0.0)
+		k.box(Vector3(0.026, 0.06, 0.12), Vector3(gx, gy + 0.16, gz), 0.0)
+		k.brass()
+		for lz: float in [-0.10, 0.10]:
+			k.box(Vector3(0.092, 0.032, 0.028), Vector3(gx, gy + 0.09, gz + lz), 0.0)
