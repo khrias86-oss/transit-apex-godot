@@ -71,7 +71,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s04", "chapter": 1, "arc": {"ko": "윤 기관장의 젊은 날", "en": "Young Engineer Yoon"}, "part": 4,
-		"era": 1, "map": "arctic", "seed": 258, "cash": 1300000, "rivals": 1, "gold": 28, "silver": 42, "xp": 140,
+		"era": 1, "map": "arctic", "seed": 258, "cash": 1300000, "rivals": 1, "gold": 20, "silver": 32, "xp": 140,
 		"title": {"ko": "막차에 탄 소년", "en": "The Boy on the Last Train"},
 		"brief": {"ko": "눈보라 치는 북쪽 해안에서 겨울 철도를 지킨다. 세 도시를 묶고 막차까지 정시로 달린다.", "en": "Keep the winter railway running along the frozen coast. Link three towns and hold the last timetable."},
 		"goals": [["delivered", 6500], ["towns", 3], ["net_month", 42000]],
@@ -108,7 +108,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s06", "chapter": 2, "arc": {"ko": "등대지기와 섬 우편", "en": "The Lighthouse Keeper and Island Mail"}, "part": 2,
-		"era": 1, "map": "delta", "seed": 362, "cash": 1350000, "rivals": 1, "gold": 26, "silver": 40, "xp": 140,
+		"era": 1, "map": "delta", "seed": 362, "cash": 1500000, "rivals": 1, "gold": 34, "silver": 48, "xp": 140,
 		"title": {"ko": "첫 프로펠러의 그림자", "en": "Shadow of the First Prop"},
 		"brief": {"ko": "물길만으로는 먼 섬이 너무 멀다. 뱃길 곁에 프로펠러기를 띄워 하늘 우편망을 연다.", "en": "Water alone leaves distant towns far behind. Pair coastal ferries with early propliners to open airmail."},
 		"goals": [["mode", 1900, "sea"], ["mode", 650, "air"], ["fleet", 13]],
@@ -125,7 +125,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s07", "chapter": 2, "arc": {"ko": "등대지기와 섬 우편", "en": "The Lighthouse Keeper and Island Mail"}, "part": 3,
-		"era": 2, "map": "archipelago", "seed": 409, "cash": 2500000, "rivals": 2, "gold": 24, "silver": 38, "xp": 170,
+		"era": 2, "map": "archipelago", "seed": 409, "cash": 2500000, "rivals": 2, "gold": 34, "silver": 46, "xp": 170,
 		"title": {"ko": "갈매기 항로의 계약", "en": "Contract of the Gull Route"},
 		"brief": {"ko": "컨테이너선이 섬과 대륙을 묶기 시작했다. 수출 계약을 기한 안에 마치며 해상 패권을 다툰다.", "en": "Container ships begin binding the islands to the mainland. Meet export deadlines and contest the sea lanes."},
 		"goals": [["trade_done", 3], ["cargo", 900, "containers"], ["net_month", 130000]],
@@ -164,7 +164,7 @@ const MISSIONS: Array[Dictionary] = [
 	# ===== 3묶음 · 이네스의 터널 (산과 고속철) =====
 	{
 		"id": "s09", "chapter": 3, "arc": {"ko": "이네스의 터널", "en": "Ines's Tunnel"}, "part": 1,
-		"era": 2, "map": "highland", "seed": 503, "cash": 2300000, "rivals": 1, "gold": 24, "silver": 38, "xp": 180,
+		"era": 2, "map": "highland", "seed": 503, "cash": 2300000, "rivals": 1, "gold": 12, "silver": 20, "xp": 180,
 		"title": {"ko": "측량 기사의 낡은 노트", "en": "The Surveyor's Worn Notebook"},
 		"brief": {"ko": "이네스가 학창 시절에 거절당했던 산악 관통 노선도를 꺼냈다. 첫 터널을 뚫어 가능성을 증명한다.", "en": "Ines unfolds a mountain alignment rejected in her student days. Bore the first tunnels and prove it works."},
 		"goals": [["tunnels", 5], ["trains", 9], ["net_month", 125000]],
@@ -181,7 +181,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s10", "chapter": 3, "arc": {"ko": "이네스의 터널", "en": "Ines's Tunnel"}, "part": 2,
-		"era": 2, "map": "highland", "seed": 547, "cash": 2600000, "rivals": 2, "gold": 26, "silver": 40, "xp": 200,
+		"era": 2, "map": "highland", "seed": 547, "cash": 2600000, "rivals": 2, "gold": 20, "silver": 32, "xp": 200,
 		"title": {"ko": "전깃줄이 넘는 고개", "en": "Overhead Wires Across the Pass"},
 		"brief": {"ko": "긴 터널 속 매연과 가파른 경사를 전철화로 넘는다. 전기 기관차와 복선으로 산악 화물을 늘린다.", "en": "Beat steep grades and tunnel smoke with electrification. Scale highland freight on electric double track."},
 		"goals": [["electric", 5], ["double", 32], ["freight", 5200]],
@@ -198,7 +198,7 @@ const MISSIONS: Array[Dictionary] = [
 	},
 	{
 		"id": "s11", "chapter": 3, "arc": {"ko": "이네스의 터널", "en": "Ines's Tunnel"}, "part": 3,
-		"era": 3, "map": "highland", "seed": 593, "cash": 4800000, "rivals": 2, "gold": 26, "silver": 40, "xp": 230,
+		"era": 3, "map": "highland", "seed": 593, "cash": 4800000, "rivals": 2, "gold": 22, "silver": 34, "xp": 230,
 		"title": {"ko": "곡선 반경 오천 미터", "en": "Five-Kilometre Curve Radius"},
 		"brief": {"ko": "산맥을 뚫고 시속 300킬로미터 고속철을 달린다. 곧은 터널과 고속선로로 하늘길에 맞선다.", "en": "Drive 300 km/h high-speed rail straight through the peaks. Challenge the airlines with straight bores."},
 		"goals": [["tunnels", 7], ["hsr", 7], ["mode", 28000, "rail"]],
