@@ -31,12 +31,12 @@ p{margin:6px 0 14px;max-width:60ch}
 <div id="bar"><i></i></div>
 <div id="note" role="status">받는 중</div>
 </div></div>
-<script src="index.js?v=537320749"></script>
+<script src="index.js?v=1359999901"></script>
 <script>
 {
   // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
-  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin'], 'application/octet-stream', 28223372]};
-  const total = 34886650;
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin'], 'application/octet-stream', 28229068]};
+  const total = 34896713;
   const canvas = document.getElementById('canvas');
   const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
   let got = 0;
@@ -62,7 +62,7 @@ p{margin:6px 0 14px;max-width:60ch}
     if (!key) return realFetch(url, init);
     const [names, type, size] = FILES[key];
     const parts = await Promise.all(names.map(async n => {
-      const r = await realFetch(n + '?v=537320749');
+      const r = await realFetch(n + '?v=1359999901');
       if (!r.ok) throw new Error(n + ' ' + r.status);
       return r.body.getReader();
     }));
@@ -88,16 +88,18 @@ p{margin:6px 0 14px;max-width:60ch}
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {
-    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 28223372, 'index.wasm': 39514754}});
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 28229068, 'index.wasm': 39514754}});
     const ready = () => { boot.remove(); mark('첫 화면'); };
     const hd = async () => {
       if (!HD) return;
-      try { const r = await realFetch('hd.bin?v=537320749'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
+      try { const r = await realFetch('hd.bin?v=1359999901'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
     };
     engine.init('index').then(() => mark('엔진')).then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
   }
   // 주소 끝에 ?check를 붙이면 시험판이 뜬다. 이 화면을 찍어 보내면 기기 상태를 알 수 있다
-  if (location.search.includes('check')) {
+  window.lsmStage = s => mark(s);
+  const soak = location.search.includes('soak');
+  if (soak || location.search.includes('check')) {
     const box = document.createElement('pre');
     box.style.cssText = 'position:fixed;left:8px;top:8px;margin:0;padding:8px 10px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,monospace;z-index:9;pointer-events:none;border-radius:6px;white-space:pre-wrap;max-width:90vw';
     document.body.append(box);
@@ -111,7 +113,7 @@ p{margin:6px 0 14px;max-width:60ch}
       const now = performance.now(), fps = Math.round(n * 1000 / (now - t));
       n = 0; t = now;
       if (!document.getElementById('boot') && steps.length > 2) low = Math.min(low, fps);
-      box.textContent = ['판 537320749', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', steps.join(' > '), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
+      box.textContent = ['판 1359999901', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
     }, 1000);
   }
 }
