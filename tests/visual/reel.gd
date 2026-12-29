@@ -1,0 +1,378 @@
+extends "res://tests/visual/trailer.gd"
+
+# 진행 보고 영상(소리 포함). 장면을 준비하는 동안은 검은 화면이고, 그 구간은 CUT 기록을 보고 tools/lab/reel.sh가 잘라 낸다.
+# 실제 게임이 도는 모습 그대로다. 노선은 게임 명령으로 놓고, 자금만 넉넉히 주고 시작한다.
+
+var _black: ColorRect
+var _title: Label
+var _sub: Label
+var _dark_from: int = 0
+
+
+func _play() -> void:
+	for _i: int in range(5):
+		await process_frame
+	main.use_autosave = false
+	hud = main.hud
+	_overlay()
+	_cap.add_theme_font_size_override("font_size", 24)
+	var top := CanvasLayer.new()
+	top.layer = 30
+	root.add_child(top)
+	_black = ColorRect.new()
+	_black.color = Color.BLACK
+	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(_black)
+	_dark_from = Engine.get_process_frames()
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.theme = UiKit.theme()
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 58)
+	_sub = Label.new()
+	_sub.add_theme_font_size_override("font_size", 24)
+	for l: Label in [_title, _sub]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_constant_override("outline_size", 12)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+		rows.add_child(l)
+	top.add_child(rows)
+	var want: PackedStringArray = []
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			want = a.trim_prefix("--only=").split(",")
+	for scene: String in ["open", "first", "steam", "street", "sea", "air", "tunnel", "city", "biz", "cab", "moon", "end"]:
+		if want.is_empty() or want.has(scene):
+			print("SCENE %s %d" % [scene, Engine.get_process_frames()])
+			await call("_s_" + scene)
+	quit()
+
+
+# ===== 도우미 =====
+func _open_curtain() -> void:
+	print("CUT %d %d" % [_dark_from, Engine.get_process_frames()])
+	for i: int in range(18):
+		_black.color.a = 1.0 - float(i + 1) / 18.0
+		await process_frame
+
+
+func _shut() -> void:
+	for i: int in range(18):
+		_black.color.a = float(i + 1) / 18.0
+		await process_frame
+	_say("")
+	_title.text = ""
+	_sub.text = ""
+	_dark_from = Engine.get_process_frames()
+
+
+func _new(cfg: Dictionary, plan: Dictionary = {}, light: String = "day", warm: int = 200) -> void:
+	var eng: TycoonEngine = main.engine
+	hud.title.close()
+	eng.new_game({"width": 150, "height": 150, "ai_count": 0}.merged(cfg, true))
+	if not plan.is_empty():
+		eng.get_player()["cash"] = 900000000
+	for mode: String in plan:
+		var left: int = plan[mode]
+		for p: Dictionary in AiSystem.rank_pairs(eng, "player", mode):
+			if left <= 0:
+				break
+			if eng.dispatch({"type": "BUILD_LINE", "mode": mode, "from": p["a"], "to": p["b"], "count": 4})["ok"]:
+				left -= 1
+	hud.story.visible = false
+	main.camera_rig.lighting_mode = light
+	main.camera_rig._apply_lighting_preset(light)
+	for _t: int in range(warm):
+		eng.step_tick()
+	eng.state["weather"] = "clear"
+	eng.state["weather_until"] = 1 << 40
+	eng.weather_changed.emit("clear")
+	eng.dispatch({"type": "SET_SPEED", "speed": 1})
+	hud.guide_at = -1
+	hud.refresh()
+	_ui(false)
+	for _i: int in range(150):
+		await process_frame
+
+
+func _ui(on: bool) -> void:
+	hud.visible = on
+	hud.labels.visible = on
+
+
+func _cam(p: Vector3, yaw: float, pitch: float, dist: float) -> void:
+	var rig: CameraRig3D = main.camera_rig
+	rig._target_goal = p
+	rig.target_pos = p
+	rig._target_dist = dist
+	rig.distance = dist
+	rig._target_pitch = pitch
+	rig.pitch = pitch
+	rig._target_yaw = yaw
+	rig.yaw = yaw
+
+
+# sec 동안 천천히 돌고 다가간다
+func _drift(sec: float, turn: float, zoom: float, move: Vector3 = Vector3.ZERO) -> void:
+	var rig: CameraRig3D = main.camera_rig
+	var n: int = roundi(sec * 30.0)
+	for i: int in range(n):
+		rig._target_yaw += turn / float(n)
+		rig._target_dist *= pow(zoom, 1.0 / float(n))
+		rig._target_goal += move / float(n)
+		await process_frame
+
+
+func _ride(mode: String, want: Callable = Callable()) -> Dictionary:
+	var best: Dictionary = {}
+	for v: Dictionary in main.engine.state["vehicles"]:
+		if v["mode"] == mode and v["state"] == "moving" and main.vehicle_manager.position_of(v["id"]) != Vector3.INF and (not want.is_valid() or want.call(v)):
+			if best.is_empty() or float(v["v"]) > float(best["v"]):
+				best = v
+	return best
+
+
+# 차량 하나를 따라간다
+func _follow(v: Dictionary, sec: float, yaw_off: float, pitch: float, dist: float, turn: float = 0.35) -> void:
+	if v.is_empty():
+		print("LOG 따라갈 차량 없음")
+		return
+	var fm: Node = main.vehicle_manager
+	var a: Vector3 = fm.position_of(v["id"])
+	for _i: int in range(6):
+		await process_frame
+	var b: Vector3 = fm.position_of(v["id"])
+	var dir: Vector3 = (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.FORWARD
+	_cam(b, atan2(-dir.x, -dir.z) + yaw_off, pitch, dist)
+	for _i: int in range(40):
+		main.camera_rig._target_goal = fm.position_of(v["id"])
+		await process_frame
+	await _open_curtain()
+	for i: int in range(roundi(sec * 30.0)):
+		var at: Vector3 = fm.position_of(v["id"])
+		if at != Vector3.INF:
+			main.camera_rig._target_goal = at
+		main.camera_rig._target_yaw += turn / (sec * 30.0)
+		await process_frame
+
+
+func _town_at(i: int) -> Vector3:
+	var t: Dictionary = main.engine.state["towns"][i]
+	return main.world_builder.grid_to_world(t["x"], t["y"])
+
+
+# ===== 장면 =====
+func _s_open() -> void:
+	await _new({"seed": 77, "start_era": 2}, {"rail": 3, "road": 3}, "day")
+	main.camera_rig.lighting_mode = "sunset"
+	main.camera_rig._apply_lighting_preset("sunset")
+	_cam(_town_at(0), 0.4, 0.42, 120.0)
+	for _i: int in range(60):
+		await process_frame
+	_title.text = "트랜스포트 타이쿤"
+	_sub.text = "개발 중 플레이 영상 · 2026년 12월 29일"
+	await _open_curtain()
+	await _drift(6.5, 0.5, 0.6)
+	await _shut()
+
+
+func _s_first() -> void:
+	await _new({"seed": 202604, "start_era": 1})
+	_ui(true)
+	var eng: TycoonEngine = main.engine
+	var pairs: Array = AiSystem.rank_pairs(eng, "player", "rail")
+	var a: Vector2i = pairs[0]["a"]
+	var b: Vector2i = pairs[0]["b"]
+	main.camera_rig.focus_pair(main.world_builder.grid_to_world(a.x, a.y), main.world_builder.grid_to_world(b.x, b.y))
+	for _i: int in range(70):
+		await process_frame
+	_say("1950년. 두 곳을 누르면 첫 철길이 놓입니다")
+	await _open_curtain()
+	await _press(hud._rail_btns["lines"])
+	await _wait(0.6)
+	await _press(hud._panel_body.get_child(0))
+	await _wait(0.8)
+	await _tap_tile(a)
+	await _wait(0.6)
+	await _tap_tile(b)
+	_say("드는 돈, 예상 수입, 본전 뽑는 날을 먼저 봅니다")
+	await _wait(3.0)
+	for x: Node in hud._plan.find_children("*", "Button", true, false):
+		if (x as Button).theme_type_variation == "Primary":
+			await _press(x)
+			break
+	_say("")
+	await _wait(3.5)
+	await _shut()
+
+
+func _s_steam() -> void:
+	await _new({"seed": 202604, "start_era": 1}, {"rail": 5}, "day", 160)
+	_say("기차는 비탈에서 느려지고, 외길에서는 서로 기다립니다")
+	await _follow(_ride("rail"), 9.0, 2.5, 0.30, 12.0, -0.7)
+	await _shut()
+
+
+func _s_street() -> void:
+	await _new({"seed": 77, "start_era": 2}, {"road": 6, "rail": 2}, "day", 260)
+	_say("도시마다 다른 명물, 신호를 지키는 자동차와 버스, 화물을 나르는 트럭")
+	_cam(_town_at(0), 0.7, 0.62, 30.0)
+	for _i: int in range(60):
+		await process_frame
+	await _open_curtain()
+	await _drift(8.0, 0.55, 0.62)
+	await _shut()
+
+
+func _s_sea() -> void:
+	await _new({"seed": 23, "preset": "archipelago", "start_era": 2}, {"sea": 5}, "day", 300)
+	_say("섬과 섬은 배로 잇습니다")
+	await _follow(_ride("sea"), 7.0, 2.6, 0.26, 17.0, 0.5)
+	await _shut()
+
+
+func _s_air() -> void:
+	await _new({"seed": 808, "preset": "archipelago", "start_era": 2}, {"air": 4}, "day", 260)
+	_say("먼 도시는 하늘길로")
+	await _follow(_ride("air"), 7.0, 2.4, 0.22, 14.0, -0.5)
+	await _shut()
+
+
+func _s_tunnel() -> void:
+	await _new({"seed": 47, "preset": "highland", "start_era": 3}, {}, "day", 1)
+	var eng: TycoonEngine = main.engine
+	eng.get_player()["cash"] = 900000000
+	var towns: Array = eng.state["towns"]
+	var made: int = 0
+	for i: int in range(towns.size()):
+		for j: int in range(i + 1, towns.size()):
+			var a := Vector2i(towns[i]["x"], towns[i]["y"])
+			var b := Vector2i(towns[j]["x"], towns[j]["y"])
+			if made < 5 and Vector2(a).distance_to(Vector2(b)) < 60.0:
+				if eng.dispatch({"type": "BUILD_LINE", "mode": ["rail", "road"][made % 2], "fast": true, "way": "direct", "from": a, "to": b, "count": 4})["ok"]:
+					made += 1
+	for _t: int in range(260):
+		eng.step_tick()
+	for _i: int in range(120):
+		await process_frame
+	_say("산은 터널로 뚫고, 고속철도와 고속도로를 놓습니다")
+	var mm: MultiMeshInstance3D = null
+	for lot: Node in main.world_builder.way_view._root.get_children():
+		if lot is MultiMeshInstance3D and (lot as MultiMeshInstance3D).multimesh.mesh == ModelLib.mesh("tunnel_rail_2", 0):
+			mm = lot
+	if mm != null:
+		var t: Transform3D = mm.multimesh.get_instance_transform(0)
+		var f: Vector3 = -t.basis.z.normalized()
+		_cam(mm.position + t.origin, atan2(f.x, f.z) + 0.6, 0.40, 26.0)
+	for _i: int in range(60):
+		await process_frame
+	await _open_curtain()
+	await _drift(8.0, -0.6, 1.25)
+	await _shut()
+
+
+func _s_city() -> void:
+	await _new({"seed": 78, "start_era": 4}, {"rail": 3, "road": 4}, "day", 260)
+	_cam(_town_at(0), 2.4, 0.62, 78.0)
+	for _i: int in range(60):
+		await process_frame
+	_say("작은 마을이 대도시로 자랍니다")
+	await _open_curtain()
+	await _drift(3.5, 0.25, 0.92)
+	# 낮에서 밤으로 흐른다
+	var rig: CameraRig3D = main.camera_rig
+	var h: float = 10.5
+	for i: int in range(200):
+		h = lerpf(10.5, 22.0, smoothstep(0.0, 1.0, float(i) / 199.0))
+		rig.sky.set_time(h)
+		main.world_builder.set_night_factor(rig.sky.get_night_factor())
+		rig._target_yaw += 0.0022
+		await process_frame
+	await _drift(3.5, 0.3, 0.8)
+	await _shut()
+
+
+func _s_biz() -> void:
+	await _new({"seed": 77, "start_era": 2}, {"rail": 3, "road": 3}, "day", 900)
+	var eng: TycoonEngine = main.engine
+	for p: Dictionary in (Ext.data(eng, "staff")["pool"] as Array).slice(0, 2):
+		eng.dispatch({"type": "STAFF_HIRE", "person": int(p["id"])})
+	eng.dispatch({"type": "LAB_START", "tech": Ext.MODULES["lab"].next_of(Ext.data(eng, "lab"), "service")})
+	_ui(true)
+	_cam(_town_at(0) + Vector3(10, 0, 0), 0.7, 0.7, 50.0)
+	hud.refresh()
+	for _i: int in range(60):
+		await process_frame
+	_say("새로 넣은 것: 연구소. 새 기술은 비싸고, 기다리면 싸집니다")
+	await _open_curtain()
+	await _press(hud._rail_btns["biz"])
+	await _wait(1.0)
+	hud.open_business("lab")
+	await _scroll(3.0, 420)
+	_say("새로 넣은 것: 임원 36명. 저마다 솜씨와 버릇이 다릅니다")
+	hud.open_business("staff")
+	await _scroll(3.0, 300)
+	hud.close_panel()
+	_say("새로 넣은 것: 번호마다 문제가 다른 끝없는 도전")
+	hud.open_title("trials")
+	await _wait(4.0)
+	await _shut()
+	hud.title.close()
+
+
+func _scroll(sec: float, to: int) -> void:
+	var sc: ScrollContainer = hud._panel_body.get_parent()
+	await _wait(1.0)
+	for i: int in range(roundi(sec * 30.0)):
+		sc.scroll_vertical = int(float(to) * smoothstep(0.0, 1.0, float(i) / (sec * 30.0)))
+		await process_frame
+
+
+func _s_cab() -> void:
+	await _new({"seed": 202604, "start_era": 1}, {"rail": 3}, "day", 120)
+	var eng: TycoonEngine = main.engine
+	_ui(true)
+	for r: Dictionary in eng.state["routes"]:
+		if r["owner_id"] == "player" and r["mode"] == "rail":
+			hud.start_drive(r["id"])
+			break
+	for _i: int in range(50):
+		await process_frame
+	_say("원하면 운전석에 앉아 직접 몹니다")
+	await _open_curtain()
+	for i: int in range(270):
+		var d: Dictionary = eng.state["driving"]
+		if d.is_empty():
+			break
+		if i % 4 == 0:
+			for v: Dictionary in eng.state["vehicles"]:
+				if v["id"] == d["vehicle_id"]:
+					var ratio: float = float(v["v"]) / maxf(0.001, float(d["advice"]))
+					hud.drive_control.emit(1.0 if ratio < 0.93 else 0.0, 1.0 if ratio > 1.0 else 0.0)
+		if i == 120:
+			hud.drive_horn.emit()
+		await process_frame
+	await _shut()
+	main._stop_driving()
+
+
+func _s_moon() -> void:
+	await _new({"seed": 79, "preset": "moon", "start_era": 5}, {"rail": 4}, "day", 200)
+	_say("그리고 이야기의 끝에는 달이 있습니다")
+	await _follow(_ride("rail"), 8.0, 2.6, 0.20, 15.0, 0.4)
+	await _shut()
+
+
+func _s_end() -> void:
+	await _new({"seed": 78, "start_era": 4}, {"rail": 3, "road": 3}, "night", 200)
+	_cam(_town_at(0), 1.2, 0.5, 90.0)
+	for _i: int in range(60):
+		await process_frame
+	_title.text = "트랜스포트 타이쿤"
+	_sub.text = "khrias86-oss.github.io/transit-apex-godot"
+	await _open_curtain()
+	await _drift(5.0, 0.35, 0.85)
+	await _shut()
