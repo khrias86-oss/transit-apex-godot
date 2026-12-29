@@ -118,7 +118,7 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 			"public":
 				pool = [PUBLIC[0] if hash(town["id"]) % 2 == 0 else "b1950_townhall_b"] if publics == 0 else [marks[(publics - 1) % marks.size()]]
 				publics += 1
-			_: pool = ["park_a", "park_b", "plaza_a"]
+			_: pool = ["park_a", "park_b", "plaza_a"] if era < 2 else ["park_a", "playground_a", "park_b", "tennis_a", "plaza_a", "pool_a"]
 		if Lands.world(world.engine) == "space":
 			pool = {"house": ["colony_dome_a", "colony_dome_b", "colony_tube"], "shop": ["colony_hub", "colony_dome_b"], "office": ["colony_tower", "colony_hub"], "public": ["colony_landing", "colony_hub"]}.get(kind, ["colony_garden"])
 			if _known(pool).is_empty():

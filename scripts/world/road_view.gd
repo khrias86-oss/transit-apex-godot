@@ -10,6 +10,10 @@ const FAST_HALF: float = 1.72    # 고속도로(왕복 4차로, 14m)
 const FAST_LANE: float = 0.98
 const LANE: float = 0.55         # 차가 도로 가운데서 비켜 달리는 거리
 
+# 길가 소품: [모형, 나오기 시작하는 시대, 사라지는 시대, 차도 끝에서 떨어진 거리]
+const PROPS: Array = [["phone_box_a", 1, 3, 0.34], ["bench_a", 1, 5, 0.40], ["fruit_stall_a", 1, 2, 0.48], ["post_box_a", 1, 3, 0.26], ["hydrant_a", 1, 5, 0.22], ["street_clock_a", 1, 3, 0.26], ["bin_a", 1, 5, 0.24], ["food_cart_a", 1, 3, 0.44], ["barber_pole_a", 1, 2, 0.56], ["kiosk_a", 2, 4, 0.50],
+	["bench_b", 2, 5, 0.40], ["bus_shelter_ad_a", 2, 5, 0.44], ["crossing_sign_a", 2, 5, 0.22], ["atm_a", 3, 5, 0.54], ["bike_share_a", 3, 5, 0.40], ["cafe_table_a", 3, 5, 0.46], ["ev_charger_a", 4, 5, 0.24], ["sculpture_a", 3, 5, 0.46], ["delivery_bot_a", 5, 5, 0.36], ["scooter_a", 4, 5, 0.30], ["solar_lamp_a", 5, 5, 0.26]]
+
 var world: WorldBuilder3D
 var _mat: ShaderMaterial
 var _sig: Dictionary = {}
@@ -76,6 +80,12 @@ func _build(root: Node3D, tiles: Array) -> void:
 	var lamps: Array = []
 	var trees: Array = []
 	var era: int = int(world.engine.state["era"])
+	var props: Dictionary = {}
+	# 한 구역에는 네 가지만 골라 그리는 횟수를 아낀다
+	var kinds: Array = PROPS.filter(func(p: Array) -> bool: return era >= int(p[1]) and era <= int(p[2]) and ModelLib.names().has(p[0])) if Lands.world(world.engine) != "space" and not tiles.is_empty() else []
+	if not kinds.is_empty():
+		var start: int = absi(hash([tiles[0]["x"], tiles[0]["y"], "props"])) % kinds.size()
+		kinds = range(mini(4, kinds.size())).map(func(i: int) -> Array: return kinds[(start + i * 5) % kinds.size()])
 	for t: Dictionary in tiles:
 		var c: Vector3 = world.tile_center(t["x"], t["y"])
 		c.y = world.road_y(t) + LIFT
@@ -118,11 +128,18 @@ func _build(root: Node3D, tiles: Array) -> void:
 			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
 			for k: float in [-1.0, 1.0]:
 				lamps.append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.12)))
+		if city and ways > 2 and era >= 2 and ModelLib.names().has("traffic_light_a"):
+			for k: float in [-1.0, 1.0]:
+				(props.get_or_add("traffic_light_a", []) as Array).append(Transform3D(Basis.looking_at(Vector3(0, 0, -k), Vector3.UP).scaled(Vector3.ONE * 0.25), c + Vector3(half + 0.14, 0, half + 0.14) * k))
 		if city and ways == 2 and (straight_h or straight_v) and hash([t["y"], t["x"]]) % 3 != 0:
 			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
 			var along := Vector3(1, 0, 0) if straight_h else Vector3(0, 0, 1)
 			for k: float in [-1.0, 1.0]:
 				for z: float in [-1.1, 1.1]:
+					if not kinds.is_empty() and hash([t["y"], z, k, t["x"]]) % 5 < 2:
+						var pick: Array = kinds[absi(hash([t["x"], k, t["y"], z])) % kinds.size()]
+						var spot: Vector3 = c + side * k * (half + float(pick[3])) + along * z * 0.5
+						(props.get_or_add(pick[0], []) as Array).append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), spot))
 					trees.append(Transform3D(Basis(Vector3.UP, float(hash([t["x"], z, k]) % 628) * 0.01).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.42) + along * z))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -130,6 +147,8 @@ func _build(root: Node3D, tiles: Array) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 150.0)
+	for id: String in props:
+		ModelPlacer.place(root, id, props[id], [], 75.0 if id == "traffic_light_a" else 52.0, id == "traffic_light_a")
 	if Lands.world(world.engine) != "space":
 		world.plant_street(root, trees)
 

@@ -5,6 +5,10 @@ extends Node3D
 # 보기만 하는 것이라 게임 규칙과는 상관없다. 카메라 가까이만 움직인다.
 
 const REACH: float = 170.0
+# 시대마다 다른 배. 큰 배는 사방 네 칸이 바다인 곳에서만 넓게 돈다
+const SMALL: Dictionary = {1: ["sailboat_a", "fishboat_a", "rowboat_a", "trawler_a"], 2: ["sailboat_a", "yacht_a", "fishboat_a", "trawler_a", "rowers_a"], 3: ["yacht_a", "yacht_b", "trawler_a", "sailboat_a", "rowers_a"], 4: ["yacht_a", "yacht_b", "yacht_b", "sailboat_a", "trawler_a"]}
+const BIG: Dictionary = {1: ["steamer_a", "oldship_a", "tug_a"], 2: ["tug_a", "barge_a", "steamer_a"], 3: ["cruise_a", "barge_a", "tug_a"], 4: ["cruise_a", "barge_a", "oldship_a"]}
+const TIGHT: Dictionary = {"cruise_a": 0.12, "barge_a": 0.18, "steamer_a": 0.18, "oldship_a": 0.18, "tug_a": 0.20}   # 우리 회사 배와 같은 비율로 줄인다
 const CELL: int = 9               # 이만한 칸마다 하나씩 살펴본다
 
 var world: WorldBuilder3D
@@ -59,7 +63,12 @@ func _scout() -> void:
 			var roll: float = rng.randf()
 			if terr == "water" and _open_sea(p, used):
 				if roll < 0.70:
-					_spots.append({"kind": "boat", "id": ["sailboat_a", "sailboat_a", "fishboat_a", "rowboat_a"][rng.randi() % 4], "at": Vector3(c.x, 0.0, c.z), "r": rng.randf_range(2.0, 4.2), "u": rng.randf() * TAU, "way": 1.0 if rng.randf() < 0.5 else -1.0})
+					var era: int = clampi(int(eng.state["era"]), 1, 4)
+					var big: bool = _open_sea(p, used, 4) and rng.randf() < 0.45
+					var pool: Array = ((BIG if big else SMALL)[era] as Array).filter(func(id: String) -> bool: return ModelLib.names().has(id))
+					if pool.is_empty():
+						pool = ["sailboat_a"]
+					_spots.append({"kind": "boat", "id": pool[rng.randi() % pool.size()], "at": Vector3(c.x, 0.0, c.z), "r": rng.randf_range(9.0, 13.0) if big else rng.randf_range(2.0, 4.2), "u": rng.randf() * TAU, "way": 1.0 if rng.randf() < 0.5 else -1.0, "big": big})
 			elif terr == "coast":
 				_spots.append({"kind": "gulls", "at": Vector3(c.x, 0.0, c.z), "n": rng.randi_range(4, 8), "u": rng.randf() * TAU, "seed": rng.randi() % 1000})
 			elif terr == "grass" and roll < 0.28:
@@ -70,9 +79,9 @@ func _scout() -> void:
 		ModelPlacer.place(_pasture, id, herds[id], [], 90.0)
 
 
-func _open_sea(p: Vector2i, used: Dictionary) -> bool:
-	for dy: int in range(-2, 3):
-		for dx: int in range(-2, 3):
+func _open_sea(p: Vector2i, used: Dictionary, reach: int = 2) -> bool:
+	for dy: int in range(-reach, reach + 1):
+		for dx: int in range(-reach, reach + 1):
 			var q: Vector2i = p + Vector2i(dx, dy)
 			if not world.on_map(Vector2(q)) or world.engine.tile_at(q)["terrain"] != "water" or used.has(q):
 				return false
@@ -114,10 +123,10 @@ func _process(delta: float) -> void:
 			continue
 		match String(s["kind"]):
 			"boat":
-				var u: float = float(s["u"]) + _t * 0.05 * float(s["way"])
+				var u: float = float(s["u"]) + _t * (0.018 if s["big"] else 0.05) * float(s["way"])
 				var fwd := Vector3(-sin(u), 0, cos(u)) * float(s["way"])
 				var up := Vector3(sin(_t * 0.9 + u) * 0.05, 1, cos(_t * 0.7 + u) * 0.05).normalized()
-				_put(put, s["id"], Transform3D(Basis.looking_at(fwd, up).scaled(Vector3.ONE * 0.25), at + Vector3(cos(u), 0, sin(u)) * float(s["r"]) + Vector3(0, sin(_t * 1.1 + u) * 0.02, 0)))
+				_put(put, s["id"], Transform3D(Basis.looking_at(fwd, up).scaled(Vector3.ONE * float(TIGHT.get(s["id"], 0.25))), at + Vector3(cos(u), 0, sin(u)) * float(s["r"]) + Vector3(0, sin(_t * 1.1 + u) * 0.02, 0)))
 			"gulls":
 				for i: int in range(int(s["n"])):
 					var k: float = float(i) * 1.7 + float(s["seed"])
