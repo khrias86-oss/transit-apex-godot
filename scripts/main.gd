@@ -17,6 +17,7 @@ var engine: TycoonEngine
 var _accum: float = 0.0
 var _hud_accum: float = 0.0
 var _slow_time: float = 0.0
+var use_autosave: bool = true  # 시험은 꺼서 사용자의 저장 파일을 읽지도 쓰지도 않는다
 var _save_in: float = 0.0  # 명령 뒤 잠시 뒤에 자동 저장. 브라우저는 종료를 알려 주지 않을 때가 있다
 
 # 지금 고른 도구: "" | line | track:rail | track:rail2 | track:road | track:hyperloop | station:종류 | bulldoze | plant:종류
@@ -43,7 +44,8 @@ func _ready() -> void:
 	_connect_signals()
 	hud.quality = Quality.default_level()
 	Quality.apply(self, hud.quality)
-	if not OS.get_cmdline_user_args().has("--fresh") and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
+	use_autosave = use_autosave and not OS.get_cmdline_user_args().has("--fresh")
+	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)
 	_focus_start()
 
@@ -60,6 +62,7 @@ func _connect_signals() -> void:
 	camera_rig.ui_blocks = hud.blocks
 
 	hud.tool_started.connect(_start_tool)
+	hud.line_mode_picked.connect(_set_line_mode)
 	hud.plan_confirmed.connect(_confirm_plan)
 	hud.plan_cancelled.connect(_cancel_tool)
 	hud.plan_changed.connect(func(_o: Dictionary) -> void: _refresh_plan())
@@ -81,7 +84,7 @@ func _connect_signals() -> void:
 		audio_mgr.play("ui_click" if res["ok"] else "error")
 		_buzz(12 if res["ok"] else 30)
 		if res["ok"]:
-			_save_in = 1.0)
+			_save_in = 1.0 if use_autosave else 0.0)
 	hud.new_game_requested.connect(func(cfg: Dictionary) -> void:
 		cfg["seed"] = randi() % 900000 + 100000
 		_cancel_tool()
@@ -108,7 +111,8 @@ func _buzz(ms: int) -> void:
 
 func _autosave() -> void:
 	if (engine.state["game_over"] as Dictionary).is_empty():
-		engine.save_to_file(TycoonEngine.AUTOSAVE_PATH)
+		if use_autosave:
+			engine.save_to_file(TycoonEngine.AUTOSAVE_PATH)
 
 
 func _notification(what: int) -> void:
@@ -160,6 +164,7 @@ func _start_tool(id: String) -> void:
 	audio_mgr.play("ui_click")
 	if id == "line":
 		_mode = "rail"
+		hud.line_mode = _mode
 		hud.show_hint(tr("UI_PICK_A"))
 	elif id.begins_with("track:"):
 		_mode = "rail" if id.ends_with("rail2") else id.trim_prefix("track:")
@@ -176,8 +181,26 @@ func _cancel_tool() -> void:
 	_to = Vector2i(-1, -1)
 	_via.clear()
 	_quote = {}
+	hud.line_mode = ""
 	world_builder.clear_preview()
 	hud.hide_plan()
+
+
+# 노선을 고르는 도중에 철도·도로·바다·하늘을 바꾼다. 이미 찍은 지점은 그대로 둔다.
+func _set_line_mode(mode: String) -> void:
+	if tool != "line" or mode == _mode:
+		return
+	_mode = mode
+	hud.line_mode = mode
+	hud.plan_opts = {"double": false, "spec": 0, "count": 0}
+	_via.clear()
+	audio_mgr.play("ui_click")
+	if _to.x >= 0:
+		_refresh_plan()
+	elif _from.x >= 0:
+		hud.show_hint(tr("UI_PICK_B") % _place_name(_from))
+	else:
+		hud.show_hint(tr("UI_PICK_A"))
 
 
 func _on_tile(tile: Vector2i) -> void:

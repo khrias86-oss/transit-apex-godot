@@ -4,6 +4,9 @@ extends CanvasLayer
 # 게임 화면의 뼈대: 상단 정보, 엄지 메뉴, 옆 패널, 노선 계획 막대, 알림과 확인 창.
 # iPhone 가로(874×402pt)를 기준으로 배치하고, 세로 화면에서는 메뉴가 아래로 내려간다.
 
+const MODE_ICONS: Dictionary = {"rail": "train", "road": "truck", "sea": "ship", "air": "plane", "hyperloop": "tube"}
+
+signal line_mode_picked(mode: String)
 signal tool_started(tool_id: String)
 signal plan_confirmed
 signal plan_cancelled
@@ -31,6 +34,7 @@ var quality: int = 1
 var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
 var plan_opts: Dictionary = {"double": false, "spec": 0, "count": 0}
+var line_mode: String = ""  # 노선을 만드는 중일 때만 채워진다
 
 var _root: Control
 var _status: PanelContainer
@@ -422,7 +426,23 @@ func show_hint(text: String) -> void:
 	var l: Label = UiKit.label(text, "Strong", true)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_plan_body.add_child(UiKit.row([l, UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit())]))
+	_add_mode_row()
 	_open_plan()
+
+
+# 지금 시대에 차량이 있는 이동 수단만 보여 준다.
+func _add_mode_row() -> void:
+	if line_mode == "":
+		return
+	var picks: Array = []
+	for m: String in RouteSystem.STATION_KIND:
+		if GameData.get_available_vehicles(m, int(engine.state["era"])).is_empty():
+			continue
+		var b: Button = UiKit.button(tr("UI_MODE_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "On" if m == line_mode else "", MODE_ICONS[m], true)
+		b.name = "Mode_" + m
+		picks.append(b)
+	if picks.size() > 1:
+		_plan_body.add_child(UiKit.row(picks, 6))
 
 
 func show_line_quote(q: Dictionary, title: String) -> void:
@@ -432,6 +452,7 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 		var why: Label = UiKit.label(Msg.text(q["code"], q["args"]), "", true)
 		why.modulate = UiKit.BAD
 		_plan_body.add_child(UiKit.row([UiKit.col([head, why], 2), UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit())]))
+		_add_mode_row()
 		_open_plan()
 		return
 	var pay: String = tr("UI_PAYBACK") % roundi(q["payback"]) if float(q["payback"]) > 0.0 else tr("UI_NO_PAYBACK")
@@ -451,6 +472,7 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus"))
 	tools.append(ok)
 	_plan_body.add_child(row1)
+	_add_mode_row()
 	_plan_body.add_child(UiKit.row(tools, 6))
 	_open_plan()
 

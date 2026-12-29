@@ -135,3 +135,8 @@ UI_DRV_BRAKE,곧 정차합니다. 줄이세요,Station ahead. Slow down
 UI_DRV_LOADING,승객과 화물을 싣는 중,Loading
 UI_DRV_SIGNAL,정지 신호,Stop signal
 UI_DRV_INFO,승차감 %d%% · %d/%d · 운전 수당 %s,Comfort %d%% · %d/%d · bonus %s
+UI_MODE_RAIL,철도,Rail
+UI_MODE_ROAD,도로,Road
+UI_MODE_SEA,바다,Sea
+UI_MODE_AIR,하늘,Air
+UI_MODE_HYPERLOOP,진공관,Tube

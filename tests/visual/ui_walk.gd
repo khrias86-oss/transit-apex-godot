@@ -63,6 +63,9 @@ func _walk() -> void:
 	await _tap_tile(pairs[0]["a"])
 	await _tap_tile(pairs[0]["b"])
 	await _shot("3_plan")
+	await _press(hud.find_child("Mode_road", true, false))
+	await _shot("3b_plan_road")
+	await _press(hud.find_child("Mode_rail", true, false))
 	print("LOG quote ", main._quote.get("valid"), " ", main._quote.get("code"), " cost ", main._quote.get("total_cost"), " net ", main._quote.get("net"))
 	main._confirm_plan()
 	for _i: int in range(900):
