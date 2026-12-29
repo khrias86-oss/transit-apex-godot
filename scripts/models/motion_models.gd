@@ -203,7 +203,8 @@ static func _loft_spans(k: MeshKit, rings: Array, spans: Array, crease: float = 
 		_hide(k, col, gr, rg)
 		var sub: Array = []
 		for idx: int in range(i0, i1 + 1):
-			sub.append(rings[idx])
+			# MeshKit.loft가 내부에서 고리를 제자리 reverse()하므로 경계 고리가 꼬이지 않게 복제해 넘긴다
+			sub.append((rings[idx] as Array).duplicate())
 		k.loft(sub, true, i0 == 0, i1 == last_idx, crease)
 
 
