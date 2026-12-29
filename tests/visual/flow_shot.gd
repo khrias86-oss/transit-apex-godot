@@ -47,6 +47,7 @@ func _walk() -> void:
 					for j: int in range(i):
 						if cars[j].has("at") and (cars[j]["at"] as Vector3).distance_to(a["at"]) < 0.55:
 							close += 1
+							print("LOG 겹침 ", f, " ", [a["tile"], a["in"], a["out"], snappedf(a["u"], 0.01), snappedf(a["v"], 0.1)], [cars[j]["tile"], cars[j]["in"], cars[j]["out"], snappedf(cars[j]["u"], 0.01), snappedf(cars[j]["v"], 0.1)])
 		if f % 450 == 449:
 			await _shot("street%d" % (f / 450))
 			RenderingServer.render_loop_enabled = false
@@ -55,6 +56,9 @@ func _walk() -> void:
 		if int(still[k]) > 1500:
 			stuck += 1
 	print("LOG 거리 차 %d대, 한 화면 최대 이동 %.3f, 최대 꺾임 %.1f도, 겹침 %d회(60번 잼), 오래 멈춘 차 %d" % [old.size(), jump, rad_to_deg(turn), close, stuck])
+	if only == "street":
+		quit()
+		return
 	# 굴이 있는 고속도로, 고속선로
 	var towns: Array = eng.state["towns"]
 	for mode: String in ["road", "rail"]:

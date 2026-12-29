@@ -82,6 +82,9 @@ func _populate(town: Dictionary, sig: int, old: Dictionary) -> Dictionary:
 		if world.engine.tile_at(p)["station_id"] == "" and _exits(p) != 0:
 			tiles.append(p)
 	var out: Dictionary = {"sig": sig, "cars": [], "people": []}
+	var through: Array = tiles.filter(func(p: Vector2i) -> bool: return _dirs(p).size() > 1)
+	if not through.is_empty():
+		tiles = through
 	if tiles.is_empty():
 		return out
 	var rng := RandomNumberGenerator.new()
@@ -95,7 +98,7 @@ func _populate(town: Dictionary, sig: int, old: Dictionary) -> Dictionary:
 			if tiles.has(a["tile"]) and _dirs(a["tile"]).has(a["out"]):
 				out[kind].append(a)
 				used[[a["tile"], a["in"]]] = true
-	for i: int in range(int(minf(tiles.size() * 0.75, 64.0) * light) - (out["cars"] as Array).size()):
+	for i: int in range(int(minf(tiles.size() * 0.5, 56.0) * light) - (out["cars"] as Array).size()):
 		var fresh: Dictionary = _agent(rng, tiles, kinds[rng.randi() % kinds.size()], Color(PAINTS[rng.randi() % PAINTS.size()]), 1.0, 0.56, CAR_SPEED * rng.randf_range(0.8, 1.15))
 		if not used.has([fresh["tile"], fresh["in"]]):
 			used[[fresh["tile"], fresh["in"]]] = true
@@ -141,26 +144,40 @@ func _dirs(p: Vector2i) -> Array:
 func _drive(town: Dictionary, dt: float, put: Dictionary) -> void:
 	# 같은 칸, 같은 방향으로 가는 차끼리 간격을 지킨다
 	var lanes: Dictionary = {}
+	var exits: Dictionary = {}     # 같은 쪽으로 나가는 차끼리는 한 줄로 합쳐진다
 	for a: Dictionary in town["cars"]:
 		(lanes.get_or_add([a["tile"], a["in"]], []) as Array).append(a)
+		(exits.get_or_add([a["tile"], a["out"]], []) as Array).append(a)
 	var buses: Array = _buses()
 	for a: Dictionary in town["cars"]:
 		var room: float = 9.0
 		for b: Dictionary in lanes[[a["tile"], a["in"]]]:
 			if b != a and float(b["u"]) > float(a["u"]):
 				room = minf(room, (float(b["u"]) - float(a["u"])) * 4.0)
+		if float(a["u"]) > 0.3:
+			for b: Dictionary in exits[[a["tile"], a["out"]]]:
+				if b["in"] != a["in"] and (float(b["u"]) > float(a["u"]) or (b["u"] == a["u"] and int(b["rng"]) > int(a["rng"]))):
+					room = minf(room, (float(b["u"]) - float(a["u"])) * 4.0)
 		var next: Vector2i = (a["tile"] as Vector2i) + (a["out"] as Vector2i)
 		for b: Dictionary in lanes.get([next, a["out"]], []):
 			room = minf(room, (1.0 - float(a["u"]) + float(b["u"])) * 4.0)
 		# 네거리 신호: 8초마다 바뀐다. 이미 들어선 차는 지나간다
 		if float(a["u"]) < 0.93 and _is_cross(next) and not _green(next, a["out"]):
 			room = minf(room, (0.95 - float(a["u"])) * 4.0 + 1.35)
-		# 네거리에서 꺾을 때는 이미 안에 있는 차를 먼저 보낸다
-		if float(a["u"]) < 0.95 and float(a["u"]) > 0.55 and _is_cross(next):
-			for d: Vector2i in SmartPathfinder.DIRS:
-				for b: Dictionary in lanes.get([next, d], []):
-					if d != a["out"] and float(b["u"]) < 0.8:
-						room = minf(room, (0.95 - float(a["u"])) * 4.0 + 1.35)
+		# 빠져나갈 자리가 있을 때만 네거리와 막다른 길에 들어선다(안에서 엉켜 멈추지 않게)
+		if float(a["u"]) < 0.95:
+			var full: bool = false
+			if _dirs(next).size() <= 1:
+				full = not (lanes.get([next, a["out"]], []) as Array).is_empty()
+			elif _is_cross(next):
+				var way: Vector2i = _plan(a)
+				for b: Dictionary in lanes.get([next + way, way], []):
+					full = full or float(b["u"]) < 0.36
+				for d: Vector2i in SmartPathfinder.DIRS:
+					for b: Dictionary in lanes.get([next, d], []):
+						full = full or (d != a["out"] and float(b["u"]) < 0.8)
+			if full:
+				room = minf(room, (0.95 - float(a["u"])) * 4.0 + 1.35)
 		if a.has("at"):
 			var f: Vector3 = a["fwd"]
 			for b: Vector3 in buses:
@@ -169,6 +186,10 @@ func _drive(town: Dictionary, dt: float, put: Dictionary) -> void:
 				var ahead: float = d.dot(f)
 				if ahead > 0.0 and ahead < 5.0 and absf(d.dot(f.cross(Vector3.UP))) < 0.5:
 					room = minf(room, ahead - 1.0)
+		# 서로 기다리다 엉키면 한 대가 먼저 나간다
+		a["wait"] = float(a.get("wait", 0.0)) + dt if float(a["v"]) < 0.04 else (0.0 if float(a["v"]) > 1.2 else float(a.get("wait", 0.0)))
+		if float(a["wait"]) > 22.0 + float(int(a["rng"]) % 9):
+			room = maxf(room, 2.2)
 		var want: float = float(a["speed"]) * clampf((room - 1.35) / 1.6, 0.0, 1.0)
 		if a["in"] != a["out"]:
 			want *= 0.6
@@ -176,6 +197,20 @@ func _drive(town: Dictionary, dt: float, put: Dictionary) -> void:
 		_step(a, float(a["v"]) * dt, put, 0.0)
 	for a: Dictionary in town["people"]:
 		_step(a, float(a["speed"]) * dt, put, absf(sin(_t * 7.0 + float(a["phase"]))) * 0.012)
+
+
+# 다음 칸에서 나갈 쪽. 들어서기 전에 미리 정해 둔다
+func _plan(a: Dictionary, arrived: bool = false) -> Vector2i:
+	var din: Vector2i = a["in"] if arrived else a["out"]
+	var at: Vector2i = (a["tile"] as Vector2i) + (Vector2i.ZERO if arrived else din)
+	var fresh: Array = _dirs(at).filter(func(d: Vector2i) -> bool: return d != -din)
+	if fresh.is_empty():
+		return -din
+	# 막다른 골목에는 되도록 들어가지 않는다(정류장이 많아 길이 막힌다)
+	var open: Array = fresh.filter(func(d: Vector2i) -> bool: return _dirs(at + d).size() > 1)
+	if not open.is_empty():
+		fresh = open
+	return fresh[absi(hash([a["rng"], at])) % fresh.size()]
 
 
 func _is_cross(p: Vector2i) -> bool:
@@ -209,10 +244,7 @@ func _step(a: Dictionary, dist: float, put: Dictionary, bob: float) -> void:
 		a["u"] = float(a["u"]) - 1.0
 		a["tile"] = (a["tile"] as Vector2i) + dout
 		a["in"] = dout
-		var ways: Array = _dirs(a["tile"])
-		var fresh: Array = ways.filter(func(d: Vector2i) -> bool: return d != -dout)
-		a["rng"] = int(rand_from_seed(int(a["rng"]))[0])
-		a["out"] = -dout if fresh.is_empty() else fresh[int(a["rng"]) % fresh.size()]
+		a["out"] = _plan(a, true)
 		din = dout
 		dout = a["out"]
 	var t: Dictionary = world.engine.tile_at(a["tile"])
