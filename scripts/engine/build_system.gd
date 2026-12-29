@@ -50,6 +50,40 @@ static func cmd_build_path(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 	return Msg.ok("MSG_TRACK_BUILT", [(quote["tiles"] as Array).size(), Msg.money(total)], {"cost": total})
 
 
+# 노선에서 아직 외길인 칸과, 모두 복선으로 바꾸는 값
+static func quote_double(eng: TycoonEngine, route: Dictionary) -> Dictionary:
+	var tiles: Array = []
+	var seen: Dictionary = {}
+	if route["mode"] == "rail" and route["status"] == "ok":
+		for q: Vector2 in route["path"]:
+			var p := Vector2i(q)
+			var t: Dictionary = eng.tile_at(p)
+			if t["station_id"] == "" and int(t["rail_level"]) == 1 and t["rail_owner"] == route["owner_id"] and not seen.has(p):
+				seen[p] = true
+				tiles.append(p)
+	return {"tiles": tiles, "cost": int(float(tiles.size() * int(GameData.COSTS["rail_double"])) * Perks.mult(eng, route["owner_id"], "build"))}
+
+
+# 달리는 노선을 통째로 복선으로 바꾼다. 열차는 멈추지 않는다
+static func cmd_double_line(eng: TycoonEngine, comp: Dictionary, route_id: String) -> Dictionary:
+	var route: Dictionary = eng._find_route(route_id)
+	if route.is_empty() or route["owner_id"] != comp["id"]:
+		return Msg.fail("ERR_ROUTE_GONE")
+	var q: Dictionary = quote_double(eng, route)
+	if (q["tiles"] as Array).is_empty():
+		return Msg.fail("ERR_ALREADY_DOUBLE")
+	if int(comp["cash"]) < int(q["cost"]):
+		return Msg.fail("ERR_NEED_CASH", [Msg.money(int(q["cost"]))])
+	for p: Vector2i in q["tiles"]:
+		eng.tile_at(p)["rail_level"] = 2
+	comp["cash"] -= int(q["cost"])
+	comp["monthly_exp"] += int(q["cost"])
+	if comp["is_human"]:
+		eng.sfx_requested.emit("build_rail")
+	eng.notify_infra_changed(comp["id"])
+	return Msg.ok("MSG_LINE_DOUBLED", [(q["tiles"] as Array).size(), Msg.money(int(q["cost"]))], {"cost": int(q["cost"])})
+
+
 # 타일에 선로·도로를 놓고 돈을 낸 뒤, 되돌리기에 쓸 기록을 돌려준다.
 static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: Array, is_double: bool, total: int, fast: bool = false, tunnels: Array = []) -> Dictionary:
 	var snaps: Array = []

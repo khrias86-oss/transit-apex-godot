@@ -58,6 +58,11 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 			UiKit.button("", func() -> void: hud.ask(_tr("UI_CLOSE_LINE"), _tr("UI_CLOSE_LINE_B") % Msg.money(_resale(eng, fleet)), {"type": "DELETE_ROUTE", "route_id": rid}), "Danger", "bulldoze")
 		]))
 		items.append(UiKit.button(_tr("UI_WAIT_FULL_ON") if r["wait_full"] else _tr("UI_WAIT_FULL_OFF"), _act(hud, {"type": "SET_WAIT_FULL", "route_id": rid, "on": not r["wait_full"]}), "On" if r["wait_full"] else ""))
+		var twin: Dictionary = BuildSystem.quote_double(eng, r)
+		if not (twin["tiles"] as Array).is_empty() and fleet.size() > 1:
+			var price: String = Msg.money(int(twin["cost"]))
+			var jammed: bool = int(r["last_waits"]) >= 75 * fleet.size()
+			items.append(UiKit.button(_tr("UI_DOUBLE_LINE") % price, func() -> void: hud.ask(_tr("UI_DOUBLE_LINE") % price, _tr("UI_DOUBLE_LINE_B") % (twin["tiles"] as Array).size(), {"type": "DOUBLE_LINE", "route_id": rid}, "Primary"), "Primary" if jammed else "", "track"))
 		if fleet.size() > 1:
 			var oldest: Dictionary = fleet[0]
 			items.append(UiKit.button(_tr("UI_SELL_ONE") % Msg.money(OpsSystem.resale_value(eng, oldest)), _act(hud, {"type": "SELL_VEHICLE", "vehicle_id": oldest["id"]})))

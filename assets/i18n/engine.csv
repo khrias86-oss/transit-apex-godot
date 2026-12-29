@@ -37,6 +37,8 @@ ERR_PATH_BLOCKED,경로가 막혀 있습니다,The path is blocked
 ERR_BRIDGE_LONG,다리는 %d칸까지 지을 수 있습니다. 경유지로 돌아가세요,Bridges span up to %d tiles. Add a waypoint
 ERR_MANUAL_BLOCKED,도시나 시설에 막혔습니다. 경유지로 돌아가세요,Blocked by a city or plant. Add a waypoint
 ERR_NO_CORRIDOR,이어지는 길을 찾지 못했습니다,No route found
+MSG_LINE_DOUBLED,%d칸을 복선으로 바꿨습니다 (%s),Doubled %d tiles (%s)
+ERR_ALREADY_DOUBLE,이미 모두 복선입니다,This line is already double track
 MSG_TRACK_BUILT,%d칸을 이었습니다 (%s),Built %d tiles (%s)
 MSG_STATION_BUILT,%s 완공,%s completed
 MSG_UNDONE,건설을 되돌렸습니다 (+%s),Construction undone (+%s)

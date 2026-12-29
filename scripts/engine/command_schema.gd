@@ -44,6 +44,7 @@ const RULES: Dictionary = {
 		"way": ["str", false, ["balanced", "direct"]]
 	},
 	"DELETE_ROUTE": {"route_id": ["str", true, []]},
+	"DOUBLE_LINE": {"route_id": ["str", true, []]},
 	"SET_WAIT_FULL": {"route_id": ["str", true, []], "on": ["bool", true, []]},
 	"BUY_VEHICLE": {"route_id": ["str", true, []], "spec_id": ["str", true, []], "cars": ["int", false, [0, 12]]},
 	"SELL_VEHICLE": {"vehicle_id": ["str", true, []]},

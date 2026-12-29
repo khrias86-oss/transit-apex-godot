@@ -88,6 +88,31 @@ func test_upgrading_to_double_while_trains_run_keeps_them_moving() -> void:
 	assert_gt(int(eng.get_player()["lifetime_delivered"]), before + 100)
 
 
+# '노선' 창의 단추 하나로 달리는 노선을 통째로 복선으로 바꾼다. 값은 견적과 같고, 모자라면 아무것도 안 바뀐다
+func test_double_line_command_charges_the_quote_and_keeps_trains_moving() -> void:
+	var eng: TycoonEngine = _line(3)
+	WorldFixture.run(eng, 333)
+	var r: Dictionary = eng.state["routes"][0]
+	var q: Dictionary = BuildSystem.quote_double(eng, r)
+	assert_gt((q["tiles"] as Array).size(), 0)
+	var me: Dictionary = eng.get_player()
+	var rich: int = me["cash"]
+	me["cash"] = int(q["cost"]) - 1
+	assert_false(eng.dispatch({"type": "DOUBLE_LINE", "route_id": r["id"]})["ok"])
+	assert_eq((BuildSystem.quote_double(eng, r)["tiles"] as Array).size(), (q["tiles"] as Array).size())
+	me["cash"] = rich
+	assert_true(eng.dispatch({"type": "DOUBLE_LINE", "route_id": r["id"]})["ok"])
+	assert_eq(int(me["cash"]), rich - int(q["cost"]))
+	assert_eq(eng.dispatch({"type": "DOUBLE_LINE", "route_id": r["id"]})["code"], "ERR_ALREADY_DOUBLE")
+	var before: int = me["lifetime_delivered"]
+	for _i: int in range(3000):
+		eng.step_tick()
+		if not _assert_no_collision(eng):
+			fail_test("확장 뒤 충돌")
+			return
+	assert_gt(int(me["lifetime_delivered"]), before + 100)
+
+
 # 노선 셋이 단선 간선을 함께 쓰는 복잡한 망에서도 모두 계속 움직인다
 func test_shared_trunk_with_three_lines_keeps_flowing() -> void:
 	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(3, 4), Vector2i(3, 16), Vector2i(24, 4), Vector2i(24, 16)], [], 3, 0, 9000000)
@@ -133,3 +158,20 @@ func test_busy_network_never_freezes() -> void:
 		for _i: int in range(2400):
 			eng.step_tick()
 		assert_gt(int(eng.get_player()["lifetime_delivered"]) - before, 1500, "지도 %d의 열차가 계속 나른다" % seed_v)
+
+
+# 모두 복선으로 바꾼 붐비는 망에서 갈림길과 짧은 역 사이가 서로 물려 멈추지 않는다(지도 405와 409에서 열차 절반이 영영 섰던 일)
+func test_busy_double_network_never_knots() -> void:
+	for seed_v: int in [405, 409]:
+		var eng := TycoonEngine.new({"seed": seed_v, "width": 150, "height": 150, "ai_count": 0, "start_era": 2})
+		eng.get_player()["cash"] = 900000000
+		var left: int = 8
+		for p: Dictionary in AiSystem.rank_pairs(eng, "player", "rail"):
+			if left > 0 and eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": p["a"], "to": p["b"], "count": 4})["ok"]:
+				left -= 1
+		for r: Dictionary in (eng.state["routes"] as Array).duplicate():
+			eng.dispatch({"type": "DOUBLE_LINE", "route_id": r["id"]})
+		for _i: int in range(5000):
+			eng.step_tick()
+		var stuck: Array = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return int(v["waited"]) > 1500)
+		assert_lt(stuck.size(), 3, "지도 %d에서 멈춘 열차" % seed_v)

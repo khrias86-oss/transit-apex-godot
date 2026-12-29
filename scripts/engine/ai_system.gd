@@ -64,6 +64,11 @@ static func _manage_lines(eng: TycoonEngine, comp: Dictionary) -> void:
 		for sid: String in r["station_ids"]:
 			for c: String in eng._find_station(sid)["waiting"]:
 				piled = maxf(piled, float(eng._find_station(sid)["waiting"][c]))
+		if int(r["last_waits"]) > fleet.size() * 90 and r["mode"] == "rail":
+			var twin: Dictionary = BuildSystem.quote_double(eng, r)
+			if not (twin["tiles"] as Array).is_empty() and int(comp["cash"]) > int(twin["cost"]) * 2:
+				eng.dispatch({"type": "DOUBLE_LINE", "route_id": r["id"]}, comp["id"])
+				return
 		if piled > float(spec["cap"]) * 1.6 and fleet.size() < 5 and int(r["last_waits"]) < fleet.size() * 45 and int(comp["cash"]) > int(spec["cost"]) * 2 and int(r["last_rev"]) > int(r["last_cost"]) * 2:
 			eng.dispatch({"type": "BUY_VEHICLE", "route_id": r["id"], "spec_id": spec["id"]}, comp["id"])
 

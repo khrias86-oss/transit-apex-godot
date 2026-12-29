@@ -730,10 +730,10 @@ func _open_modal(head: String, body: String, buttons: Array, width: float = 330.
 	_modal.visible = true
 
 
-func ask(title: String, body: String, cmd: Dictionary) -> void:
+func ask(title: String, body: String, cmd: Dictionary, look: String = "Danger") -> void:
 	_open_modal(title, body, [UiKit.button(title, func() -> void:
 		_modal.visible = false
-		command(cmd), "Danger"), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
+		command(cmd), look), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
 
 
 # 목표 한 줄을 사람 말로

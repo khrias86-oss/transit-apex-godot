@@ -103,6 +103,8 @@ UI_NO_PAYBACK,회수하기 어려움,No payback
 UI_EST,예상 월 %s,Est. %s / month
 UI_BUILD_FOR,건설 %s,Build %s
 UI_DOUBLE,복선,Double
+UI_DOUBLE_LINE,노선을 복선으로 %s,Double this line %s
+UI_DOUBLE_LINE_B,외길 %d칸에 선로를 하나 더 놓습니다. 열차가 서로 기다리지 않고 지나갑니다. 공사 중에도 열차는 달립니다.,Adds a second track to %d single-track tiles so trains can pass without waiting. Trains keep running while you build.
 UI_TRACK_INFO,%d칸 · 다리 %d · 터널 %d · 최대 경사 %.1f%%,%d tiles · %d bridge · %d tunnel · max grade %.1f%%
 UI_TRACK_PLAN,선로 계획,Track plan
 UI_MOD_FARE_PAX,승객 운임 %+d%% (%d개월),Passenger fares %+d%% (%d mo)
