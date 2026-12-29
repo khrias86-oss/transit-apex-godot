@@ -70,6 +70,28 @@ func start_session(vehicle: Dictionary, route: Dictionary, curve: LanePath, came
 	_build_3d_cockpit_interior()
 	if OS.has_feature("web") or OS.has_environment("LIGHT_CAB"):
 		_lighten()
+	else:
+		_unify()
+
+
+# 재질의 기능 조합이 다르면 저마다 따로 준비하느라 처음 운전할 때 오래 멈춘다. 아홉 가지를 네 가지로 맞춘다
+func _unify() -> void:
+	for n: Node in _cab_root.find_children("*", "MeshInstance3D", true, false):
+		var m := (n as MeshInstance3D).material_override as StandardMaterial3D
+		if m == null:
+			continue
+		m.anisotropy_enabled = false
+		if not m.clearcoat_enabled:
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.0
+		if m.normal_enabled or m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			continue
+		if not m.emission_enabled:
+			m.emission_enabled = true
+			m.emission = Color.BLACK
+		elif m.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY:
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+			m.emission = Color.BLACK
 
 
 # 웹에서는 처음 쓰는 재질마다 화면이 멈춘다(재질 조합을 그때 만들기 때문). 운전석 재질을 두 가지로 줄이고 전등을 뺀다

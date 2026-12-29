@@ -441,3 +441,4 @@ UI_S_IMPORT_OK,저장을 불러왔습니다,Saves loaded
 UI_S_IMPORT_BAD,이 게임의 저장 파일이 아닙니다,This is not a save file from this game
 UI_S_CHOOSE,저장 파일 고르기,Choose a save file
 UI_COMPANY_NAME,새길운송,Newway Transport
+UI_WARM,처음 한 번만 그래픽을 준비합니다. 1분 안에 끝납니다.,Preparing graphics. This happens once and takes under a minute.

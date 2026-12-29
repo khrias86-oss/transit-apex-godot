@@ -71,6 +71,12 @@ func _ready() -> void:
 		SaveBundle.web_save())
 	hud.saves_in.connect(func() -> void: SaveBundle.web_load(_saves_loaded))
 	hud.restyle()
+	if WarmUp.wanted() and (use_autosave or OS.get_cmdline_user_args().has("--warm")):
+		var warm := WarmUp.new()
+		add_child(warm)
+		await warm.run(self)
+		engine.new_game({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE, "company_name": tr("UI_COMPANY_NAME")})
+		warm.queue_free()
 	var had_save: bool = false
 	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
