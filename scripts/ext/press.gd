@@ -12,7 +12,7 @@ const FROM_NEWS: Dictionary = {"NEWS_STORM": "storm", "NEWS_ECONOMY_BOOM": "boom
 
 
 static func fresh(eng: TycoonEngine) -> Dictionary:
-	return {"issues": [], "used": [], "no": 0, "era": int(eng.state["era"]), "modes": {}, "lead": 0, "pop": _pops(eng), "month": Ext.month_no(eng), "met": []}
+	return {"issues": [], "used": [], "no": 0, "era": int(eng.state["era"]), "modes": {}, "lead": 0, "pop": _pops(eng), "month": maxi(0, Ext.month_no(eng) - 1), "met": []}
 
 
 static func _pops(eng: TycoonEngine) -> Dictionary:

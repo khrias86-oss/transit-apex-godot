@@ -419,11 +419,12 @@ func _s_paper() -> void:
 	for _i: int in range(30):
 		await process_frame
 	hud.story.visible = false
-	hud.open_paper()
-	_place_cap(8.0)
 	_say("석 달마다 지역 신문이 나옵니다")
 	await _open_curtain()
-	await _wait(6.0)
+	await _wait(1.6)
+	_say("")
+	hud.open_paper()
+	await _wait(5.5)
 	await _shut()
 	hud.paper.visible = false
 	_place_cap()
