@@ -37,6 +37,7 @@ const PROVIDERS: Array = [
 
 static var _mat: ShaderMaterial = null
 static var _inst_mat: ShaderMaterial = null
+static var _ghost: ShaderMaterial = null
 static var _cache: Dictionary = {}
 static var _who: Dictionary = {}
 
@@ -103,6 +104,20 @@ static func instanced_material() -> ShaderMaterial:
 		_inst_mat = material().duplicate()
 		_inst_mat.set_shader_parameter("per_instance", true)
 	return _inst_mat
+
+
+# 스르르 나타나고 사라지는 동안만 쓰는 재질. 화소를 솎아 내므로 늘 쓰면 느리다. custom data의 a가 보이는 정도다
+static func ghost_material() -> ShaderMaterial:
+	if _ghost == null:
+		var sh := Shader.new()
+		var code: String = (load("res://shaders/model_pbr.gdshader") as Shader).code
+		code = code.replace("varying float seed;", "varying float seed;\nvarying float shown;")
+		code = code.replace("seed = per_instance ? INSTANCE_CUSTOM.a : 0.37;", "seed = 0.37;\n\tshown = INSTANCE_CUSTOM.a;")
+		code = code.replace("void fragment() {", "void fragment() {\n\tif (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= shown) discard;")
+		sh.code = code
+		_ghost = instanced_material().duplicate()
+		_ghost.shader = sh
+	return _ghost
 
 
 static func noise() -> Texture2D:

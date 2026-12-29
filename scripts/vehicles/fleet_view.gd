@@ -45,6 +45,7 @@ var _shape: int = -1
 var _lanes: Dictionary = {}           # 노선 id → LanePath(도로·바다·하늘)
 var _seen: Dictionary = {}            # 차량 id → 화면용 기록
 var _builds: int = 0
+var _prime: int = 0                   # 재질을 미리 만드는 남은 화면 수
 var _sets: Dictionary = {}            # "모형/단계" → {node, buf, n}
 var _queue: Dictionary = {}           # 이번 프레임에 정류장마다 서 있는 차 수
 var _infra: int = -1
@@ -238,6 +239,7 @@ func _process(delta: float) -> void:
 			(_sets[key]["node"] as Node).queue_free()
 		_sets.clear()
 		_seen.clear()
+		_prime = 3
 	# 길 높이는 땅을 다시 고른 뒤에 정해진다. 그 전에 만든 곡선을 쓰면 굴 위 산등성이를 달린다
 	if _infra != engine.infra_version or _shape != world.shape_version:
 		_infra = engine.infra_version
@@ -258,6 +260,10 @@ func _process(delta: float) -> void:
 			continue
 		alive[v["id"]] = true
 		_draw(v, route, delta, eye, night, lamp_list)
+	if _prime > 0 and cam != null:
+		# 솎아 그리는 재질을 판을 시작할 때 미리 만들어, 놀다가 멈칫하지 않게 한다
+		_prime -= 1
+		_add("car_a" if ModelLib.names().has("car_a") else ModelLib.names()[0], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), eye - cam.global_basis.z * 5.0), Color.WHITE, 0.0, 0.0, 0.0)
 	for vid: String in _seen.keys():
 		if not alive.has(vid):
 			_seen.erase(vid)
@@ -365,7 +371,12 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	elif float(rec.get("turn", 0.0)) > 0.0 and mode == "sea":
 		lane_side = float(dir) * (1.0 - 2.0 * smoothstep(0.0, 1.0, float(rec["turn"])))
 	if rail and v["state"] in ["waiting", "loading"] and not slot.has(route["halts"][i] if route.has("halts") else "") and route["kinds"][i] == Traffic.STATION and (v["body"] as Array).is_empty():
-		return  # 승강장이 없어 차량기지로 물러난 열차
+		# 승강장이 없어 차량기지로 물러난 열차. 한순간에 없어지지 않고 스르르 사라진다
+		rec["shown"] = maxf(0.0, float(rec.get("shown", 0.0)) - delta * 1.6)
+	else:
+		rec["shown"] = minf(1.0, float(rec.get("shown", 1.0)) + delta * 1.6)
+	if float(rec["shown"]) <= 0.0:
+		return
 	# 엔진이 승강장을 놓은 뒤에도 꼬리는 아직 그 선로 위에 있다. 다음에 다시 받을 때까지 마지막 번호를 기억한다
 	var kept: Dictionary = rec.get_or_add("plats", {})
 	kept.merge(slot, true)
@@ -422,7 +433,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		var b := Basis.looking_at(-fwd if car.size() > 2 else fwd, up).scaled(Vector3.ONE * scale)
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
-		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far)
+		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, float(rec["shown"]))
 		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
 			lamp_list.append([far, at + fwd * len * 0.55 + Vector3(0, 0.45, 0), fwd + Vector3(0, -0.12, 0)])
 		if ci == 0 and far < 210.0 and delta > 0.0:
@@ -518,9 +529,12 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: float, mode: String,
 	return p
 
 
-func _add(id: String, t: Transform3D, col: Color, seed_val: float, far: float) -> void:
+func _add(id: String, t: Transform3D, col: Color, seed_val: float, far: float, shown: float = 1.0) -> void:
 	var lod: int = 0 if far < LOD_AT[0] else (1 if far < LOD_AT[1] else 2)
 	var key: String = "%s/%d" % [id, lod]
+	if shown < 1.0:
+		key += "/ghost"
+		seed_val = shown
 	if not _sets.has(key):
 		if not ModelLib.names().has(id):
 			return
@@ -534,7 +548,7 @@ func _add(id: String, t: Transform3D, col: Color, seed_val: float, far: float) -
 		mm.custom_aabb = AABB(Vector3(-2000, -50, -2000), Vector3(4000, 200, 4000))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
-		node.material_override = ModelLib.instanced_material()
+		node.material_override = ModelLib.instanced_material() if shown >= 1.0 else ModelLib.ghost_material()
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		var buf := PackedFloat32Array()
