@@ -11,6 +11,7 @@ const MID: float = 130.0
 static func place(root: Node3D, id: String, at: Array, tints: Array = [], far: float = 0.0, shadow: bool = true) -> void:
 	if at.is_empty() or not ModelLib.names().has(id):
 		return
+	Spinner.attach(root, id, at)
 	var center := Vector3.ZERO
 	for t: Transform3D in at:
 		center += t.origin / float(at.size())
