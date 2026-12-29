@@ -13,8 +13,8 @@ uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable;
 uniform vec2 map_size = vec2(136.0);
 // 순수 물 본체 색상 (하늘 반사는 light()에서 시간대별로 덧입히므로 본체는 깊고 맑게 유지)
 uniform vec3 shallow_color : source_color = vec3(0.15, 0.40, 0.38);
-uniform vec3 bay_color : source_color = vec3(0.070, 0.235, 0.300);
-uniform vec3 deep_color : source_color = vec3(0.036, 0.125, 0.185);
+uniform vec3 bay_color : source_color = vec3(0.066, 0.300, 0.365);
+uniform vec3 deep_color : source_color = vec3(0.036, 0.178, 0.275);
 uniform vec3 foam_color : source_color = vec3(0.84, 0.89, 0.92);
 
 // 시간대별 하늘 반사색 & 수평선 안개색 (필요 시 외부에서 uniform으로 직접 연결 가능)
@@ -250,7 +250,8 @@ void light() {
 		float night_body_mul = 0.45;
 		float night_refl_mul = 0.24;
 		float sunset_refl_mul = 0.30;
-		float day_refl_mul = 0.54;
+		float day_refl_mul = 0.62;
+		float day_body_mul = 1.75;
 		float fog_gain = 0.0;
 		float fog_luma_scale = 0.65;
 #else
@@ -258,6 +259,7 @@ void light() {
 		float night_refl_mul = 0.58;
 		float sunset_refl_mul = 0.56;
 		float day_refl_mul = 0.78;
+		float day_body_mul = 1.15;
 		float fog_gain = 0.68;
 		float fog_luma_scale = 0.96;
 #endif
@@ -281,7 +283,7 @@ void light() {
 		float wave_shade = mix(0.42, 1.06, ndotl * ATTENUATION);
 
 		// 낮 물 본체
-		vec3 day_body = ALBEDO * (LIGHT_COLOR * (0.42 + 0.58 * ndotl * ATTENUATION) / PI + day_horizon_color * 0.24) * body_trans;
+		vec3 day_body = ALBEDO * (LIGHT_COLOR * (0.42 + 0.58 * ndotl * ATTENUATION) / PI + day_horizon_color * 0.24) * body_trans * mix(1.0, day_body_mul, water_w);
 
 		// 노을 물 본체: 어두운 황혼 남청색(sunset_body_color)을 유지해 갈색/우유빛을 막는다
 		vec3 sunset_water = mix(sunset_body_color, ALBEDO * 0.40, 0.28);

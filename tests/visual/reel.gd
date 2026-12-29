@@ -52,7 +52,7 @@ func _play() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			want = a.trim_prefix("--only=").split(",")
-	for scene: String in ["open", "first", "double", "steam", "street", "land", "desert", "arctic", "delta", "sea", "air", "tunnel", "city", "future", "biz", "cab", "moon", "end"]:
+	for scene: String in ["open", "first", "double", "steam", "street", "land", "desert", "arctic", "delta", "sea", "air", "tunnel", "city", "future", "biz", "cab", "moon", "mars", "end"]:
 		if want.is_empty() or want.has(scene):
 			print("SCENE %s %d" % [scene, Engine.get_process_frames()])
 			await call("_s_" + scene)
@@ -291,38 +291,28 @@ func _s_double() -> void:
 	_place_cap()
 
 
-func _tour(land: String, spot: String, say: String, yaw: float, dist: float, seed_v: int = 77) -> void:
-	await _new({"seed": seed_v, "preset": land, "start_era": 2}, {"rail": 3, "road": 1}, "day", 260)
-	var at: Vector3 = _town_at(0)
-	var best: float = 1e9
-	for y: int in range(12, 138):
-		for x: int in range(12, 138):
-			if main.world_builder._country_at(x, y, main.engine.tile_at(Vector2i(x, y))) == spot:
-				for rt: Dictionary in main.engine.state["routes"]:
-					for i: int in range(0, (rt["path"] as Array).size(), 4):
-						var gap: float = absf(Vector2(x, y).distance_to(rt["path"][i]) - 4.0)
-						if gap < best:
-							best = gap
-							at = main.world_builder.grid_to_world(x, y)
-	_cam(at + Vector3(0, 1.0, 0), yaw, 0.34, dist)
+# 그 땅의 도시를 가까이서 한 바퀴 돈다
+func _tour(land: String, say: String, era: int, dist: float = 40.0) -> void:
+	await _new({"seed": {"arctic": 91, "delta": 64, "mars": 52}.get(land, 77), "preset": land, "start_era": era}, {"rail": 3, "road": 1}, "day", 200)
+	_cam(_town_at(0), 0.7, 0.42, dist)
 	for _i: int in range(110):
 		await process_frame
 	_say(say)
 	await _open_curtain()
-	await _drift(5.5, 0.55, 0.72)
+	await _drift(5.5, 0.55, 0.85)
 	await _shut()
 
 
 func _s_desert() -> void:
-	await _tour("desert", "oasis_a", "사막에는 선인장과 붉은 바위, 오아시스가 있습니다", 0.8, 42.0)
+	await _tour("desert", "사막 도시에는 흙벽 집과 야자수 거리가 있습니다", 1)
 
 
 func _s_arctic() -> void:
-	await _tour("arctic", "igloo_a", "북극에는 눈 덮인 숲과 이글루가 있습니다", 0.8, 40.0)
+	await _tour("arctic", "북극 마을에는 색색 나무집이 눈을 이고 있습니다", 1)
 
 
 func _s_delta() -> void:
-	await _tour("delta", "rice_field_a", "삼각주에는 논과 대숲, 물가의 기둥 집이 있습니다", 0.8, 40.0)
+	await _tour("delta", "삼각주에는 기와집과 논이 있습니다", 1)
 
 
 func _s_future() -> void:
@@ -557,6 +547,10 @@ func _s_moon() -> void:
 	_say("그리고 이야기의 끝에는 달이 있습니다")
 	await _follow(_ride("rail"), 8.0, 2.6, 0.20, 15.0, 0.4)
 	await _shut()
+
+
+func _s_mars() -> void:
+	await _tour("mars", "화성에는 사람이 사는 기지를 키웁니다", 5, 44.0)
 
 
 func _s_end() -> void:
