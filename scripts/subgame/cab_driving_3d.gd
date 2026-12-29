@@ -68,7 +68,7 @@ func start_session(vehicle: Dictionary, route: Dictionary, curve: LanePath, came
 	_max_kmh = float(spec.get("max_kmh", 140))
 
 	_build_3d_cockpit_interior()
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or OS.has_environment("LIGHT_CAB"):
 		_lighten()
 
 
