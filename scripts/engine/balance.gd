@@ -16,6 +16,7 @@ const FARE_PAR_SPEED: float = 1.7       # 기준 이동 속도(칸/일). 이보�
 const FARE_PAR_SLACK: float = 1.0       # 기준 시간에 더하는 여유(일)
 const FARE_EARLY_BONUS: float = 0.35    # 빨리 도착했을 때 최대 할증(시간 민감도에 비례)
 const FARE_LATE_SLOPE: float = 0.55     # 늦을수록 줄어드는 정도(시간 민감도에 비례)
+const FARE_SHORT: float = 0.72          # 네 칸 이하 짧은 길의 운임 비율. 시내버스가 철도보다 훨씬 이로워지지 않게 정한 값
 const FARE_FLOOR: float = 0.25          # 아무리 늦어도 받는 최저 비율
 
 # ----- 운행 -----

@@ -18,7 +18,12 @@ static func par_days(dist: float) -> float:
 
 
 static func quote(cargo_id: String, qty: int, dist: float, days: float) -> float:
-	return float(qty) * unit_price(cargo_id) * (dist / 10.0) * time_factor(cargo_id, dist, days)
+	return float(qty) * unit_price(cargo_id) * (dist / 10.0) * time_factor(cargo_id, dist, days) * short_factor(dist)
+
+
+# 걸어갈 만한 거리는 표를 비싸게 팔 수 없다. 8칸 아래로 갈수록 싸진다
+static func short_factor(dist: float) -> float:
+	return lerpf(Balance.FARE_SHORT, 1.0, clampf((dist - 4.0) / 4.0, 0.0, 1.0))
 
 
 # 10칸을 제시간에 옮겼을 때 한 단위의 운임

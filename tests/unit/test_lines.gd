@@ -104,7 +104,7 @@ func test_closing_a_line_sells_vehicles_and_frees_stations() -> void:
 	var before: int = _cash(eng)
 	var res: Dictionary = eng.dispatch({"type": "DELETE_ROUTE", "route_id": rid})
 	assert_true(res["ok"])
-	assert_eq(_cash(eng), before + int(68000 * Balance.RESALE_RATE))
+	assert_eq(_cash(eng), before + int(float(GameData.get_vehicle_spec("rail_steam_1")["cost"]) * Balance.RESALE_RATE))
 	assert_eq((eng.state["vehicles"] as Array).size(), 0)
 	assert_true(eng.dispatch({"type": "BULLDOZE", "x": A.x, "y": A.y})["ok"], "노선이 없으면 역을 철거할 수 있다")
 

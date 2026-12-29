@@ -42,10 +42,16 @@ func _probe(m: Dictionary) -> void:
 				var res: Dictionary = eng.dispatch(o)
 				if res["ok"]:
 					built.append([res["route_id"], q, Vector2(p["a"]).distance_to(Vector2(p["b"]))])
-		for _t: int in range(300 * 12):
-			eng.step_tick()
+		var sums: Dictionary = {}
+		for month: int in range(14):
+			for _t: int in range(300):
+				eng.step_tick()
+			for b: Array in built:
+				var r: Dictionary = eng._find_route(b[0])
+				if month >= 4:
+					sums[b[0]] = int(sums.get(b[0], 0)) + int(r["last_rev"]) - int(r["last_cost"])
 		print("SIM %s %s 후보 %d 실패 %s" % [m["id"], pick, pairs.size(), fails])
 		for b: Array in built:
 			var r: Dictionary = eng._find_route(b[0])
 			var q: Dictionary = b[1]
-			print("SIM   거리 %.0f %s×%d 비용 %s | 견적 월 %s 회수 %.0f | 실제 월 %s | 화물 %s 대기 %d %d" % [b[2], q["spec_id"], int(q["count"]), Msg.money(int(q["total_cost"])), Msg.money(int(q["net"])), float(q["payback"]), Msg.money(int(r["last_rev"]) - int(r["last_cost"])), str((q.get("flows", []) as Array).map(func(f: Dictionary) -> String: return "%s:%.1f" % [f["cargo"], float(f.get("daily", f.get("per_day", 0.0)))])).left(80), int(r["last_waits"]), int(r.get("last_plat_waits", 0))])
+			print("SIM   거리 %.0f %s×%d 비용 %s | 견적 월 %s 회수 %.0f | 실제 월 %s | 화물 %s 대기 %d %d" % [b[2], q["spec_id"], int(q["count"]), Msg.money(int(q["total_cost"])), Msg.money(int(q["net"])), float(q["payback"]), "%s 회수 %.0f" % [Msg.money(int(sums[b[0]]) / 10), float(q["total_cost"]) * 10.0 / maxf(1.0, float(sums[b[0]]))], str((q.get("flows", []) as Array).map(func(f: Dictionary) -> String: return "%s:%.1f" % [f["cargo"], float(f.get("daily", f.get("per_day", 0.0)))])).left(80), int(r["last_waits"]), int(r.get("last_plat_waits", 0))])
