@@ -351,12 +351,15 @@ static func _has_double(eng: TycoonEngine, tiles: Array) -> bool:
 # ===== 예상 수익 =====
 # 두 자리 사이에 오갈 수 있는 화물: [{cargo, per_day, dir(0: a→b, 1: b→a)}]
 static func _flows(eng: TycoonEngine, cid: String, a: Array, b: Array, radius: int) -> Array:
+	return match_flows([_accepts_at(eng, a, radius), _supplies_at(eng, cid, a, radius)], [_accepts_at(eng, b, radius), _supplies_at(eng, cid, b, radius)])
+
+
+# 두 곳의 [받는 것, 내는 것]을 맞춰 본다. 짝을 많이 따질 때 곳마다 한 번만 살피려고 나눠 두었다
+static func match_flows(a: Array, b: Array) -> Array:
 	var out: Array = []
 	for dir: int in range(2):
-		var from: Array = a if dir == 0 else b
-		var to: Array = b if dir == 0 else a
-		var takes: Dictionary = _accepts_at(eng, to, radius)
-		var gives: Dictionary = _supplies_at(eng, cid, from, radius)
+		var takes: Dictionary = (b if dir == 0 else a)[0]
+		var gives: Dictionary = (a if dir == 0 else b)[1]
 		for cargo_id: String in gives:
 			if takes.has(cargo_id):
 				out.append({"cargo": cargo_id, "per_day": gives[cargo_id], "dir": dir})

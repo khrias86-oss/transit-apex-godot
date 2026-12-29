@@ -26,6 +26,7 @@ const LEGACY_SAVE_PATH: String = "user://transit_apex_save.json"
 var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var infra_version: int = 0
+var track_worth: Dictionary = {}  # 회사 -> 깔아 둔 길의 값(길이 바뀌면 다시 센다)
 var water_size := PackedInt32Array()   # 물웅덩이 넓이 표(WorldGen.open_water)
 
 # 선로 점유(저장하지 않고 차량 기록에서 다시 만든다). traffic.gd 참고
@@ -109,6 +110,7 @@ func new_game(partial: Dictionary = {}) -> void:
 	occ_run.clear()
 	occ_plat.clear()
 	wishes.clear()
+	track_worth = {}
 	WorldGen.generate_world(self)
 	MissionSystem.begin(self)
 	_push_news("NEWS_WELCOME", [], "era")

@@ -14,15 +14,25 @@ static func hard_assets(eng: TycoonEngine, comp: Dictionary) -> int:
 	for v: Dictionary in eng.state["vehicles"]:
 		if v["owner_id"] == cid:
 			total += float(OpsSystem.vehicle_value(eng, v))
-	for t: Dictionary in eng.state["tiles"]:
-		if t["rail_owner"] == cid and t["station_id"] == "":
-			var unit: int = [0, int(GameData.COSTS["rail"]), int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]), int(GameData.COSTS["hyperloop"])][int(t["rail_level"])] + (int(GameData.COSTS["rail_fast"]) - int(GameData.COSTS["rail"]) - int(GameData.COSTS["rail_double"]) if t.get("fast_rail", false) else 0)
-			total += float(unit) * Balance.TRACK_ASSET_RATE
-		if t["road_owner"] == cid:
-			total += float(GameData.COSTS["road_fast"] if t.get("fast_road", false) else GameData.COSTS["road"]) * Balance.TRACK_ASSET_RATE
+	total += float(_track_worth(eng).get(cid, 0.0))
 	for ind: Dictionary in eng.state["industries"]:
 		total += float(ind["valuation"]) * float(ind["owner_shares"].get(cid, 0)) / 100.0
 	return int(total)
+
+
+# 회사마다 깔아 둔 선로와 도로의 값. 지도 전체를 훑으므로 길이 바뀌었을 때만 다시 센다
+static func _track_worth(eng: TycoonEngine) -> Dictionary:
+	if eng.track_worth.get("version", -1) == eng.infra_version:
+		return eng.track_worth
+	var out: Dictionary = {"version": eng.infra_version}
+	for t: Dictionary in eng.state["tiles"]:
+		if t["rail_owner"] != "" and t["station_id"] == "":
+			var unit: int = [0, int(GameData.COSTS["rail"]), int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]), int(GameData.COSTS["hyperloop"])][int(t["rail_level"])] + (int(GameData.COSTS["rail_fast"]) - int(GameData.COSTS["rail"]) - int(GameData.COSTS["rail_double"]) if t.get("fast_rail", false) else 0)
+			out[t["rail_owner"]] = float(out.get(t["rail_owner"], 0.0)) + float(unit) * Balance.TRACK_ASSET_RATE
+		if t["road_owner"] != "":
+			out[t["road_owner"]] = float(out.get(t["road_owner"], 0.0)) + float(GameData.COSTS["road_fast"] if t.get("fast_road", false) else GameData.COSTS["road"]) * Balance.TRACK_ASSET_RATE
+	eng.track_worth = out
+	return out
 
 
 static func debt(comp: Dictionary) -> int:

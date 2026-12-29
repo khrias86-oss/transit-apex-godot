@@ -108,6 +108,7 @@ func test_fast_rail_costs_upkeep_and_counts_as_asset() -> void:
 	var worth: int = FinanceSystem.hard_assets(eng, eng.get_player())
 	t["fast_rail"] = true
 	assert_almost_eq(FinanceSystem.monthly_upkeep(eng, "player") - before, plain + Balance.UPKEEP_FAST, 2)
+	eng.notify_infra_changed("player")      # 칸을 직접 바꿨으므로 길이 바뀌었다고 알린다(값은 바뀔 때만 다시 센다)
 	assert_gt(FinanceSystem.hard_assets(eng, eng.get_player()), worth)
 
 

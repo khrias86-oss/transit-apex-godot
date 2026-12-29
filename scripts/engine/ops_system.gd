@@ -166,7 +166,9 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 # 다음 칸에 들어갈 자리를 잡는다. 막혀 있으면 멈춰서 기다린다.
 static func _enter_next(eng: TycoonEngine, v: Dictionary, route: Dictionary, dir: int) -> bool:
 	var j: int = int(v["path_index"]) + dir
-	if Traffic.applies_to(route) and not Traffic.request(eng, v, route, j, dir):
+	# 오래 막힌 열차는 네 번에 한 번만 길을 묻는다(화면으로는 0.4초 차이)
+	var ask: bool = int(v["waited"]) < 20 or int(v["waited"]) % 4 == 0
+	if Traffic.applies_to(route) and not (ask and Traffic.request(eng, v, route, j, dir)):
 		v["state"] = "waiting"
 		v["v"] = 0.0
 		v["waited"] = int(v["waited"]) + 1

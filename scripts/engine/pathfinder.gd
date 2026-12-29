@@ -10,6 +10,10 @@ const DIRS: Array[Vector2i] = [
 const STREET_RUN: float = 45000.0     # 선로가 시내 찻길을 따라가는 벌점(칸마다)
 const THROAT_TURN: float = 13000.0    # 역 문 앞에서 바로 꺾는 벌점(선로 두 칸 값)
 
+const LONG_SEARCH: int = 1500   # 이만큼 뒤져도 못 찾으면 도착지가 갇혔는지 살핀다
+const WALL_LOOK: int = 400
+
+
 static func preview_build_path(
 	state: Dictionary,
 	mode: String,
@@ -141,11 +145,15 @@ static func _find_segment(
 		_mark_mouths(state["tiles"], from_pos, w, h, mouth)
 		_mark_mouths(state["tiles"], to_pos, w, h, mouth)
 	var tiles: Array = state["tiles"]
+	var looked: int = 0
 	while not heap.is_empty():
 		var ci: int = heap.pop()
 		if done[ci] == 1:
 			continue
 		done[ci] = 1
+		looked += 1
+		if looked == LONG_SEARCH and _walled(state, mode, to_pos, start, company_id, strategy == "direct"):
+			break
 		if ci == goal:
 			return {"valid": true, "tiles": _unwind(came, ci, w)}
 		var cur := Vector2i(ci % w, ci / w)
@@ -197,6 +205,32 @@ static func _find_segment(
 				heap.push(tent + float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)) * h_weight, ni)
 
 	return {"valid": false, "code": "ERR_NO_CORRIDOR", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+
+
+# 도착지가 막힌 곳에 갇혀 있나. 찾는 데 오래 걸릴 때 도착지 쪽에서 조금만 넓혀 본다. 갇혀 있으면 온 지도를 뒤지지 않고 그만둔다
+static func _walled(state: Dictionary, mode: String, at: Vector2i, start: int, company_id: String, bore: bool) -> bool:
+	var w: int = state["width"]
+	var h: int = state["height"]
+	var tiles: Array = state["tiles"]
+	var seen: Dictionary = {at.y * w + at.x: true}
+	var queue: Array[Vector2i] = [at]
+	var k: int = 0
+	while k < queue.size():
+		var cur: Vector2i = queue[k]
+		k += 1
+		var here: Dictionary = tiles[cur.y * w + cur.x]
+		for d: Vector2i in DIRS:
+			var p: Vector2i = cur - d
+			if not _in_bounds(p, w, h) or seen.has(p.y * w + p.x):
+				continue
+			var there: Dictionary = tiles[p.y * w + p.x]
+			if not step_ok(there, here, d) or _tile_build_cost(state, there, here, mode, company_id, bore) < 0:
+				continue
+			if p.y * w + p.x == start or queue.size() > WALL_LOOK:
+				return false
+			seen[p.y * w + p.x] = true
+			queue.append(p)
+	return true
 
 
 # 역의 양쪽 문 앞 두 칸: 칸 번호 → [역의 방향, 옆으로 꺾는 벌점]

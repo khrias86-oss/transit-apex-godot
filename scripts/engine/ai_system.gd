@@ -31,8 +31,32 @@ static func _think(eng: TycoonEngine, comp: Dictionary, level: Dictionary) -> vo
 		_invest(eng, comp)
 		return
 	var mine: int = (eng.state["routes"] as Array).filter(func(r: Dictionary) -> bool: return r["owner_id"] == comp["id"]).size()
-	if mine < int(level["lines"]):
+	_renew(eng, comp)
+	# 큰 회사는 노선을 더 거느린다. 돈만 쌓아 두고 멈춰 서지 않는다
+	if mine < int(level["lines"]) + clampi(int(comp["cash"]) / 6000000, 0, 10):
 		_open_line(eng, comp, level)
+
+
+# 새 시대의 차가 나오면 옛 차를 한 대씩 바꾼다. 2020년에 증기 기관차가 다니지 않게 한다
+static func _renew(eng: TycoonEngine, comp: Dictionary) -> void:
+	var era: int = int(eng.state["era"])
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["owner_id"] != comp["id"]:
+			continue
+		var old: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+		if int(old["era"]) >= era:
+			continue
+		var best: Dictionary = {}
+		for spec: Dictionary in GameData.get_available_vehicles(v["mode"], era, Lands.world(eng)):
+			if int(spec["era"]) > int(best.get("era", old["era"])) and spec["carries"] == old["carries"] and (v["loads"] as Array).all(func(b: Dictionary) -> bool: return GameData.can_carry(spec, b["cargo"])):
+				best = spec
+		if best.is_empty() or int(comp["cash"]) < int(best["cost"]) * 4:
+			continue
+		var rid: String = v["route_id"]
+		var cars: int = int(v.get("cars", 0))
+		eng.dispatch({"type": "SELL_VEHICLE", "vehicle_id": v["id"]}, comp["id"])
+		eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": best["id"], "cars": cars}, comp["id"])
+		return
 
 
 static func _repair(eng: TycoonEngine, comp: Dictionary) -> void:
@@ -123,6 +147,7 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 			var sa: Dictionary = eng._find_station(r["station_ids"][0])
 			var sb: Dictionary = eng._find_station(r["station_ids"][-1])
 			ends.append([Vector2(sa["x"], sa["y"]), Vector2(sb["x"], sb["y"])])
+	var wares: Array = spots.map(func(p: Vector2i) -> Array: return [LinePlanner._accepts_at(eng, [p], 3), LinePlanner._supplies_at(eng, cid, [p], 3)])
 	var out: Array = []
 	for i: int in range(spots.size()):
 		for j: int in range(i + 1, spots.size()):
@@ -133,7 +158,7 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 				continue
 			if _already_linked(ends, Vector2(a), Vector2(b)):
 				continue
-			var flows: Array = LinePlanner._flows(eng, cid, [a], [b], 3)
+			var flows: Array = LinePlanner.match_flows(wares[i], wares[j])
 			if flows.is_empty():
 				continue
 			var steps: int = roundi(dist * 1.25)
