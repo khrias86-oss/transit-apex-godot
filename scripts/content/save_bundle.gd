@@ -66,6 +66,13 @@ static func web_load(done: Callable) -> void:
 		done.call(unpack(raw)))
 	_hold = [got]
 	JavaScriptBridge.get_interface("window").ttLoaded = got
-	JavaScriptBridge.eval("""(()=>{const i=document.createElement('input');i.type='file';i.style.display='none';document.body.appendChild(i);
-i.onchange=()=>{const f=i.files[0];i.remove();if(!f||f.size>%d){window.ttLoaded('');return;}
-const r=new FileReader();r.onload=()=>window.ttLoaded(String(r.result).split(',')[1]||'');r.onerror=()=>window.ttLoaded('');r.readAsDataURL(f);};i.click();})()""" % LIMIT, true)
+	# 브라우저는 사람이 직접 누른 단추에서만 파일 고르기를 연다. 그래서 화면 위에 진짜 단추를 하나 띄운다
+	JavaScriptBridge.eval("""(()=>{const w=document.createElement('div');w.id='ttpick';
+w.style.cssText='position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:rgba(5,12,20,.86);font:600 17px system-ui,sans-serif';
+const css='min-width:240px;padding:15px 22px;border:0;border-radius:12px;text-align:center;font:inherit;box-sizing:border-box;cursor:pointer;';
+const l=document.createElement('label');l.textContent=%s;l.style.cssText=css+'background:#ffc53d;color:#0d1826';
+const i=document.createElement('input');i.type='file';i.style.cssText='position:absolute;opacity:0;width:1px;height:1px';l.appendChild(i);
+const x=document.createElement('button');x.textContent=%s;x.style.cssText=css+'background:#29425f;color:#f2f5f9';x.onclick=()=>w.remove();
+i.onchange=()=>{const f=i.files[0];w.remove();if(!f)return;if(f.size>%d){window.ttLoaded('');return;}
+const r=new FileReader();r.onload=()=>window.ttLoaded(String(r.result).split(',')[1]||'');r.onerror=()=>window.ttLoaded('');r.readAsDataURL(f);};
+w.append(l,x);document.body.appendChild(w);})()""" % [JSON.stringify(TranslationServer.translate("UI_S_CHOOSE")), JSON.stringify(TranslationServer.translate("UI_CANCEL")), LIMIT], true)

@@ -175,7 +175,7 @@ func _fit_sky() -> void:
 func _new_game(cfg: Dictionary) -> void:
 	_cancel_tool()
 	hud.title.close()
-	engine.new_game(cfg.merged({"width": MAP_SIDE, "height": MAP_SIDE}))
+	engine.new_game(cfg.merged({"width": MAP_SIDE, "height": MAP_SIDE, "company_name": tr("UI_COMPANY_NAME")}))
 	Career.d["games"] = int(Career.d["games"]) + 1
 	_focus_start()
 	hud.refresh()

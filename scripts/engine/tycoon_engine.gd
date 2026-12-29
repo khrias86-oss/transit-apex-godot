@@ -51,7 +51,7 @@ func new_game(partial: Dictionary = {}) -> void:
 		"start_era": int(partial.get("start_era", 1)),
 		"ai_count": clampi(int(partial.get("ai_count", 2)), 0, 3),
 		"ai_difficulty": String(partial.get("ai_difficulty", "balanced")),
-		"company_name": String(partial.get("company_name", "Apex Global Transit")),
+		"company_name": String(partial.get("company_name", "Newway Transport")),
 		"mission": String(partial.get("mission", "")),
 		"perks": (partial.get("perks", []) as Array).duplicate()
 	}

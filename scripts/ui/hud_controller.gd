@@ -106,6 +106,7 @@ func _ready() -> void:
 	_plan.visible = false
 	_root.add_child(_plan)
 	_toast = PanelContainer.new()
+	_toast.z_index = 20   # 시작 화면 위에도 보이게
 	_toast_text = UiKit.label("", "Strong")
 	_toast_face = HBoxContainer.new()
 	_toast_face.visible = false

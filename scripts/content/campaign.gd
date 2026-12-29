@@ -46,7 +46,7 @@ const MISSIONS: Array = [
 		"mid": [["yoon", {"ko": "등대지기가 우리 배에 손을 흔듭니다.", "en": "The lighthouse keeper waves at our ship."}]],
 		"done": [["crane", {"ko": "바다까지 나왔군. 이제 자네 이름을 외워야겠어.", "en": "So you have reached the sea. I suppose I should learn your name."}]]},
 	# ===== 2막 =====
-	{"id": "m05", "chapter": 2, "era": 1, "map": "highland", "seed": 47, "cash": 1500000, "rivals": 1, "gold": 32, "silver": 48, "xp": 170,
+	{"id": "m05", "chapter": 2, "era": 1, "map": "highland", "seed": 47, "cash": 1500000, "rivals": 1, "gold": 38, "silver": 56, "xp": 170,
 		"title": {"ko": "산을 넘는 법", "en": "How to Cross a Mountain"},
 		"brief": {"ko": "가파른 비탈은 무거운 열차를 세운다. 터널과 완만한 길로 산맥을 넘는다.", "en": "Steep grades stop heavy trains. Cross the range with tunnels and gentle lines."},
 		"goals": [["tunnels", 6], ["freight", 1500], ["net_month", 60000]],
@@ -126,7 +126,7 @@ const MISSIONS: Array = [
 		"talk": [["maya", {"ko": "아이들이 그린 도시에는 굴뚝이 없어요. 우리가 늦은 거죠.", "en": "In the children's drawings the city has no chimneys. We are the ones who are late."}], ["ora", {"ko": "관제 보조 오라입니다. 지금부터 기다리는 열차의 마음을 계산하겠습니다.", "en": "I am ORA, dispatch assistant. I will now compute the feelings of waiting trains."}]],
 		"mid": [["ora", {"ko": "대기 시간이 11퍼센트 줄었습니다. 열차들이 기뻐합니다. 비유입니다.", "en": "Waiting is down 11 percent. The trains are pleased. That was a metaphor."}]],
 		"done": [["yoon", {"ko": "은퇴하는 날입니다. 마지막 순찰은 걸어서 하고 싶네요.", "en": "My last day. I would like to walk the line once more."}]]},
-	{"id": "m16", "chapter": 4, "era": 4, "map": "balanced", "seed": 1414, "cash": 8000000, "rivals": 3, "gold": 50, "silver": 70, "xp": 360,
+	{"id": "m16", "chapter": 4, "era": 4, "map": "balanced", "seed": 1414, "cash": 8000000, "rivals": 3, "gold": 56, "silver": 80, "xp": 360,
 		"title": {"ko": "십만의 도시", "en": "City of a Hundred Thousand"},
 		"brief": {"ko": "한 도시를 10만 명으로 키운다. 철도, 버스, 비행기, 은행까지 모두 쓴다.", "en": "Grow one city to a hundred thousand with rail, buses, aircraft and even a bank."},
 		"goals": [["city", 100000], ["towns", 9], ["net_month", 700000]],
