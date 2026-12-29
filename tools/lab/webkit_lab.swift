@@ -15,6 +15,8 @@ let UA = [
     "iphone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
     "ipad": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
     "mac": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"]
+let ceiling = Int(ProcessInfo.processInfo.environment["CEIL"] ?? "2600")!
+let extra = ProcessInfo.processInfo.environment["HOOK"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
 let hook = """
 window.__log=[];window.__f=0;
 for(const k of ['log','warn','error']){const o=console[k];console[k]=(...a)=>{__log.push(k[0]+':'+a.join(' ').slice(0,300));o.apply(console,a)}}
@@ -35,10 +37,11 @@ class Lab: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .nonPersistent()
         c.userContentController.addUserScript(WKUserScript(source: hook, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if extra != "" { c.userContentController.addUserScript(WKUserScript(source: extra, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: W, height: H), configuration: c)
         web.customUserAgent = UA[kind]; web.navigationDelegate = self
         win = NSWindow(contentRect: NSRect(x: 40, y: 60, width: W, height: H), styleMask: [.titled], backing: .buffered, defer: false)
-        win.title = "게임 자동 시험 \(kind)"; win.contentView = web; win.orderFrontRegardless()
+        win.title = "게임 자동 시험 \(kind)"; win.contentView = web; win.level = .floating; win.orderFrontRegardless()
         web.load(URLRequest(url: url))
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in self.tick() }
     }
@@ -47,6 +50,8 @@ class Lab: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let s = Date().timeIntervalSince(t0)
         let w = footprint(pid("_webProcessIdentifier")), g = footprint(pid("_gpuProcessIdentifier"))
         peakW = max(peakW, w); peakG = max(peakG, g)
+        // 아이폰은 이쯤에서 웹 화면을 강제로 끈다. 맥의 메모리를 다 쓰기 전에 여기서 멈춘다
+        if w > ceiling { crashes += 1; print(String(format: "!!! %4.0f초 메모리 %dMB: 휴대폰이면 꺼졌다", s, w)); finish() }
         for (i, t) in taps.enumerated() where s >= t.0 && !done.contains(i) {
             done.insert(i)
             for ty in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
