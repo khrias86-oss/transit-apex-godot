@@ -246,6 +246,9 @@ func _start_tool(id: String) -> void:
 	audio_mgr.play("ui_click")
 	if id == "line":
 		_mode = "rail"
+		for m: String in ["rail", "road", "sea", "air"]:
+			if Trials.banned(engine, "player", _mode):
+				_mode = m
 		hud.line_mode = _mode
 		hud.show_hint(tr("UI_PICK_A"))
 		_point_first_pair()

@@ -42,6 +42,7 @@ const FAMILIES: Array = [
 const PERSONAL: Array = [
 	{"key": "medals", "icon": "goal", "text": {"ko": "캠페인 %s편 완료", "en": "Finish %s missions"}, "steps": [1, 4, 8, 12, 16, 20], "names": [["서랍 속 지도", "Map in the Drawer"], ["1막의 끝", "End of Act I"], ["2막의 끝", "End of Act II"], ["3막의 끝", "End of Act III"], ["4막의 끝", "End of Act IV"], ["빈 종이", "The Blank Paper"]]},
 	{"key": "gold", "icon": "goal", "text": {"ko": "금메달 %s개", "en": "Win %s gold medals"}, "steps": [1, 5, 12, 20], "names": [["제시간에", "On Time"], ["정시 운행", "Punctual"], ["시계보다 정확한", "Better than a Clock"], ["완벽한 세기", "A Perfect Century"]]},
+	{"key": "trials", "icon": "goal", "text": {"ko": "도전 과제 %s개 해결", "en": "Solve %s trials"}, "steps": [1, 10, 30, 100], "names": [["도전장", "The Gauntlet"], ["몸풀기 끝", "Warmed Up"], ["해결사", "The Fixer"], ["끝없는 번호", "Numbers Without End"]]},
 	{"key": "cards", "icon": "save", "text": {"ko": "수집 카드 %s장", "en": "Collect %s cards"}, "steps": [10, 40, 80, 110], "names": [["수집가", "Collector"], ["두꺼워진 앨범", "Thicker Album"], ["박물관", "The Museum"], ["빠짐없이", "Nothing Missing"]]},
 	{"key": "hours", "icon": "sun", "text": {"ko": "%s시간 경영", "en": "Play for %s hours"}, "steps": [5, 25, 60, 100], "names": [["하룻저녁", "One Evening"], ["버릇", "A Habit"], ["생활", "A Way of Life"], ["백 시간의 노선", "The Hundred-Hour Line"]]}
 ]
@@ -75,6 +76,7 @@ static func value(eng: TycoonEngine, b: Dictionary, career: Dictionary) -> int:
 	match String(b["kind"]):
 		"medals": return (career["medals"] as Dictionary).size()
 		"gold": return (career["medals"] as Dictionary).values().filter(func(m: String) -> bool: return m == "gold").size()
+		"trials": return (career.get("trials", {}) as Dictionary).size()
 		"cards": return (career["cards"] as Dictionary).size()
 		"hours": return int(float(career["seconds"]) / 3600.0)
 	return 0

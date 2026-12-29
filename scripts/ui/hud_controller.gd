@@ -548,6 +548,8 @@ func _add_mode_row() -> void:
 	for m: String in ["rail", "road", "truck", "sea", "air", "hyperloop"]:
 		if GameData.get_available_vehicles("road" if m == "truck" else m, int(engine.state["era"]), Lands.world(engine)).is_empty():
 			continue
+		if Trials.banned(engine, "player", "road" if m == "truck" else m):
+			continue
 		var b: Button = UiKit.button(tr("UI_PICK_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "On" if m == line_mode else "", MODE_ICONS[m], true)
 		b.name = "Mode_" + m
 		# 좁은 화면에서도 이름이 잘리지 않게 그림 아래에 글자를 둔다
@@ -762,7 +764,12 @@ func show_result(info: Dictionary, gain: Dictionary) -> void:
 	var buttons: Array = [UiKit.row([dot, name_l], 10), UiKit.stat(tr("UI_TOOK"), tr("UI_MONTH_COUNT") % int(info["months"])), UiKit.stat(tr("UI_XP"), "+%d" % int(gain["xp"]), UiKit.GOLD)]
 	if int(gain["level_up"]) > 0:
 		buttons.append(UiKit.stat(tr("UI_LEVEL_UP"), "Lv.%d  %s" % [Career.level(), Career.rank()], UiKit.GOLD))
-	if i + 1 < Campaign.MISSIONS.size():
+	var trial: int = Trials.number(info["id"])
+	if trial > 0:
+		buttons.append(UiKit.button(tr("UI_MORE_TRIALS"), func() -> void:
+			_modal.visible = false
+			open_title("trials"), "Primary"))
+	elif i + 1 < Campaign.MISSIONS.size():
 		var nx: Dictionary = Campaign.MISSIONS[i + 1]
 		buttons.append(UiKit.button("%s: %s" % [tr("UI_NEXT_MISSION"), Cast.t(nx["title"])], func() -> void:
 			_modal.visible = false

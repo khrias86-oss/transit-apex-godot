@@ -178,6 +178,9 @@ func dispatch(cmd: Dictionary, actor: String = "player") -> Dictionary:
 	var checked: Dictionary = CommandSchema.check(cmd, int(state["width"]), int(state["height"]))
 	if not checked["ok"]:
 		return checked
+	var kind: String = String(checked["clean"].get("mode", {"rail": "rail", "road": "road", "port": "sea", "airport": "air", "hyperloop": "hyperloop"}.get(checked["clean"].get("kind", ""), "")))
+	if kind != "" and Trials.banned(self, actor, kind):
+		return Msg.fail("ERR_BANNED")
 	return _execute(comp, checked["clean"])
 
 

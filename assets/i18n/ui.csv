@@ -400,3 +400,9 @@ FX_GROWTH,도시 성장,City growth
 FX_STORM,폭풍 피해,Storm damage
 FX_STUDY,연구 기간,Research time
 FX_REPAIR,상한 선로 자동 수리,Automatic track repair
+UI_T_TRIALS,도전 과제,Trials
+UI_TRIALS_B,번호마다 땅과 시대와 조건이 다릅니다. 같은 번호는 누구에게나 같은 문제라서 친구와 겨룰 수 있습니다.,Every number has its own land and era and rules. The same number is the same puzzle for everyone.
+UI_TRIAL_TODAY,오늘의 도전,Today's trial
+UI_TRIAL_LIST,끝없는 도전,Endless trials
+UI_TRIAL_DONE,해결 %d,%d solved
+UI_MORE_TRIALS,다른 도전 고르기,Choose another trial

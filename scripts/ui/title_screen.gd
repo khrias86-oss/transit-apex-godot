@@ -98,6 +98,7 @@ func show_page() -> void:
 	_root.add_child(split)
 	match page:
 		"campaign": _campaign(body, s)
+		"trials": _trials(body)
 		"free": _free(body, s)
 		"career": _career(body)
 		"badges": _badges(body, s)
@@ -123,7 +124,7 @@ func _menu(s: Vector2) -> VBoxContainer:
 			close()
 			resumed.emit(), "Primary", "play"))
 	var tabs: Array = []
-	for t: Array in [["campaign", "goal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"]]:
+	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"]]:
 		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "On" if page == t[0] else "", t[1] if s.x > s.y else "")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if s.x > s.y else HORIZONTAL_ALIGNMENT_CENTER
 		tabs.append(b)
@@ -191,6 +192,56 @@ func _mission(m: Dictionary, wide: bool) -> Control:
 				show_page.call_deferred())
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
 	return card
+
+
+# ===== 도전 과제 =====
+var trial_from: int = 0
+
+
+func _trials(body: VBoxContainer) -> void:
+	var got: Dictionary = Career.d["trials"]
+	body.add_child(UiKit.label(tr("UI_TRIALS_B"), "Dim", true))
+	body.add_child(UiKit.label(tr("UI_TRIAL_TODAY"), "Head"))
+	body.add_child(_trial(Trials.today()))
+	if trial_from <= 0:
+		trial_from = 1
+		while got.has(Trials.id_of(trial_from)):
+			trial_from += 1
+	var title: Label = UiKit.label(tr("UI_TRIAL_LIST"), "Head")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back: Button = UiKit.button("‹", func() -> void:
+		trial_from = maxi(1, trial_from - 5)
+		show_page())
+	back.disabled = trial_from <= 1
+	body.add_child(UiKit.row([title, UiKit.label(tr("UI_TRIAL_DONE") % got.size(), "Dim"), back, UiKit.button("›", func() -> void:
+		trial_from += 5
+		show_page())], 8))
+	for n: int in range(trial_from, trial_from + 5):
+		body.add_child(_trial(n))
+
+
+func _trial(n: int) -> Control:
+	var m: Dictionary = Trials.make(n)
+	var medal: String = Career.d["trials"].get(m["id"], "")
+	var dot := MedalDot.new()
+	dot.tone = MEDALS.get(medal, Color(1, 1, 1, 0.14))
+	dot.won = medal != ""
+	var head: Label = UiKit.label(("" if Trials.is_daily(n) else "%d.  " % n) + Cast.t(m["title"]), "Title")
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.clip_text = true
+	var items: Array = [UiKit.row([dot, head, UiKit.label(str(ERAS[int(m["era"])]), "Dim")], 10), UiKit.label(Cast.t(m["brief"]), "", true)]
+	for g: Array in m["goals"]:
+		items.append(UiKit.label("·  " + hud.goal_text(g[0], int(g[1]), String(g[2]) if g.size() > 2 else ""), "Dim", true))
+	var gold: Label = UiKit.label(tr("UI_GOLD_IN") % [int(m["gold"]), int(m["silver"])], "Dim")
+	gold.modulate = UiKit.GOLD
+	gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var go: Button = UiKit.button(tr("UI_BEGIN"), func() -> void:
+		var c: Dictionary = Campaign.config_of(m)
+		c["perks"] = _perks_ok()
+		play_requested.emit(c), "Primary", "play")
+	go.custom_minimum_size.x = 120
+	items.append(UiKit.row([gold, go]))
+	return UiKit.card(items)
 
 
 # 단계가 모자라거나 자리를 넘긴 경영 철학은 빼고 시작한다

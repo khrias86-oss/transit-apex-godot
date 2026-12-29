@@ -539,3 +539,4 @@ NEWS_STAFF_LEFT,%s 님이 계약을 마치고 떠났습니다,%s has left at the
 NEWS_STAFF_TERM,%s 님의 계약이 석 달 뒤 끝납니다,%s has three months left on the contract
 ERR_STAFF_GONE,그 사람은 이미 다른 회사로 갔습니다,That person has taken another job
 ERR_STAFF_EMPTY,비어 있는 자리입니다,That seat is empty
+ERR_BANNED,이 도전에서는 쓸 수 없는 이동 수단입니다,Not allowed in this trial

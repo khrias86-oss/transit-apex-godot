@@ -13,6 +13,8 @@ const MAX_AUTO_VEHICLES: int = 4
 #       way("balanced" 싸게 돌아서, "direct" 다리와 터널로 곧게)
 static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionary:
 	var mode: String = opts["mode"]
+	if Trials.banned(eng, cid, mode):
+		return _invalid("ERR_BANNED")
 	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng))
 	var only: String = opts.get("only", "")
 	if only != "":

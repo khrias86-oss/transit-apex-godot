@@ -15,6 +15,10 @@ static func begin(eng: TycoonEngine) -> void:
 		eng.state["economy_phase"] = rules["phase"]
 	if rules.has("run_mult"):
 		EventSystem.add_modifier(eng, "player", "run", float(rules["run_mult"]), 24)
+	for kind: String in rules.get("mods", {}):
+		EventSystem.add_modifier(eng, "player", kind, float(rules["mods"][kind]), 2400)
+	if rules.has("debt"):
+		eng.get_player()["loan"] = int(eng.get_player()["loan"]) + int(rules["debt"])
 
 
 static func current(eng: TycoonEngine) -> Dictionary:

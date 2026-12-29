@@ -15,6 +15,9 @@ func _initialize() -> void:
 			only = a.trim_prefix("--only=").split(",")
 		elif a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	for id: String in only:
+		if Trials.number(id) > 0:
+			_play(Campaign.find(id), limit)
 	for m: Dictionary in Campaign.MISSIONS:
 		if only.is_empty() or only.has(m["id"]):
 			_play(m, limit)

@@ -169,7 +169,7 @@ static func find(id: String) -> Dictionary:
 	for m: Dictionary in MISSIONS:
 		if m["id"] == id:
 			return m
-	return {}
+	return Trials.make(Trials.number(id))
 
 
 static func config_of(m: Dictionary) -> Dictionary:
