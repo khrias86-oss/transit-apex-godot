@@ -58,6 +58,8 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 			# 조금 비싸도 도시를 더 많이 덮는 자리가 낫다
 			var total: int = int(way["cost"]) + int(sa["cost"]) + int(sb["cost"])
 			var rank: float = float(total) * (1.6 - 0.3 * (float(sa.get("cover", 1.0)) + float(sb.get("cover", 1.0))))
+			if mode == "rail" or mode == "hyperloop":
+				rank += _awkward(eng, way["tiles"], sa["cells"], sb["cells"])
 			if best.is_empty() or rank < float(best["rank"]):
 				best = {"site_a": sa, "site_b": sb, "way": way, "infra_cost": total, "rank": rank}
 	if best.is_empty():
@@ -72,6 +74,19 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		if pick.is_empty() or int(q["worth"]) > int(pick["worth"]):
 			pick = q
 	return pick
+
+
+# 보기 어색한 선로에 매기는 벌점: 시내 찻길을 따라 달리는 칸, 승강장 문 바로 앞에서 꺾는 곳
+static func _awkward(eng: TycoonEngine, tiles: Array, a: Array, b: Array) -> float:
+	var bad: float = 0.0
+	for i: int in range(1, tiles.size() - 1):
+		var here: Dictionary = eng.tile_at(tiles[i])
+		var turns: bool = Vector2i(tiles[i]) - Vector2i(tiles[i - 1]) != Vector2i(tiles[i + 1]) - Vector2i(tiles[i])
+		if int(here["rail_level"]) == 0 and here["road_owner"] == TownSystem.PUBLIC and (turns or eng.tile_at(tiles[i + 1])["road_owner"] == TownSystem.PUBLIC):
+			bad += 30000.0
+		if turns and (a.has(tiles[i - 1]) or a.has(tiles[i + 1]) or b.has(tiles[i - 1]) or b.has(tiles[i + 1])):
+			bad += 25000.0
+	return bad
 
 
 # 큰 지도(실제 게임)인가. 작은 지도는 규칙 시험용이라 역과 공항을 한 칸으로 둔다.
@@ -258,7 +273,7 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 			out.append(site)
 			break
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] < y["score"] if x["score"] != y["score"] else x["pos"] < y["pos"])
-	return out.slice(0, 2 if is_big(eng) else 3)
+	return out.slice(0, 4 if is_big(eng) and kind in ["rail", "hyperloop"] else (2 if is_big(eng) else 3))
 
 
 static func _own_site(st: Dictionary) -> Dictionary:

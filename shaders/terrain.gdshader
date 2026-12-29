@@ -108,6 +108,8 @@ void fragment() {
 
 	// 밭: 크기와 모양이 제각각인 땅 조각. 큰 조각을 엇갈려 놓고, 조각마다 다르게 나눈다
 	float field = smoothstep(0.45, 0.62, use.g);
+	float furrow = 0.0;       // 이랑의 옆 기울기
+	bool furrow_x = false;
 	if (field > 0.01) {
 		vec2 bend = vec2(sin(wpos.z * 0.034 + sin(wpos.x * 0.019) * 1.4), sin(wpos.x * 0.029 + sin(wpos.z * 0.023) * 1.2));
 		vec2 p = mat2(vec2(0.978, 0.208), vec2(-0.208, 0.978)) * wpos.xz + bend * 2.6;
@@ -137,6 +139,18 @@ void fragment() {
 		float near_w = 1.0 - smoothstep(0.02, 0.14, length(dx.xz));
 		float row = sin(q.x * 11.0 + fine * 0.8) * 0.5 + 0.5;
 		crop *= mix(1.0, 0.74 + 0.40 * row, near_w * (r > 0.38 && r < 0.56 ? 0.15 : 1.0));
+		// 가까이서는 굵은 이랑 사이에 가는 줄과 포기가 보인다
+		float close = 1.0 - smoothstep(0.012, 0.05, length(dx.xz));
+		if (close > 0.0) {
+			float clump = texture(crag, vec2(q.x * 0.62, q.y * 0.29) + fine * 0.1).r;
+			float grain = texture(ground_albedo, wpos.xz * 0.71).g;
+			float thin = sin(q.x * 44.0 + clump * 3.0) * 0.5 + 0.5;
+			bool grass = r > 0.38 && r < 0.56;
+			float dig = (grass ? 0.35 : 1.0) * (0.55 * thin + 0.75 * clump);
+			crop *= mix(1.0, 0.42 + dig * 0.62 + grain * (r > 0.70 && r < 0.84 ? 1.9 : 1.15), close);
+			furrow = cos(q.x * 11.0 + fine * 0.8) * close * (grass ? 0.06 : 0.22) * field;
+			furrow_x = turn > 0.5;
+		}
 		// 트랙터가 지나간 두 줄
 		float lane = abs(fract(q.x / 3.4) - 0.5) * 3.4;
 		float wheel = smoothstep(0.075, 0.03, abs(lane - 0.24)) * (1.0 - smoothstep(0.06, 0.30, length(dx.xz)));
@@ -205,6 +219,10 @@ void fragment() {
 		col *= 1.0 + dent.z;
 		vec3 wv = normalize(vec3(wn.x - dent.x, wn.y, wn.z - dent.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(wv, 0.0)).xyz);
+	}
+	if (furrow != 0.0) {
+		vec3 lean = furrow_x ? vec3(0.978, 0.0, -0.208) : vec3(0.208, 0.0, 0.978);
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn - lean * furrow * (1.0 - rock_w)), 0.0)).xyz);
 	}
 	ALBEDO = col;
 	NORMAL_MAP = texture(ground_normal, wpos.xz * 0.23).rgb;

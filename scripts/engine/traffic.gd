@@ -128,7 +128,11 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	if kinds[j] == STATION:
 		if not _claim(eng, v, route["halts"][j]):
 			return false
-		release_track(eng, v)
+		# 멈춰 있던 열차는 역을 나가는 길까지 비었을 때만 움직인다. 머리만 내밀고 서서 들어오는 열차를 막지 않는다
+		if (route["stops"] as Array).has(j - dir) and (v["body"] as Array).is_empty() and not _way_out(eng, v, route, j, dir):
+			return false
+		if not (v["body"] as Array).is_empty():
+			_pull_in(eng, v, route, j, dir)
 		_leave_others(eng, v, route["halts"][j])
 		return true
 	for k: int in range(GAP_TILES):
@@ -150,6 +154,23 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	if tail >= 0 and tail < kinds.size() and kinds[tail] == STATION and kinds[tail + dir] != STATION:
 		_give_up(eng, v, route["halts"][tail])
 	return true
+
+
+static func _way_out(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int, dir: int) -> bool:
+	var kinds: PackedByteArray = route["kinds"]
+	var e: int = j
+	while e >= 0 and e < kinds.size() and kinds[e] == STATION:
+		e += dir
+	if e < 0 or e >= kinds.size():
+		return true
+	for k: int in range(GAP_TILES):
+		var idx: int = e + dir * k
+		if idx < 0 or idx >= kinds.size() or kinds[idx] == STATION:
+			break
+		var who: String = eng.occ_body.get(_body_key(route, idx, dir), "")
+		if who != "" and who != v["id"]:
+			return false
+	return kinds[e] != SINGLE or _reserve_run(eng, v, route, e, dir)
 
 
 static func _leave_others(eng: TycoonEngine, v: Dictionary, keep: String) -> void:
@@ -218,7 +239,7 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 	for tid: int in tiles:
 		_add_run(eng, tid, key)
 		v["run"].append(tid)
-	if entry >= 0:
+	if entry >= 0 and not (v["ahead"] as Array).has(entry):
 		v["ahead"].append(entry)
 	return true
 
@@ -276,6 +297,32 @@ static func _drop_run(eng: TycoonEngine, tid: int) -> void:
 		eng.occ_run[tid]["n"] -= 1
 		if int(eng.occ_run[tid]["n"]) <= 0:
 			eng.occ_run.erase(tid)
+
+
+# 머리가 역에 들어서도 꼬리는 아직 역 밖 선로에 있다. 다 들어올 때까지 그 칸을 놓지 않아야 뒤차가 꼬리를 뚫고 들어오지 않는다
+static func _pull_in(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int, dir: int) -> void:
+	var kinds: PackedByteArray = route["kinds"]
+	var keep_body: Array = []
+	var keep_run: Array = []
+	for k: int in range(1, tiles_of(v)):
+		var idx: int = j - dir * k
+		if idx < 0 or idx >= kinds.size():
+			break
+		if kinds[idx] == STATION:
+			if keep_body.is_empty():
+				continue
+			break
+		keep_body.append(_body_key(route, idx, dir))
+		keep_run.append(int(route["tile_ids"][idx]))
+	for bk: int in v["body"]:
+		if not keep_body.has(bk) and eng.occ_body.get(bk, "") == v["id"]:
+			eng.occ_body.erase(bk)
+	v["body"] = (v["body"] as Array).filter(func(bk: int) -> bool: return keep_body.has(bk))
+	for tid: int in v["run"]:
+		if not keep_run.has(tid):
+			_drop_run(eng, tid)
+	v["run"] = (v["run"] as Array).filter(func(tid: int) -> bool: return keep_run.has(tid))
+	v["ahead"] = []
 
 
 static func _occupy(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int, dir: int) -> void:
