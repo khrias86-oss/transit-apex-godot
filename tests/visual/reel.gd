@@ -7,15 +7,21 @@ var _black: ColorRect
 var _title: Label
 var _sub: Label
 var _dark_from: int = 0
+var _n: int = 0
 
 
 func _play() -> void:
 	for _i: int in range(5):
 		await process_frame
 	main.use_autosave = false
+	RenderingServer.render_loop_enabled = not OS.has_environment("REEL_DRY") # --fixed-fps로만 쓴다
 	hud = main.hud
 	_overlay()
 	_cap.add_theme_font_size_override("font_size", 24)
+	_cap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_cap.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_cap.offset_top = -34
+	_cap.offset_bottom = -34
 	var top := CanvasLayer.new()
 	top.layer = 30
 	root.add_child(top)
@@ -60,6 +66,14 @@ func _open_curtain() -> void:
 
 
 func _shut() -> void:
+	if OS.has_environment("REEL_DRY"):
+		# 녹화 없이 장면마다 마지막 화면만 찍어 본다
+		RenderingServer.render_loop_enabled = true
+		for _i: int in range(5):
+			await process_frame
+		_n += 1
+		root.get_texture().get_image().save_png("%s_%02d.png" % [OS.get_environment("REEL_DRY"), _n])
+		RenderingServer.render_loop_enabled = false # --fixed-fps로만 쓴다
 	for i: int in range(18):
 		_black.color.a = float(i + 1) / 18.0
 		await process_frame
@@ -69,7 +83,7 @@ func _shut() -> void:
 	_dark_from = Engine.get_process_frames()
 
 
-func _new(cfg: Dictionary, plan: Dictionary = {}, light: String = "day", warm: int = 200) -> void:
+func _new(cfg: Dictionary, plan: Dictionary = {}, light: String = "day", warm: int = 200, trains: int = 4) -> void:
 	var eng: TycoonEngine = main.engine
 	hud.title.close()
 	eng.new_game({"width": 150, "height": 150, "ai_count": 0}.merged(cfg, true))
@@ -80,7 +94,7 @@ func _new(cfg: Dictionary, plan: Dictionary = {}, light: String = "day", warm: i
 		for p: Dictionary in AiSystem.rank_pairs(eng, "player", mode):
 			if left <= 0:
 				break
-			if eng.dispatch({"type": "BUILD_LINE", "mode": mode, "from": p["a"], "to": p["b"], "count": 4})["ok"]:
+			if eng.dispatch({"type": "BUILD_LINE", "mode": mode, "from": p["a"], "to": p["b"], "count": trains})["ok"]:
 				left -= 1
 	hud.story.visible = false
 	main.camera_rig.lighting_mode = light
@@ -212,7 +226,7 @@ func _s_first() -> void:
 func _s_steam() -> void:
 	await _new({"seed": 202604, "start_era": 1}, {"rail": 5}, "day", 160)
 	_say("기차는 비탈에서 느려지고, 외길에서는 서로 기다립니다")
-	await _follow(_ride("rail"), 9.0, 2.5, 0.30, 12.0, -0.7)
+	await _follow(_ride("rail"), 9.0, 2.5, 0.46, 13.0, -0.7)
 	await _shut()
 
 
@@ -237,7 +251,7 @@ func _s_sea() -> void:
 func _s_air() -> void:
 	await _new({"seed": 808, "preset": "archipelago", "start_era": 2}, {"air": 4}, "day", 260)
 	_say("먼 도시는 하늘길로")
-	await _follow(_ride("air"), 7.0, 2.4, 0.22, 14.0, -0.5)
+	await _follow(_ride("air"), 7.0, 2.4, 0.36, 15.0, -0.5)
 	await _shut()
 
 
@@ -332,7 +346,7 @@ func _scroll(sec: float, to: int) -> void:
 
 
 func _s_cab() -> void:
-	await _new({"seed": 202604, "start_era": 1}, {"rail": 3}, "day", 120)
+	await _new({"seed": 202604, "start_era": 1}, {"rail": 1}, "day", 40, 1)
 	var eng: TycoonEngine = main.engine
 	_ui(true)
 	for r: Dictionary in eng.state["routes"]:
@@ -341,6 +355,9 @@ func _s_cab() -> void:
 			break
 	for _i: int in range(50):
 		await process_frame
+	_cap.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_cap.offset_top = 122
+	_cap.offset_bottom = 122
 	_say("원하면 운전석에 앉아 직접 몹니다")
 	await _open_curtain()
 	for i: int in range(270):
@@ -357,6 +374,9 @@ func _s_cab() -> void:
 		await process_frame
 	await _shut()
 	main._stop_driving()
+	_cap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_cap.offset_top = -34
+	_cap.offset_bottom = -34
 
 
 func _s_moon() -> void:
