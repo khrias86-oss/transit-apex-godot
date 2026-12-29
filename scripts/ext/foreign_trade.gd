@@ -6,6 +6,10 @@ extends RefCounted
 const ID: String = "trade"
 # 항구·공항에서 이만큼(칸) 안에 있는 역은 부두로 옮겨 싣는다
 const WHARF: float = 6.0
+# 시대가 흐르면 배와 열차가 커지니 주문도 커진다
+const BULK: Array = [1.0, 1.0, 1.5, 2.2, 3.0, 4.0]
+# 약속을 지켰을 때의 사례. 화물값의 몇 배인지
+const THANKS: float = 2.0
 const RULES: Dictionary = {"TRADE_SIGN": {"offer": ["int", true, [0, 99999999]]}, "TRADE_DROP": {"offer": ["int", true, [0, 99999999]]}}
 # want: 즐겨 찾는 화물. tone: 값 배율. era: 이 시대부터 거래
 const PARTNERS: Dictionary = {
@@ -170,10 +174,10 @@ static func month(eng: TycoonEngine) -> void:
 	var pick: Array = options[absi(hash([eng.state["config"]["seed"], now, "offer"])) % options.size()]
 	var trust: int = int(d["trust"].get(pick[0], 0))
 	var size: float = 1.0 + float(trust) * 0.45 + 0.4 * Ext.noise(eng, "size")
-	var qty: int = maxi(40, roundi(160.0 * size / 20.0) * 20)
+	var qty: int = maxi(40, roundi(160.0 * size * float(BULK[clampi(int(eng.state["era"]), 1, 5)]) / 20.0) * 20)
 	var unit: float = Fare.unit_price(pick[1]) * 0.45 * float(PARTNERS[pick[0]]["tone"]) * (1.0 + 0.03 * float(trust))
 	d["seq"] += 1
 	d["offers"].append({
 		"id": int(d["seq"]), "who": pick[0], "cargo": pick[1], "qty": qty, "months": 14 + trust / 2,
-		"unit": snappedf(unit, 0.1), "reward": roundi(float(qty) * unit * 0.6 / 1000.0) * 1000, "gone": now + 6
+		"unit": snappedf(unit, 0.1), "reward": roundi(float(qty) * unit * THANKS / 1000.0) * 1000, "gone": now + 6
 	})
