@@ -22,19 +22,19 @@ const PALM_LEAF_MID := Color("#254a18")
 const PALM_LEAF_LIT := Color("#386422")
 const PALM_DRY := Color("#4e4220")
 const DATE_GOLD := Color("#9c6418")
-const JOSHUA_BARK := Color("#5c4e3e")
-const JOSHUA_LEAF_DARK := Color("#364d26")
-const JOSHUA_LEAF_LIT := Color("#566e38")
-const DEAD_WOOD_DARK := Color("#5e564c")
-const DEAD_WOOD_LIT := Color("#8c8478")
-const SAND_LIGHT := Color("#c6975e")
-const SAND_WET := Color("#82623c")
-const SANDROCK_DARK := Color("#783e26")
-const SANDROCK_MID := Color("#9b5434")
-const SANDROCK_LIT := Color("#bc6f44")
-const SANDROCK_OCHRE := Color("#c4884c")
-const OASIS_WATER_DEEP := Color("#165c6b")
-const OASIS_WATER_SHALLOW := Color("#288891")
+const JOSHUA_BARK := Color("#473b2e")
+const JOSHUA_LEAF_DARK := Color("#2a401c")
+const JOSHUA_LEAF_LIT := Color("#455e2b")
+const DEAD_WOOD_DARK := Color("#3d352d")
+const DEAD_WOOD_LIT := Color("#5c5145")
+const SAND_LIGHT := Color("#996e3e")
+const SAND_WET := Color("#614526")
+const SANDROCK_DARK := Color("#592717")
+const SANDROCK_MID := Color("#78361f")
+const SANDROCK_LIT := Color("#964928")
+const SANDROCK_OCHRE := Color("#a36230")
+const OASIS_WATER_DEEP := Color("#124c59")
+const OASIS_WATER_SHALLOW := Color("#21737c")
 
 # 북극
 const SNOW_BRIGHT := Color("#d6e3ee")
@@ -126,6 +126,7 @@ const APPLE_RED := Color("#ad221c")
 static func names() -> Array:
 	return [
 		"cactus_a", "cactus_b", "palm_a", "palm_b",
+		"joshua_a", "dead_tree_a", "sandrock_a", "sandarch_a", "oasis_a",
 	]
 
 
@@ -136,6 +137,11 @@ static func build(id: String, lod: int) -> MeshKit:
 		"cactus_b": _cactus_b(k)
 		"palm_a": _palm_a(k)
 		"palm_b": _palm_b(k)
+		"joshua_a": _joshua_a(k)
+		"dead_tree_a": _dead_tree_a(k)
+		"sandrock_a": _sandrock_a(k)
+		"sandarch_a": _sandarch_a(k)
+		"oasis_a": _oasis_a(k)
 	return k
 
 
@@ -752,3 +758,518 @@ static func _palm_b(k: MeshKit) -> void:
 		var wb: float = 0.30 * cos(yaw - 0.46)
 		k.paint(_tint(pal[2], 0.95 + float(i) * 0.02, 0.25), 0.82, 0.0, 0.06)
 		_palm_frond(k, top_pt + Vector3(0, 0.18, 0), yaw, 0.96, 3.0 + wb, 1.20, 1.65, 8, 6, 370 + i * 13, 0.32)
+
+
+# ===== 조슈아트리 뾰족 잎송이 / 층리 사암 / 오아시스 야자 도우미 =====
+
+# 가지 끝에서 사방으로 뾰족하게 뻗는 3D 칼잎 송이(조슈아트리).
+static func _yucca_tuft(k: MeshKit, center: Vector3, axis_dir: Vector3, radius: float, blades: int, seed_val: int) -> void:
+	var up_d: Vector3 = axis_dir.normalized()
+	var ref := Vector3.RIGHT if absf(up_d.x) < 0.85 else Vector3.FORWARD
+	var s1: Vector3 = up_d.cross(ref).normalized()
+	var s2: Vector3 = up_d.cross(s1).normalized()
+	# 밑동 마른 갈색 잎 치마
+	k.paint(PALM_DRY, 0.94, 0.0, 0.12)
+	_blob(k, center - up_d * (radius * 0.18), Vector3(radius * 0.42, radius * 0.36, radius * 0.42), 2, 5, 0.18, seed_val, 0.9)
+	# 사방으로 뾰족하게 솟은 3D 단검 잎들
+	for i: int in range(blades):
+		var t_ring: float = float(i) / float(maxi(1, blades - 1))
+		var elev: float = lerpf(-0.18, 1.18, t_ring)
+		var yaw: float = float(i) * 2.39996 + float(seed_val % 17) * 0.3
+		var dir: Vector3 = ((s1 * cos(yaw) + s2 * sin(yaw)) * cos(elev) + up_d * sin(elev)).normalized()
+		var len_b: float = radius * (0.78 + 0.34 * absf(sin(float(seed_val + i * 11))))
+		var p0: Vector3 = center + dir * (radius * 0.12)
+		var p1: Vector3 = center + dir * len_b
+		k.paint(JOSHUA_LEAF_LIT if elev > 0.45 else JOSHUA_LEAF_DARK, 0.85, 0.0, 0.06)
+		_lod2_column(k, p0, p1, radius * 0.13, 0.012)
+
+
+# 수평 퇴적 지층 단차가 또렷한 붉은 사암 암반(메사·뷰트).
+# 평평한 꼭대기와 계단식 절벽 단차를 하나의 연속 메쉬로 깎아 우산 턱이 생기지 않게 한다.
+static func _strata_rock(
+	k: MeshKit,
+	center: Vector3,
+	rx: float,
+	rz: float,
+	height: float,
+	tiers: int,
+	lon: int,
+	seed_val: int,
+	rot_y: float = 0.0,
+	top_scale: float = 0.42
+) -> void:
+	var b_rot := Basis(Vector3.UP, rot_y)
+	var ph1: float = float(seed_val * 37 % 313) * 0.02
+	var ph2: float = float(seed_val * 83 % 313) * 0.02
+	var rings: Array = []
+	for i: int in range(tiers + 1):
+		var t: float = float(i) / float(tiers)
+		var yy: float = height * t
+		# 바닥은 넓고 위로 갈수록 자연스럽게 좁아지며, 지층 계단이 절벽처럼 깎인다
+		var base_taper: float = lerpf(1.06, top_scale, pow(t, 0.72))
+		var stair: float = 1.0 + 0.09 * sin(t * TAU * 3.0 + ph1) + 0.05 * cos(t * TAU * 6.0)
+		var taper: float = base_taper * stair
+		if i == tiers:
+			taper = 0.015
+		elif i == tiers - 1:
+			taper = top_scale * 0.96
+			yy = height * 0.985
+		var ring: Array = []
+		for j: int in range(lon):
+			var a: float = TAU * float(j) / float(lon)
+			var asym: float = 1.0 + 0.16 * cos(a * 2.0 + ph1) + 0.12 * sin(a * 3.0 + ph2) + 0.06 * cos(a * 5.0 - ph1)
+			var crag: float = 1.0 + 0.07 * sin(a * 4.0 + t * 8.0 + ph2)
+			var rr_x: float = rx * taper * asym * crag
+			var rr_z: float = rz * taper * asym * crag
+			var y_off: float = 0.0 if (i == 0 or i >= tiers - 1) else (0.10 * height / float(tiers) * sin(a * 3.0 + ph1))
+			ring.append(center + b_rot * Vector3(cos(a) * rr_x, maxf(0.0, yy + y_off), sin(a) * rr_z))
+		rings.append(ring)
+	k.loft(rings, true, false, false, 0.36)
+
+
+# 오아시스·해변 등에 재사용할 간결한 야자수 배치 도우미.
+static func _oasis_palm(
+	k: MeshKit,
+	base: Vector3,
+	lean_vec: Vector3,
+	height: float,
+	frond_count: int,
+	frond_len: float,
+	trunk_segs: int,
+	trunk_sides: int,
+	frond_segs: int,
+	frond_ring: int,
+	seed_val: int
+) -> void:
+	var pts: Array = []
+	var rads: Array = []
+	var top_pt: Vector3 = base + lean_vec + Vector3(0.0, height, 0.0)
+	for i: int in range(trunk_segs + 1):
+		var t: float = float(i) / float(trunk_segs)
+		var c: float = pow(t, 1.15)
+		pts.append(base + Vector3(lean_vec.x * c, height * t, lean_vec.z * c))
+		var rib: float = 1.0 + (0.07 if (trunk_segs >= 8 and i % 2 == 1) else 0.0)
+		rads.append(lerpf(0.32, 0.14, t) * rib)
+	k.paint(PALM_BARK, 0.94, 0.0, 0.30)
+	_taper_tube(k, pts, rads, trunk_sides, 0.45, 0.0, seed_val, false, true, 0.78)
+	var pal: Array = [PALM_LEAF_DARK, PALM_LEAF_MID, PALM_LEAF_LIT]
+	for i: int in range(frond_count):
+		var yaw: float = float(i) * TAU / float(frond_count) + float(seed_val % 11) * 0.3
+		var tier: int = i % 3
+		var pitch: float = 0.35 if tier == 0 else (0.68 if tier == 1 else 0.98)
+		var droop: float = frond_len * (0.78 if tier == 0 else (0.62 if tier == 1 else 0.46))
+		var fl: float = frond_len * (0.95 if tier == 2 else 1.05)
+		k.paint(pal[tier], 0.84, 0.0, 0.08)
+		_palm_frond(k, top_pt + Vector3(0, float(tier - 1) * 0.08, 0), yaw, pitch, fl, fl * 0.34, droop, frond_segs, frond_ring, seed_val + i * 7, 0.30)
+
+
+# ===== 5. 사막: joshua_a (가지 끝에 뾰족한 잎 조슈아트리, 높이 ~5.8m) =====
+static func _joshua_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 3각 줄기(6) + 3각 갈래(6) + 3각 잎뭉치(12) = 24 tris
+		k.paint(JOSHUA_BARK, 0.94, 0.0, 0.25)
+		_taper_tube(k, [Vector3(0.0, 0.0, 0.0), Vector3(-0.35, 3.8, 0.15)], [0.34, 0.16], 3, 0.20, 0.0, 401, false, false)
+		_taper_tube(k, [Vector3(-0.18, 2.2, 0.08), Vector3(1.15, 4.1, -0.35)], [0.20, 0.12], 3, 0.0, 0.0, 402, false, false)
+		k.paint(JOSHUA_LEAF_LIT, 0.85, 0.0, 0.08)
+		_blob(k, Vector3(0.25, 4.65, -0.05), Vector3(1.95, 1.35, 1.65), 2, 3, 0.18, 403, 0.9)
+		return
+
+	if k.lod == 1:
+		# 5각 줄기(20) + 4갈래 가지(4x16=64) + 5개 뾰족 잎송이 2x5(100) = 184 tris (<=200)
+		k.paint(JOSHUA_BARK, 0.94, 0.0, 0.28)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(-0.08, 1.4, 0.04), Vector3(-0.16, 2.6, 0.08)], [0.36, 0.28, 0.24], 5, 0.32, 0.0, 405, false, false)
+		var b1: Array = [
+			[[Vector3(-0.16, 2.5, 0.08), Vector3(-1.05, 3.4, 0.45), Vector3(-1.32, 4.55, 0.58)], [0.20, 0.15, 0.11]],
+			[[Vector3(-0.14, 2.55, 0.06), Vector3(0.85, 3.5, -0.38), Vector3(1.22, 4.75, -0.55)], [0.19, 0.14, 0.11]],
+			[[Vector3(-0.15, 2.55, 0.08), Vector3(-0.12, 3.9, -0.68), Vector3(-0.18, 5.15, -0.82)], [0.18, 0.13, 0.10]],
+			[[Vector3(-0.16, 2.45, 0.10), Vector3(0.32, 3.3, 0.88), Vector3(0.48, 4.25, 1.12)], [0.17, 0.12, 0.10]],
+		]
+		for bi: int in range(b1.size()):
+			_taper_tube(k, b1[bi][0], b1[bi][1], 4, 0.0, 0.0, 410 + bi, false, false)
+		for ti: int in range(4):
+			var tip: Vector3 = (b1[ti][0] as Array)[2]
+			k.paint(JOSHUA_LEAF_LIT if ti % 2 == 0 else JOSHUA_LEAF_DARK, 0.85, 0.0, 0.06)
+			_blob(k, tip + Vector3(0, 0.22, 0), Vector3(0.72, 0.68, 0.72), 2, 5, 0.24, 420 + ti, 0.65)
+		k.paint(JOSHUA_LEAF_LIT, 0.85, 0.0, 0.06)
+		_blob(k, Vector3(0.0, 4.1, 0.0), Vector3(0.55, 0.52, 0.55), 2, 5, 0.22, 425, 0.65)
+		return
+
+	# LOD 0: 거친 섬유질 줄기 + 2단 분기 7갈래 가지(~420) + 가지 끝 뾰족한 칼잎 송이 8개(8x112=896) + 사막 돌(80) ≈ 1,396 tris
+	k.paint(JOSHUA_BARK, 0.94, 0.0, 0.30)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0), Vector3(-0.04, 0.75, 0.02),
+		Vector3(-0.12, 1.65, 0.06), Vector3(-0.18, 2.55, 0.09),
+	], [0.38, 0.31, 0.27, 0.24], 7, 0.45, 0.09, 430, true, true, 0.85)
+	var limbs0: Array = [
+		# 주 가지 1 → 2갈래
+		[[Vector3(-0.18, 2.45, 0.09), Vector3(-0.85, 3.05, 0.42), Vector3(-1.35, 3.78, 0.65), Vector3(-1.46, 4.55, 0.70)], [0.21, 0.17, 0.14, 0.11], 0.68],
+		[[Vector3(-0.85, 3.05, 0.42), Vector3(-0.78, 3.85, 1.05), Vector3(-0.72, 4.52, 1.24)], [0.15, 0.12, 0.10], 0.58],
+		# 주 가지 2 → 2갈래
+		[[Vector3(-0.15, 2.50, 0.07), Vector3(0.68, 3.12, -0.30), Vector3(1.22, 3.92, -0.52), Vector3(1.36, 4.82, -0.60)], [0.20, 0.16, 0.13, 0.11], 0.70],
+		[[Vector3(0.68, 3.12, -0.30), Vector3(1.38, 3.45, 0.35), Vector3(1.58, 4.18, 0.55)], [0.14, 0.12, 0.10], 0.56],
+		# 주 가지 3(가장 높은 중앙)
+		[[Vector3(-0.16, 2.52, 0.06), Vector3(-0.14, 3.55, -0.45), Vector3(-0.08, 4.58, -0.72), Vector3(-0.05, 5.38, -0.78)], [0.19, 0.15, 0.13, 0.10], 0.74],
+		# 주 가지 4(낮은 앞쪽)
+		[[Vector3(-0.16, 2.35, 0.10), Vector3(0.28, 2.95, 0.78), Vector3(0.46, 3.72, 1.15), Vector3(0.50, 4.32, 1.22)], [0.17, 0.14, 0.12, 0.10], 0.60],
+		# 주 가지 5(뒤쪽)
+		[[Vector3(-0.15, 2.48, 0.05), Vector3(-0.88, 3.18, -0.65), Vector3(-1.12, 4.02, -0.96)], [0.16, 0.13, 0.10], 0.58],
+		# 낮은 곁가지
+		[[Vector3(-0.10, 1.68, 0.06), Vector3(0.62, 2.15, 0.45), Vector3(0.86, 2.85, 0.58)], [0.14, 0.12, 0.10], 0.52],
+	]
+	for li: int in range(limbs0.size()):
+		var pts: Array = limbs0[li][0]
+		var rads: Array = limbs0[li][1]
+		var tr: float = float(limbs0[li][2])
+		k.paint(JOSHUA_BARK, 0.94, 0.0, 0.28)
+		_taper_tube(k, pts, rads, 6, 0.0, 0.08, 440 + li, false, true, 0.85)
+		var tip_p: Vector3 = pts[pts.size() - 1]
+		var tip_d: Vector3 = (tip_p - (pts[pts.size() - 2] as Vector3)).normalized()
+		_yucca_tuft(k, tip_p + tip_d * 0.12, tip_d, tr * 1.22, 16, 460 + li * 17)
+	# 밑동 사막 자갈
+	k.paint(SANDROCK_MID, 0.94, 0.0, 0.12)
+	_rock_chunk(k, Vector3(0.42, 0.12, -0.32), Vector3(0.48, 0.22, 0.38), 3, 7, 490, 0.22, 0.0, 0.42)
+
+
+# ===== 6. 사막: dead_tree_a (햇볕에 바랜 고사목, 높이 ~6.8m) =====
+static func _dead_tree_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 3가닥 마른 기둥·가지 = 21 tris
+		k.paint(DEAD_WOOD_LIT, 0.94, 0.0, 0.16)
+		_lod2_column(k, Vector3(0.0, 0.0, 0.0), Vector3(-0.35, 6.2, 0.22), 0.38, 0.10)
+		_lod2_column(k, Vector3(-0.18, 2.8, 0.10), Vector3(2.2, 5.4, -0.85), 0.18, 0.05)
+		_lod2_column(k, Vector3(-0.22, 3.3, 0.12), Vector3(-2.1, 5.2, 1.05), 0.16, 0.05)
+		return
+
+	if k.lod == 1:
+		# 5각 휜 줄기(40) + 4갈래 마른 가지(4x24=96) + 잔가지 2개(24) = 160 tris (<=200)
+		k.paint(DEAD_WOOD_LIT, 0.94, 0.0, 0.18)
+		_taper_tube(k, [
+			Vector3(0.0, 0.0, 0.0), Vector3(-0.08, 1.6, 0.05),
+			Vector3(-0.22, 3.4, 0.14), Vector3(-0.10, 5.2, -0.05), Vector3(-0.28, 6.65, -0.15),
+		], [0.44, 0.30, 0.23, 0.14, 0.04], 5, 0.45, 0.0, 501, false, true)
+		_taper_tube(k, [Vector3(-0.18, 2.75, 0.10), Vector3(1.05, 3.85, -0.45), Vector3(2.25, 4.95, -0.92), Vector3(2.65, 5.65, -1.05)], [0.19, 0.13, 0.08, 0.03], 4, 0.0, 0.0, 502, false, true)
+		_taper_tube(k, [Vector3(-0.22, 3.25, 0.14), Vector3(-1.15, 4.15, 0.65), Vector3(-2.15, 4.95, 1.15), Vector3(-2.55, 5.55, 1.35)], [0.17, 0.12, 0.07, 0.03], 4, 0.0, 0.0, 503, false, true)
+		_taper_tube(k, [Vector3(-0.16, 3.95, 0.06), Vector3(0.45, 4.85, 1.15), Vector3(0.92, 5.65, 1.75)], [0.14, 0.09, 0.03], 4, 0.0, 0.0, 504, false, true)
+		_taper_tube(k, [Vector3(-0.12, 4.65, -0.02), Vector3(-0.78, 5.45, -1.05), Vector3(-1.18, 6.25, -1.48)], [0.12, 0.08, 0.03], 4, 0.0, 0.0, 505, false, true)
+		return
+
+	# LOD 0: 뒤틀린 고사목 줄기 + 드러난 뿌리 4가닥 + 굵은 가지 5개 + 부러진 잔가지 7개 + 사막 돌 ≈ 1,080 tris
+	k.paint(DEAD_WOOD_LIT, 0.94, 0.0, 0.20)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0), Vector3(-0.04, 0.9, 0.04),
+		Vector3(-0.16, 2.1, 0.12), Vector3(-0.24, 3.4, 0.16),
+		Vector3(-0.12, 4.7, 0.02), Vector3(-0.18, 5.85, -0.10), Vector3(-0.34, 6.75, -0.18),
+	], [0.46, 0.34, 0.29, 0.24, 0.17, 0.10, 0.03], 8, 0.58, 0.08, 510, true, true, 0.78)
+	# 땅 위로 뻗어 나온 마른 뿌리 4가닥
+	k.paint(DEAD_WOOD_DARK, 0.94, 0.0, 0.24)
+	for ri: int in range(4):
+		var ra: float = float(ri) * PI * 0.5 + 0.35
+		_taper_tube(k, [
+			Vector3(cos(ra) * 0.28, 0.55, sin(ra) * 0.28),
+			Vector3(cos(ra) * 0.78, 0.22, sin(ra) * 0.78),
+			Vector3(cos(ra) * 1.25, 0.03, sin(ra) * 1.25),
+		], [0.16, 0.10, 0.035], 5, 0.0, 0.04, 515 + ri, false, true)
+	# 주요 마른 가지 5개 + 꺾인 잔가지 7개
+	var branches0: Array = [
+		[[Vector3(-0.18, 2.65, 0.12), Vector3(0.65, 3.25, -0.25), Vector3(1.55, 4.10, -0.65), Vector3(2.35, 5.05, -0.95), Vector3(2.78, 5.82, -1.12)], [0.21, 0.16, 0.12, 0.07, 0.025], 6, DEAD_WOOD_LIT],
+		[[Vector3(1.55, 4.10, -0.65), Vector3(1.98, 4.25, 0.18), Vector3(2.38, 4.78, 0.58)], [0.10, 0.06, 0.022], 5, DEAD_WOOD_DARK],
+		[[Vector3(0.65, 3.25, -0.25), Vector3(0.92, 4.18, -0.98), Vector3(1.12, 4.95, -1.35)], [0.10, 0.06, 0.022], 5, DEAD_WOOD_LIT],
+		[[Vector3(-0.22, 3.20, 0.15), Vector3(-0.92, 3.78, 0.55), Vector3(-1.75, 4.52, 0.96), Vector3(-2.45, 5.38, 1.32)], [0.19, 0.14, 0.09, 0.028], 6, DEAD_WOOD_LIT],
+		[[Vector3(-1.75, 4.52, 0.96), Vector3(-2.22, 4.35, 0.35), Vector3(-2.65, 4.65, -0.05)], [0.09, 0.055, 0.02], 5, DEAD_WOOD_DARK],
+		[[Vector3(-0.92, 3.78, 0.55), Vector3(-0.95, 4.75, 1.18), Vector3(-1.02, 5.55, 1.48)], [0.10, 0.06, 0.022], 5, DEAD_WOOD_LIT],
+		[[Vector3(-0.18, 3.92, 0.08), Vector3(0.32, 4.55, 0.85), Vector3(0.82, 5.32, 1.52), Vector3(1.05, 6.02, 1.82)], [0.15, 0.11, 0.07, 0.024], 5, DEAD_WOOD_LIT],
+		[[Vector3(0.32, 4.55, 0.85), Vector3(0.98, 4.88, 0.95), Vector3(1.42, 5.32, 1.05)], [0.08, 0.05, 0.02], 4, DEAD_WOOD_DARK],
+		[[Vector3(-0.14, 4.62, 0.0), Vector3(-0.62, 5.25, -0.78), Vector3(-1.12, 5.95, -1.35), Vector3(-1.32, 6.52, -1.58)], [0.13, 0.09, 0.055, 0.022], 5, DEAD_WOOD_LIT],
+		[[Vector3(-0.16, 5.45, -0.06), Vector3(0.45, 6.15, -0.42), Vector3(0.82, 6.72, -0.62)], [0.09, 0.055, 0.02], 4, DEAD_WOOD_DARK],
+		[[Vector3(-0.12, 2.05, 0.10), Vector3(-0.85, 2.25, -0.62), Vector3(-1.28, 2.65, -0.95)], [0.11, 0.065, 0.025], 5, DEAD_WOOD_DARK],
+		[[Vector3(2.35, 5.05, -0.95), Vector3(2.65, 5.35, -0.42), Vector3(2.92, 5.75, -0.15)], [0.065, 0.04, 0.018], 4, DEAD_WOOD_LIT],
+		[[Vector3(-2.15, 4.95, 1.15), Vector3(-2.35, 5.55, 1.55), Vector3(-2.48, 6.08, 1.72)], [0.065, 0.04, 0.018], 4, DEAD_WOOD_LIT],
+		[[Vector3(-0.62, 5.25, -0.78), Vector3(-1.25, 5.45, -0.42), Vector3(-1.62, 5.78, -0.18)], [0.075, 0.045, 0.018], 4, DEAD_WOOD_DARK],
+	]
+	for bi: int in range(branches0.size()):
+		var b: Array = branches0[bi]
+		k.paint(b[3], 0.94, 0.0, 0.18)
+		_taper_tube(k, b[0], b[1], int(b[2]), 0.0, 0.04, 530 + bi, false, true, 0.78)
+	# 밑동 붉은 사막 돌 2개
+	k.paint(SANDROCK_MID, 0.94, 0.0, 0.12)
+	_rock_chunk(k, Vector3(0.65, 0.16, 0.55), Vector3(0.62, 0.30, 0.48), 3, 7, 560, 0.22, 0.0, 0.42)
+	k.paint(SANDROCK_DARK, 0.94, 0.0, 0.14)
+	_rock_chunk(k, Vector3(-0.72, 0.14, -0.52), Vector3(0.50, 0.24, 0.42), 3, 7, 561, 0.22, 0.0, 0.42)
+
+
+# ===== 7. 사막: sandrock_a (층이 진 붉은 바위 8m, 높이 ~8.2m, 폭 ~9.2m) =====
+static func _sandrock_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 주 층리 바위(36) + 옆 턱(24) = 60 tris (<=120)
+		k.paint(SANDROCK_MID, 0.94, 0.0, 0.10)
+		_strata_rock(k, Vector3(-0.35, 0.0, 0.10), 3.3, 2.7, 8.1, 3, 6, 601, 0.2)
+		k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+		_strata_rock(k, Vector3(2.45, 0.0, -0.45), 2.1, 1.85, 4.4, 2, 6, 602, 1.1)
+		return
+
+	if k.lod == 1:
+		# 주 붉은 사암 탑(120) + 우측 턱(72) + 좌측 턱(60) = 252 tris (<=25% of ~1,200)
+		k.paint(SANDROCK_MID, 0.94, 0.0, 0.10)
+		_strata_rock(k, Vector3(-0.35, 0.0, 0.10), 3.25, 2.65, 8.1, 6, 10, 605, 0.2)
+		k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+		_strata_rock(k, Vector3(2.45, 0.0, -0.45), 2.15, 1.85, 4.5, 4, 9, 606, 1.1)
+		k.paint(SANDROCK_LIT, 0.94, 0.0, 0.08)
+		_strata_rock(k, Vector3(-2.65, 0.0, 1.15), 1.85, 1.55, 3.2, 4, 8, 607, 2.2)
+		return
+
+	# LOD 0: 연속 계단식 붉은 사암 메사 + 지층 띠 + 부속 암봉 2개 + 낙석 5개 (~1,280 tris, 바위 예산 200~1,500)
+	# 하나의 연속 메사 절벽(12단)으로 우산 턱을 없애고, 바깥에 얇은 퇴적 띠를 둘러 지층 색 차이를 살린다
+	k.paint(SANDROCK_MID, 0.94, 0.0, 0.10)
+	_strata_rock(k, Vector3(-0.35, 0.0, 0.10), 3.45, 2.85, 8.20, 12, 16, 610, 0.2, 0.44)
+	# 하단 짙은 붉은 사암 기단 띠 & 상단 황토 사암 지층 띠(본체에 밀착)
+	k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+	_strata_rock(k, Vector3(-0.35, 0.0, 0.10), 3.68, 3.05, 2.35, 4, 14, 610, 0.2, 0.80)
+	k.paint(SANDROCK_OCHRE, 0.94, 0.0, 0.08)
+	_strata_rock(k, Vector3(-0.33, 4.65, 0.09), 2.15, 1.78, 1.45, 3, 12, 611, 0.25, 0.84)
+	# 우측 계단식 부속 암봉(5.1m)
+	k.paint(SANDROCK_DARK, 0.94, 0.0, 0.10)
+	_strata_rock(k, Vector3(2.45, 0.0, -0.45), 2.25, 1.90, 5.15, 7, 12, 615, 1.1, 0.48)
+	# 좌측 붉은 사암 턱(3.5m)
+	k.paint(SANDROCK_LIT, 0.94, 0.0, 0.09)
+	_strata_rock(k, Vector3(-2.55, 0.0, 1.05), 1.90, 1.58, 3.55, 6, 12, 617, 2.2, 0.50)
+	# 주변에 굴러 떨어진 사암 덩어리 5개
+	for fb: Array in [
+		[Vector3(1.15, 0.42, 2.15), Vector3(1.15, 0.85, 0.92), SANDROCK_DARK, 620],
+		[Vector3(-1.85, 0.35, -2.15), Vector3(1.05, 0.72, 0.86), SANDROCK_MID, 621],
+		[Vector3(3.55, 0.28, 1.15), Vector3(0.88, 0.58, 0.72), SANDROCK_LIT, 622],
+		[Vector3(-3.55, 0.26, -0.65), Vector3(0.82, 0.54, 0.68), SANDROCK_OCHRE, 623],
+		[Vector3(0.25, 0.22, -2.55), Vector3(0.76, 0.46, 0.65), SANDROCK_DARK, 624],
+	]:
+		k.paint(fb[2], 0.94, 0.0, 0.12)
+		_rock_chunk(k, fb[0], fb[1], 4, 8, int(fb[3]), 0.24, 0.12, 0.38, Vector3(0.05, float(int(fb[3]) % 6), -0.04))
+
+
+# ===== 8. 사막: sandarch_a (자연 붉은 바위 아치 14m, 폭 ~14.4m, 높이 ~11.2m) =====
+# 비대칭 풍화 사암 아치 교량 구간(열린 통로가 아래에 뚫려 있음).
+static func _arch_span(k: MeshKit, segs: int, sides: int, seed_val: int) -> void:
+	var rings: Array = []
+	var prev_t := Vector3.ZERO
+	var side_v := Vector3.FORWARD
+	var up_v := Vector3.UP
+	var ph: float = float(seed_val * 43 % 199) * 0.03
+	for i: int in range(segs + 1):
+		var t: float = float(i) / float(segs)
+		# x: -4.45 → +4.45 (전체 아치 폭 ~14.4m, 한 칸 16m 안에 안착), y: 1.3 → 10.6
+		var ang_arc: float = lerpf(PI * 0.94, PI * 0.06, t)
+		var cx: float = cos(ang_arc) * 4.55
+		var cy: float = sin(ang_arc) * 8.55 + 1.15 + 0.32 * sin(t * PI * 2.0)
+		var cz: float = sin(t * PI) * 0.38 - 0.12
+		var pos := Vector3(cx, cy, cz)
+		var dt: float = 0.02
+		var t2: float = minf(1.0, t + dt)
+		var a2: float = lerpf(PI * 0.94, PI * 0.06, t2)
+		var p2 := Vector3(cos(a2) * 4.55, sin(a2) * 8.55 + 1.15 + 0.32 * sin(t2 * PI * 2.0), sin(t2 * PI) * 0.38 - 0.12)
+		var tang: Vector3 = (p2 - pos).normalized()
+		if i == segs:
+			var t0: float = maxf(0.0, t - dt)
+			var a0: float = lerpf(PI * 0.94, PI * 0.06, t0)
+			var p0 := Vector3(cos(a0) * 4.55, sin(a0) * 8.55 + 1.15 + 0.32 * sin(t0 * PI * 2.0), sin(t0 * PI) * 0.38 - 0.12)
+			tang = (pos - p0).normalized()
+		if i == 0:
+			side_v = Vector3.FORWARD
+			up_v = tang.cross(side_v).normalized()
+		else:
+			var rot_axis: Vector3 = prev_t.cross(tang)
+			var sin_a: float = rot_axis.length()
+			if sin_a > 1e-5:
+				var q := Basis(rot_axis / sin_a, atan2(sin_a, clampf(prev_t.dot(tang), -1.0, 1.0)))
+				side_v = (q * side_v).normalized()
+			side_v = (side_v - tang * side_v.dot(tang)).normalized()
+			up_v = tang.cross(side_v).normalized()
+		prev_t = tang
+		var arch_mid: float = sin(t * PI)
+		var w_rad: float = lerpf(2.05, 1.28, pow(arch_mid, 0.72)) * (1.0 + 0.08 * sin(t * TAU * 3.0 + ph))
+		var h_rad: float = lerpf(1.85, 1.10, pow(arch_mid, 0.78)) * (1.0 + 0.10 * cos(t * TAU * 4.0 + ph))
+		var ring: Array = []
+		for j: int in range(sides):
+			var a: float = TAU * float(j) / float(sides)
+			var crag: float = 1.0 + 0.15 * sin(a * 3.0 + t * 8.0 + ph) + 0.09 * cos(a * 5.0 - t * 6.0)
+			var ly: float = sin(a) * h_rad * crag
+			var lx: float = cos(a) * w_rad * crag
+			if ly > h_rad * 0.65:
+				ly = h_rad * 0.65 + (ly - h_rad * 0.65) * 0.45
+			ring.append(pos + side_v * lx + up_v * ly)
+		rings.append(ring)
+	k.loft(rings, true, true, true, 0.40)
+
+
+static func _sandarch_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		k.paint(SANDROCK_MID, 0.94, 0.0, 0.10)
+		_arch_span(k, 6, 5, 701)
+		k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+		_strata_rock(k, Vector3(-4.55, 0.0, 0.0), 2.35, 2.15, 5.2, 3, 6, 702, 0.2, 0.58)
+		_strata_rock(k, Vector3(4.55, 0.0, 0.0), 2.25, 2.05, 4.9, 3, 6, 703, 1.3, 0.58)
+		return
+
+	if k.lod == 1:
+		# 아치 본체(220) + 좌우 층리 기둥(140+140) + 부벽 2개(80) = ~580 tris (<=25% of ~2,550)
+		k.paint(SANDROCK_MID, 0.94, 0.0, 0.10)
+		_arch_span(k, 11, 8, 705)
+		k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+		_strata_rock(k, Vector3(-4.60, 0.0, 0.0), 2.55, 2.35, 5.8, 6, 10, 706, 0.2, 0.56)
+		_strata_rock(k, Vector3(4.60, 0.0, 0.0), 2.45, 2.25, 5.5, 6, 10, 707, 1.3, 0.56)
+		k.paint(SANDROCK_LIT, 0.94, 0.0, 0.09)
+		_strata_rock(k, Vector3(-5.85, 0.0, 0.65), 1.45, 1.25, 3.8, 4, 8, 708, 1.2, 0.48)
+		return
+
+	# LOD 0: 14m 자연 사암 아치(~960) + 좌우 연속 층리 교대·부벽(~1,180) + 상단 지층 능선(~200) + 낙석·사막 덤불(~360) ≈ 2,700 tris
+	k.paint(SANDROCK_MID, 0.94, 0.0, 0.10)
+	_arch_span(k, 26, 16, 710)
+	# 왼쪽 교대(연속 10단 사암 기둥 + 하단 기단 띠 + 바깥 부벽)
+	k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+	_strata_rock(k, Vector3(-4.65, 0.0, 0.0), 2.65, 2.45, 6.2, 10, 14, 711, 0.25, 0.54)
+	k.paint(SANDROCK_LIT, 0.94, 0.0, 0.09)
+	_strata_rock(k, Vector3(-5.95, 0.0, 0.65), 1.55, 1.38, 4.3, 6, 12, 713, 1.2, 0.46)
+	# 오른쪽 교대(연속 10단 사암 기둥 + 바깥 사암 능선)
+	k.paint(SANDROCK_DARK, 0.94, 0.0, 0.12)
+	_strata_rock(k, Vector3(4.60, 0.0, -0.08), 2.55, 2.35, 5.9, 10, 14, 714, 1.35, 0.54)
+	k.paint(SANDROCK_OCHRE, 0.94, 0.0, 0.08)
+	_strata_rock(k, Vector3(5.85, 0.0, -0.60), 1.48, 1.30, 3.8, 6, 12, 716, 2.3, 0.46)
+	# 아치 어깨와 꼭대기에 녹아든 층리 능선(따로 떠 보이지 않도록 깊이 파묻음)
+	k.paint(SANDROCK_LIT, 0.94, 0.0, 0.09)
+	_rock_chunk(k, Vector3(-2.45, 7.65, 0.12), Vector3(1.85, 1.25, 1.55), 5, 10, 718, 0.22, 0.12, 0.38, Vector3(0.03, 0.2, 0.45), -99.0)
+	k.paint(SANDROCK_OCHRE, 0.94, 0.0, 0.08)
+	_rock_chunk(k, Vector3(2.35, 7.45, 0.08), Vector3(1.75, 1.15, 1.48), 5, 10, 719, 0.22, 0.12, 0.38, Vector3(-0.02, -0.2, -0.45), -99.0)
+	# 통로 양옆 낙석과 사막 건초 관목
+	for nb: Array in [
+		[Vector3(-2.85, 0.35, 1.65), Vector3(1.05, 0.72, 0.88), SANDROCK_LIT, 720],
+		[Vector3(2.95, 0.32, -1.55), Vector3(1.02, 0.68, 0.84), SANDROCK_DARK, 721],
+		[Vector3(-3.65, 0.28, -2.05), Vector3(0.92, 0.56, 0.76), SANDROCK_OCHRE, 722],
+		[Vector3(3.75, 0.28, 1.95), Vector3(0.88, 0.54, 0.74), SANDROCK_MID, 723],
+		[Vector3(-5.85, 0.24, -1.45), Vector3(0.82, 0.48, 0.70), SANDROCK_DARK, 724],
+	]:
+		k.paint(nb[2], 0.94, 0.0, 0.12)
+		_rock_chunk(k, nb[0], nb[1], 4, 8, int(nb[3]), 0.24, 0.10, 0.40)
+	for sb: Array in [
+		[Vector3(-3.45, 0.34, 2.25), Vector3(0.65, 0.44, 0.58), 725],
+		[Vector3(3.45, 0.32, -2.10), Vector3(0.58, 0.42, 0.54), 726],
+	]:
+		k.paint(JOSHUA_LEAF_DARK, 0.88, 0.0, 0.10)
+		_blob(k, sb[0], sb[1], 3, 6, 0.24, int(sb[2]), 1.15, Vector3.ZERO, 0.42)
+
+
+# ===== 9. 사막: oasis_a (지름 10m 웅덩이와 야자, 13.5x13.5m, 높이 ~9.4m) =====
+# 사막 웅덩이 모래 둑 + 젖은 호안 + 맑은 물판(바닥에서 자연스럽게 솟은 둑).
+static func _oasis_basin(k: MeshKit, segs: int, seed_val: int) -> void:
+	var ph: float = float(seed_val * 31 % 199) * 0.03
+	# 바깥 모래 둑 고리 (지면 y=0 → 둑 마루 y=0.58 → 젖은 호안 y=0.14)
+	var sand_rings: Array = []
+	var profile_sand: Array = [
+		[6.45, 0.00], [5.85, 0.42], [5.25, 0.56], [4.75, 0.34], [4.30, 0.10],
+	]
+	for pi: int in range(profile_sand.size()):
+		var r_base: float = float(profile_sand[pi][0])
+		var y_base: float = float(profile_sand[pi][1])
+		var ring: Array = []
+		for j: int in range(segs):
+			var a: float = TAU * float(j) / float(segs)
+			var wobble: float = 1.0 + 0.07 * sin(a * 2.0 + ph) + 0.05 * cos(a * 3.0 - ph)
+			var dy: float = 0.0 if pi == 0 else (0.14 * sin(a * 3.0 + ph) * (1.0 if pi == 2 else 0.5))
+			ring.append(Vector3(cos(a) * r_base * wobble, maxf(0.0, y_base + dy), sin(a) * r_base * wobble))
+		sand_rings.append(ring)
+	k.paint(SAND_LIGHT, 0.94, 0.0, 0.06)
+	k.loft(sand_rings, true, false, false, 0.85)
+	# 젖은 어두운 모래 호안(r=4.65 → 3.70)
+	var wet_rings: Array = []
+	for wp: Array in [[4.72, 0.28], [4.25, 0.12], [3.60, 0.04]]:
+		var ring: Array = []
+		for j: int in range(segs):
+			var a: float = TAU * float(j) / float(segs)
+			var wobble: float = 1.0 + 0.07 * sin(a * 2.0 + ph) + 0.05 * cos(a * 3.0 - ph)
+			ring.append(Vector3(cos(a) * float(wp[0]) * wobble, float(wp[1]), sin(a) * float(wp[0]) * wobble))
+		wet_rings.append(ring)
+	k.paint(SAND_WET, 0.94, 0.0, 0.10)
+	k.loft(wet_rings, true, false, false, 0.9)
+	# 맑은 에메랄드 물 표면(rough=0.16 → 매끈한 수면 반사, 유리 격자 없음)
+	var water_rings: Array = []
+	for wr: Array in [[4.82, 0.20], [3.10, 0.21], [0.05, 0.22]]:
+		var ring: Array = []
+		for j: int in range(segs):
+			var a: float = TAU * float(j) / float(segs)
+			var wobble: float = 1.0 + 0.07 * sin(a * 2.0 + ph) + 0.05 * cos(a * 3.0 - ph)
+			ring.append(Vector3(cos(a) * float(wr[0]) * wobble, float(wr[1]), sin(a) * float(wr[0]) * wobble))
+		water_rings.append(ring)
+	k.paint(OASIS_WATER_SHALLOW, 0.16, 0.0, 0.0)
+	k.loft([water_rings[0], water_rings[1]], true, false, false, 1.2)
+	k.paint(OASIS_WATER_DEEP, 0.15, 0.0, 0.0)
+	k.loft([water_rings[1], water_rings[2]], true, false, false, 1.2)
+
+
+static func _oasis_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 웅덩이 둑·물(84) + 야자 2그루(22+22) = 128 tris (<=200)
+		_oasis_basin(k, 7, 801)
+		k.paint(PALM_BARK, 0.94, 0.0, 0.25)
+		_taper_tube(k, [Vector3(-4.2, 0.3, -2.5), Vector3(-2.6, 8.2, -1.5)], [0.34, 0.15], 3, 0.2, 0.0, 802, false, false)
+		k.paint(PALM_LEAF_MID, 0.84, 0.0, 0.08)
+		_blob(k, Vector3(-2.5, 8.4, -1.4), Vector3(3.2, 1.15, 3.2), 2, 4, 0.10, 803, 1.1, Vector3.ZERO, 0.32)
+		k.paint(PALM_BARK, 0.94, 0.0, 0.25)
+		_taper_tube(k, [Vector3(4.1, 0.3, 2.2), Vector3(2.9, 6.2, 1.3)], [0.28, 0.13], 3, 0.2, 0.0, 804, false, false)
+		k.paint(PALM_LEAF_LIT, 0.84, 0.0, 0.08)
+		_blob(k, Vector3(2.8, 6.4, 1.2), Vector3(2.6, 1.0, 2.6), 2, 4, 0.10, 805, 1.1, Vector3.ZERO, 0.32)
+		return
+
+	if k.lod == 1:
+		# 웅덩이(192) + 야자 3그루(~390) + 풀·바위(~160) = ~742 tris (<=25% of ~3,800)
+		_oasis_basin(k, 14, 808)
+		_oasis_palm(k, Vector3(-4.2, 0.32, -2.6), Vector3(1.5, 0.0, 1.0), 8.2, 6, 3.5, 4, 4, 3, 3, 810)
+		_oasis_palm(k, Vector3(4.3, 0.30, 2.0), Vector3(-1.2, 0.0, -0.7), 6.2, 5, 2.9, 4, 4, 3, 3, 811)
+		_oasis_palm(k, Vector3(-3.2, 0.30, 3.6), Vector3(0.9, 0.0, -0.9), 4.6, 5, 2.4, 3, 4, 2, 3, 812)
+		for oi: int in range(5):
+			var oa: float = float(oi) * TAU / 5.0 + 0.5
+			k.paint(PALM_LEAF_MID if oi % 2 == 0 else PALM_LEAF_DARK, 0.86, 0.0, 0.06)
+			_blob(k, Vector3(cos(oa) * 4.75, 0.55, sin(oa) * 4.75), Vector3(0.95, 0.62, 0.88), 2, 5, 0.18, 815 + oi, 1.15, Vector3.ZERO, 0.38)
+		k.paint(SANDROCK_MID, 0.94, 0.0, 0.12)
+		_rock_chunk(k, Vector3(3.4, 0.25, -3.5), Vector3(1.35, 0.95, 1.15), 3, 6, 820, 0.22, 0.0, 0.42)
+		return
+
+	# LOD 0: 지름 10m 오아시스 웅덩이(~384) + 야자 3그루(~2,250) + 물가 수풀·갈대(~640) + 바위(~320) + 나무 물긷는 발판·항아리(~180) ≈ 3,774 tris
+	_oasis_basin(k, 24, 830)
+	# 웅덩이 쪽으로 우아하게 몸을 기울인 대추야자 3그루(모래 둑에 뿌리를 깊이 내림)
+	_oasis_palm(k, Vector3(-4.35, 0.18, -2.65), Vector3(1.65, 0.0, 1.05), 8.4, 11, 3.65, 10, 7, 6, 4, 831)
+	_oasis_palm(k, Vector3(4.40, 0.18, 2.10), Vector3(-1.35, 0.0, -0.75), 6.6, 10, 3.05, 9, 6, 6, 4, 832)
+	_oasis_palm(k, Vector3(-3.45, 0.18, 3.60), Vector3(1.05, 0.0, -0.95), 4.9, 9, 2.55, 8, 6, 5, 4, 833)
+	# 물가 푸른 오아시스 관목·갈대 덤불(단일 반구 대신 불규칙 다중 뭉치 + 솟은 풀줄기)
+	var bush_angles: Array = [0.25, 0.78, 1.35, 2.05, 2.75, 3.45, 4.18, 4.88, 5.55]
+	for bi: int in range(bush_angles.size()):
+		var ba: float = float(bush_angles[bi])
+		var br: float = 4.65 + 0.30 * sin(float(bi) * 2.1)
+		var bpos := Vector3(cos(ba) * br, 0.38, sin(ba) * br)
+		var bs: float = 0.70 + 0.28 * absf(sin(float(bi) * 1.7 + 0.4))
+		k.paint(PALM_LEAF_DARK, 0.86, 0.0, 0.06)
+		_blob(k, bpos, Vector3(0.85 * bs, 0.50 * bs, 0.78 * bs), 3, 6, 0.26, 840 + bi * 7, 1.15, Vector3(0, ba, 0), 0.42)
+		k.paint(PALM_LEAF_LIT if bi % 2 == 0 else PALM_LEAF_MID, 0.85, 0.0, 0.05)
+		_blob(k, bpos + Vector3(cos(ba + 0.8) * 0.36, 0.22 * bs, sin(ba + 0.8) * 0.36), Vector3(0.58 * bs, 0.42 * bs, 0.52 * bs), 3, 5, 0.25, 845 + bi * 7, 1.15, Vector3(0, ba + 0.5, 0), 0.35)
+		for ri: int in range(3):
+			var ra: float = ba + float(ri - 1) * 0.45
+			var rbase: Vector3 = bpos + Vector3(cos(ra) * 0.28, -0.06, sin(ra) * 0.28)
+			var rtip: Vector3 = rbase + Vector3(-cos(ba) * 0.35 + cos(ra) * 0.22, 0.95 + float(ri % 2) * 0.32, -sin(ba) * 0.35 + sin(ra) * 0.22)
+			k.paint(PALM_LEAF_LIT, 0.84, 0.0, 0.05)
+			_lod2_column(k, rbase, rtip, 0.045, 0.01)
+	# 물가 사암 바위 5개(일부는 물속에 발을 담금)
+	for rk: Array in [
+		[Vector3(3.45, 0.26, -3.45), Vector3(1.45, 1.05, 1.18), SANDROCK_MID, 860],
+		[Vector3(4.55, 0.24, -2.55), Vector3(0.92, 0.68, 0.82), SANDROCK_LIT, 861],
+		[Vector3(-4.85, 0.22, 0.85), Vector3(1.12, 0.78, 0.94), SANDROCK_DARK, 862],
+		[Vector3(0.85, 0.14, 4.35), Vector3(0.88, 0.56, 0.76), SANDROCK_OCHRE, 863],
+		[Vector3(-1.35, 0.16, -4.45), Vector3(0.95, 0.62, 0.82), SANDROCK_MID, 864],
+	]:
+		k.paint(rk[2], 0.94, 0.0, 0.10)
+		_rock_chunk(k, rk[0], rk[1], 5, 9, int(rk[3]), 0.24, 0.08, 0.40, Vector3(0, float(int(rk[3]) % 6), 0))
+	# -Z 물가 작은 나무 물긷는 발판 + 테라코타 물항아리 2개
+	k.paint(PALM_BARK, 0.80, 0.0, 0.24)
+	for pi: int in range(5):
+		k.box(Vector3(1.45, 0.08, 0.24), Vector3(0.35, 0.42, -4.75 + float(pi) * 0.28), 0.015)
+	for px: float in [-0.28, 0.98]:
+		for pz: float in [-4.72, -3.62]:
+			k.cyl(0.08, 0.52, Vector3(px, 0.20, pz), "y", 6)
+	k.paint(Color("#a85836"), 0.72, 0.0, 0.08)
+	k.lathe([[0.0, 0.12], [0.14, 0.24], [0.34, 0.22], [0.46, 0.11], [0.54, 0.15]], Vector3(1.42, 0.36, -4.55), "y", 10, 0.9)
+	k.lathe([[0.0, 0.10], [0.12, 0.19], [0.28, 0.17], [0.38, 0.09], [0.44, 0.12]], Vector3(1.82, 0.34, -4.28), "y", 10, 0.9)
+
