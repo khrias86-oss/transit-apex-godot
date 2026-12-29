@@ -152,7 +152,7 @@ func _drift(sec: float, turn: float, zoom: float, move: Vector3 = Vector3.ZERO) 
 		await process_frame
 
 
-func _ride(mode: String, want: Callable = Callable()) -> Dictionary:
+func _ride(mode: String, want: Callable = Callable(), anywhere: bool = false) -> Dictionary:
 	var best: Dictionary = {}
 	for v: Dictionary in main.engine.state["vehicles"]:
 		if v["mode"] != mode or v["state"] != "moving":
@@ -160,11 +160,13 @@ func _ride(mode: String, want: Callable = Callable()) -> Dictionary:
 		# 역이나 항구를 벗어나 길 가운데를 달리는 것만 고른다
 		var n: float = float((main.engine._find_route(v["route_id"])["path"] as Array).size())
 		var part: float = float(v["path_index"]) / maxf(1.0, n)
-		if part < 0.25 or part > 0.6:
+		if not anywhere and (part < 0.25 or part > 0.6):
 			continue
 		if main.vehicle_manager.position_of(v["id"]) != Vector3.INF and (not want.is_valid() or want.call(v)):
 			if best.is_empty() or float(v["v"]) > float(best["v"]):
 				best = v
+	if best.is_empty() and not anywhere:
+		return _ride(mode, want, true)
 	return best
 
 
