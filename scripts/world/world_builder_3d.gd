@@ -75,6 +75,7 @@ var roads: RoadView
 var cities: CityView
 var stations_view: StationView
 var way_view: WayView
+var streets: StreetLife
 var _chimneys: Array = []
 var _chimney_t: float = 0.0
 var fleet_smoke: SmokeField
@@ -107,6 +108,7 @@ func _create_layers() -> void:
 	cities = CityView.new(); structures_root.add_child(cities); cities.setup(self)
 	stations_view = StationView.new(); structures_root.add_child(stations_view); stations_view.setup(self)
 	way_view = WayView.new(); structures_root.add_child(way_view); way_view.setup(self)
+	streets = StreetLife.new(); structures_root.add_child(streets); streets.setup(self)
 	preview_root = Node3D.new(); preview_root.name = "PreviewLayer"; add_child(preview_root)
 	weather_root = Node3D.new(); weather_root.name = "WeatherLayer"; add_child(weather_root)
 
@@ -519,7 +521,7 @@ func rebuild_all() -> void:
 	for key: Vector2i in _chunk_nodes:
 		(_chunk_nodes[key] as Node3D).queue_free()
 	_chunk_nodes.clear()
-	for part: Node3D in [tracks, roads, cities, stations_view, way_view]:
+	for part: Node3D in [tracks, roads, cities, stations_view, way_view, streets]:
 		part.call("clear")
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
 	terrain.set_look(Lands.of(engine)["look"])

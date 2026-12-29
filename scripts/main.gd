@@ -42,6 +42,7 @@ func _ready() -> void:
 	engine = TycoonEngine.new({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE})
 	world_builder.bind_engine(engine)
 	vehicle_manager.bind(engine, world_builder)
+	world_builder.streets.fleet = vehicle_manager
 	camera_rig.sky = $SkyRig
 	camera_rig.set_world(world_builder)
 	audio_mgr.bind(engine, world_builder, camera_rig, vehicle_manager)
