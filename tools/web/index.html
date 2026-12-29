@@ -30,7 +30,7 @@ p{margin:6px 0 14px;max-width:60ch}
 <script>
 {
   // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
-  const FILES = {'index.wasm': ['engine.bin', 'application/wasm', __WASM__], 'index.pck': ['game.bin', 'application/octet-stream', __PCK__]};
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', __WASM__], 'index.pck': [['__GAME__'], 'application/octet-stream', __PCK__]};
   const total = __TOTAL__;
   const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
   let got = 0;
@@ -38,16 +38,28 @@ p{margin:6px 0 14px;max-width:60ch}
   window.fetch = async (url, init) => {
     const key = Object.keys(FILES).find(k => String(url && url.url || url).split('?')[0].endsWith(k));
     if (!key) return realFetch(url, init);
-    const [name, type, size] = FILES[key];
-    const res = await realFetch(name);
-    if (!res.ok) throw new Error(name + ' ' + res.status);
+    const [names, type, size] = FILES[key];
+    const parts = await Promise.all(names.map(async n => {
+      const r = await realFetch(n);
+      if (!r.ok) throw new Error(n + ' ' + r.status);
+      return r.body.getReader();
+    }));
+    let at = 0;
+    const joined = new ReadableStream({async pull(c) {
+      while (at < parts.length) {
+        const {done, value} = await parts[at].read();
+        if (!done) { c.enqueue(value); return; }
+        at++;
+      }
+      c.close();
+    }});
     const count = new TransformStream({transform(chunk, c) {
       got += chunk.byteLength;
       bar.style.width = Math.min(100, got / total * 100) + '%';
       note.textContent = got < total ? `받는 중 ${(got / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)}MB` : '세계를 만드는 중';
       c.enqueue(chunk);
     }});
-    return new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type, 'Content-Length': size}});
+    return new Response(joined.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type, 'Content-Length': size}});
   };
   const fail = msg => { note.textContent = msg; };
   addEventListener('contextmenu', e => e.preventDefault());
