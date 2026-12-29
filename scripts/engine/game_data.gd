@@ -114,6 +114,10 @@ const INDUSTRIES: Dictionary = {
 # 길이(미터): loco_m 앞차, car_m 달린 차 한 량. carries: 여객(pax)·화물(freight)·모두(all). look: 어떤 모형 묶음을 쓰는지.
 const TILE_METERS: float = 16.0
 
+# 덤프트럭과 탱크로리가 나르는 짐
+const BULK: Array[String] = ["coal", "iron", "stone", "silicon", "lithium", "grain", "cement", "regolith", "ice"]
+const LIQUID: Array[String] = ["crude_oil", "fuel", "hydrogen", "oxygen"]
+
 const VEHICLES: Array[Dictionary] = [
 	# RAIL
 	{"id": "rail_steam_1", "name": "Highland Steamer", "mode": "rail", "era": 1, "cost": 68000, "run": 2200, "speed": 1.39, "cap": 76, "cars": 4, "cars_min": 1, "cars_max": 6, "car_m": 13.5, "loco_m": 20.5, "kw": 850, "carries": "all", "look": "steam", "max_kmh": 80, "color": Color("#23402f"), "accent": Color("#d6a94a")},
@@ -123,12 +127,15 @@ const VEHICLES: Array[Dictionary] = [
 	{"id": "rail_ev_4", "name": "Gridline Heavy Electric", "mode": "rail", "era": 4, "cost": 440000, "run": 7200, "speed": 3.47, "cap": 230, "cars": 6, "cars_min": 1, "cars_max": 10, "car_m": 15.5, "loco_m": 18.5, "kw": 6400, "carries": "all", "look": "electric", "max_kmh": 200, "color": Color("#1b6e58"), "accent": Color("#cfe8dc")},
 	# ROAD
 	{"id": "bus_city_1", "name": "Avenue Coach 32", "mode": "road", "era": 1, "cost": 16000, "run": 900, "speed": 0.87, "cap": 32, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 9.5, "kw": 90, "carries": "pax", "look": "bus", "max_kmh": 50, "color": Color("#b23a2e"), "accent": Color("#efe6cf")},
-	{"id": "road_truck_1", "name": "Ironside Hauler", "mode": "road", "era": 1, "cost": 34000, "run": 2100, "speed": 0.95, "cap": 18, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 8.0, "kw": 110, "carries": "freight", "look": "truck", "max_kmh": 55, "color": Color("#b4551f"), "accent": Color("#f2dfc4")},
+	{"id": "road_truck_1", "name": "Ironside Hauler", "mode": "road", "era": 1, "cost": 26000, "run": 1150, "speed": 0.95, "cap": 30, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 8.0, "kw": 110, "carries": "freight", "look": "truck", "max_kmh": 55, "color": Color("#b4551f"), "accent": Color("#f2dfc4")},
+	{"id": "road_dump_1", "name": "Quarryman Dump Truck", "mode": "road", "era": 1, "cost": 30000, "run": 1250, "speed": 0.80, "cap": 44, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 8.0, "kw": 130, "carries": "bulk", "look": "truck", "max_kmh": 46, "color": Color("#c08a1e"), "accent": Color("#2b2b2b")},
 	{"id": "bus_city_2", "name": "Metroline 70", "mode": "road", "era": 2, "cost": 34000, "run": 1700, "speed": 1.13, "cap": 70, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 12.0, "kw": 170, "carries": "pax", "look": "bus", "max_kmh": 65, "color": Color("#1f6f9f"), "accent": Color("#e6edf0")},
-	{"id": "road_semi_2", "name": "Longhaul Semi", "mode": "road", "era": 2, "cost": 68000, "run": 4600, "speed": 1.56, "cap": 28, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 15.5, "kw": 260, "carries": "freight", "look": "truck", "max_kmh": 90, "color": Color("#1b5c86"), "accent": Color("#d7e6ee")},
-	{"id": "road_cold_3", "name": "Frostline Reefer", "mode": "road", "era": 3, "cost": 140000, "run": 8200, "speed": 1.74, "cap": 30, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.0, "kw": 330, "carries": "freight", "look": "truck", "max_kmh": 100, "color": Color("#1b7f78"), "accent": Color("#e2efec")},
+	{"id": "road_semi_2", "name": "Longhaul Semi", "mode": "road", "era": 2, "cost": 52000, "run": 2100, "speed": 1.56, "cap": 52, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 15.5, "kw": 260, "carries": "freight", "look": "truck", "max_kmh": 90, "color": Color("#1b5c86"), "accent": Color("#d7e6ee")},
+	{"id": "road_tank_2", "name": "Silverline Tanker", "mode": "road", "era": 2, "cost": 58000, "run": 2200, "speed": 1.40, "cap": 62, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 10.4, "kw": 240, "carries": "liquid", "look": "truck", "max_kmh": 80, "color": Color("#a33327"), "accent": Color("#e9ecee")},
+	{"id": "road_cold_3", "name": "Frostline Reefer", "mode": "road", "era": 3, "cost": 88000, "run": 2900, "speed": 1.74, "cap": 64, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.0, "kw": 330, "carries": "freight", "look": "truck", "max_kmh": 100, "color": Color("#1b7f78"), "accent": Color("#e2efec")},
+	{"id": "road_dump_3", "name": "Titan Dump Truck", "mode": "road", "era": 3, "cost": 98000, "run": 3100, "speed": 1.30, "cap": 104, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 10.5, "kw": 420, "carries": "bulk", "look": "truck", "max_kmh": 75, "color": Color("#d08a1c"), "accent": Color("#22262a")},
 	{"id": "bus_ev_4", "name": "Volt City Bus", "mode": "road", "era": 4, "cost": 72000, "run": 2100, "speed": 1.3, "cap": 96, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 18.0, "kw": 300, "carries": "pax", "look": "bus", "max_kmh": 75, "color": Color("#2a8f6d"), "accent": Color("#eef6f1")},
-	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 210000, "run": 9400, "speed": 1.91, "cap": 42, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.5, "kw": 500, "carries": "freight", "look": "truck", "max_kmh": 110, "color": Color("#2c8f70"), "accent": Color("#edf5f0")},
+	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 130000, "run": 2600, "speed": 1.91, "cap": 84, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.5, "kw": 500, "carries": "freight", "look": "truck", "max_kmh": 110, "color": Color("#2c8f70"), "accent": Color("#edf5f0")},
 	# SEA
 	{"id": "sea_ferry_1", "name": "Harbor Ferry", "mode": "sea", "era": 1, "cost": 98000, "run": 2100, "speed": 0.8, "cap": 140, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 46.0, "kw": 1200, "carries": "pax", "look": "ferry", "max_kmh": 34, "color": Color("#f1efe8"), "accent": Color("#1d4e79")},
 	{"id": "sea_bulk_1", "name": "Canal Bulk Carrier", "mode": "sea", "era": 1, "cost": 115000, "run": 2400, "speed": 0.66, "cap": 200, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 78.0, "kw": 1800, "carries": "freight", "look": "ship", "max_kmh": 28, "color": Color("#3c4a57"), "accent": Color("#b5522b")},
@@ -226,6 +233,10 @@ static func has_vehicle(spec_id: String) -> bool:
 # 차량이 이 화물을 실을 수 있는가
 static func can_carry(spec: Dictionary, cargo_id: String) -> bool:
 	var kind: String = spec.get("carries", "all")
+	if kind == "bulk":
+		return BULK.has(cargo_id)
+	if kind == "liquid":
+		return LIQUID.has(cargo_id)
 	var pax: bool = cargo_id == "passengers" or cargo_id == "mail"
 	return kind == "all" or (kind == "pax") == pax
 

@@ -70,7 +70,7 @@ func _build(root: Node3D, st: Dictionary, axis: String) -> void:
 	var col: Color = world.engine.get_company(st["owner_id"]).get("color", Color("#8f1d1d"))
 	match String(st["kind"]):
 		"rail", "hyperloop": _rail(root, st, cells.size(), era, col)
-		"road": _road(root, era, col)
+		"road": _road(root, st, era, col)
 		"port": _port(root, st, era, col)
 		"airport": _airport(root, era, col)
 
@@ -145,7 +145,11 @@ func _plain_platforms(root: Node3D, xs: Array, length: int, col: Color) -> void:
 	root.add_child(mi)
 
 
-func _road(root: Node3D, era: int, col: Color) -> void:
+func _road(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
+	# 도시 손님이 없는 곳이면 트럭이 짐을 싣는 화물 터미널이다
+	if (st.get("cover", {}) as Dictionary).is_empty():
+		_put(root, "truck_dock_2000" if era >= 3 else "truck_dock_1950", Vector3(1.75, 0.03, 0.0), 0.0, col)
+		return
 	var id: String = "bus_stop_2000" if era >= 3 else "bus_stop_1950"
 	for s: float in [1.0, -1.0]:
 		_put(root, id, Vector3(s * 1.62, 0.05, -s * 0.6), 0.0 if s > 0.0 else PI, col)

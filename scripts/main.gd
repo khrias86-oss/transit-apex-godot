@@ -246,9 +246,9 @@ func _cancel_tool() -> void:
 
 # 노선을 고르는 도중에 철도·도로·바다·하늘을 바꾼다. 이미 찍은 지점은 그대로 둔다.
 func _set_line_mode(mode: String) -> void:
-	if tool != "line" or mode == _mode:
+	if tool != "line" or mode == hud.line_mode:
 		return
-	_mode = mode
+	_mode = "road" if mode == "truck" else mode  # 트럭은 도로를 쓰되 화물 차량만 고른다
 	hud.line_mode = mode
 	hud.plan_opts.merge({"spec_id": "", "cars": 0, "count": 0}, true)
 	_via.clear()
@@ -349,7 +349,7 @@ func _refresh_plan() -> void:
 		return
 	var pins: Array = [_from] + _via + [_to]
 	if tool == "line":
-		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"]})
+		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"], "only": {"truck": "freight", "road": "pax"}.get(hud.line_mode, "")})
 		hud.show_line_quote(_quote, "%s → %s" % [_place_name(_from), _place_name(_to)])
 	else:
 		_quote = BuildSystem.quote_path(engine, "player", _mode, pins, "balanced", tool.ends_with("rail2"))

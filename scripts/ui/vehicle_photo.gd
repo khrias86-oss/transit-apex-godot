@@ -21,6 +21,9 @@ static func of_spec(spec_id: String, size_px: Vector2) -> VehiclePhoto:
 static func parts(spec_id: String) -> Array:
 	if FleetView.LOOKS.has(spec_id):
 		return FleetView.LOOKS[spec_id]
+	if FleetView.TRUCKS.has(spec_id):
+		var t: Array = FleetView.TRUCKS[spec_id]
+		return [["truck_%s_%s" % [t[0], t[1]], t[2]]]
 	match String(GameData.get_vehicle_spec(spec_id).get("look", "")):
 		"steam": return [["steam_loco", 12.6], ["steam_tender", 7.6]]
 		"diesel": return [["diesel_loco", 17.0]]

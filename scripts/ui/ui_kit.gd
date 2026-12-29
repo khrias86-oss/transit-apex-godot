@@ -42,6 +42,15 @@ static func theme() -> Theme:
 	for v: Array in [["Primary", GOLD, INK], ["Danger", Color("#8f2f2b"), TEXT], ["On", Color("#2f6fa8"), TEXT], ["Ghost", Color(1, 1, 1, 0.0), TEXT]]:
 		th.set_type_variation(v[0], "Button")
 		_button(th, v[0], v[1], v[2], bold if v[0] == "Primary" else medium)
+	# 오른쪽 메뉴: 낮은 화면(iPhone 가로)에서도 다섯 개가 들어가게 위아래 여백을 줄인다
+	for v: Array in [["Rail", RAISED], ["RailOn", Color("#2f6fa8")]]:
+		th.set_type_variation(v[0], "Button")
+		_button(th, v[0], v[1], TEXT, medium)
+		for st: String in ["normal", "hover", "pressed"]:
+			var sb: StyleBoxFlat = th.get_stylebox(st, v[0])
+			sb.content_margin_top = 5
+			sb.content_margin_bottom = 5
+		th.set_constant("v_separation", v[0], 2)
 	th.set_constant("separation", "HBoxContainer", 8)
 	th.set_constant("separation", "VBoxContainer", 8)
 	th.set_constant("h_separation", "GridContainer", 8)

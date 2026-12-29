@@ -304,3 +304,11 @@ SEC_STEEL,철강,Steel
 SEC_TECH,전자,Electronics
 SEC_UTILITY,전력,Power
 UI_MONTH_COUNT,%d개월,%d months
+UI_CARRY_BULK,"광석, 석탄, 돌, 곡물","Ore, coal, stone, grain"
+UI_CARRY_LIQUID,"원유, 연료, 가스","Oil, fuel, gas"
+UI_PICK_RAIL,기차,Train
+UI_PICK_ROAD,버스,Bus
+UI_PICK_TRUCK,트럭,Truck
+UI_PICK_SEA,배,Ship
+UI_PICK_AIR,비행기,Plane
+UI_PICK_HYPERLOOP,진공관,Tube

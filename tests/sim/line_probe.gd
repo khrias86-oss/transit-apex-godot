@@ -12,14 +12,21 @@ func _initialize() -> void:
 
 
 func _probe(m: Dictionary) -> void:
-	for mode: String in ["rail", "road", "sea", "air", "hyperloop"]:
+	var which: Array = ["rail", "road", "truck", "sea", "air", "hyperloop"]
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--modes="):
+			which = Array(a.trim_prefix("--modes=").split(","))
+	for pick: String in which:
+		var mode: String = "road" if pick == "truck" else pick
 		var eng := TycoonEngine.new(Campaign.config_of(m).merged({"width": 150, "height": 150, "ai_count": 0}, true))
 		var me: Dictionary = eng.get_player()
 		me["cash"] = 90000000
 		if GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng)).is_empty():
 			continue
 		var pairs: Array = AiSystem.rank_pairs(eng, "player", mode)
-		if mode == "road":
+		if pick == "truck":
+			pairs = pairs.filter(func(p: Dictionary) -> bool: return eng.tile_at(p["a"])["town_id"] == "" or eng.tile_at(p["b"])["town_id"] == "")
+		if pick == "road":
 			for t: Dictionary in eng.state["towns"].slice(0, 2):
 				pairs.push_front({"a": Vector2i(t["x"], t["y"]) + Vector2i(-2, 0), "b": Vector2i(t["x"], t["y"]) + Vector2i(2, 0)})
 		var built: Array = []
@@ -37,7 +44,7 @@ func _probe(m: Dictionary) -> void:
 					built.append([res["route_id"], q, Vector2(p["a"]).distance_to(Vector2(p["b"]))])
 		for _t: int in range(300 * 12):
 			eng.step_tick()
-		print("SIM %s %s 후보 %d 실패 %s" % [m["id"], mode, pairs.size(), fails])
+		print("SIM %s %s 후보 %d 실패 %s" % [m["id"], pick, pairs.size(), fails])
 		for b: Array in built:
 			var r: Dictionary = eng._find_route(b[0])
 			var q: Dictionary = b[1]

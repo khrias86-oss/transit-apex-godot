@@ -4,7 +4,7 @@ extends CanvasLayer
 # 게임 화면의 뼈대: 상단 정보, 엄지 메뉴, 옆 패널, 노선 계획 막대, 알림과 확인 창.
 # iPhone 가로(874×402pt)를 기준으로 배치하고, 세로 화면에서는 메뉴가 아래로 내려간다.
 
-const MODE_ICONS: Dictionary = {"rail": "train", "road": "truck", "sea": "ship", "air": "plane", "hyperloop": "tube"}
+const MODE_ICONS: Dictionary = {"rail": "train", "road": "bus", "truck": "truck", "sea": "ship", "air": "plane", "hyperloop": "tube"}
 
 signal line_mode_picked(mode: String)
 signal tool_started(tool_id: String)
@@ -194,9 +194,9 @@ func _build_goal_and_map() -> void:
 
 func _build_rail() -> void:
 	_rail_box = BoxContainer.new()
-	_rail_box.add_theme_constant_override("separation", 8)
+	_rail_box.add_theme_constant_override("separation", 7)
 	for t: Array in [["lines", "line"], ["build", "build"], ["company", "company"], ["biz", "plant"], ["world", "world"]]:
-		var b: Button = UiKit.button(tr("UI_TAB_" + String(t[0]).to_upper()), func() -> void: toggle_panel(t[0]), "", t[1])
+		var b: Button = UiKit.button(tr("UI_TAB_" + String(t[0]).to_upper()), func() -> void: toggle_panel(t[0]), "Rail", t[1])
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.custom_minimum_size = Vector2(62, 60)
@@ -248,7 +248,7 @@ func layout() -> void:
 	_portrait = s.y > s.x
 	_place(_status, m.x, m.y, 118, 0)
 	_rail_box.vertical = not _portrait
-	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(332.0, _rail_box.get_combined_minimum_size().y))
+	var rail: Vector2 = Vector2(maxf(62.0, _rail_box.get_combined_minimum_size().x), maxf(328.0, _rail_box.get_combined_minimum_size().y))
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
 		_top.visible = not _drive.visible
@@ -393,7 +393,7 @@ func refresh_panel() -> void:
 
 func _style_rail() -> void:
 	for k: String in _rail_btns:
-		_rail_btns[k].theme_type_variation = "On" if k == open_tab else ""
+		_rail_btns[k].theme_type_variation = "RailOn" if k == open_tab else "Rail"
 
 
 func command(cmd: Dictionary) -> Dictionary:
@@ -467,10 +467,10 @@ func _add_mode_row() -> void:
 	if line_mode == "":
 		return
 	var picks: Array = []
-	for m: String in RouteSystem.STATION_KIND:
-		if GameData.get_available_vehicles(m, int(engine.state["era"]), Lands.world(engine)).is_empty():
+	for m: String in ["rail", "road", "truck", "sea", "air", "hyperloop"]:
+		if GameData.get_available_vehicles("road" if m == "truck" else m, int(engine.state["era"]), Lands.world(engine)).is_empty():
 			continue
-		var b: Button = UiKit.button(tr("UI_MODE_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "On" if m == line_mode else "", MODE_ICONS[m], true)
+		var b: Button = UiKit.button(tr("UI_PICK_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "On" if m == line_mode else "", MODE_ICONS[m], true)
 		b.name = "Mode_" + m
 		picks.append(b)
 	if picks.size() > 1:
@@ -500,7 +500,7 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	if q["mode"] == "rail":
 		tools.append(UiKit.button(tr("UI_DOUBLE"), func() -> void: _plan_set("double", not plan_opts["double"]), "On" if q["double"] else ""))
 	var spec_name: String = Names.vehicle_spec(spec) + (" · %d" % int(q["cars"]) + tr("UI_CARS_SHORT") if int(GameData.get_vehicle_spec(spec).get("cars_max", 1)) > 1 else "")
-	tools.append(UiKit.button("%s ×%d" % [spec_name, n], func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS[q["mode"]], true))
+	tools.append(UiKit.button("%s ×%d" % [spec_name, n], func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS["truck" if line_mode == "truck" else q["mode"]], true))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", maxi(1, n - 1)), "", "minus"))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus"))
 	tools.append(ok)
@@ -706,6 +706,10 @@ func _photo_and_specs(spec_id: String, cars: int, extra: Array = []) -> Control:
 # 차고: 사진과 제원을 보며 차량과 편성을 고른다. pick = {mode, spec_id, cars, (선택) route_id}
 func open_garage(pick: Dictionary) -> void:
 	var specs: Array = GameData.get_available_vehicles(pick["mode"], int(engine.state["era"]), Lands.world(engine))
+	# 버스와 트럭은 같은 도로를 쓰지만 차고에서는 섞지 않는다
+	if pick["mode"] == "road":
+		var pax: bool = GameData.get_vehicle_spec(pick["spec_id"])["carries"] == "pax"
+		specs = specs.filter(func(x: Dictionary) -> bool: return (x["carries"] == "pax") == pax)
 	var ids: Array = specs.map(func(x: Dictionary) -> String: return x["id"])
 	var at: int = maxi(0, ids.find(pick["spec_id"]))
 	var spec: Dictionary = specs[at]

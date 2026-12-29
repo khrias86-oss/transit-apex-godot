@@ -112,8 +112,8 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 	if mode != "air":
 		for ind: Dictionary in eng.state["industries"]:
 			spots.append(Vector2i(ind["x"], ind["y"]))
-	var spec: Dictionary = LinePlanner._pick_spec(eng, mode, "")
-	if spec.is_empty():
+	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng))
+	if specs.is_empty():
 		return []
 	var ends: Array = []
 	for r: Dictionary in eng.state["routes"]:
@@ -131,15 +131,20 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 				continue
 			if _already_linked(ends, Vector2(a), Vector2(b)):
 				continue
-			var flows: Array = LinePlanner._flows(eng, cid, [a], [b], 3).filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
+			var flows: Array = LinePlanner._flows(eng, cid, [a], [b], 3)
 			if flows.is_empty():
 				continue
 			var steps: int = roundi(dist * 1.25)
-			var est: Dictionary = LinePlanner.estimate(flows, steps, 0.85, spec, 1, a, b)
-			var cost: float = float(spec["cost"]) + float(GameData.COSTS["stations"][RouteSystem.STATION_KIND[mode]]) * 2.0 + (0.0 if mode == "air" else float(steps) * 8500.0)
-			var gain: float = float(est["rev"]) - float(spec["run"]) - float(steps) * 70.0
-			if gain > 0.0:
-				out.append({"a": a, "b": b, "score": gain / cost})
+			var top: float = 0.0
+			for spec: Dictionary in specs:
+				var mine: Array = flows.filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
+				if mine.is_empty():
+					continue
+				var est: Dictionary = LinePlanner.estimate(mine, steps, 0.85, spec, 1, a, b)
+				var cost: float = float(spec["cost"]) + float(GameData.COSTS["stations"][RouteSystem.STATION_KIND[mode]]) * 2.0 + (0.0 if mode in ["air", "sea"] else float(steps) * (4500.0 if mode == "road" else 8500.0))
+				top = maxf(top, (float(est["rev"]) - float(spec["run"]) - float(steps) * 70.0) / cost)
+			if top > 0.0:
+				out.append({"a": a, "b": b, "score": top})
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] > y["score"] if x["score"] != y["score"] else x["a"] < y["a"])
 	return out
 

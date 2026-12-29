@@ -17,10 +17,21 @@ const WAGON_OF: Dictionary = {
 	"batteries": "wagon_container", "evs": "wagon_cars", "hydrogen": "wagon_tank", "grain": "wagon_grain", "livestock": "wagon_stock",
 	"stone": "wagon_stone", "food": "wagon_reefer", "cement": "wagon_grain", "machinery": "wagon_machine", "mail": "mail_van"
 }
+# 화물 → 트럭 적재함
+const BODY_OF: Dictionary = {
+	"coal": "coal", "iron": "ore", "lithium": "stone", "silicon": "stone", "stone": "stone", "regolith": "stone", "ice": "stone",
+	"grain": "bulk", "cement": "bulk", "crude_oil": "tank", "fuel": "tank", "hydrogen": "tank", "oxygen": "tank",
+	"timber": "logs", "steel": "steel", "livestock": "stock", "food": "reefer", "pharma": "reefer", "containers": "container",
+	"evs": "cars", "batteries": "container", "semiconductors": "container"
+}
+# 트럭 → [운전석 시대, 빈 차일 때 적재함, 길이]
+const TRUCKS: Dictionary = {
+	"road_truck_1": ["50", "box", 8.0], "road_dump_1": ["50", "coal", 8.0], "road_semi_2": ["75", "box", 10.4], "road_tank_2": ["75", "tank", 10.4],
+	"road_cold_3": ["00", "reefer", 10.5], "road_dump_3": ["00", "stone", 10.5], "road_ev_4": ["00", "container", 10.5]
+}
 # 차량 → [모형, 길이(m)] 목록. 화물열차의 뒤쪽은 _consist에서 화물에 맞춰 붙인다
 const LOOKS: Dictionary = {
 	"bus_city_1": [["bus_1950", 9.5]], "bus_city_2": [["bus_1975", 11.0]], "bus_ev_4": [["bus_2020", 18.0]],
-	"road_truck_1": [["truck_1950_box", 8.0]], "road_semi_2": [["truck_1975_container", 15.5]], "road_cold_3": [["truck_2000_reefer", 16.0]], "road_ev_4": [["truck_2020_ev", 16.0]],
 	"sea_ferry_1": [["ferry_1950", 70.0]], "sea_bulk_1": [["ship_1950_cargo", 95.0]], "sea_container_2": [["ship_1975_container", 200.0]], "sea_h2_5": [["ship_2035_h2", 180.0]],
 	"air_prop_1": [["plane_1950_prop", 35.0]], "air_jet_2": [["plane_1975_narrow", 38.0]], "air_cargo_3": [["plane_2000_cargo", 64.0]], "air_drone_5": [["plane_2035_vtol", 18.0]]
 }
@@ -148,6 +159,14 @@ func _consist(v: Dictionary) -> Array:
 	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
 	if LOOKS.has(v["spec_id"]):
 		return LOOKS[v["spec_id"]]
+	if TRUCKS.has(v["spec_id"]):
+		# 트럭은 이 노선에서 마지막으로 실은 짐에 맞는 적재함을 단다
+		var body: String = _seen.get(v["id"], {}).get("body", TRUCKS[v["spec_id"]][1])
+		for b: Dictionary in v["loads"]:
+			body = BODY_OF.get(b["cargo"], "box")
+		if _seen.has(v["id"]):
+			_seen[v["id"]]["body"] = body
+		return [["truck_%s_%s" % [TRUCKS[v["spec_id"]][0], body], TRUCKS[v["spec_id"]][2]]]
 	var n: int = int(v.get("cars", spec["cars"]))
 	var out: Array = []
 	match String(spec.get("look", "")):

@@ -8,10 +8,14 @@ const RATING_GUESS: float = 0.66
 const MAX_AUTO_VEHICLES: int = 4
 
 
-# opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성)
+# opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성),
+#       only("pax"면 승객 차량만, "freight"면 화물 차량만)
 static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionary:
 	var mode: String = opts["mode"]
 	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]), Lands.world(eng))
+	var only: String = opts.get("only", "")
+	if only != "":
+		specs = specs.filter(func(s: Dictionary) -> bool: return s["carries"] == "all" or (s["carries"] == "pax") == (only == "pax"))
 	if specs.is_empty():
 		return _invalid("ERR_NO_VEHICLE")
 	var wanted: Array = specs.filter(func(s: Dictionary) -> bool: return s["id"] == String(opts.get("spec_id", "")))
