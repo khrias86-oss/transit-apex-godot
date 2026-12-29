@@ -115,7 +115,8 @@ static func _goals(rng: RandomNumberGenerator, era: int, land: String, ban: Arra
 	var out: Array = []
 	var space: bool = Lands.LIST[land]["world"] == "space"
 	var money: String = "worth" if rng.randf() < 0.4 else "net_month"
-	out.append([money, _round(float(GOALS[money][era - 1]) * hard)])
+	# 철도만 쓰는 판은 돈이 천천히 모인다
+	out.append([money, _round(float(GOALS[money][era - 1]) * hard * (0.55 if twist == "steel" else 1.0))])
 	var haul: Array = []
 	for m: String in ["rail", "road", "sea", "air"]:
 		if ban.has(m) or (space and m != "rail") or (m == "sea" and not land in ["archipelago", "delta"]) or (m == "rail" and land == "archipelago"):
