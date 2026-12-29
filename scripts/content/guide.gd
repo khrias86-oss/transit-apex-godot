@@ -6,8 +6,8 @@ extends RefCounted
 
 const STEPS: Array = [
 	{"id": "look", "who": "yoon", "done": "camera", "text": {"ko": "먼저 지도를 둘러보세요. 끌면 움직이고, 두 손가락이나 휠로 확대합니다.", "en": "Look around first. Drag to move, pinch or scroll to zoom."}},
-	{"id": "open", "who": "yoon", "done": "tool", "point": "lines", "text": {"ko": "오른쪽 '노선'을 열고 '새 노선'을 누르세요.", "en": "Open Lines on the right and tap New line."}},
-	{"id": "build", "who": "ines", "done": "line", "text": {"ko": "가까운 두 도시를 차례로 누르세요. 비용과 예상 이익이 나오면 '건설'을 누릅니다.", "en": "Tap two nearby cities. When cost and profit appear, tap Build."}},
+	{"id": "open", "who": "yoon", "done": "tool", "point": "lines", "text": {"ko": "'노선'을 열고 '새 노선'을 누르세요.", "en": "Open Lines and tap New line."}},
+	{"id": "build", "who": "ines", "done": "line", "text": {"ko": "금색으로 표시한 두 도시를 차례로 누르세요. 비용과 예상 이익이 나오면 '건설'을 누릅니다.", "en": "Tap the two cities marked in gold. When cost and profit appear, tap Build."}},
 	{"id": "watch", "who": "yoon", "done": "income", "text": {"ko": "첫 손님이 내릴 때까지 지켜보죠. 2배, 4배로 시간을 빨리 보낼 수 있습니다.", "en": "Let us watch the first passengers arrive. Speed up time with 2x or 4x."}},
 	{"id": "tap", "who": "ines", "done": "card", "text": {"ko": "달리는 차량을 눌러 보세요. 사진과 제원, 번 돈이 나옵니다.", "en": "Tap a moving vehicle to see its photo, specs and earnings."}},
 	{"id": "truck", "who": "ines", "done": "freight", "text": {"ko": "이제 짐입니다. 새 노선에서 '트럭'을 고르고 광산이나 농장에서 그 짐을 쓰는 공장까지 이으세요.", "en": "Now freight. Start a new line, choose Truck, and link a mine or farm to a plant that uses it."}},

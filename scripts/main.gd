@@ -248,6 +248,7 @@ func _start_tool(id: String) -> void:
 		_mode = "rail"
 		hud.line_mode = _mode
 		hud.show_hint(tr("UI_PICK_A"))
+		_point_first_pair()
 	elif id.begins_with("track:"):
 		_mode = "rail" if id.ends_with("rail2") else id.trim_prefix("track:").get_slice("_", 0)
 		hud.show_hint(tr("UI_PICK_TRACK_A"))
@@ -257,7 +258,25 @@ func _start_tool(id: String) -> void:
 		hud.show_hint(tr("UI_PICK_SITE"))
 
 
+# 길잡이를 따라 첫 노선을 놓을 때: 벌이가 좋은 짝 가운데 가장 가까운 두 도시를 보여 주고 핀을 꽂는다
+func _point_first_pair() -> void:
+	if hud.guide_at < 0 or GoalSystem.measure(engine, "lines") > 0:
+		return
+	var spots: Dictionary = {}
+	for t: Dictionary in engine.state["towns"]:
+		spots[Vector2i(t["x"], t["y"])] = true
+	var good: Array = AiSystem.rank_pairs(engine, "player", "rail").filter(func(p: Dictionary) -> bool: return spots.has(p["a"]) and spots.has(p["b"])).slice(0, 8)
+	if good.is_empty():
+		return
+	good.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return Vector2(p["a"] - p["b"]).length() < Vector2(q["a"] - q["b"]).length())
+	var a: Vector2i = good[0]["a"]
+	var b: Vector2i = good[0]["b"]
+	hud.labels.picks = [Vector2(a), Vector2(b)]
+	camera_rig.focus_pair(world_builder.grid_to_world(a.x, a.y), world_builder.grid_to_world(b.x, b.y))
+
+
 func _cancel_tool() -> void:
+	hud.labels.picks = []
 	tool = ""
 	_from = Vector2i(-1, -1)
 	_to = Vector2i(-1, -1)
@@ -316,11 +335,15 @@ func _pick_point(tile: Vector2i) -> void:
 	_buzz(10)
 	if _from.x < 0:
 		_from = tile
+		if not hud.labels.picks.is_empty():
+			# 두 번째 핀을 먼저 눌러도 괜찮다. 남은 쪽을 가리킨다
+			hud.labels.picks.remove_at(0 if hud.labels.picks[0].distance_to(Vector2(tile)) <= hud.labels.picks[-1].distance_to(Vector2(tile)) else 1)
 		world_builder.show_path_preview({"valid": true, "tiles": [tile]}, [tile])
 		hud.show_hint(tr("UI_PICK_B") % _place_name(tile))
 		return
 	if _to.x < 0:
 		_to = tile
+		hud.labels.picks = []
 	else:
 		for i: int in range(_via.size()):
 			if Vector2(_via[i]).distance_to(Vector2(tile)) <= 1.0:

@@ -5,9 +5,9 @@ config_version=5
 
 [application]
 
-config/name="Last Stop: Moon"
+config/name="Transport Tycoon"
 config/name_localized={
-"ko": "종착역은 달"
+"ko": "트랜스포트 타이쿤"
 }
 config/use_custom_user_dir=true
 config/custom_user_dir_name="last-stop-moon"

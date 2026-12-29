@@ -310,7 +310,7 @@ func covered() -> Array[Rect2]:
 
 # 지도 조작을 막아야 하는 영역인지(패널 위를 누를 때)
 func blocks(at: Vector2) -> bool:
-	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive, title, story, _coach]:
+	for c: Control in [_panel, _plan, _rail_box, _top, _status, _map_card, _map_btn, _undo_btn, _modal, _drive, title, story]:
 		if c.visible and c.get_global_rect().has_point(at):
 			return true
 	return false
@@ -389,12 +389,21 @@ func _guide_step(delta: float) -> void:
 		name_l.modulate = Color(String(who["color"]))
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var body: Label = UiKit.label(Cast.t(step["text"]), "", true)
-		_coach.add_child(UiKit.row([Portrait.make(step["who"], 54), UiKit.col([UiKit.row([name_l, UiKit.button("", func() -> void: start_guide(false), "Ghost", "close")]), body], 0)], 10))
+		_coach.add_child(UiKit.row([Portrait.make(step["who"], 44 if _portrait else 54), UiKit.col([UiKit.row([name_l, UiKit.button("", func() -> void: start_guide(false), "Ghost", "close")]), body], 0)], 10))
+		# 안내 위에서 끌거나 눌러도 지도가 받는다. 닫기 단추만 예외
+		for c: Node in [_coach] + _coach.find_children("*", "Control", true, false):
+			if not c is Button:
+				(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s: Vector2 = get_viewport().get_visible_rect().size
 	var m: Vector4 = _margins()
-	var w: float = minf(330.0, s.x - m.x - m.z)
-	_coach.size = Vector2(w, 0)
-	_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + 8.0) if _goal.visible else m.y + 72.0)
+	if _portrait:
+		# 세로 화면에서는 아래 단추 바로 위에 둔다. 가운데 지도를 가리지 않고 엄지에서도 가깝다
+		_coach.size = Vector2(s.x - m.x - m.z, 0)
+		_coach.position = Vector2(m.x, s.y - m.w - 70.0 - _coach.size.y)
+	else:
+		_coach.size = Vector2(minf(330.0, s.x - m.x - m.z), 0)
+		_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + 8.0) if _goal.visible else m.y + 72.0)
+	_map_btn.visible = not (_portrait and (_coach.visible or _plan.visible)) and not _drive.visible and not title.visible
 	_pulse += delta * 4.0
 	for k: String in _rail_btns:
 		var hot: bool = step.get("point", "") == k and open_tab != k and _coach.visible
@@ -536,6 +545,11 @@ func _add_mode_row() -> void:
 			continue
 		var b: Button = UiKit.button(tr("UI_PICK_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "On" if m == line_mode else "", MODE_ICONS[m], true)
 		b.name = "Mode_" + m
+		# 좁은 화면에서도 이름이 잘리지 않게 그림 아래에 글자를 둔다
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size.y = 56
+		b.add_theme_font_size_override("font_size", UiKit.SIZE_SMALL)
 		picks.append(b)
 	if picks.size() > 1:
 		_plan_body.add_child(UiKit.row(picks, 6))
@@ -571,10 +585,16 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	tools.append(UiKit.button("%s ×%d" % [spec_name, n], func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS["truck" if line_mode == "truck" else q["mode"]], true))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", maxi(1, n - 1)), "", "minus"))
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus"))
-	tools.append(ok)
 	_plan_body.add_child(row1)
 	_add_mode_row()
-	_plan_body.add_child(UiKit.row(tools, 6))
+	if _portrait:
+		# 좁은 화면: 차량 이름이 보이게 두 줄로 나눈다
+		var cut: int = tools.size() - 3
+		_plan_body.add_child(UiKit.row(tools.slice(cut), 6))
+		_plan_body.add_child(UiKit.row(tools.slice(0, cut) + [ok], 6))
+	else:
+		tools.append(ok)
+		_plan_body.add_child(UiKit.row(tools, 6))
 	_open_plan()
 
 
@@ -685,7 +705,8 @@ func _draw_mission(m: Dictionary) -> void:
 	var medal: String = MissionSystem.medal_now(engine, m)
 	var months: int = Ext.month_no(engine)
 	var states: Array = []
-	var sig: String = "%s%d%s" % [m["id"], months, TranslationServer.get_locale()]
+	var small: bool = _portrait and guide_at >= 0   # 배우는 동안 좁은 화면에서는 지금 할 목표 하나만
+	var sig: String = "%s%d%s%s" % [m["id"], months, TranslationServer.get_locale(), small]
 	for i: int in range((m["goals"] as Array).size()):
 		var g: Dictionary = MissionSystem.goal_state(engine, m, i)
 		states.append(g)
@@ -695,6 +716,8 @@ func _draw_mission(m: Dictionary) -> void:
 	_goal_sig = sig
 	_goal_head.text = Cast.t(m["title"])
 	UiKit.clear(_goal_list)
+	if small:
+		states = states.filter(func(g: Dictionary) -> bool: return not g["done"]).slice(0, 1)
 	for g: Dictionary in states:
 		var l: Label = UiKit.label(("✓  " if g["done"] else "") + goal_text(g["kind"], int(g["target"]), g["arg"]), "Strong", true)
 		l.modulate = UiKit.GOOD if g["done"] else UiKit.TEXT
@@ -709,7 +732,10 @@ func _draw_mission(m: Dictionary) -> void:
 	var left: int = int(m["gold"]) - months if medal == "gold" else (int(m["silver"]) - months if medal == "silver" else 0)
 	var t: Label = UiKit.label(tr("UI_MEDAL_" + medal.to_upper()) + ("  ·  " + tr("UI_MONTHS") % left if left > 0 else ""), "Dim")
 	t.modulate = TitleScreen.MEDALS[medal]
-	_goal_list.add_child(t)
+	if small:
+		t.free()
+	else:
+		_goal_list.add_child(t)
 	_fit_goal.call_deferred()
 
 

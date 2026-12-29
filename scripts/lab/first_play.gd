@@ -1,0 +1,233 @@
+class_name FirstPlay
+extends Node
+
+# 처음 하는 사람처럼 손가락만으로 첫 임무를 해 본다. 안내대로 했는데 안 되는 곳, 누르기 어려운 단추를 적는다.
+# 명령을 직접 부르지 않고 화면을 누르고 끌기만 한다. snap은 단계마다 화면을 찍고 싶을 때 준다.
+
+const MIN_TOUCH: float = 40.0
+
+var main: Node
+var fails: Array = []
+var log: Array = []
+var snap: Callable
+var _t0: int = 0
+
+
+func _frames(n: int) -> void:
+	for _i: int in range(n):
+		await get_tree().process_frame
+
+
+func _touch(index: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = get_tree().root.get_screen_transform() * at
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _slide(index: int, from: Vector2, to: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	var x: Transform2D = get_tree().root.get_screen_transform()
+	e.index = index
+	e.position = x * to
+	e.relative = x.basis_xform(to - from)
+	Input.parse_input_event(e)
+
+
+func tap(at: Vector2) -> void:
+	_touch(0, at, true)
+	await _frames(3)
+	_touch(0, at, false)
+	await _frames(6)
+
+
+func drag(a: Vector2, b: Vector2, steps: int = 14) -> void:
+	_touch(0, a, true)
+	await _frames(1)
+	var last: Vector2 = a
+	for i: int in range(1, steps + 1):
+		var p: Vector2 = a.lerp(b, float(i) / float(steps))
+		_slide(0, last, p)
+		last = p
+		await _frames(1)
+	_touch(0, b, false)
+	await _frames(10)
+
+
+func pinch(mid: Vector2, from: float, to: float) -> void:
+	_touch(0, mid - Vector2(from, 0), true)
+	_touch(1, mid + Vector2(from, 0), true)
+	await _frames(1)
+	var last: float = from
+	for i: int in range(1, 15):
+		var r: float = lerpf(from, to, float(i) / 14.0)
+		_slide(0, mid - Vector2(last, 0), mid - Vector2(r, 0))
+		_slide(1, mid + Vector2(last, 0), mid + Vector2(r, 0))
+		last = r
+		await _frames(1)
+	_touch(0, mid - Vector2(to, 0), false)
+	_touch(1, mid + Vector2(to, 0), false)
+	await _frames(20)
+
+
+# 글자가 들어 있는, 눈에 보이는 단추
+func find(text: String, icon_only: Button = null) -> Button:
+	if icon_only != null:
+		return icon_only
+	for b: Node in main.find_children("*", "Button", true, false):
+		if (b as Button).is_visible_in_tree() and (b as Button).text.contains(text):
+			return b
+	return null
+
+
+func press(text: String, b: Button = null) -> bool:
+	if b == null and text != "건설":
+		b = find(text)
+	if b == null:
+		fails.append("'%s' 단추가 없음" % text)
+		return false
+	var scr: Rect2 = get_viewport().get_visible_rect()
+	var r: Rect2 = b.get_global_rect()
+	if not scr.encloses(r.grow(-1.0)):
+		# 목록 안이면 손가락으로 밀어 올려 본다
+		var c := Vector2(r.get_center().x, scr.size.y * 0.62)
+		await drag(c, c - Vector2(0, clampf(r.end.y - scr.size.y * 0.75, -260.0, 420.0)))
+		await _frames(30)
+		r = b.get_global_rect()
+		if not scr.encloses(r.grow(-1.0)):
+			fails.append("'%s' 단추가 화면 밖 %s" % [text, str(r)])
+			return false
+	if r.size.y < MIN_TOUCH or r.size.x < MIN_TOUCH:
+		fails.append("'%s' 단추가 작음 %.0fx%.0f" % [text, r.size.x, r.size.y])
+	if b.disabled:
+		fails.append("'%s' 단추가 꺼져 있음" % text)
+		return false
+	await tap(r.get_center())
+	return true
+
+
+func _step(id: String, ok: bool, why: String = "") -> void:
+	log.append("%s %.0f초 %s" % ["됨" if ok else "막힘", (Time.get_ticks_msec() - _t0) / 1000.0, id])
+	print("FIRST ", log[-1], " ", why if not ok else "")
+	if not ok:
+		fails.append(id + (": " + why if why != "" else ""))
+	if snap.is_valid():
+		await snap.call(id)
+
+
+func _on_screen(p: Vector2i) -> Vector2:
+	return main.camera_rig.camera.unproject_position(main.world_builder.grid_to_world(p.x, p.y))
+
+
+# 지도 위 한 곳을 누른다. 단추나 안내에 가려 있으면 지도를 끌어 옮긴다
+func tap_map(p: Vector2i) -> bool:
+	var scr: Rect2 = get_viewport().get_visible_rect()
+	for _try: int in range(18):
+		var at: Vector2 = _on_screen(p)
+		if scr.grow(-24.0).has_point(at) and not main.hud.blocks(at):
+			await tap(at)
+			return true
+		var want: Vector2 = scr.get_center() + Vector2(0, -20)
+		var move: Vector2 = (want - at).limit_length(minf(scr.size.x, scr.size.y) * 0.32)
+		await drag(want - move * 0.5, want + move * 0.5)
+		await _frames(25)
+	return false
+
+
+func _is_town(eng: TycoonEngine, p: Vector2i) -> bool:
+	return (eng.state["towns"] as Array).any(func(t: Dictionary) -> bool: return int(t["x"]) == p.x and int(t["y"]) == p.y)
+
+
+func run(m: Node) -> Array:
+	main = m
+	_t0 = Time.get_ticks_msec()
+	var hud: HudController = main.hud
+	var eng: TycoonEngine = main.engine
+	var rig: CameraRig3D = main.camera_rig
+	var scr: Vector2 = get_viewport().get_visible_rect().size
+	await _frames(20)
+	await _step("첫 화면", hud.title.visible)
+	await press(tr("UI_BEGIN"))
+	await _frames(40)
+	await _step("임무 시작", not hud.title.visible and hud.story.visible)
+	for _i: int in range(30):
+		if not hud.story.visible:
+			break
+		await tap(scr * Vector2(0.5, 0.86))
+		await _frames(4)
+	await _step("대화 넘기기", not hud.story.visible)
+
+	var before: Vector3 = rig.target_pos
+	await drag(scr * Vector2(0.45, 0.55), scr * Vector2(0.65, 0.65))
+	await _frames(30)
+	await _step("한 손가락으로 끌기", rig.target_pos.distance_to(before) > 1.0)
+	var dist: float = rig.distance
+	await pinch(scr * Vector2(0.45, 0.55), 40.0, 90.0)
+	await _frames(40)
+	await _step("두 손가락으로 확대", rig.distance < dist * 0.85, "%.0f→%.0f" % [dist, rig.distance])
+	dist = rig.distance
+	await pinch(scr * Vector2(0.45, 0.55), 110.0, 40.0)
+	await _frames(40)
+	await _step("두 손가락으로 축소", rig.distance > dist * 1.15, "%.0f→%.0f" % [dist, rig.distance])
+	await _step("안내 1 지도 둘러보기", hud.guide_at >= 1, "안내가 %d에 머묾" % hud.guide_at)
+
+	await press("노선", hud._rail_btns["lines"])
+	await _step("노선 창", hud.open_tab == "lines")
+	await press(tr("UI_NEW_LINE"))
+	await _step("안내 2 새 노선", hud.guide_at >= 2 and main.tool == "line", main.tool)
+	await _frames(50)
+	await _step("핀이 가리키는 두 도시", hud.labels.picks.size() == 2)
+	for q: Vector2 in hud.labels.picks:
+		var at: Vector2 = _on_screen(Vector2i(q))
+		if not Rect2(Vector2.ZERO, scr).has_point(at) or hud.blocks(at):
+			fails.append("가리키는 도시가 단추에 가리거나 화면 밖 %s" % str(at))
+	var pairs: Array = AiSystem.rank_pairs(eng, "player", "rail").filter(func(p: Dictionary) -> bool: return _is_town(eng, p["a"]) and _is_town(eng, p["b"]))
+	var a: Vector2i = Vector2i(hud.labels.picks[0]) if hud.labels.picks.size() == 2 else pairs[0]["a"]
+	var b: Vector2i = Vector2i(hud.labels.picks[1]) if hud.labels.picks.size() == 2 else pairs[0]["b"]
+	var ok_a: bool = await tap_map(a)
+	await _frames(10)
+	await _step("첫 도시 누르기", ok_a and main._from.x >= 0)
+	var ok_b: bool = await tap_map(b)
+	await _frames(30)
+	await _step("둘째 도시 누르기", ok_b and main._to.x >= 0 and hud._plan.visible)
+	if not main._quote.get("valid", false):
+		await _step("견적", false, str(main._quote.get("code", "")))
+	var go: Button = null
+	for x: Node in hud._plan.find_children("*", "Button", true, false):
+		if (x as Button).theme_type_variation == "Primary":
+			go = x
+	await press("건설", go)
+	await _frames(20)
+	await _step("안내 3 노선 짓기", (eng.state["routes"] as Array).any(func(r: Dictionary) -> bool: return r["owner_id"] == "player"))
+	for _i: int in range(12):
+		if hud.story.visible:
+			await tap(scr * Vector2(0.5, 0.86))
+			await _frames(4)
+	await press("4×")
+	var left: int = 90 * 60
+	while int(eng.get_player()["lifetime_delivered"]) == 0 and left > 0:
+		await _frames(10)
+		left -= 10
+	await _step("안내 4 첫 손님", int(eng.get_player()["lifetime_delivered"]) > 0, "90초 안에 손님이 안 내림")
+	await press("1×")
+	var shown: bool = false
+	for _try: int in range(8):
+		for v: Dictionary in eng.state["vehicles"]:
+			if v["owner_id"] == "player":
+				var at: Vector3 = main.vehicle_manager.position_of(v["id"])
+				if at != Vector3.INF:
+					var p: Vector2 = rig.camera.unproject_position(at)
+					if not Rect2(Vector2.ZERO, scr).grow(-20.0).has_point(p) or hud.blocks(p):
+						await tap_map(main.world_builder.world_to_grid(at))
+						await _frames(10)
+						p = rig.camera.unproject_position(main.vehicle_manager.position_of(v["id"]))
+					await tap(p)
+					await _frames(12)
+					shown = hud.guide_seen.get("card", false)
+					break
+		if shown:
+			break
+	await _step("안내 5 달리는 차량 누르기", shown)
+	print("FIRST 끝: 막힌 곳 ", fails.size(), " ", fails)
+	return fails
