@@ -22,7 +22,8 @@ const PROVIDERS: Array = [
 	"res://scripts/models/street_models.gd",
 	"res://scripts/models/landmark_models.gd",
 	"res://scripts/models/country_models.gd",
-	"res://scripts/models/city_models.gd"
+	"res://scripts/models/city_models.gd",
+	"res://scripts/models/motion_models.gd"
 ]
 
 static var _mat: ShaderMaterial = null
