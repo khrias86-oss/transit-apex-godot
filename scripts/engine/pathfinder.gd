@@ -117,77 +117,63 @@ static func _find_segment(
 			return {"valid": true, "tiles": cand_b}
 		return {"valid": false, "code": "ERR_MANUAL_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
-	var open: Array[Vector2i] = [from_pos]
-	var open_set: Dictionary = {from_pos: true}
-	var came_from: Dictionary = {}
-	var g_score: Dictionary = {from_pos: 0.0}
-	var h_weight: float = 4800.0 if strategy == "direct" else (3600.0 if strategy == "flat" else 4400.0)
-	var f_score: Dictionary = {from_pos: float(abs(to_pos.x - from_pos.x) + abs(to_pos.y - from_pos.y)) * h_weight}
-
-	var iters: int = 0
-	while open.size() > 0 and iters < 2600:
-		iters += 1
-		var best_idx: int = 0
-		var best_f: float = f_score.get(open[0], INF)
-		for i in range(1, open.size()):
-			var fv: float = f_score.get(open[i], INF)
-			if fv < best_f:
-				best_f = fv
-				best_idx = i
-
-		var cur: Vector2i = open[best_idx]
-		open.remove_at(best_idx)
-		open_set.erase(cur)
-
-		if cur == to_pos:
-			var path: Array[Vector2i] = []
-			var node: Vector2i = cur
-			while true:
-				path.append(node)
-				if not came_from.has(node):
-					break
-				node = came_from[node]
-			path.reverse()
-			return {"valid": true, "tiles": path}
-
-		var cur_tile: Dictionary = state["tiles"][cur.y * w + cur.x]
-		var cur_g: float = g_score.get(cur, INF)
-		for d in DIRS:
+	# 목적지에서 멀수록 넓게 뒤지지 않도록 남은 거리에 무게를 둔다. 150칸 지도에서도 한 번에 수 밀리초로 끝난다
+	var h_weight: float = 5200.0 if strategy == "direct" else float(GameData.COSTS["rail" if mode == "rail" else ("hyperloop" if mode == "hyperloop" else "road")])
+	var came := PackedInt32Array()
+	came.resize(w * h)
+	came.fill(-1)
+	var g := PackedFloat64Array()
+	g.resize(w * h)
+	g.fill(INF)
+	var done := PackedByteArray()
+	done.resize(w * h)
+	var heap := OpenHeap.new()
+	var start: int = from_pos.y * w + from_pos.x
+	var goal: int = to_pos.y * w + to_pos.x
+	g[start] = 0.0
+	heap.push(0.0, start)
+	var tiles: Array = state["tiles"]
+	while not heap.is_empty():
+		var ci: int = heap.pop()
+		if done[ci] == 1:
+			continue
+		done[ci] = 1
+		if ci == goal:
+			return {"valid": true, "tiles": _unwind(came, ci, w)}
+		var cur := Vector2i(ci % w, ci / w)
+		var cur_tile: Dictionary = tiles[ci]
+		for d: Vector2i in DIRS:
 			var nxt: Vector2i = cur + d
 			if not _in_bounds(nxt, w, h):
 				continue
-			var n_tile: Dictionary = state["tiles"][nxt.y * w + nxt.x]
+			var ni: int = nxt.y * w + nxt.x
+			if done[ni] == 1:
+				continue
+			var n_tile: Dictionary = tiles[ni]
+			if not step_ok(cur_tile, n_tile, d):
+				continue
 			var step_money: int = _tile_build_cost(state, cur_tile, n_tile, mode, company_id)
 			if step_money < 0:
 				continue
-
 			var step_weight: float = maxf(800.0, float(step_money))
 			var turn_pen: float = 0.0
-			if came_from.has(cur):
-				var prev: Vector2i = came_from[cur]
-				if (cur - prev) != d:
-					turn_pen = 2600.0 if strategy == "direct" else (1100.0 if strategy == "flat" else 1500.0)
-
+			if came[ci] >= 0 and ci - came[ci] != d.y * w + d.x:
+				turn_pen = 2600.0 if strategy == "direct" else (1100.0 if strategy == "flat" else 1500.0)
 			if strategy == "direct":
-				# Prioritize straight, high-speed direct alignment even across bridges/tunnels
+				# 다리와 터널을 써서라도 곧게
 				step_weight = 3800.0 + float(step_money) * 0.22
 			elif strategy == "flat":
-				# Strongly avoid bridges, tunnels, and steep elevation changes to save cash & keep grades flat
+				# 다리, 터널, 가파른 곳을 피해 싸고 평평하게
 				if n_tile["terrain"] == "water":
 					step_weight += 42000.0
 				elif n_tile["terrain"] == "mountain":
 					step_weight += 56000.0
-				var ed: int = abs(int(n_tile["elevation"]) - int(cur_tile["elevation"]))
-				step_weight += float(ed) * 14000.0
-
-			var tent_g: float = cur_g + step_weight + turn_pen
-			if tent_g < g_score.get(nxt, INF):
-				came_from[nxt] = cur
-				g_score[nxt] = tent_g
-				f_score[nxt] = tent_g + float(abs(to_pos.x - nxt.x) + abs(to_pos.y - nxt.y)) * h_weight
-				if not open_set.has(nxt):
-					open.append(nxt)
-					open_set[nxt] = true
+				step_weight += float(absi(int(n_tile["elevation"]) - int(cur_tile["elevation"]))) * 14000.0
+			var tent: float = g[ci] + step_weight + turn_pen
+			if tent < g[ni]:
+				came[ni] = ci
+				g[ni] = tent
+				heap.push(tent + float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)) * h_weight, ni)
 
 	return {"valid": false, "code": "ERR_NO_CORRIDOR", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
@@ -219,7 +205,7 @@ static func _score_exact_segment(state: Dictionary, pts: Array[Vector2i], mode: 
 		var p: Vector2i = pts[i]
 		var prev_p: Vector2i = pts[maxi(0, i - 1)]
 		var sc: int = _tile_build_cost(state, state["tiles"][prev_p.y * w + prev_p.x], state["tiles"][p.y * w + p.x], mode, company_id)
-		if sc < 0:
+		if sc < 0 or (i > 0 and not step_ok(state["tiles"][prev_p.y * w + prev_p.x], state["tiles"][p.y * w + p.x], p - prev_p)):
 			return -1
 		total += sc
 	return total
@@ -243,57 +229,63 @@ static func find_operational_path(
 
 	var w: int = state["width"]
 	var h: int = state["height"]
-	var open: Array[Vector2i] = [from_pos]
-	var open_set: Dictionary = {from_pos: true}
-	var came_from: Dictionary = {}
-	var g_score: Dictionary = {from_pos: 0.0}
-	var f_score: Dictionary = {from_pos: float(abs(to_pos.x - from_pos.x) + abs(to_pos.y - from_pos.y))}
-
-	var iters: int = 0
-	while open.size() > 0 and iters < 2800:
-		iters += 1
-		var best_idx: int = 0
-		var best_f: float = f_score.get(open[0], INF)
-		for i in range(1, open.size()):
-			var fv: float = f_score.get(open[i], INF)
-			if fv < best_f:
-				best_f = fv
-				best_idx = i
-
-		var cur: Vector2i = open[best_idx]
-		open.remove_at(best_idx)
-		open_set.erase(cur)
-
-		if cur == to_pos:
+	var came := PackedInt32Array()
+	came.resize(w * h)
+	came.fill(-1)
+	var g := PackedFloat64Array()
+	g.resize(w * h)
+	g.fill(INF)
+	var done := PackedByteArray()
+	done.resize(w * h)
+	var heap := OpenHeap.new()
+	var start: int = from_pos.y * w + from_pos.x
+	var goal: int = to_pos.y * w + to_pos.x
+	g[start] = 0.0
+	heap.push(0.0, start)
+	var tiles: Array = state["tiles"]
+	while not heap.is_empty():
+		var ci: int = heap.pop()
+		if done[ci] == 1:
+			continue
+		done[ci] = 1
+		if ci == goal:
 			var res: Array[Vector2] = []
-			var node: Vector2i = cur
-			while true:
-				res.append(Vector2(node))
-				if not came_from.has(node):
-					break
-				node = came_from[node]
-			res.reverse()
+			for p: Vector2i in _unwind(came, ci, w):
+				res.append(Vector2(p))
 			return res
-
-		var cur_g: float = g_score.get(cur, INF)
-		for d in DIRS:
+		var cur := Vector2i(ci % w, ci / w)
+		for d: Vector2i in DIRS:
 			var nxt: Vector2i = cur + d
 			if not _in_bounds(nxt, w, h):
 				continue
-			var tile: Dictionary = state["tiles"][nxt.y * w + nxt.x]
-			if nxt != to_pos and not _can_traverse(state, tile, mode, company_id):
+			var ni: int = nxt.y * w + nxt.x
+			var tile: Dictionary = tiles[ni]
+			if done[ni] == 1 or not step_ok(tiles[ci], tile, d) or (ni != goal and not _can_traverse(state, tile, mode, company_id)):
 				continue
 			var step_cost: float = 5.0 if tile["damaged"] else (0.85 if mode == "rail" and int(tile["rail_level"]) >= 2 else 1.0)
-			var tent_g: float = cur_g + step_cost
-			if tent_g < g_score.get(nxt, INF):
-				came_from[nxt] = cur
-				g_score[nxt] = tent_g
-				f_score[nxt] = tent_g + float(abs(to_pos.x - nxt.x) + abs(to_pos.y - nxt.y))
-				if not open_set.has(nxt):
-					open.append(nxt)
-					open_set[nxt] = true
-
+			var tent: float = g[ci] + step_cost
+			if tent < g[ni]:
+				came[ni] = ci
+				g[ni] = tent
+				heap.push(tent + 0.85 * float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)), ni)
 	return []
+
+
+static func _unwind(came: PackedInt32Array, at: int, w: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	while at >= 0:
+		out.append(Vector2i(at % w, at / w))
+		at = came[at]
+	out.reverse()
+	return out
+
+
+# 길게 놓인 역(축이 정해진 역)에는 양 끝으로만 드나든다. 옆구리로는 들어가지 못한다.
+static func step_ok(from: Dictionary, to: Dictionary, d: Vector2i) -> bool:
+	var axis: String = "h" if d.x != 0 else "v"
+	var a: String = from.get("st_axis", "")
+	var b: String = to.get("st_axis", "")
+	return (a == "" or a == axis) and (b == "" or b == axis)
 
 
 static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictionary, mode: String, company_id: String) -> int:
