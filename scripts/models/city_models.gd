@@ -2452,9 +2452,12 @@ static func _b2020_condo_a(lod: int) -> MeshKit:
 			B.set_glass(k, B.hash_lit(901, f, 0, 0.72), 3, 0.25)
 			k.box(Vector3(tw * 0.84, 1.65, td + 0.08), Vector3(0.0, fy + 1.75, cz), 0.0)
 			k.box(Vector3(tw + 0.08, 1.65, td * 0.76), Vector3(0.0, fy + 1.75, cz), 0.0)
-		# 옥상 포털 크라운 + 펜트하우스
+		# 옥상 포털 크라운 (4모서리 기둥 + 상단 프레임, 떠 보이지 않게 연결!) + 펜트하우스
 		k.paint(B.STUCCO_WHITE, 0.62, 0.0, 0.14)
 		k.box(Vector3(tw + 0.4, 0.55, td + 0.4), Vector3(0.0, top_y + 3.4, cz), 0.0)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.box(Vector3(0.62, 3.4, 0.62), Vector3(sx * (tw * 0.5 - 0.25), top_y + 1.7, cz + sz * (td * 0.5 - 0.25)), 0.0)
 		k.box(Vector3(4.6, 3.1, 4.2), Vector3(0.0, top_y + 1.55, cz + 0.6), 0.0)
 		return k
 
@@ -2728,13 +2731,15 @@ static func _b2020_condo_b(lod: int) -> MeshKit:
 
 	# 5) 옥상 2단 브론즈·스톤 크라운 + 기계실 + 태양광 + 공조기 + 항공장애등 (비워 두지 않음!)
 	B.flat_roof_parapet(k, 0.0, cz, tw, td, top_y, 1.15, STONE_WARM, B.TRIM_BRONZE, B.ROOF_GRAVEL)
-	# 브론즈 건축 크라운 리브 프레임 (높이 3.4m)
+	# 브론즈 건축 크라운 리브 프레임 (높이 3.4m, LOD 0/1 모두 4모서리 기둥으로 견고히 지지!)
 	var cr_top: float = top_y + 3.45
 	k.paint(B.TRIM_BRONZE, 0.34, 0.78, 0.14)
 	k.box(Vector3(tw + 0.36, 0.42, 0.48), Vector3(0.0, cr_top, t_front), 0.0)
 	k.box(Vector3(tw + 0.36, 0.42, 0.48), Vector3(0.0, cr_top, t_back), 0.0)
 	for sx: float in [-1.0, 1.0]:
 		k.box(Vector3(0.48, 0.42, td + 0.36), Vector3(sx * tw * 0.5, cr_top, cz), 0.0)
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.46, 3.45, 0.46), Vector3(sx * (tw * 0.5 - 0.12), top_y + 1.725, cz + sz * (td * 0.5 - 0.12)), 0.0)
 	if lod == 0:
 		# 크라운 수직 브론즈 핀 + 야간 금빛 발광 크라운 띠
 		for ix: int in range(-3, 4):
