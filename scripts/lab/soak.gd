@@ -37,7 +37,7 @@ func _begin(label: String) -> void:
 	_ms.clear()
 
 
-func _end(label: String) -> void:
+func _end(label: String, fails: Array = []) -> void:
 	var s: Array = _ms.duplicate()
 	s.sort()
 	var n: int = maxi(1, s.size())
@@ -48,7 +48,9 @@ func _end(label: String) -> void:
 		"tex": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576), "buf": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576),
 		"tri": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000), "draw": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"obj": int(Performance.get_monitor(Performance.OBJECT_COUNT))}
-	row["ok"] = float(row["fps"]) >= PASS_FPS and float(row["stall"]) <= PASS_STALL
+	row["ok"] = float(row["fps"]) >= PASS_FPS and float(row["stall"]) <= PASS_STALL and fails.is_empty()
+	if not fails.is_empty():
+		row["fails"] = fails
 	rows.append(row)
 	print("SOAK ", JSON.stringify(row))
 	if OS.has_feature("web"):
@@ -94,6 +96,14 @@ func run(m: Node) -> void:
 	_begin("첫 화면")
 	await _wait(8.0)
 	_end("첫 화면")
+
+	# 사람처럼 손가락만으로 첫 임무를 끝까지 해 본다
+	_begin("손가락 첫 임무")
+	var hand := FirstPlay.new()
+	add_child(hand)
+	var fails: Array = await hand.run(main)
+	hand.queue_free()
+	_end("손가락 첫 임무", fails)
 
 	_begin("새 게임")
 	_fresh({"seed": 77, "preset": "balanced", "start_era": 1, "ai_count": 2})
