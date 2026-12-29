@@ -38,10 +38,28 @@ const LEAF_MAPLE_RED := Color("#851d12")
 const LEAF_MAPLE_ORANGE := Color("#ad3d15")
 const LEAF_MAPLE_GOLD := Color("#be6f19")
 
+const LEAF_SPRUCE_DARK := Color("#0e2416")
+const LEAF_SPRUCE_MID := Color("#16331f")
+const LEAF_SPRUCE_LIT := Color("#23472c")
+
+const LEAF_BSPRUCE_DARK := Color("#102623")
+const LEAF_BSPRUCE_MID := Color("#1a3934")
+const LEAF_BSPRUCE_LIT := Color("#284e47")
+
+const LEAF_PINE_DARK := Color("#152c15")
+const LEAF_PINE_MID := Color("#21401e")
+const LEAF_PINE_LIT := Color("#325728")
+
+const LEAF_PALM_DARK := Color("#24421a")
+const LEAF_PALM_MID := Color("#335922")
+const LEAF_PALM_LIT := Color("#4b732d")
+const COCONUT_COL := Color("#4a331d")
+
 
 static func names() -> Array:
 	return [
 		"oak_a", "oak_b", "birch_a", "poplar_a", "maple_a",
+		"spruce_a", "spruce_b", "pine_a", "palm_a",
 	]
 
 
@@ -53,6 +71,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"birch_a": _birch_a(k)
 		"poplar_a": _poplar_a(k)
 		"maple_a": _maple_a(k)
+		"spruce_a": _spruce_a(k)
+		"spruce_b": _spruce_b(k)
+		"pine_a": _pine_a(k)
+		"palm_a": _palm_a(k)
 	return k
 
 
@@ -576,3 +598,375 @@ static func _maple_a(k: MeshKit) -> void:
 	_ring_blobs(c0, 6, 9.2, 1.45, Vector3(1.25, 1.05, 1.2), 2, 3, 580, 0.70, 0.40, 0.22)
 	_ring_blobs(c0, 3, 9.8, 0.72, Vector3(1.0, 0.88, 0.95), 2, 3, 595, 0.30, 0.30, 0.20)
 	_foliage_clusters(k, c0, pal, 4, 7, 0.22, 0.84, 0.11, 1.28, 0.24)
+
+
+# ===== 침엽수·야자 전용 헬퍼 =====
+
+# 별형으로 갈라져 끝이 살짝 처진 바늘잎나무 윤생 가지층(단순 원뿔이 아닌 들쭉날쭉 침엽 실루엣).
+# 삼각형 수 = (3 또는 4) * lon_steps * 2.
+static func _conifer_whorl(
+	k: MeshKit,
+	center: Vector3,
+	radius: float,
+	height: float,
+	lobes: int,
+	droop: float,
+	lon_steps: int,
+	seed_val: int,
+	tilt: Vector3 = Vector3.ZERO,
+	simple: bool = false
+) -> void:
+	var b_rot := Basis.from_euler(tilt)
+	var ph: float = float(seed_val * 41 % 313) * 0.02
+	var ph2: float = float(seed_val * 83 % 313) * 0.02
+	var rings: Array = []
+	var profile: Array = [
+		[-height * 0.18, 0.004, 0.0, 0.0],
+		[-droop * 0.65, 0.68, 0.35, 0.55],
+		[0.0, 1.0, 1.0, 1.0],
+		[height * 0.48, 0.54, 0.45, 0.25],
+		[height, 0.004, 0.0, 0.0],
+	] if not simple else [
+		[-height * 0.15, 0.004, 0.0, 0.0],
+		[-droop * 0.4, 1.0, 0.85, 0.8],
+		[height * 0.45, 0.52, 0.35, 0.2],
+		[height, 0.004, 0.0, 0.0],
+	]
+	for pr: Array in profile:
+		var y_base: float = float(pr[0])
+		var r_base: float = float(pr[1])
+		var lobe_w: float = float(pr[2])
+		var droop_w: float = float(pr[3])
+		var ring: Array = []
+		for j: int in range(lon_steps):
+			var ang: float = TAU * float(j) / float(lon_steps)
+			var lv: float = 0.5 + 0.5 * cos(ang * float(lobes) + ph)
+			var asym: float = 1.0 + 0.14 * sin(ang * 2.0 + ph2) + 0.09 * cos(ang * 3.0 - ph)
+			var r_mod: float = (1.0 - 0.44 * lobe_w) + 0.44 * lobe_w * pow(lv, 1.25)
+			var rr: float = maxf(0.003, radius * r_base * r_mod * asym)
+			var yy: float = y_base - droop * droop_w * (0.25 + 0.75 * lv)
+			if r_base < 0.02:
+				rr = 0.003
+				yy = y_base
+			ring.append(center + b_rot * Vector3(cos(ang) * rr, yy, sin(ang) * rr))
+		rings.append(ring)
+	k.loft(rings, true, false, false, 1.05)
+
+
+# 아치형 3D V-단면 깃꼴 야자 잎줄기(종이판이 아닌 닫힌 입체 날개).
+static func _palm_frond(
+	k: MeshKit,
+	origin: Vector3,
+	yaw: float,
+	pitch: float,
+	length: float,
+	width: float,
+	droop: float,
+	segs_len: int,
+	ring_pts: int,
+	seed_val: int
+) -> void:
+	var dir_xz := Vector3(cos(yaw), 0.0, sin(yaw))
+	var right_xz := Vector3(-sin(yaw), 0.0, cos(yaw))
+	var ph: float = float(seed_val * 37 % 197) * 0.03
+	var rings: Array = []
+	for i: int in range(segs_len + 1):
+		var t: float = float(i) / float(segs_len)
+		# 처음엔 위로 솟았다가 포물선으로 우아하게 아래로 휘어지는 곡선
+		var fwd: float = length * t
+		var y_arc: float = length * sin(pitch) * t - droop * t * t * (0.55 + 0.45 * t)
+		var sway: float = sin(t * PI + ph) * 0.14 * length * t
+		var pos: Vector3 = origin + dir_xz * fwd + Vector3(0.0, y_arc, 0.0) + right_xz * sway
+		var dt: float = 0.01
+		var t2: float = minf(1.0, t + dt)
+		var y2: float = length * sin(pitch) * t2 - droop * t2 * t2 * (0.55 + 0.45 * t2)
+		var tang: Vector3 = (dir_xz * (length * (t2 - t)) + Vector3(0.0, y2 - y_arc, 0.0)).normalized()
+		if i == segs_len:
+			var t0: float = maxf(0.0, t - dt)
+			var y0: float = length * sin(pitch) * t0 - droop * t0 * t0 * (0.55 + 0.45 * t0)
+			tang = (dir_xz * (length * (t - t0)) + Vector3(0.0, y_arc - y0, 0.0)).normalized()
+		var up_v: Vector3 = right_xz.cross(tang).normalized()
+		var is_end: bool = i == 0 or i == segs_len
+		var w_env: float = sin(pow(t, 0.68) * PI)
+		var serrate: float = 0.64 + 0.36 * absf(sin(t * PI * 6.5 + ph))
+		var hw: float = 0.004 if is_end else maxf(0.05, width * 0.5 * w_env * serrate)
+		var th: float = 0.004 if is_end else maxf(0.03, 0.085 * (1.0 - 0.60 * t))
+		var wd: float = 0.0 if is_end else hw * 0.42
+		var ring: Array = []
+		if ring_pts == 6:
+			ring = [
+				pos + up_v * th,
+				pos - right_xz * (hw * 0.52) + up_v * (th * 0.45),
+				pos - right_xz * hw - up_v * wd,
+				pos - up_v * (th * 0.85),
+				pos + right_xz * hw - up_v * wd,
+				pos + right_xz * (hw * 0.52) + up_v * (th * 0.45),
+			]
+		elif ring_pts == 4:
+			ring = [
+				pos + up_v * th,
+				pos - right_xz * hw - up_v * wd,
+				pos - up_v * (th * 0.85),
+				pos + right_xz * hw - up_v * wd,
+			]
+		else:
+			ring = [
+				pos + up_v * th,
+				pos - right_xz * hw - up_v * (wd * 0.7),
+				pos + right_xz * hw - up_v * (wd * 0.7),
+			]
+		rings.append(ring)
+	k.loft(rings, true, false, false, 0.95)
+
+
+# ===== 6. spruce_a (17m, 풍성한 북유럽 가문비나무) =====
+static func _spruce_a(k: MeshKit) -> void:
+	var pal: Array = [LEAF_SPRUCE_DARK, LEAF_SPRUCE_MID, LEAF_SPRUCE_LIT]
+	if k.lod == 2:
+		# 줄기 4각(8) + 하단 층 3x5(30) + 상단 층 2x5(20) = 58 tris
+		k.paint(BARK_SPRUCE, 0.92, 0.0, 0.45)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0, 5.0, 0)], [0.44, 0.24], 4, 0.25, 0.0, 61, false, false)
+		k.paint(LEAF_SPRUCE_DARK, 0.88, 0.0, 0.14)
+		_conifer_whorl(k, Vector3(0, 3.6, 0), 3.4, 8.2, 5, 0.7, 5, 62, Vector3.ZERO, true)
+		k.paint(LEAF_SPRUCE_LIT, 0.86, 0.0, 0.12)
+		_conifer_whorl(k, Vector3(0, 8.4, 0), 2.3, 8.6, 5, 0.45, 5, 63, Vector3(0, 0.6, 0), true)
+		return
+
+	if k.lod == 1:
+		k.paint(BARK_SPRUCE, 0.92, 0.0, 0.45)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.03, 4.5, 0), Vector3(0, 13.0, 0)], [0.46, 0.28, 0.08], 5, 0.40, 0.03, 64, false, true)
+		for idx: int in range(5):
+			var t: float = float(idx) / 4.0
+			var y: float = lerpf(2.8, 12.2, t)
+			var r: float = lerpf(3.4, 1.15, t)
+			var h: float = lerpf(3.8, 4.8, t)
+			var ci: int = 0 if idx < 2 else (1 if idx < 4 else 2)
+			k.paint(_tint_leaf(pal[ci], 0.92 + float(idx) * 0.03, float(idx % 3 - 1) * 0.4), 0.87, 0.0, 0.14)
+			_conifer_whorl(k, Vector3(0, y, 0), r, h, 6, lerpf(0.85, 0.25, t), 10, 65 + idx * 7, Vector3(0, float(idx) * 0.85, 0), true)
+		return
+
+	# LOD 0: 뿌리 플레어 곧은 줄기 + 14겹 들쭉날쭉 처진 윤생층 + 첨탑 (≈ 2,170 tris)
+	k.paint(BARK_SPRUCE, 0.92, 0.0, 0.50)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.02, 1.4, 0.01),
+		Vector3(0.05, 4.5, 0.02),
+		Vector3(0.03, 9.5, -0.02),
+		Vector3(0.0, 15.2, 0.0),
+	], [0.48, 0.34, 0.26, 0.15, 0.04], 7, 0.52, 0.05, 601, true, true)
+	# 아랫줄기 마른 가지 그루터기 2개
+	_taper_tube(k, [Vector3(0.03, 1.7, 0.01), Vector3(0.7, 1.5, 0.5)], [0.07, 0.025], 5, 0.0, 0.0, 602, false, true)
+	_taper_tube(k, [Vector3(0.03, 2.0, 0.01), Vector3(-0.6, 1.8, -0.4)], [0.065, 0.025], 5, 0.0, 0.0, 603, false, true)
+	# 14겹 침엽 윤생층 (높이 2.1m → 15.3m, 꼭대기 17.1m)
+	for idx: int in range(14):
+		var t: float = float(idx) / 13.0
+		var y: float = lerpf(2.3, 15.1, t)
+		var r: float = lerpf(3.45, 0.52, pow(t, 0.92)) * (0.93 + 0.14 * sin(float(idx) * 2.1))
+		var h: float = lerpf(2.1, 1.9, t)
+		var lobes: int = 7 if idx < 5 else (6 if idx < 11 else 5)
+		var droop: float = lerpf(0.95, 0.18, t)
+		var ci: int = 0 if idx < 4 else (1 if idx < 10 else 2)
+		var sd: int = 610 + idx * 19
+		var shade: float = 0.88 + float((sd * 37) % 100) * 0.0024
+		var h_shift: float = float((sd * 23) % 15 - 7) * 0.08
+		var tilt := Vector3(sin(float(idx) * 1.7) * 0.05, float(idx) * 2.39996, cos(float(idx) * 1.3) * 0.05)
+		k.paint(_tint_leaf(pal[ci], shade, h_shift), 0.88, 0.0, 0.14)
+		_conifer_whorl(k, Vector3(0.03 * (1.0 - t), y, 0.0), r, h, lobes, droop, 18, sd, tilt, false)
+	# 꼭대기 뾰족한 침엽 새순 첨탑
+	k.paint(LEAF_SPRUCE_LIT, 0.85, 0.0, 0.10)
+	_conifer_whorl(k, Vector3(0, 15.6, 0), 0.42, 1.55, 5, 0.08, 10, 699, Vector3.ZERO, true)
+
+
+# ===== 7. spruce_b (17m, 고산 노목 블루 스프루스 — 드러난 아랫줄기, 비대칭 수관) =====
+static func _spruce_b(k: MeshKit) -> void:
+	var pal: Array = [LEAF_BSPRUCE_DARK, LEAF_BSPRUCE_MID, LEAF_BSPRUCE_LIT]
+	if k.lod == 2:
+		k.paint(BARK_SPRUCE, 0.92, 0.0, 0.48)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.18, 6.2, -0.08)], [0.48, 0.24], 4, 0.30, 0.0, 71, false, false)
+		k.paint(LEAF_BSPRUCE_DARK, 0.88, 0.0, 0.14)
+		_conifer_whorl(k, Vector3(0.16, 5.2, -0.06), 3.1, 7.4, 5, 0.8, 5, 72, Vector3(0.04, 0.2, -0.03), true)
+		k.paint(LEAF_BSPRUCE_LIT, 0.86, 0.0, 0.12)
+		_conifer_whorl(k, Vector3(0.05, 9.5, 0.0), 2.05, 7.5, 5, 0.40, 5, 73, Vector3(-0.03, 1.0, 0.04), true)
+		return
+
+	if k.lod == 1:
+		k.paint(BARK_SPRUCE, 0.92, 0.0, 0.48)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.18, 4.8, -0.08), Vector3(0.12, 10.2, -0.04), Vector3(-0.05, 14.5, 0.05)], [0.50, 0.30, 0.17, 0.06], 5, 0.45, 0.04, 74, false, true)
+		for idx: int in range(5):
+			var t: float = float(idx) / 4.0
+			var y: float = lerpf(4.6, 13.0, t)
+			var r: float = lerpf(3.2, 1.05, t)
+			var h: float = lerpf(3.2, 4.0, t)
+			var ox: float = lerpf(0.22, -0.05, t)
+			var ci: int = 0 if idx < 2 else (1 if idx < 4 else 2)
+			k.paint(_tint_leaf(pal[ci], 0.92 + float(idx) * 0.03, float(idx % 3 - 1) * 0.3), 0.87, 0.0, 0.14)
+			_conifer_whorl(k, Vector3(ox, y, -0.05 * (1.0 - t)), r, h, 6, lerpf(0.9, 0.25, t), 10, 75 + idx * 9, Vector3(0.04, float(idx) * 1.1, -0.04), true)
+		return
+
+	# LOD 0: 하단 4m가 훤히 드러난 휜 노목 줄기 + 마른 가지 4개 + 불규칙 13겹 블루 스프루스 수관
+	k.paint(BARK_SPRUCE, 0.93, 0.0, 0.52)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.08, 1.6, -0.03),
+		Vector3(0.22, 4.4, -0.10),
+		Vector3(0.18, 8.2, -0.06),
+		Vector3(0.04, 12.0, 0.02),
+		Vector3(-0.08, 15.6, 0.06),
+	], [0.52, 0.37, 0.29, 0.20, 0.12, 0.04], 7, 0.58, 0.06, 701, true, true)
+	# 고산 노목의 부러진 마른 아랫가지들
+	for dead: Array in [
+		[Vector3(0.12, 2.2, -0.05), Vector3(1.1, 1.85, 0.6), 0.08],
+		[Vector3(0.17, 2.9, -0.07), Vector3(-1.0, 2.6, 0.7), 0.075],
+		[Vector3(0.20, 3.6, -0.09), Vector3(0.4, 3.3, -1.1), 0.07],
+		[Vector3(0.21, 4.1, -0.10), Vector3(-0.9, 3.9, -0.6), 0.065],
+	]:
+		_taper_tube(k, [dead[0], dead[1]], [float(dead[2]), 0.022], 5, 0.0, 0.0, int((dead[0] as Vector3).y * 10.0), false, true)
+	# 13겹 불규칙 청회녹색 윤생층 (4.3m → 15.6m, 꼭대기 17.1m)
+	for idx: int in range(13):
+		var t: float = float(idx) / 12.0
+		var y: float = lerpf(4.4, 15.4, t)
+		var pulse: float = 0.84 + 0.30 * absf(sin(float(idx) * 1.9 + 0.5))
+		var r: float = lerpf(3.25, 0.48, pow(t, 0.88)) * pulse
+		var h: float = lerpf(1.9, 1.65, t)
+		var lobes: int = 6 if idx < 8 else 5
+		var droop: float = lerpf(1.05, 0.20, t)
+		var ox: float = lerpf(0.22, -0.08, t) + sin(float(idx) * 2.5) * 0.14
+		var oz: float = lerpf(-0.09, 0.06, t) + cos(float(idx) * 2.1) * 0.14
+		var ci: int = 0 if idx < 4 else (1 if idx < 9 else 2)
+		var sd: int = 710 + idx * 23
+		var shade: float = 0.86 + float((sd * 41) % 100) * 0.0028
+		var h_shift: float = float((sd * 19) % 15 - 7) * 0.08
+		var tilt := Vector3(sin(float(idx) * 2.2) * 0.09, float(idx) * 2.39996 + 0.7, cos(float(idx) * 1.6) * 0.09)
+		k.paint(_tint_leaf(pal[ci], shade, h_shift), 0.88, 0.0, 0.14)
+		_conifer_whorl(k, Vector3(ox, y, oz), r, h, lobes, droop, 18, sd, tilt, false)
+	k.paint(LEAF_BSPRUCE_LIT, 0.85, 0.0, 0.10)
+	_conifer_whorl(k, Vector3(-0.08, 15.7, 0.06), 0.40, 1.45, 5, 0.08, 10, 799, Vector3.ZERO, true)
+
+
+# ===== 8. pine_a (15m, 위쪽에 넓게 펼쳐진 우산소나무/적송) =====
+static func _pine_a(k: MeshKit) -> void:
+	var pal: Array = [LEAF_PINE_DARK, LEAF_PINE_MID, LEAF_PINE_LIT]
+	if k.lod == 2:
+		# S자 휜 붉은 줄기 2단 4각(16) + 넓고 납작한 우산 수관 3x5(30) + 상단 2x5(20) = 66 tris
+		k.paint(BARK_PINE, 0.90, 0.0, 0.42)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.45, 6.0, 0.2), Vector3(-0.1, 11.8, -0.1)], [0.56, 0.36, 0.22], 4, 0.28, 0.0, 81, false, false)
+		k.paint(LEAF_PINE_MID, 0.88, 0.0, 0.14)
+		_blob(k, Vector3(0.0, 12.6, 0.0), Vector3(5.4, 1.9, 5.1), 3, 5, 0.12, 82, 1.25, Vector3.ZERO, 0.45)
+		k.paint(LEAF_PINE_LIT, 0.86, 0.0, 0.12)
+		_blob(k, Vector3(0.2, 13.8, -0.1), Vector3(3.8, 1.35, 3.6), 2, 5, 0.12, 83, 1.25, Vector3(0, 0.6, 0), 0.35)
+		return
+
+	if k.lod == 1:
+		k.paint(BARK_PINE, 0.90, 0.0, 0.42)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.42, 4.5, 0.18), Vector3(0.20, 8.8, 0.05), Vector3(-0.08, 11.2, -0.05)], [0.58, 0.40, 0.31, 0.20], 5, 0.45, 0.04, 84, false, true)
+		_taper_tube(k, [Vector3(0.14, 9.2, 0.02), Vector3(-1.8, 10.8, 1.1), Vector3(-3.6, 12.0, 1.7)], [0.22, 0.14, 0.08], 4, 0.0, 0.0, 85, false, true)
+		_taper_tube(k, [Vector3(0.10, 9.5, 0.0), Vector3(2.0, 11.0, -1.0), Vector3(3.8, 12.2, -1.5)], [0.21, 0.14, 0.08], 4, 0.0, 0.0, 86, false, true)
+		_taper_tube(k, [Vector3(0.05, 9.8, -0.02), Vector3(-0.3, 11.3, -2.0), Vector3(-0.6, 12.3, -3.5)], [0.19, 0.12, 0.07], 4, 0.0, 0.0, 87, false, true)
+		var c1: Array = [
+			[Vector3(0.0, 12.4, 0.0), Vector3(3.5, 1.5, 3.3), Vector3(0, 0.2, 0), 0, 88],
+			[Vector3(-3.4, 12.4, 1.5), Vector3(2.7, 1.35, 2.5), Vector3(0.05, 0.7, 0.05), 1, 89],
+			[Vector3(3.5, 12.6, -1.3), Vector3(2.8, 1.35, 2.6), Vector3(-0.05, 1.5, -0.04), 1, 90],
+			[Vector3(-0.6, 12.7, -3.2), Vector3(2.6, 1.3, 2.5), Vector3(0.04, 2.2, -0.05), 1, 91],
+			[Vector3(1.4, 12.6, 2.8), Vector3(2.6, 1.3, 2.4), Vector3(-0.06, 2.9, 0.06), 1, 92],
+			[Vector3(-1.4, 13.7, -0.6), Vector3(2.7, 1.25, 2.6), Vector3(0.03, 1.1, 0.04), 2, 93],
+			[Vector3(1.5, 13.9, 0.5), Vector3(2.6, 1.25, 2.5), Vector3(-0.04, 2.0, -0.04), 2, 94],
+		]
+		_foliage_clusters(k, c1, pal, 3, 6, 0.17, 0.86, 0.13, 1.25, 0.45)
+		return
+
+	# LOD 0: 구불구불한 적갈색 소나무 줄기(X·Z 양방향 S곡선) + 5갈래 굵은 우산 가지 + 36개 입체 우산 솔잎 뭉치
+	k.paint(BARK_PINE, 0.90, 0.0, 0.45)
+	_taper_tube(k, [
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.20, 1.7, 0.25),
+		Vector3(0.50, 4.4, 0.68),
+		Vector3(0.32, 7.2, 0.36),
+		Vector3(0.06, 9.5, -0.10),
+		Vector3(-0.12, 11.4, -0.22),
+	], [0.64, 0.46, 0.40, 0.35, 0.29, 0.18], 8, 0.60, 0.08, 801, true, true)
+	# 중간 잘려 나간 옹이 가지 2개
+	_taper_tube(k, [Vector3(0.46, 4.9, 0.62), Vector3(1.15, 5.2, 1.05)], [0.10, 0.04], 5, 0.0, 0.0, 802, false, true)
+	_taper_tube(k, [Vector3(0.26, 7.6, 0.28), Vector3(-0.65, 8.0, -0.35)], [0.095, 0.035], 5, 0.0, 0.0, 803, false, true)
+	# 상단 우산을 받치는 5갈래 굵은 가지 + 2 부가지
+	_taper_tube(k, [Vector3(0.12, 9.0, 0.0), Vector3(-1.3, 10.3, 0.9), Vector3(-2.9, 11.5, 1.6), Vector3(-4.3, 12.2, 2.0)], [0.23, 0.17, 0.12, 0.06], 6, 0.0, 0.04, 804, false, true)
+	_taper_tube(k, [Vector3(0.08, 9.3, -0.05), Vector3(1.5, 10.5, -0.8), Vector3(3.1, 11.6, -1.5), Vector3(4.5, 12.3, -1.8)], [0.22, 0.16, 0.11, 0.06], 6, 0.0, 0.04, 805, false, true)
+	_taper_tube(k, [Vector3(0.04, 9.6, -0.10), Vector3(-0.4, 10.8, -1.6), Vector3(-0.9, 11.8, -3.2), Vector3(-1.3, 12.4, -4.2)], [0.20, 0.14, 0.10, 0.05], 6, 0.0, 0.04, 806, false, true)
+	_taper_tube(k, [Vector3(0.04, 9.8, -0.08), Vector3(1.1, 10.9, 1.6), Vector3(2.2, 11.9, 3.0), Vector3(3.0, 12.4, 3.9)], [0.19, 0.14, 0.09, 0.05], 6, 0.0, 0.04, 807, false, true)
+	_taper_tube(k, [Vector3(-0.04, 10.5, -0.15), Vector3(-2.1, 11.5, -1.2), Vector3(-3.8, 12.3, -2.0)], [0.17, 0.12, 0.06], 5, 0.0, 0.0, 808, false, true)
+	_taper_tube(k, [Vector3(-0.10, 11.2, -0.20), Vector3(1.8, 12.2, 0.8), Vector3(3.4, 12.7, 1.4)], [0.15, 0.10, 0.05], 5, 0.0, 0.0, 809, false, true)
+
+	# 36개 입체감 있는 우산 솔잎 구름(아래 처진 뭉치 + 넓은 우산 + 둥근 상단 돔, 높이 ~15.2m)
+	var c0: Array = [
+		[Vector3(0.0, 12.0, 0.0), Vector3(2.6, 1.15, 2.4), Vector3(0.0, 0.3, 0.0), 0, 810],
+		[Vector3(0.1, 14.0, -0.1), Vector3(2.4, 1.25, 2.3), Vector3(0.04, 1.4, -0.03), 2, 811],
+		[Vector3(-0.2, 14.6, 0.1), Vector3(1.75, 0.95, 1.65), Vector3(-0.03, 2.3, 0.04), 2, 812],
+	]
+	_ring_blobs(c0, 8, 11.9, 3.0, Vector3(1.9, 1.0, 1.8), 0, 0, 820, 0.2, 0.45, 0.24)
+	_ring_blobs(c0, 12, 12.6, 4.4, Vector3(1.85, 1.05, 1.75), 0, 1, 840, 0.5, 0.55, 0.22)
+	_ring_blobs(c0, 8, 13.7, 3.1, Vector3(1.85, 1.12, 1.75), 1, 2, 865, 0.15, 0.48, 0.22)
+	_ring_blobs(c0, 5, 14.4, 1.65, Vector3(1.6, 0.98, 1.55), 2, 2, 885, 0.65, 0.35, 0.20)
+	_foliage_clusters(k, c0, pal, 4, 7, 0.21, 0.86, 0.13, 1.25, 0.38)
+
+
+# ===== 9. palm_a (9m, 휘어진 마디 줄기와 3D 아치 깃꼴 잎 야자수) =====
+static func _palm_a(k: MeshKit) -> void:
+	var pal: Array = [LEAF_PALM_DARK, LEAF_PALM_MID, LEAF_PALM_LIT]
+	var top_pt := Vector3(1.10, 7.35, 0.95)
+	if k.lod == 2:
+		# 휜 줄기 2단 4각(16) + 4개 3D 아치 잎 2단 3각(48) = 64 tris
+		k.paint(BARK_PALM, 0.90, 0.0, 0.38)
+		_taper_tube(k, [Vector3(0, 0, 0), Vector3(0.62, 3.8, 0.55), top_pt], [0.36, 0.23, 0.16], 4, 0.28, 0.0, 91, false, false)
+		for i: int in range(4):
+			var yaw: float = float(i) * PI * 0.5 + 0.35
+			k.paint(LEAF_PALM_MID if i % 2 == 0 else LEAF_PALM_LIT, 0.82, 0.0, 0.10)
+			_palm_frond(k, top_pt, yaw, 0.65, 3.9, 1.85, 2.5, 2, 3, 92 + i)
+		return
+
+	if k.lod == 1:
+		k.paint(BARK_PALM, 0.90, 0.0, 0.38)
+		var tpts1: Array = []
+		var trad1: Array = []
+		for i: int in range(7):
+			var t: float = float(i) / 6.0
+			tpts1.append(Vector3(1.10 * sin(t * PI * 0.62), lerpf(0.0, 7.35, t), 0.95 * sin(t * PI * 0.62)))
+			trad1.append(lerpf(0.36, 0.15, t) * (1.0 + 0.07 * sin(float(i) * PI)))
+		_taper_tube(k, tpts1, trad1, 6, 0.42, 0.0, 95, false, true)
+		k.paint(LEAF_PALM_DARK, 0.86, 0.0, 0.15)
+		_blob(k, top_pt, Vector3(0.45, 0.35, 0.45), 3, 5, 0.12, 96, 1.1)
+		for i: int in range(7):
+			var yaw: float = float(i) * TAU / 7.0 + 0.2
+			var high: bool = i % 2 == 0
+			k.paint(LEAF_PALM_LIT if high else LEAF_PALM_MID, 0.82, 0.0, 0.10)
+			_palm_frond(k, top_pt + Vector3(0, 0.12 if high else -0.04, 0), yaw, 0.78 if high else 0.46, 3.4 if high else 4.0, 1.45, 2.3 if high else 2.9, 4, 4, 97 + i)
+		return
+
+	# LOD 0: 14단 마디 주름 휜 줄기(~240) + 코코넛 4알(120) + 수관핵(56) + 14개 풍성한 3D 깃꼴 아치 잎(1,512) ≈ 1,928 tris
+	k.paint(BARK_PALM, 0.90, 0.0, 0.40)
+	var tpts: Array = []
+	var trad: Array = []
+	for i: int in range(15):
+		var t: float = float(i) / 14.0
+		var bend: float = sin(t * PI * 0.62)
+		tpts.append(Vector3(1.10 * bend, lerpf(0.0, 7.35, t), 0.95 * bend))
+		var ring_rib: float = 1.0 + (0.09 if i % 2 == 1 else -0.04)
+		trad.append(lerpf(0.38, 0.16, pow(t, 0.85)) * ring_rib)
+	_taper_tube(k, tpts, trad, 8, 0.55, 0.02, 901, true, true, 0.75)
+	k.paint(Color("#473624"), 0.92, 0.0, 0.30)
+	_blob(k, top_pt + Vector3(0, -0.05, 0), Vector3(0.42, 0.34, 0.42), 4, 7, 0.18, 902, 1.0)
+	k.paint(COCONUT_COL, 0.72, 0.0, 0.20)
+	for c_i: int in range(4):
+		var ca: float = float(c_i) * PI * 0.5 + 0.4
+		var cpos: Vector3 = top_pt + Vector3(cos(ca) * 0.34, -0.34 - (0.05 if c_i % 2 == 0 else 0.0), sin(ca) * 0.34)
+		_blob(k, cpos, Vector3(0.18, 0.22, 0.17), 3, 5, 0.08, 905 + c_i, 1.2)
+	for i: int in range(4):
+		var yaw: float = float(i) * PI * 0.5 + 0.15
+		k.paint(_tint_leaf(pal[0], 0.94 + float(i) * 0.03, -0.2), 0.84, 0.0, 0.14)
+		_palm_frond(k, top_pt + Vector3(0, -0.08, 0), yaw, 0.38, 4.3, 1.55, 3.3, 9, 6, 910 + i * 7)
+	for i: int in range(6):
+		var yaw: float = float(i) * TAU / 6.0 + 0.55
+		k.paint(_tint_leaf(pal[1], 0.92 + float(i % 3) * 0.05, float(i % 3 - 1) * 0.3), 0.81, 0.0, 0.10)
+		_palm_frond(k, top_pt + Vector3(0, 0.04, 0), yaw, 0.66, 4.0, 1.50, 2.75, 9, 6, 930 + i * 11)
+	for i: int in range(4):
+		var yaw: float = float(i) * PI * 0.5 + 0.88
+		k.paint(_tint_leaf(pal[2], 0.95 + float(i) * 0.02, 0.3), 0.78, 0.0, 0.08)
+		_palm_frond(k, top_pt + Vector3(0, 0.16, 0), yaw, 1.00, 3.1, 1.22, 1.65, 9, 6, 960 + i * 13)
