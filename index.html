@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>종착역은 달 | Last Stop: Moon</title>
+<meta name="description" content="1950년 증기기관차 한 대로 시작해 달 기지까지 잇는 3D 운송 경영 게임. 설치 없이 브라우저에서 바로 합니다.">
+<meta property="og:title" content="종착역은 달">
+<meta property="og:description" content="1950년 증기기관차 한 대에서 달 기지까지. 도시와 공장을 잇는 3D 운송 경영 게임.">
+<meta property="og:image" content="poster.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="A 3D transport tycoon game that runs in the browser on a phone or computer. The player links towns and industries with rail, road, sea and air lines, watches trains run, manages loans and shares, and can drive a train from the cab. Korean and English. Similar in genre to classic transport business simulations.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1826;color:#eef4fb;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:0;touch-action:none}
+#boot{position:fixed;inset:0;background:#0d1826 url(poster.jpg) center/cover;display:flex;align-items:flex-end}
+#boot>div{width:100%;padding:72px 24px 28px;background:linear-gradient(transparent,#0d1826e6 45%)}
+h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05}
+p{margin:6px 0 14px;max-width:60ch}
+#bar{height:8px;border-radius:4px;background:#ffffff33;overflow:hidden;max-width:520px}
+#bar i{display:block;height:100%;width:0;background:#ffc53d}
+#note{font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="boot"><div>
+<h1>종착역은 달</h1>
+<p>1950년 증기기관차 한 대에서 시작해, 달까지 이으세요.</p>
+<div id="bar"><i></i></div>
+<div id="note" role="status">받는 중</div>
+</div></div>
+<script src="index.js"></script>
+<script>
+{
+  // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin'], 'application/octet-stream', 27738988]};
+  const total = 34435351;
+  const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
+  let got = 0;
+  // 휴대폰과 태블릿은 메모리가 적다: 화면을 덜 촘촘하게 그리고 정밀 모형을 받지 않는다. 지난번에 켜다 꺼졌으면 한 단계 더 낮춘다
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+  let crashed = false;
+  try { crashed = localStorage.getItem('lsm-loading') === '1'; localStorage.setItem('lsm-loading', '1'); } catch (e) {}
+  const cap = crashed ? 1 : (touch ? 1.5 : 2), real = window.devicePixelRatio || 1;
+  if (real > cap) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => cap});
+  const HD = !touch && !crashed;
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, init) => {
+    const key = Object.keys(FILES).find(k => String(url && url.url || url).split('?')[0].endsWith(k));
+    if (!key) return realFetch(url, init);
+    const [names, type, size] = FILES[key];
+    const parts = await Promise.all(names.map(async n => {
+      const r = await realFetch(n);
+      if (!r.ok) throw new Error(n + ' ' + r.status);
+      return r.body.getReader();
+    }));
+    let at = 0;
+    const joined = new ReadableStream({async pull(c) {
+      while (at < parts.length) {
+        const {done, value} = await parts[at].read();
+        if (!done) { c.enqueue(value); return; }
+        at++;
+      }
+      c.close();
+    }});
+    const count = new TransformStream({transform(chunk, c) {
+      got += chunk.byteLength;
+      bar.style.width = Math.min(100, got / total * 100) + '%';
+      note.textContent = got < total ? `받는 중 ${(got / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)}MB` : '세계를 만드는 중';
+      c.enqueue(chunk);
+    }});
+    return new Response(joined.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type, 'Content-Length': size}});
+  };
+  const fail = msg => { note.textContent = msg; };
+  addEventListener('contextmenu', e => e.preventDefault());
+  if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
+  else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
+  else {
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 27738988, 'index.wasm': 39514754}});
+    const ready = () => { boot.remove(); setTimeout(() => { try { localStorage.removeItem('lsm-loading'); } catch (e) {} }, 15000); };
+    const hd = async () => {
+      if (!HD) return;
+      try { const r = await realFetch('hd.bin'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
+    };
+    engine.init('index').then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
+  }
+}
+</script>
+</body>
+</html>
