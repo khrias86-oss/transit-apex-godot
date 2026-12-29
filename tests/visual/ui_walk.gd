@@ -52,6 +52,7 @@ func _shot(id: String) -> void:
 
 
 func _walk() -> void:
+	RenderingServer.render_loop_enabled = false  # --fixed-fps로만 쓴다
 	for _i: int in range(90):
 		await process_frame
 	var hud: HudController = main.hud

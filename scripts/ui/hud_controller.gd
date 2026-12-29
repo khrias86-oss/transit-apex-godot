@@ -309,6 +309,7 @@ func layout() -> void:
 		_place(_top, minf((s.x - tw) * 0.5, room) if _panel.visible else (s.x - tw) * 0.5, m.y, tw, 0)
 		_place(_plan, m.x + 104, s.y - m.w - 118, minf(560, s.x - m.x - m.z - 104 - rail.x - 12), 0)
 	_place(_perf, m.x, s.y - m.w - 66)
+	_fit_goal.call_deferred()
 	_drive.layout(s, m)
 	_place_toast()
 	if title.visible:
@@ -320,7 +321,9 @@ func _place_toast() -> void:
 	var m: Vector4 = _margins()
 	_toast.reset_size()
 	var free: float = _panel.position.x if _panel.visible and not _portrait else s.x
-	_toast.position = Vector2((free - _toast.size.x) * 0.5, m.y + (196.0 if _portrait else (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))))
+	var under: float = _goal.position.y + _goal.size.y + 8.0 if _goal.visible else 0.0
+	var top: float = maxf(m.y + 196.0, under) if _portrait else m.y + (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))
+	_toast.position = Vector2((free - _toast.size.x) * 0.5, top)
 
 
 # 지금 화면을 덮고 있는 요소들의 자리. 이름표가 그 밑에 깔리지 않게 쓴다.
