@@ -13,7 +13,12 @@ static func names() -> Array:
 		"newsstand_a",
 		"clock_post_a",
 		"flower_bed_a",
+		"fountain_a",
+		"bike_rack_a",
+		"taxi_rank_a",
+		"water_crane_a",
 		"signal_box_a",
+		"coal_stage_a",
 	]
 
 
@@ -25,7 +30,12 @@ static func build(id: String, lod: int) -> MeshKit:
 		"newsstand_a": _newsstand_a(k)
 		"clock_post_a": _clock_post_a(k)
 		"flower_bed_a": _flower_bed_a(k)
+		"fountain_a": _fountain_a(k)
+		"bike_rack_a": _bike_rack_a(k)
+		"taxi_rank_a": _taxi_rank_a(k)
+		"water_crane_a": _water_crane_a(k)
 		"signal_box_a": _signal_box_a(k)
+		"coal_stage_a": _coal_stage_a(k)
 	return k
 
 
@@ -1407,3 +1417,768 @@ static func _flower_bed_a(k: MeshKit) -> void:
 	for sx: float in [-w * 0.5 + 0.12, w * 0.5 - 0.12]:
 		_rod(k, Vector3(sx, ry, -d * 0.5 + 0.14), Vector3(sx, ry, d * 0.5 - 0.14), 0.014, 6)
 		k.cyl(0.015, 0.22, Vector3(sx, curb_h + 0.15, 0.0), "y", 6)
+
+
+# 원형 둘레를 따라 단면(prof_2d: Vector2(반지름, 높이))을 닫힌 고리로 로프트 (분수대 수조·링용)
+static func _ring_loft(k: MeshKit, center: Vector3, prof_2d: Array, n_seg: int = 16, crease: float = 0.5) -> void:
+	var rings: Array = []
+	for i: int in range(n_seg + 1):
+		var a: float = TAU * float(i % n_seg) / float(n_seg)
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		var ring: Array = []
+		for p: Vector2 in prof_2d:
+			ring.append(center + Vector3(ca * p.x, p.y, sa * p.x))
+		rings.append(ring)
+	k.loft(rings, true, false, false, crease)
+
+
+# ==============================================================================
+# 7. fountain_a : 역 광장 지름 6 m 2단 석재 분수
+#    정확히 지름 6.0m 수조 + 2단 조각 수반 + 8줄기 포물선 물줄기 + 야간 수중 조명
+#    삼각형 목표: LOD 0 1,500~2,400 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _fountain_a(k: MeshKit) -> void:
+	var stone_col := Color("#aba69a")
+	var coping_col := Color("#c0bbb0")
+	var water_col := Color("#236b82")
+	var foam_col := Color("#d8ecf2")
+
+	if k.lod >= 2:
+		# LOD 2 (<= 110 tris)
+		k.paint(stone_col, 0.82, 0.0, 0.35)
+		k.cyl(3.00, 0.56, Vector3(0, 0.28, 0), "y", 8)
+		k.paint(water_col, 0.09, 0.08, 0.0)
+		k.cyl(2.68, 0.06, Vector3(0, 0.56, 0), "y", 8)
+		k.paint(coping_col, 0.78, 0.0, 0.28)
+		k.lathe([[0.52, 0.55], [1.45, 0.32], [1.62, 1.15], [1.80, 0.36], [2.45, 0.24], [2.62, 0.65], [3.15, 0.14]], Vector3.ZERO, "y", 6, 0.5)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~360 tris)
+		k.paint(stone_col, 0.82, 0.0, 0.36)
+		k.cyl(3.00, 0.16, Vector3(0, 0.08, 0), "y", 10)
+		_ring_loft(k, Vector3.ZERO, [
+			Vector2(2.62, 0.14), Vector2(2.96, 0.14), Vector2(2.96, 0.52),
+			Vector2(3.00, 0.60), Vector2(2.60, 0.60), Vector2(2.62, 0.50),
+		], 10, 0.45)
+		k.paint(water_col, 0.08, 0.08, 0.0)
+		k.cyl(2.66, 0.08, Vector3(0, 0.44, 0), "y", 10)
+		k.paint(coping_col, 0.78, 0.0, 0.28)
+		k.lathe([
+			[0.36, 0.68], [0.64, 0.58], [1.32, 0.36],
+			[1.46, 1.18], [1.62, 1.24], [1.66, 0.96], [1.56, 0.34],
+			[2.32, 0.24], [2.48, 0.70], [2.60, 0.72], [2.64, 0.54], [2.56, 0.18],
+			[3.02, 0.16], [3.26, 0.05],
+		], Vector3.ZERO, "y", 8, 0.5)
+		k.glow(Color("#88e0f0"), 0.55, true)
+		k.cyl(0.85, 0.04, Vector3(0, 0.50, 0), "y", 8)
+		return
+
+	# ----- LOD 0 -----
+	# 1) 지름 6.0m 원형 기초판 + 조각된 석재 수조 외벽(두겁 턱 포함)
+	k.paint(stone_col, 0.84, 0.0, 0.38)
+	k.cyl(3.00, 0.16, Vector3(0, 0.08, 0), "y", 16)
+	k.paint(coping_col, 0.78, 0.0, 0.30)
+	_ring_loft(k, Vector3.ZERO, [
+		Vector2(2.60, 0.14), Vector2(2.94, 0.14), Vector2(2.92, 0.50),
+		Vector2(3.00, 0.56), Vector2(2.98, 0.64), Vector2(2.62, 0.64),
+		Vector2(2.58, 0.56), Vector2(2.60, 0.46),
+	], 16, 0.45)
+
+	# 수조 안쪽 깊은 바닥 + 반짝이는 푸른 물 수면
+	k.paint(Color("#32505c"), 0.75, 0.0, 0.35)
+	k.cyl(2.62, 0.12, Vector3(0, 0.22, 0), "y", 14)
+	k.paint(water_col, 0.07, 0.10, 0.0)
+	k.cyl(2.62, 0.06, Vector3(0, 0.48, 0), "y", 16)
+
+	# 2) 중앙 2단 고전 석재 기둥과 수반(Lathe)
+	k.paint(coping_col, 0.78, 0.0, 0.28)
+	k.lathe([
+		[0.24, 0.82], [0.54, 0.74], [0.68, 0.58], [0.82, 0.42],
+		[1.26, 0.36], [1.42, 0.58], [1.54, 1.18], [1.66, 1.28],
+		[1.72, 1.24], [1.66, 1.08], [1.56, 0.42],
+		[1.82, 0.34], [2.26, 0.26], [2.40, 0.44], [2.52, 0.72],
+		[2.62, 0.76], [2.66, 0.72], [2.60, 0.58], [2.52, 0.20],
+		[2.88, 0.18], [3.08, 0.12], [3.22, 0.16], [3.38, 0.04],
+	], Vector3.ZERO, "y", 14, 0.55)
+	# 1단·2단 수반 속 푸른 물면
+	k.paint(water_col, 0.07, 0.10, 0.0)
+	k.cyl(1.16, 0.04, Vector3(0, 1.66, 0), "y", 14)
+	k.cyl(0.66, 0.04, Vector3(0, 2.60, 0), "y", 12)
+
+	# 3) 포물선 물줄기 8줄기 (상단 분수구 + 1단 수반 바깥 8줄기) + 수면 물거품 링
+	_smooth_paint(k, foam_col, 0.24, 0.04, 0.0)
+	# 중앙 정상 분수 기둥
+	k.cone(0.055, 0.025, 0.46, Vector3(0, 3.60, 0), "y", 7)
+	# 8방향 부드러운 5단 포물선 물줄기 + 낙수 포말
+	for i: int in range(8):
+		var a: float = TAU * float(i) / 8.0
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		var pts: Array = [
+			Vector3(ca * 0.68, 2.58, sa * 0.68),
+			Vector3(ca * 1.12, 2.66, sa * 1.12),
+			Vector3(ca * 1.54, 2.34, sa * 1.54),
+			Vector3(ca * 1.88, 1.66, sa * 1.88),
+			Vector3(ca * 2.08, 0.96, sa * 2.08),
+			Vector3(ca * 2.16, 0.50, sa * 2.16),
+		]
+		var rads: Array = [0.016, 0.019, 0.022, 0.025, 0.029, 0.034]
+		for si: int in range(5):
+			_taper_rod(k, pts[si], pts[si + 1], float(rads[si]), float(rads[si + 1]), 5)
+		k.cyl(0.15, 0.022, Vector3(ca * 2.16, 0.514, sa * 2.16), "y", 6)
+
+	# 4) 야간 수중 경관 조명 4구 (수면 아래서 중앙 기둥을 은은하게 비춤)
+	for i: int in range(4):
+		var a: float = TAU * float(i) / 4.0 + PI * 0.25
+		var lp := Vector3(cos(a) * 1.15, 0.46, sin(a) * 1.15)
+		k.iron()
+		k.cyl(0.10, 0.09, lp, "y", 7)
+		k.glow(Color("#a8f0ff"), 0.85, true)
+		k.cyl(0.075, 0.04, lp + Vector3(0, 0.05, 0), "y", 7)
+	k.glow(Color("#fff0c8"), 0.70, true)
+	k.cyl(0.11, 0.06, Vector3(0, 3.38, 0), "y", 8)
+
+
+# ==============================================================================
+# 8. bike_rack_a : 역 앞 자전거 거치대와 주차된 자전거 3대 (약 3.4 x 1.15 x 1.9 m)
+#    삼각형 목표: LOD 0 1,200~2,300 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _parked_bike(k: MeshKit, pos: Vector3, yaw: float, frame_col: Color, use_livery: bool) -> void:
+	var keep: Transform3D = k.xf
+	k.xf = keep * Transform3D(Basis.from_euler(Vector3(0, yaw, 0)), pos)
+	var wr: float = 0.31
+	var zf: float = -0.52
+	var zr: float = 0.52
+	# 앞/뒤 바퀴 (타이어 + 림 + 허브)
+	for wz: float in [zf, zr]:
+		k.rubber()
+		k.cyl(wr, 0.042, Vector3(0, wr, wz), "x", 10 if k.lod == 0 else 6)
+		k.bright_steel()
+		k.cyl(wr * 0.78, 0.048, Vector3(0, wr, wz), "x", 10 if k.lod == 0 else 6)
+		k.paint(Color("#2a2e34"), 0.45, 0.65, 0.20)
+		k.cyl(wr * 0.68, 0.052, Vector3(0, wr, wz), "x", 8 if k.lod == 0 else 6)
+	# 다이아몬드 프레임
+	if use_livery:
+		k.livery(1, 0.32, 0.25, 0.12)
+	else:
+		_smooth_paint(k, frame_col, 0.34, 0.22, 0.12)
+	var bb := Vector3(0, 0.32, 0.08)
+	var seat_top := Vector3(0, 0.78, 0.20)
+	var head_top := Vector3(0, 0.80, -0.36)
+	var head_bot := Vector3(0, 0.66, -0.40)
+	var rear_ax := Vector3(0, wr, zr)
+	var front_ax := Vector3(0, wr, zf)
+	_rod(k, bb, seat_top, 0.018, 6)
+	_rod(k, bb, head_bot, 0.020, 6)
+	_rod(k, seat_top, head_top, 0.018, 6)
+	_rod(k, head_bot, head_top, 0.020, 6)
+	_rod(k, rear_ax, bb, 0.014, 5)
+	_rod(k, rear_ax, seat_top, 0.014, 5)
+	_rod(k, front_ax, head_bot, 0.016, 6)
+	# 핸들바 + 안장 + 앞 바구니(LOD 0)
+	k.bright_steel()
+	_rod(k, head_top, Vector3(0, 0.94, -0.34), 0.015, 6)
+	_rod(k, Vector3(-0.24, 0.96, -0.30), Vector3(0.24, 0.96, -0.30), 0.015, 6)
+	_rod(k, seat_top, Vector3(0, 0.90, 0.22), 0.014, 5)
+	k.rubber()
+	k.box(Vector3(0.14, 0.05, 0.24), Vector3(0, 0.93, 0.23), 0.0)
+	if k.lod == 0:
+		k.iron()
+		k.box(Vector3(0.28, 0.20, 0.22), Vector3(0, 0.82, -0.50), 0.0)
+		k.box(Vector3(0.14, 0.03, 0.34), Vector3(0, 0.68, 0.50), 0.0)
+	k.xf = keep
+
+
+static func _bike_rack_a(k: MeshKit) -> void:
+	var pad_w: float = 3.40
+	var pad_d: float = 1.90
+
+	if k.lod >= 2:
+		# LOD 2 (<= 110 tris)
+		k.paint(Color("#96948c"), 0.86, 0.0, 0.38)
+		k.box(Vector3(pad_w, 0.08, pad_d), Vector3(0, 0.04, 0), 0.0)
+		k.steel()
+		for rx: float in [-1.20, -0.60, 0.0, 0.60, 1.20]:
+			k.box(Vector3(0.05, 0.72, 0.72), Vector3(rx, 0.44, 0.0), 0.0)
+		k.livery(1, 0.38, 0.2, 0.12)
+		k.box(Vector3(0.28, 0.82, 1.48), Vector3(-0.90, 0.49, 0.05), 0.0)
+		_smooth_paint(k, Color("#2f688a"), 0.38, 0.2, 0.12)
+		k.box(Vector3(0.28, 0.82, 1.48), Vector3(0.30, 0.49, -0.05), 0.0)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~340 tris)
+		k.paint(Color("#96948c"), 0.86, 0.0, 0.38)
+		k.box(Vector3(pad_w, 0.08, pad_d), Vector3(0, 0.04, 0), 0.0)
+		k.steel()
+		k.box(Vector3(3.10, 0.04, 0.10), Vector3(0, 0.10, -0.34), 0.0)
+		k.box(Vector3(3.10, 0.04, 0.10), Vector3(0, 0.10, 0.34), 0.0)
+		for rx: float in [-1.24, -0.62, 0.0, 0.62, 1.24]:
+			k.box(Vector3(0.04, 0.74, 0.04), Vector3(rx, 0.45, -0.34), 0.0)
+			k.box(Vector3(0.04, 0.74, 0.04), Vector3(rx, 0.45, 0.34), 0.0)
+			k.box(Vector3(0.04, 0.04, 0.72), Vector3(rx, 0.82, 0.0), 0.0)
+		# 간략 자전거 3대
+		for bp: Array in [[-0.92, 0.06, 0.08, Color("#c04032"), true], [0.28, -0.05, -0.06, Color("#2d6688"), false], [0.92, 0.04, 0.05, Color("#3a7a4a"), false]]:
+			var keep: Transform3D = k.xf
+			k.xf = keep * Transform3D(Basis.from_euler(Vector3(0, float(bp[2]), 0)), Vector3(float(bp[0]), 0.08, float(bp[1])))
+			k.rubber()
+			k.cyl(0.30, 0.05, Vector3(0, 0.30, -0.50), "x", 6)
+			k.cyl(0.30, 0.05, Vector3(0, 0.30, 0.50), "x", 6)
+			if bool(bp[4]):
+				k.livery(1, 0.35, 0.2, 0.12)
+			else:
+				_smooth_paint(k, bp[3], 0.35, 0.2, 0.12)
+			k.box(Vector3(0.06, 0.46, 0.84), Vector3(0, 0.58, 0), 0.0)
+			k.box(Vector3(0.42, 0.04, 0.06), Vector3(0, 0.92, -0.32), 0.0)
+			k.xf = keep
+		return
+
+	# ----- LOD 0 -----
+	# 1) 콘크리트 바닥 패드 + 볼트 고정 베이스 레일 + U자 강관 거치대 5조
+	k.paint(Color("#96948c"), 0.86, 0.0, 0.40)
+	k.box(Vector3(pad_w, 0.08, pad_d), Vector3(0, 0.04, 0), 0.0)
+	k.iron()
+	for sz: float in [-0.36, 0.36]:
+		k.box(Vector3(3.04, 0.032, 0.09), Vector3(0, 0.096, sz), 0.0)
+	k.steel()
+	for rx: float in [-1.24, -0.62, 0.0, 0.62, 1.24]:
+		for sz: float in [-0.36, 0.36]:
+			k.cyl(0.022, 0.68, Vector3(rx, 0.44, sz), "y", 7)
+			k.ball(0.023, Vector3(rx, 0.78, sz), 6)
+		_rod(k, Vector3(rx, 0.78, -0.36), Vector3(rx, 0.78, 0.36), 0.022, 7)
+		_rod(k, Vector3(rx, 0.44, -0.36), Vector3(rx, 0.44, 0.36), 0.015, 6)
+
+	# 2) 주차된 자전거 3대 (자연스러운 각도와 위치)
+	_parked_bike(k, Vector3(-0.92, 0.08, 0.06), 0.08, Color("#c04032"), true)
+	_parked_bike(k, Vector3(0.28, 0.08, -0.05), -0.07, Color("#2c6486"), false)
+	_parked_bike(k, Vector3(0.92, 0.08, 0.04), 0.06, Color("#3a7848"), false)
+
+
+# ==============================================================================
+# 9. taxi_rank_a : 역 앞 택시 승강장 지붕과 표지 (길이 6.0 m)
+#    6.0m 보도 연석 + 곡면 유리·강철 캔틸레버 지붕 + 대기 벤치 + 야간 발광 택시 표지 기둥
+#    삼각형 목표: LOD 0 1,200~2,300 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _taxi_rank_a(k: MeshKit) -> void:
+	var w: float = 6.00
+	var d: float = 2.30
+	var y_slab: float = 0.14
+	var y_roof: float = 2.74
+	var frame_col := Color("#2a3138")
+	var taxi_yellow := Color("#e0a61c")
+
+	if k.lod >= 2:
+		# LOD 2 (<= 110 tris)
+		k.paint(Color("#9e9b93"), 0.85, 0.0, 0.38)
+		k.box(Vector3(w, y_slab, d), Vector3(0, y_slab * 0.5, 0), 0.0)
+		_smooth_paint(k, frame_col, 0.40, 0.65, 0.22)
+		for sx: float in [-2.40, 0.0, 2.40]:
+			k.box(Vector3(0.14, y_roof - y_slab, 0.14), Vector3(sx, (y_slab + y_roof) * 0.5, 0.82), 0.0)
+		k.box(Vector3(5.60, 0.14, 1.90), Vector3(0, y_roof, 0.10), 0.0)
+		k.glass()
+		k.box(Vector3(5.10, 2.15, 0.06), Vector3(0, y_slab + 1.25, 0.86), 0.0)
+		# 택시 표지 기둥
+		k.glow(taxi_yellow, 0.72, true)
+		k.box(Vector3(0.46, 0.72, 0.20), Vector3(-2.72, 3.05, -0.78), 0.0)
+		_smooth_paint(k, frame_col, 0.40, 0.65, 0.22)
+		k.box(Vector3(0.14, 2.80, 0.14), Vector3(-2.72, 1.45, -0.78), 0.0)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~280 tris)
+		k.paint(Color("#9e9b93"), 0.85, 0.0, 0.38)
+		k.box(Vector3(w, y_slab, d), Vector3(0, y_slab * 0.5, 0), 0.0)
+		_smooth_paint(k, taxi_yellow, 0.52, 0.0, 0.20)
+		k.box(Vector3(w - 0.10, 0.025, 0.18), Vector3(0, y_slab + 0.01, -d * 0.5 + 0.14), 0.0)
+		_smooth_paint(k, frame_col, 0.38, 0.68, 0.20)
+		for sx: float in [-2.35, 0.0, 2.35]:
+			k.box(Vector3(0.13, y_roof - y_slab, 0.13), Vector3(sx, (y_slab + y_roof) * 0.5, 0.80), 0.0)
+			k.box(Vector3(0.10, 0.12, 1.85), Vector3(sx, y_roof - 0.05, 0.02), 0.0)
+		k.glass()
+		k.box(Vector3(5.20, 0.06, 1.80), Vector3(0, y_roof + 0.05, 0.02), 0.0)
+		k.box(Vector3(4.80, 2.10, 0.05), Vector3(0, y_slab + 1.24, 0.82), 0.0)
+		k.livery(1, 0.36, 0.1, 0.12)
+		k.box(Vector3(5.30, 0.14, 0.08), Vector3(0, y_roof + 0.03, -0.88), 0.0)
+		k.wood(Color("#8c6540"))
+		k.box(Vector3(2.80, 0.07, 0.45), Vector3(0.45, y_slab + 0.46, 0.48), 0.0)
+		# 택시 표지 기둥
+		_smooth_paint(k, frame_col, 0.38, 0.68, 0.20)
+		k.cyl(0.065, 2.90, Vector3(-2.70, 1.55, -0.76), "y", 7)
+		k.box(Vector3(0.54, 0.78, 0.18), Vector3(-2.70, 3.05, -0.76), 0.0)
+		k.glow(taxi_yellow, 0.75, true)
+		k.box(Vector3(0.44, 0.64, 0.20), Vector3(-2.70, 3.05, -0.76), 0.0)
+		return
+
+	# ----- LOD 0 -----
+	# 1) 6.0m 보도 연석 슬래브 + 앞쪽(-Z) 노란 승차 경계 띠 + 대기 유도 볼라드
+	k.paint(Color("#a29f96"), 0.84, 0.0, 0.38)
+	k.box(Vector3(w, y_slab, d), Vector3(0, y_slab * 0.5, 0), 0.0)
+	k.paint(Color("#c0bbb0"), 0.76, 0.0, 0.30)
+	k.box(Vector3(w, 0.06, 0.24), Vector3(0, y_slab - 0.02, -d * 0.5 + 0.12), 0.0)
+	_smooth_paint(k, taxi_yellow, 0.50, 0.0, 0.18)
+	k.box(Vector3(w - 0.20, 0.02, 0.14), Vector3(0, y_slab + 0.015, -d * 0.5 + 0.26), 0.0)
+
+	# 2) 강철 기둥 3조 + 곡면 캔틸레버 아치 리브 + 유리 지붕 + 후면 방풍 유리벽
+	_smooth_paint(k, frame_col, 0.36, 0.72, 0.20)
+	for sx: float in [-2.35, 0.0, 2.35]:
+		# 받침 플랜지 + 수직 기둥
+		k.box(Vector3(0.26, 0.07, 0.26), Vector3(sx, y_slab + 0.035, 0.80), 0.0)
+		k.box(Vector3(0.13, y_roof - y_slab - 0.10, 0.15), Vector3(sx, (y_slab + y_roof) * 0.5 - 0.04, 0.80), 0.0)
+		# 경사 보강 브래킷 + 완만한 2단 곡면 지붕 팔
+		_beam(k, Vector3(sx, y_roof - 0.58, 0.76), Vector3(sx, y_roof - 0.02, 0.12), 0.07, 0.08)
+		_beam(k, Vector3(sx, y_roof - 0.06, 0.94), Vector3(sx, y_roof + 0.12, 0.05), 0.09, 0.10)
+		_beam(k, Vector3(sx, y_roof + 0.12, 0.05), Vector3(sx, y_roof - 0.04, -0.94), 0.09, 0.09)
+	# 가로 지붕 거터·앞쪽 회사 색 처마 띠 + 야간 천장 LED 조명 바
+	k.box(Vector3(5.48, 0.11, 0.12), Vector3(0, y_roof - 0.06, 0.94), 0.0)
+	k.box(Vector3(5.48, 0.10, 0.10), Vector3(0, y_roof - 0.04, -0.94), 0.0)
+	k.livery(1, 0.34, 0.12, 0.10)
+	k.box(Vector3(5.52, 0.10, 0.04), Vector3(0, y_roof - 0.03, -0.99), 0.0)
+	# 곡면 유리 지붕(앞·뒤 2단 경사 유리판)
+	k.glass()
+	k.at(Vector3(0, y_roof + 0.07, 0.49), Vector3(0.18, 0, 0))
+	k.box(Vector3(5.36, 0.04, 0.94), Vector3.ZERO, 0.0)
+	k.home()
+	k.at(Vector3(0, y_roof + 0.08, -0.44), Vector3(-0.16, 0, 0))
+	k.box(Vector3(5.36, 0.04, 1.02), Vector3.ZERO, 0.0)
+	k.home()
+	# 야간 천장 LED 조명 2줄
+	k.glow(Color("#f4f6ff"), 0.88, true)
+	for sx: float in [-1.18, 1.18]:
+		k.box(Vector3(1.85, 0.04, 0.10), Vector3(sx, y_roof + 0.02, 0.05), 0.0)
+
+	# 후면 방풍 유리판 2개 + 측면 방풍 유리판 1개(+X) + 금속 프레임
+	_smooth_paint(k, frame_col, 0.36, 0.72, 0.20)
+	k.box(Vector3(4.84, 0.07, 0.07), Vector3(0, y_slab + 0.22, 0.82), 0.0)
+	k.box(Vector3(4.84, 0.07, 0.07), Vector3(0, y_roof - 0.22, 0.82), 0.0)
+	k.glass()
+	k.box(Vector3(4.64, y_roof - y_slab - 0.50, 0.04), Vector3(0, (y_slab + y_roof) * 0.5, 0.82), 0.0)
+	k.box(Vector3(0.04, y_roof - y_slab - 0.50, 1.24), Vector3(2.35, (y_slab + y_roof) * 0.5, 0.18), 0.0)
+	_smooth_paint(k, frame_col, 0.36, 0.72, 0.20)
+	k.box(Vector3(0.07, y_roof - y_slab - 0.24, 0.07), Vector3(2.35, (y_slab + y_roof) * 0.5, -0.46), 0.0)
+
+	# 3) 내부 대기 목재 벤치 + 우측 대기열 유도 난간
+	k.iron()
+	for bx: float in [-0.70, 0.45, 1.60]:
+		k.box(Vector3(0.06, 0.44, 0.44), Vector3(bx, y_slab + 0.22, 0.46), 0.0)
+	k.wood(Color("#8c653e"))
+	for bz: float in [0.32, 0.46, 0.60]:
+		k.box(Vector3(2.70, 0.045, 0.11), Vector3(0.45, y_slab + 0.46, bz), 0.0)
+	# 좌측 대기줄 유도 볼라드 3개 + 가로 바
+	k.steel()
+	for px: float in [-1.85, -1.05, -0.25]:
+		k.cyl(0.036, 0.88, Vector3(px, y_slab + 0.44, -0.58), "y", 8)
+		k.ball(0.040, Vector3(px, y_slab + 0.89, -0.58), 6)
+	_rod(k, Vector3(-1.85, y_slab + 0.78, -0.58), Vector3(-0.25, y_slab + 0.78, -0.58), 0.018, 6)
+
+	# 4) 택시 승강장 야간 발광 표지 기둥 (글자 없이 노란 빛 + 체커 띠 + 자동차 도형 아이콘)
+	var px0: float = -2.68
+	var pz0: float = -0.76
+	_smooth_paint(k, frame_col, 0.36, 0.72, 0.20)
+	k.cyl(0.14, 0.12, Vector3(px0, y_slab + 0.06, pz0), "y", 10)
+	k.cyl(0.062, 2.70, Vector3(px0, y_slab + 1.42, pz0), "y", 10)
+	# 상단 발광 표지 박스 (높이 y = 2.75..3.52)
+	k.box(Vector3(0.56, 0.82, 0.18), Vector3(px0, 3.12, pz0), 0.0)
+	k.glow(taxi_yellow, 0.78, true)
+	k.box(Vector3(0.46, 0.70, 0.20), Vector3(px0, 3.12, pz0), 0.0)
+	# 양면 검정 체커 도형 띠 + 간결한 택시 실루엣 아이콘(글자 없음)
+	k.iron()
+	for sz: float in [-1.0, 1.0]:
+		var fz: float = pz0 + sz * 0.106
+		for ci: int in range(5):
+			var cx: float = px0 - 0.18 + float(ci) * 0.09
+			var cy: float = 2.86 if ci % 2 == 0 else 2.93
+			k.box(Vector3(0.08, 0.065, 0.012), Vector3(cx, cy, fz), 0.0)
+		# 간결한 자동차 정면 도형(차체 + 캐빈 + 지붕 표시등)
+		k.box(Vector3(0.28, 0.11, 0.012), Vector3(px0, 3.16, fz), 0.0)
+		k.box(Vector3(0.18, 0.09, 0.012), Vector3(px0, 3.25, fz), 0.0)
+		k.box(Vector3(0.08, 0.035, 0.012), Vector3(px0, 3.315, fz), 0.0)
+
+
+# ==============================================================================
+# 10. water_crane_a : 증기 기관차 급수탑(급수 기둥, 높이 약 5.4 m, 팔 길이 2.4 m)
+#     석조 배수 피트 + 주철 스탠드파이프 + 밸브 핸들 + 회전 급수 팔 + 캔버스 호스 + 야간 위치등
+#     삼각형 목표: LOD 0 1,200~2,300 / LOD 1 <= 25% / LOD 2 <= 120
+# ==============================================================================
+static func _water_crane_a(k: MeshKit) -> void:
+	var iron_col := Color("#2c3438")
+	var pipe_x: float = 0.0
+	var pipe_z: float = 0.55
+	var arm_y: float = 4.35
+	var spout_z: float = -1.65
+
+	if k.lod >= 2:
+		# LOD 2 (<= 110 tris)
+		k.paint(Color("#8c8880"), 0.86, 0.0, 0.45)
+		k.box(Vector3(1.40, 0.24, 1.40), Vector3(pipe_x, 0.12, pipe_z), 0.0)
+		_smooth_paint(k, iron_col, 0.46, 0.65, 0.35)
+		k.cyl(0.22, 4.30, Vector3(pipe_x, 2.30, pipe_z), "y", 6)
+		k.cyl(0.16, 2.30, Vector3(pipe_x, arm_y, (pipe_z + spout_z) * 0.5), "z", 6)
+		_smooth_paint(k, Color("#b6aa92"), 0.52, 0.0, 0.25)
+		k.cyl(0.14, 1.25, Vector3(pipe_x, arm_y - 0.68, spout_z), "y", 6)
+		k.glow(Color("#ffe29a"), 0.80, true)
+		k.box(Vector3(0.24, 0.28, 0.24), Vector3(pipe_x, arm_y + 0.72, pipe_z), 0.0)
+		return
+
+	if k.lod == 1:
+		# LOD 1 (~280 tris)
+		k.paint(Color("#8c8880"), 0.86, 0.0, 0.45)
+		k.box(Vector3(1.50, 0.24, 1.50), Vector3(pipe_x, 0.12, pipe_z), 0.0)
+		_smooth_paint(k, iron_col, 0.46, 0.65, 0.35)
+		k.lathe([[0.22, 0.42], [0.45, 0.30], [3.95, 0.20], [4.50, 0.24], [4.75, 0.14]], Vector3(pipe_x, 0, pipe_z), "y", 8, 0.5)
+		k.cyl(0.15, pipe_z - spout_z, Vector3(pipe_x, arm_y, (pipe_z + spout_z) * 0.5), "z", 8)
+		_beam(k, Vector3(pipe_x, arm_y + 0.65, pipe_z), Vector3(pipe_x, arm_y + 0.08, spout_z + 0.22), 0.04, 0.04)
+		_smooth_paint(k, Color("#b6aa92"), 0.52, 0.0, 0.26)
+		k.cone(0.16, 0.12, 1.25, Vector3(pipe_x, arm_y - 0.68, spout_z), "y", 8)
+		k.glow(Color("#ffe29a"), 0.85, true)
+		k.cyl(0.12, 0.24, Vector3(pipe_x, arm_y + 0.88, pipe_z), "y", 6)
+		return
+
+	# ----- LOD 0 -----
+	# 1) 석조/콘크리트 배수 피트 + 주철 배수 격자
+	k.paint(Color("#8e8a80"), 0.86, 0.0, 0.46)
+	k.box(Vector3(1.56, 0.22, 1.56), Vector3(pipe_x, 0.11, pipe_z), 0.0)
+	k.iron()
+	k.box(Vector3(1.14, 0.05, 1.14), Vector3(pipe_x, 0.23, pipe_z), 0.0)
+	# 배수 그레이팅 바
+	k.steel()
+	for gx: float in [-0.42, -0.21, 0.0, 0.21, 0.42]:
+		k.box(Vector3(0.03, 0.04, 1.04), Vector3(gx, 0.26, pipe_z), 0.0)
+
+	# 2) 주철 수직 급수 본관 (플랜지 링·리브·회전 목부 포함)
+	_smooth_paint(k, iron_col, 0.46, 0.68, 0.36)
+	k.lathe([
+		[0.24, 0.46], [0.36, 0.44], [0.46, 0.34], [0.95, 0.27],
+		[1.04, 0.31], [1.14, 0.24], [2.42, 0.22], [2.50, 0.27],
+		[2.58, 0.21], [3.86, 0.20], [3.98, 0.27], [4.16, 0.26],
+		[4.54, 0.26], [4.66, 0.22], [4.95, 0.10],
+	], Vector3(pipe_x, 0, pipe_z), "y", 14, 0.45)
+
+	# 회전 급수 팔(수평 본관 + 45도 꺾임 엘보 + 선단 토출 노즐 + 상부 인장 타이로드)
+	k.cyl(0.155, pipe_z - spout_z - 0.16, Vector3(pipe_x, arm_y, (pipe_z + spout_z) * 0.5 + 0.08), "z", 12)
+	k.ball(0.175, Vector3(pipe_x, arm_y, spout_z + 0.06), 10)
+	# 하부 보강 브래킷(수직관→팔)
+	_beam(k, Vector3(pipe_x, arm_y - 0.78, pipe_z - 0.16), Vector3(pipe_x, arm_y - 0.10, pipe_z - 0.92), 0.09, 0.09)
+	# 상부 인장 타이로드 + 후방 균형추(Counterweight)
+	k.steel()
+	_rod(k, Vector3(pipe_x, arm_y + 0.56, pipe_z), Vector3(pipe_x, arm_y + 0.10, spout_z + 0.20), 0.026, 6)
+	k.iron()
+	_rod(k, Vector3(pipe_x, arm_y, pipe_z + 0.20), Vector3(pipe_x, arm_y, pipe_z + 0.85), 0.045, 7)
+	k.cyl(0.20, 0.38, Vector3(pipe_x, arm_y, pipe_z + 0.88), "z", 10)
+	# 회사 색 식별 띠(팔 중앙 플랜지)
+	k.livery(1, 0.40, 0.15, 0.22)
+	k.cyl(0.175, 0.24, Vector3(pipe_x, arm_y, (pipe_z + spout_z) * 0.5), "z", 12)
+
+	# 3) 늘어진 캔버스 급수 호스(주름 단면) + 하단 금속 테두리 + 당김 체인
+	_smooth_paint(k, Color("#b9ad94"), 0.52, 0.0, 0.28)
+	k.lathe([
+		[0.0, 0.145], [-0.22, 0.16], [-0.42, 0.135], [-0.66, 0.155],
+		[-0.90, 0.13], [-1.14, 0.145], [-1.32, 0.125],
+	], Vector3(pipe_x, arm_y - 0.06, spout_z), "y", 12, 0.65)
+	k.iron()
+	k.cyl(0.138, 0.07, Vector3(pipe_x, arm_y - 1.38, spout_z), "y", 10)
+	_rod(k, Vector3(pipe_x, arm_y - 1.35, spout_z + 0.15), Vector3(pipe_x, 1.55, pipe_z - 0.24), 0.012, 5)
+
+	# 4) 측면 조작 밸브 핸들휠(빨강 도장) + 점검 사다리(+Z 뒤쪽)
+	_smooth_paint(k, Color("#a82c26"), 0.42, 0.25, 0.22)
+	_rod(k, Vector3(pipe_x + 0.20, 1.48, pipe_z), Vector3(pipe_x + 0.52, 1.48, pipe_z), 0.025, 6)
+	# 밸브 휠 링(8각 림 + 십자 살)
+	var vx: float = pipe_x + 0.52
+	var vy: float = 1.48
+	for i: int in range(8):
+		var a0: float = TAU * float(i) / 8.0
+		var a1: float = TAU * float(i + 1) / 8.0
+		_rod(k, Vector3(vx, vy + cos(a0) * 0.24, pipe_z + sin(a0) * 0.24), Vector3(vx, vy + cos(a1) * 0.24, pipe_z + sin(a1) * 0.24), 0.020, 5)
+	_rod(k, Vector3(vx, vy - 0.24, pipe_z), Vector3(vx, vy + 0.24, pipe_z), 0.016, 5)
+	_rod(k, Vector3(vx, vy, pipe_z - 0.24), Vector3(vx, vy, pipe_z + 0.24), 0.016, 5)
+
+	# 점검 사다리(뒤쪽 +Z)
+	k.iron()
+	for sx: float in [-0.18, 0.18]:
+		k.cyl(0.018, 3.65, Vector3(pipe_x + sx, 2.08, pipe_z + 0.34), "y", 6)
+	for ri: int in range(9):
+		var ry: float = 0.55 + float(ri) * 0.38
+		_rod(k, Vector3(pipe_x - 0.18, ry, pipe_z + 0.34), Vector3(pipe_x + 0.18, ry, pipe_z + 0.34), 0.013, 5)
+
+	# 5) 정상 철도 위치등 (야간 발광 램프)
+	k.iron()
+	k.cyl(0.14, 0.06, Vector3(pipe_x, arm_y + 0.62, pipe_z), "y", 10)
+	k.cone(0.18, 0.04, 0.14, Vector3(pipe_x, arm_y + 1.00, pipe_z), "y", 10)
+	k.glow(Color("#ffe29a"), 0.86, true)
+	k.cyl(0.105, 0.24, Vector3(pipe_x, arm_y + 0.78, pipe_z), "y", 10)
+
+
+# ==============================================================================
+# 11. coal_stage_a : 증기 기관차 석탄 적재대 (약 6.4 x 9.6 x 6.0 m)
+#     콘크리트 기초 + X가새 철골 탑 + 고가 석탄 벙커·석탄 더미 + 경사 투입 슈트 + 스킵 호이스트
+#     삼각형 목표: LOD 0 3,200~5,400 / LOD 1 <= 25% / LOD 2 <= 300
+# ==============================================================================
+static func _coal_stage_a(k: MeshKit) -> void:
+	# 벙커 중심: x = -0.60, z = 0.20 (오른쪽 +X에 석탄 하역 피트와 경사 승강 호이스트)
+	var bx: float = -0.60
+	var bz: float = 0.20
+	var bw: float = 3.80
+	var bd: float = 3.60
+	var y_hop_bot: float = 3.90
+	var y_hop_mid: float = 5.10
+	var y_hop_top: float = 7.30
+	var y_house_top: float = 9.40
+
+	var steel_dark := Color("#2e3338")
+	var bunker_col := Color("#3d4349")
+	var coal_col := Color("#141517")
+	var concrete_col := Color("#8d8b84")
+
+	# ----- LOD 2 (<= 260 tris) -----
+	if k.lod >= 2:
+		k.paint(concrete_col, 0.88, 0.0, 0.45)
+		k.box(Vector3(5.80, 0.40, 4.40), Vector3(0.0, 0.20, bz), 0.0)
+		_smooth_paint(k, steel_dark, 0.50, 0.65, 0.40)
+		for sx: float in [-1.65, 1.65]:
+			for sz: float in [-1.55, 1.55]:
+				k.box(Vector3(0.32, y_hop_mid, 0.32), Vector3(bx + sx, y_hop_mid * 0.5, bz + sz), 0.0)
+		# 석탄 호퍼 본체 + 윗면 석탄 + 상부 기계실 + 호이스트 타워
+		k.paint(bunker_col, 0.62, 0.55, 0.48)
+		k.box(Vector3(bw, y_hop_top - y_hop_mid, bd), Vector3(bx, (y_hop_mid + y_hop_top) * 0.5, bz), 0.0)
+		k.paint(coal_col, 0.96, 0.0, 0.35)
+		k.box(Vector3(bw - 0.40, 0.65, bd - 0.40), Vector3(bx, y_hop_top + 0.25, bz), 0.0)
+		k.livery(1, 0.48, 0.20, 0.35)
+		k.box(Vector3(2.40, 1.85, 2.50), Vector3(bx + 0.40, y_hop_top + 0.95, bz), 0.0)
+		_smooth_paint(k, steel_dark, 0.50, 0.65, 0.40)
+		_beam(k, Vector3(2.75, 0.30, bz), Vector3(bx + 1.40, y_house_top - 0.40, bz), 0.85, 0.70)
+		# 투입 슈트
+		_beam(k, Vector3(bx, y_hop_bot + 0.40, bz - 1.20), Vector3(bx, y_hop_bot - 0.65, bz - 2.65), 1.10, 0.55)
+		return
+
+	# ----- LOD 1 (~720 tris, <= 20% of LOD 0) -----
+	if k.lod == 1:
+		k.paint(concrete_col, 0.88, 0.0, 0.48)
+		for sx: float in [-1.68, 1.68]:
+			for sz: float in [-1.58, 1.58]:
+				k.box(Vector3(0.72, 0.55, 0.72), Vector3(bx + sx, 0.275, bz + sz), 0.0)
+		k.box(Vector3(2.00, 0.65, 2.80), Vector3(2.45, 0.325, bz), 0.0)
+		_smooth_paint(k, steel_dark, 0.48, 0.68, 0.42)
+		for sx: float in [-1.68, 1.68]:
+			for sz: float in [-1.58, 1.58]:
+				k.box(Vector3(0.28, y_hop_mid, 0.28), Vector3(bx + sx, y_hop_mid * 0.5, bz + sz), 0.0)
+		# 수평 거더 4변 + 대각 가새
+		for sz: float in [-1.58, 1.58]:
+			k.box(Vector3(3.50, 0.24, 0.22), Vector3(bx, 2.55, bz + sz), 0.0)
+			_beam(k, Vector3(bx - 1.68, 0.55, bz + sz), Vector3(bx + 1.68, y_hop_mid - 0.20, bz + sz), 0.10, 0.10)
+		for sx: float in [-1.68, 1.68]:
+			k.box(Vector3(0.22, 0.24, 3.30), Vector3(bx + sx, 2.55, bz), 0.0)
+		# 호퍼 벙커(하단 깔때기 + 상단 직사각 통)
+		k.paint(bunker_col, 0.60, 0.58, 0.48)
+		k.loft([
+			[Vector3(bx - 0.75, y_hop_bot, bz - 0.80), Vector3(bx + 0.75, y_hop_bot, bz - 0.80), Vector3(bx + 0.75, y_hop_bot, bz + 0.80), Vector3(bx - 0.75, y_hop_bot, bz + 0.80)],
+			[Vector3(bx - bw * 0.5, y_hop_mid, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_mid, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_mid, bz + bd * 0.5), Vector3(bx - bw * 0.5, y_hop_mid, bz + bd * 0.5)],
+			[Vector3(bx - bw * 0.5, y_hop_top, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_top, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_top, bz + bd * 0.5), Vector3(bx - bw * 0.5, y_hop_top, bz + bd * 0.5)],
+		], true, true, true, 0.35)
+		k.paint(coal_col, 0.96, 0.0, 0.35)
+		k.loft([
+			[Vector3(bx - 1.72, y_hop_top - 0.05, bz - 1.62), Vector3(bx + 1.72, y_hop_top - 0.05, bz - 1.62), Vector3(bx + 1.72, y_hop_top - 0.05, bz + 1.62), Vector3(bx - 1.72, y_hop_top - 0.05, bz + 1.62)],
+			[Vector3(bx - 0.65, y_hop_top + 0.78, bz - 0.55), Vector3(bx + 0.65, y_hop_top + 0.78, bz - 0.55), Vector3(bx + 0.65, y_hop_top + 0.78, bz + 0.55), Vector3(bx - 0.65, y_hop_top + 0.78, bz + 0.55)],
+		], true, true, true, 0.7)
+		# 상부 권양 기계실 + 경사 호이스트 트러스 + 앞쪽 슈트
+		k.paint(Color("#5b636a"), 0.56, 0.25, 0.42)
+		k.box(Vector3(2.35, 1.95, 2.35), Vector3(bx + 0.55, y_hop_top + 0.98, bz), 0.0)
+		k.livery(1, 0.42, 0.15, 0.25)
+		k.box(Vector3(2.42, 0.28, 2.42), Vector3(bx + 0.55, y_hop_top + 1.55, bz), 0.0)
+		_smooth_paint(k, steel_dark, 0.48, 0.68, 0.42)
+		for sz: float in [-0.48, 0.48]:
+			_beam(k, Vector3(2.55, 0.45, bz + sz), Vector3(bx + 1.45, y_house_top - 0.45, bz + sz), 0.16, 0.20)
+		_beam(k, Vector3(bx, y_hop_bot + 0.25, bz - 0.75), Vector3(bx, y_hop_bot - 0.75, bz - 2.65), 1.12, 0.46)
+		k.glow(Color("#ffe29a"), 0.85, true)
+		k.box(Vector3(0.32, 0.18, 0.14), Vector3(bx, y_hop_mid + 0.15, bz - bd * 0.5 - 0.12), 0.0)
+		return
+
+	# ----- LOD 0 -----
+	# 1) 콘크리트 기초 주각 4개 + 우측(+X) 지면 석탄 하역 피트와 석탄 더미
+	k.paint(concrete_col, 0.88, 0.0, 0.48)
+	for sx: float in [-1.68, 1.68]:
+		for sz: float in [-1.58, 1.58]:
+			k.box(Vector3(0.76, 0.52, 0.76), Vector3(bx + sx, 0.26, bz + sz), 0.0)
+			k.iron()
+			k.box(Vector3(0.50, 0.08, 0.50), Vector3(bx + sx, 0.56, bz + sz), 0.0)
+			k.paint(concrete_col, 0.88, 0.0, 0.48)
+	# 하역 피트 콘크리트 벽체(x: 1.45..3.30, z: -1.15..1.55)
+	k.box(Vector3(1.90, 0.18, 2.76), Vector3(2.38, 0.09, bz), 0.0)
+	for sz: float in [-1.25, 1.25]:
+		k.box(Vector3(1.90, 0.72, 0.22), Vector3(2.38, 0.45, bz + sz), 0.0)
+	k.box(Vector3(0.22, 0.72, 2.72), Vector3(3.22, 0.45, bz), 0.0)
+	# 피트 속 석탄 더미(울퉁불퉁한 검은 덩어리)
+	k.paint(coal_col, 0.96, 0.0, 0.30)
+	k.loft([
+		[Vector3(1.56, 0.18, bz - 1.12), Vector3(3.10, 0.18, bz - 1.12), Vector3(3.10, 0.18, bz + 1.12), Vector3(1.56, 0.18, bz + 1.12)],
+		[Vector3(1.95, 0.88, bz - 0.52), Vector3(2.78, 0.88, bz - 0.52), Vector3(2.78, 0.88, bz + 0.52), Vector3(1.95, 0.88, bz + 0.52)],
+	], true, true, true, 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8102
+	for i: int in range(8):
+		k.ball(rng.randf_range(0.16, 0.26), Vector3(rng.randf_range(1.85, 2.85), rng.randf_range(0.68, 0.96), bz + rng.randf_range(-0.65, 0.65)), 5)
+
+	# 2) 강철 H-기둥 4개 + 2단 수평 거더 + 4면 X가새 트러스
+	_smooth_paint(k, steel_dark, 0.48, 0.70, 0.42)
+	for sx: float in [-1.68, 1.68]:
+		for sz: float in [-1.58, 1.58]:
+			var px: float = bx + sx
+			var pz: float = bz + sz
+			k.box(Vector3(0.28, y_hop_mid - 0.56, 0.08), Vector3(px, (0.56 + y_hop_mid) * 0.5, pz - 0.10), 0.0)
+			k.box(Vector3(0.28, y_hop_mid - 0.56, 0.08), Vector3(px, (0.56 + y_hop_mid) * 0.5, pz + 0.10), 0.0)
+			k.box(Vector3(0.08, y_hop_mid - 0.56, 0.22), Vector3(px, (0.56 + y_hop_mid) * 0.5, pz), 0.0)
+	# 수평 링 거더 (중간 y=2.65 + 상단 y=4.95)
+	for gy: float in [2.65, y_hop_mid - 0.10]:
+		for sz: float in [-1.58, 1.58]:
+			k.box(Vector3(3.56, 0.24, 0.22), Vector3(bx, gy, bz + sz), 0.0)
+		for sx: float in [-1.68, 1.68]:
+			k.box(Vector3(0.22, 0.24, 3.36), Vector3(bx + sx, gy, bz), 0.0)
+	# X가새 (앞·뒤·좌·우, 단 앞면 -Z 하부는 기관차 통과/슈트 시야 확보를 위해 상단만 브레이싱)
+	for sz: float in [-1.58, 1.58]:
+		var y_lo: float = 2.65 if sz < 0.0 else 0.65
+		_beam(k, Vector3(bx - 1.64, y_lo, bz + sz), Vector3(bx + 1.64, y_hop_mid - 0.16, bz + sz), 0.09, 0.09)
+		_beam(k, Vector3(bx + 1.64, y_lo, bz + sz), Vector3(bx - 1.64, y_hop_mid - 0.16, bz + sz), 0.09, 0.09)
+	for sx: float in [-1.68, 1.68]:
+		for band: Array in [[0.65, 2.65], [2.65, y_hop_mid - 0.16]]:
+			_beam(k, Vector3(bx + sx, float(band[0]), bz - 1.54), Vector3(bx + sx, float(band[1]), bz + 1.54), 0.085, 0.085)
+			_beam(k, Vector3(bx + sx, float(band[0]), bz + 1.54), Vector3(bx + sx, float(band[1]), bz - 1.54), 0.085, 0.085)
+
+	# 3) 리벳 보강 강판 석탄 호퍼 벙커 + 수북한 석탄 더미
+	k.paint(bunker_col, 0.60, 0.58, 0.50)
+	k.loft([
+		[Vector3(bx - 0.72, y_hop_bot, bz - 0.75), Vector3(bx + 0.72, y_hop_bot, bz - 0.75), Vector3(bx + 0.72, y_hop_bot, bz + 0.75), Vector3(bx - 0.72, y_hop_bot, bz + 0.75)],
+		[Vector3(bx - bw * 0.5, y_hop_mid, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_mid, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_mid, bz + bd * 0.5), Vector3(bx - bw * 0.5, y_hop_mid, bz + bd * 0.5)],
+		[Vector3(bx - bw * 0.5, y_hop_top, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_top, bz - bd * 0.5), Vector3(bx + bw * 0.5, y_hop_top, bz + bd * 0.5), Vector3(bx - bw * 0.5, y_hop_top, bz + bd * 0.5)],
+	], true, true, true, 0.32)
+	# 벙커 외벽 세로·가로 보강 리브 + 회사 색 띠
+	_smooth_paint(k, steel_dark, 0.48, 0.68, 0.40)
+	for rx: float in [-1.50, -0.50, 0.50, 1.50]:
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.11, y_hop_top - y_hop_mid + 0.08, 0.14), Vector3(bx + rx, (y_hop_mid + y_hop_top) * 0.5, bz + sz * (bd * 0.5 + 0.04)), 0.0)
+	for rz: float in [-1.20, 0.0, 1.20]:
+		for sx: float in [-1.0, 1.0]:
+			k.box(Vector3(0.14, y_hop_top - y_hop_mid + 0.08, 0.11), Vector3(bx + sx * (bw * 0.5 + 0.04), (y_hop_mid + y_hop_top) * 0.5, bz + rz), 0.0)
+	k.livery(1, 0.44, 0.18, 0.30)
+	k.box(Vector3(bw + 0.12, 0.26, bd + 0.12), Vector3(bx, y_hop_top - 0.24, bz), 0.0)
+
+	# 벙커 위 수북하게 쌓인 석탄 더미
+	k.paint(coal_col, 0.96, 0.0, 0.30)
+	k.loft([
+		[Vector3(bx - 1.75, y_hop_top - 0.06, bz - 1.65), Vector3(bx + 1.75, y_hop_top - 0.06, bz - 1.65), Vector3(bx + 1.75, y_hop_top - 0.06, bz + 1.65), Vector3(bx - 1.75, y_hop_top - 0.06, bz + 1.65)],
+		[Vector3(bx - 0.90, y_hop_top + 0.65, bz - 0.80), Vector3(bx + 0.90, y_hop_top + 0.65, bz - 0.80), Vector3(bx + 0.90, y_hop_top + 0.65, bz + 0.80), Vector3(bx - 0.90, y_hop_top + 0.65, bz + 0.80)],
+	], true, true, true, 0.7)
+	for i: int in range(10):
+		k.ball(rng.randf_range(0.18, 0.30), Vector3(bx + rng.randf_range(-1.15, 0.80), y_hop_top + rng.randf_range(0.42, 0.86), bz + rng.randf_range(-0.95, 0.95)), 5)
+
+	# 4) 상부 골판 강철 권양기실(Winch House) + 박공 지붕 + 측면 채광창
+	var hx: float = bx + 0.72
+	k.paint(Color("#5d656c"), 0.55, 0.25, 0.42)
+	k.box(Vector3(2.25, 1.85, 2.30), Vector3(hx, y_hop_top + 0.925, bz), 0.0)
+	k.paint(Color("#3a4046"), 0.58, 0.35, 0.40)
+	k.at(Vector3(hx, 0, bz), Vector3(0, PI * 0.5, 0))
+	k.extrude([
+		Vector2(-1.32, y_hop_top + 1.82), Vector2(1.32, y_hop_top + 1.82),
+		Vector2(0.0, y_house_top + 0.18),
+	], -1.28, 1.28, 0.3)
+	k.home()
+	# 권양기실 앞면(-Z) 작은 창(야간 점등)
+	k.lit_glass()
+	k.box(Vector3(0.86, 0.56, 0.06), Vector3(hx, y_hop_top + 1.15, bz - 1.16), 0.0)
+	k.iron()
+	k.box(Vector3(0.96, 0.06, 0.10), Vector3(hx, y_hop_top + 0.86, bz - 1.18), 0.0)
+
+	# 5) 경사 스킵 호이스트(석탄 버킷 엘리베이터) 프레임 + 도르래 + 석탄 버킷
+	_smooth_paint(k, steel_dark, 0.48, 0.70, 0.42)
+	var h_bot := Vector3(2.45, 0.42, bz)
+	var h_top := Vector3(hx + 0.90, y_hop_top + 1.55, bz)
+	for sz: float in [-0.48, 0.48]:
+		_beam(k, h_bot + Vector3(0, 0, sz), h_top + Vector3(0, 0, sz), 0.13, 0.16)
+		_beam(k, h_bot + Vector3(-0.34, 0.25, sz), h_top + Vector3(-0.34, 0.25, sz), 0.09, 0.10)
+	for i: int in range(6):
+		var t: float = float(i) / 5.0
+		var p: Vector3 = h_bot.lerp(h_top, t)
+		_beam(k, p + Vector3(0, 0, -0.48), p + Vector3(0, 0, 0.48), 0.08, 0.08)
+	# 중간에 올라가는 석탄 버킷(Skip Car)
+	var b_pos: Vector3 = h_bot.lerp(h_top, 0.46) + Vector3(0.18, 0.18, 0)
+	k.paint(Color("#4c3c34"), 0.65, 0.48, 0.52)
+	k.box(Vector3(0.76, 0.74, 0.80), b_pos, 0.0)
+	k.paint(coal_col, 0.96, 0.0, 0.30)
+	k.ball(0.32, b_pos + Vector3(0, 0.34, 0), 6, Vector3(1.0, 0.65, 1.0))
+	# 상부 권양 도르래 + 와이어 로프
+	k.steel()
+	k.cyl(0.28, 0.12, h_top + Vector3(0.16, 0.18, 0), "z", 10)
+	_rod(k, b_pos + Vector3(0, 0.36, 0), h_top + Vector3(0.16, 0.18, 0), 0.022, 5)
+
+	# 6) 앞면(-Z) 경사 석탄 투입 슈트 + 균형추·체인·조작 발판 캣워크 + 안전 난간 + 사다리
+	var ch_top := Vector3(bx, y_hop_bot + 0.18, bz - 0.68)
+	var ch_tip := Vector3(bx, y_hop_bot - 0.88, bz - 2.68)
+	k.iron()
+	# 슈트 바닥판 + 양쪽 측판 (U자 단면)
+	_beam(k, ch_top, ch_tip, 1.06, 0.10)
+	for sx: float in [-0.52, 0.52]:
+		_beam(k, ch_top + Vector3(sx, 0.22, 0), ch_tip + Vector3(sx, 0.22, 0), 0.08, 0.44)
+	# 슈트 내부 석탄 흐름
+	k.paint(coal_col, 0.96, 0.0, 0.30)
+	_beam(k, ch_top + Vector3(0, 0.12, 0), ch_tip + Vector3(0, 0.08, 0.20), 0.84, 0.16)
+	# 슈트 개폐 체인·도르래·균형추 2개
+	k.steel()
+	for sx: float in [-0.56, 0.56]:
+		var shv := Vector3(bx + sx, y_hop_mid + 0.55, bz - bd * 0.5 - 0.18)
+		k.cyl(0.14, 0.07, shv, "x", 8)
+		_rod(k, ch_tip + Vector3(sx, 0.36, 0.18), shv, 0.018, 5)
+		_rod(k, shv, Vector3(bx + sx, 2.35, bz - bd * 0.5 - 0.18), 0.016, 5)
+		k.iron()
+		k.cyl(0.14, 0.46, Vector3(bx + sx, 2.12, bz - bd * 0.5 - 0.18), "y", 8)
+		k.steel()
+
+	# 상부 점검 캣워크(앞·좌측 둘레) + 난간 + 좌측(-X) 안전 케이지 사다리
+	var cw_y: float = y_hop_mid - 0.04
+	k.iron()
+	k.box(Vector3(bw + 1.25, 0.10, 0.72), Vector3(bx - 0.28, cw_y, bz - bd * 0.5 - 0.40), 0.0)
+	k.box(Vector3(0.72, 0.10, bd + 0.72), Vector3(bx - bw * 0.5 - 0.40, cw_y, bz - 0.04), 0.0)
+	# 캣워크 난간
+	var rail_y: float = cw_y + 0.95
+	var front_rz: float = bz - bd * 0.5 - 0.72
+	var left_rx: float = bx - bw * 0.5 - 0.72
+	_rod(k, Vector3(left_rx, rail_y, front_rz), Vector3(bx + bw * 0.5 + 0.32, rail_y, front_rz), 0.022, 6)
+	_rod(k, Vector3(left_rx, rail_y, front_rz), Vector3(left_rx, rail_y, bz + bd * 0.5 + 0.30), 0.022, 6)
+	for rx: float in [left_rx, bx - 1.20, bx + 0.20, bx + 1.60, bx + bw * 0.5 + 0.32]:
+		k.cyl(0.020, 0.95, Vector3(rx, cw_y + 0.475, front_rz), "y", 6)
+	for rz: float in [bz - 0.90, bz + 0.40, bz + bd * 0.5 + 0.30]:
+		k.cyl(0.020, 0.95, Vector3(left_rx, cw_y + 0.475, rz), "y", 6)
+	# 좌측(-X) 등반 사다리 + 산업용 원형 안전 등반 케이지(후프 6개 + 세로대 3줄)
+	var lad_x: float = bx - bw * 0.5 - 0.52
+	var lad_z: float = bz + 1.05
+	for sz: float in [-0.20, 0.20]:
+		k.cyl(0.022, cw_y + 0.85, Vector3(lad_x, (cw_y + 0.85) * 0.5, lad_z + sz), "y", 6)
+	for ri: int in range(13):
+		_rod(k, Vector3(lad_x, 0.40 + float(ri) * 0.38, lad_z - 0.20), Vector3(lad_x, 0.40 + float(ri) * 0.38, lad_z + 0.20), 0.014, 5)
+	# 안전 케이지 후프 5단 (y = 2.2 .. 5.0)
+	var cage_cx: float = lad_x - 0.26
+	for hi: int in range(5):
+		var hy: float = 2.20 + float(hi) * 0.72
+		for si: int in range(6):
+			var a0: float = PI * 0.5 + PI * float(si) / 6.0
+			var a1: float = PI * 0.5 + PI * float(si + 1) / 6.0
+			_rod(k, Vector3(cage_cx + cos(a0) * 0.36, hy, lad_z + sin(a0) * 0.36), Vector3(cage_cx + cos(a1) * 0.36, hy, lad_z + sin(a1) * 0.36), 0.014, 5)
+	for va: float in [PI * 0.75, PI, PI * 1.25]:
+		k.cyl(0.014, 3.00, Vector3(cage_cx + cos(va) * 0.36, 3.65, lad_z + sin(va) * 0.36), "y", 5)
+
+	# 권양기실 지붕 용마루 갓·배기관·후면 창 + 기둥 접합 거셋 보강판
+	_smooth_paint(k, steel_dark, 0.48, 0.68, 0.40)
+	k.box(Vector3(2.60, 0.12, 0.16), Vector3(hx, y_house_top + 0.20, bz), 0.0)
+	k.cyl(0.09, 0.65, Vector3(hx - 0.70, y_house_top + 0.22, bz + 0.55), "y", 8)
+	k.cone(0.14, 0.04, 0.10, Vector3(hx - 0.70, y_house_top + 0.58, bz + 0.55), "y", 8)
+	k.lit_glass()
+	k.box(Vector3(0.86, 0.56, 0.06), Vector3(hx, y_hop_top + 1.15, bz + 1.16), 0.0)
+	# H-기둥 접합 거셋 브래킷 + 리벳 볼트 줄
+	_smooth_paint(k, steel_dark, 0.48, 0.68, 0.40)
+	for sx: float in [-1.68, 1.68]:
+		for sz: float in [-1.58, 1.58]:
+			k.box(Vector3(0.42, 0.42, 0.42), Vector3(bx + sx, 2.65, bz + sz), 0.0)
+			k.box(Vector3(0.46, 0.46, 0.46), Vector3(bx + sx, y_hop_mid - 0.12, bz + sz), 0.0)
+	# 7) 야간 작업 투광등 3구 (슈트 위 + 하역 피트 위 + 지붕 끝 경고등)
+	_wall_lamp(k, Vector3(bx, y_hop_mid + 0.35, bz - bd * 0.5), Vector3(0, 0, -1))
+	_wall_lamp(k, Vector3(bx + bw * 0.5, y_hop_mid + 0.20, bz), Vector3(1, 0, 0))
+	k.glow(Color("#ff4a3a"), 0.85, true)
+	k.ball(0.09, Vector3(hx + 1.18, y_house_top + 0.28, bz), 7)
