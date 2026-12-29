@@ -14,6 +14,7 @@ static func names() -> Array:
 		"manhole_steam_a",
 		"bus_shelter_ad_a", "kiosk_a", "traffic_light_a", "crossing_sign_a",
 		"playground_a", "tennis_a", "pool_a",
+		"atm_a", "bike_share_a", "ev_charger_a", "food_truck_a", "cafe_table_a",
 	]
 
 
@@ -47,6 +48,11 @@ static func build(id: String, lod: int) -> MeshKit:
 		"playground_a": _playground_a(k)
 		"tennis_a": _tennis_a(k)
 		"pool_a": _pool_a(k)
+		"atm_a": _atm_a(k)
+		"bike_share_a": _bike_share_a(k)
+		"ev_charger_a": _ev_charger_a(k)
+		"food_truck_a": _food_truck_a(k)
+		"cafe_table_a": _cafe_table_a(k)
 	return k
 
 
@@ -2200,9 +2206,9 @@ static func _pool_a(k: MeshKit) -> void:
 			var bz: float = lerpf(pz - 4.70, pz + 4.70, float(bi) / 10.0)
 			_enamel(k, buoy_cols[(bi + li) % 3], 0.36, 0.04)
 			k.cyl(0.058, 0.26, Vector3(lx, 0.295, bz), "z", 6)
-	# 앞쪽(-Z) 출발대 3기(레인 중앙마다)
-	for si: int in range(3):
-		var sx: float = px - 3.15 + float(si) * 2.10 + 1.05
+	# 앞쪽(-Z) 출발대 4기(4개 레인 중앙마다 정확히 정렬)
+	for si: int in range(4):
+		var sx: float = px - 3.15 + float(si) * 2.10
 		var sz: float = pz - pd * 0.5 - 0.36
 		k.steel()
 		k.cyl(0.065, 0.44, Vector3(sx, deck_h + 0.22, sz), "y", 8)
@@ -2301,3 +2307,534 @@ static func _pool_a(k: MeshKit) -> void:
 		k.cyl(0.06, 0.16, Vector3(float(lp[0]), deck_h + 0.84, float(lp[1])), "y", 8)
 		k.iron()
 		k.cone(0.085, 0.02, 0.07, Vector3(float(lp[0]), deck_h + 0.95, float(lp[1])), "y", 8)
+
+
+# =========================================================================
+# 19. atm_a : 2000년대 거리 독립형 ATM 부스 (1.12 x 2.26 x 0.96m)
+# =========================================================================
+static func _atm_a(k: MeshKit) -> void:
+	var navy := Color("#1c3250")
+	var silver := Color("#bfc5cb")
+	var slate := Color("#2a3038")
+	var screen_col := Color("#74ccff")
+
+	if k.lod >= 2:
+		_stone(k, Color("#5a5d5a"), 0.30)
+		k.box(Vector3(1.12, 0.10, 0.96), Vector3(0, 0.05, 0), 0.0)
+		_enamel(k, navy, 0.36, 0.14)
+		k.box(Vector3(0.98, 2.12, 0.80), Vector3(0, 1.16, 0.04), 0.0)
+		k.glow(screen_col, 0.72, true)
+		k.box(Vector3(0.46, 0.36, 0.04), Vector3(0, 1.38, -0.37), 0.0)
+		return
+
+	if k.lod == 1:
+		_stone(k, Color("#5a5d5a"), 0.30)
+		k.box(Vector3(1.12, 0.08, 0.96), Vector3(0, 0.04, 0), 0.0)
+		_enamel(k, navy, 0.36, 0.14)
+		k.box(Vector3(0.98, 1.98, 0.72), Vector3(0, 1.07, 0.08), 0.0)
+		for sx: float in [-0.45, 0.45]:
+			k.box(Vector3(0.08, 1.60, 0.24), Vector3(sx, 1.34, -0.34), 0.0)
+		k.paint(silver, 0.30, 0.82, 0.14)
+		k.box(Vector3(0.76, 0.96, 0.10), Vector3(0, 1.24, -0.28), 0.0)
+		k.glow(screen_col, 0.75, true)
+		k.box(Vector3(0.42, 0.32, 0.04), Vector3(-0.04, 1.44, -0.34), 0.0)
+		k.glow(Color("#dceeff"), 0.58, true)
+		k.box(Vector3(0.84, 0.20, 0.06), Vector3(0, 2.12, -0.30), 0.0)
+		return
+
+	# === LOD 0 ===
+	# 1. 화강암 기초 받침(땅 접지)
+	_stone(k, Color("#585b58"), 0.30)
+	k.box(Vector3(1.12, 0.08, 0.96), Vector3(0, 0.04, 0), 0.015)
+
+	# 2. 네이비·슬레이트 금속 본체 + 뒤쪽 서비스 도어·환기 루버(4면 마감)
+	_enamel(k, navy, 0.36, 0.14)
+	k.box(Vector3(0.96, 1.94, 0.72), Vector3(0, 1.05, 0.08), 0.018)
+	k.paint(slate, 0.42, 0.55, 0.18)
+	k.box(Vector3(0.76, 1.56, 0.025), Vector3(0, 1.02, 0.445), 0.0)
+	k.steel()
+	k.box(Vector3(0.44, 0.22, 0.020), Vector3(0, 1.62, 0.456), 0.0)
+	# 양쪽 사생활 보호 측벽 날개 + 상단 차양 후드
+	_enamel(k, navy, 0.34, 0.12)
+	for sx: float in [-0.44, 0.44]:
+		k.box(Vector3(0.08, 1.68, 0.28), Vector3(sx, 1.24, -0.34), 0.012)
+	k.box(Vector3(1.00, 0.26, 0.94), Vector3(0, 2.12, -0.02), 0.016)
+	# 지붕 위 소형 방수 캡·안테나
+	k.paint(slate, 0.42, 0.58, 0.20)
+	k.box(Vector3(0.84, 0.05, 0.74), Vector3(0, 2.26, 0.02), 0.0)
+
+	# 3. 오목한 스테인리스 조작부(화면·경사 키패드·카드 투입구·지폐 출구)
+	k.paint(silver, 0.28, 0.85, 0.12)
+	k.box(Vector3(0.78, 1.04, 0.06), Vector3(0, 1.26, -0.27), 0.0)
+	# 발광 터치 스크린 + 어두운 베젤
+	k.paint(slate, 0.35, 0.4, 0.08)
+	k.box(Vector3(0.48, 0.38, 0.045), Vector3(-0.07, 1.46, -0.30), 0.0)
+	k.glow(screen_col, 0.75, true)
+	k.box(Vector3(0.42, 0.32, 0.020), Vector3(-0.07, 1.46, -0.324), 0.0)
+	# 오른쪽 카드 투입구(녹색 안내 불빛) + 영수증 슬롯
+	k.glow(Color("#32d878"), 0.55, true)
+	k.box(Vector3(0.11, 0.036, 0.032), Vector3(0.26, 1.50, -0.305), 0.0)
+	k.paint(Color("#14161a"), 0.70, 0.1, 0.1)
+	k.box(Vector3(0.10, 0.020, 0.028), Vector3(0.26, 1.38, -0.305), 0.0)
+	# 경사 키패드 선반 + 숫자 패드 블록
+	k.paint(silver, 0.28, 0.84, 0.12)
+	k.at(Vector3(0, 1.12, -0.35), Vector3(0.42, 0, 0))
+	k.box(Vector3(0.74, 0.055, 0.24), Vector3.ZERO, 0.0)
+	k.bright_steel()
+	k.box(Vector3(0.26, 0.022, 0.14), Vector3(-0.08, 0.032, 0.0), 0.0)
+	k.home()
+	# 하단 지폐 출구 슬롯
+	k.paint(Color("#14161a"), 0.75, 0.1, 0.12)
+	k.box(Vector3(0.32, 0.055, 0.040), Vector3(-0.05, 0.92, -0.295), 0.0)
+
+	# 4. 상단 야간 발광 도형 헤더 간판(카드·화폐 도형, 글자 없음) + 천장 보안등
+	k.glow(Color("#e4f2ff"), 0.62, true)
+	k.box(Vector3(0.84, 0.16, 0.032), Vector3(0, 2.12, -0.492), 0.0)
+	_enamel(k, navy, 0.34, 0.06)
+	k.box(Vector3(0.18, 0.10, 0.014), Vector3(-0.22, 2.12, -0.510), 0.0)
+	k.box(Vector3(0.32, 0.028, 0.014), Vector3(0.10, 2.14, -0.510), 0.0)
+	k.box(Vector3(0.24, 0.024, 0.014), Vector3(0.06, 2.09, -0.510), 0.0)
+	# 조작부 천장 내려 비추는 백색 LED
+	k.glow(Color("#eef6ff"), 0.70, true)
+	k.box(Vector3(0.54, 0.022, 0.08), Vector3(0, 1.98, -0.34), 0.0)
+
+
+# =========================================================================
+# 20. bike_share_a : 2000년대 공유 자전거 대여소(키오스크·거치대4·자전거3, 3.88 x 1.72 x 1.88m)
+# =========================================================================
+static func _bike_share_a(k: MeshKit) -> void:
+	var dock_dark := Color("#2c3238")
+	var steel_col := Color("#9ea5ab")
+	var bike_xs: Array = [-0.74, 0.08, 1.62]  # 3번 거치대(+0.86)는 비워 두어 대여소 느낌 강조
+
+	if k.lod >= 2:
+		k.paint(dock_dark, 0.45, 0.55, 0.22)
+		k.box(Vector3(3.86, 0.12, 0.62), Vector3(0, 0.06, 0.52), 0.0)
+		k.box(Vector3(0.38, 1.66, 0.28), Vector3(-1.66, 0.88, 0.52), 0.0)
+		k.livery(1, 0.36, 0.12, 0.10)
+		for bx: float in bike_xs:
+			k.box(Vector3(0.32, 0.92, 1.56), Vector3(bx, 0.52, -0.18), 0.0)
+		return
+
+	if k.lod == 1:
+		_stone(k, Color("#5d605d"), 0.30)
+		k.box(Vector3(3.88, 0.08, 0.64), Vector3(0, 0.04, 0.52), 0.0)
+		k.paint(dock_dark, 0.42, 0.60, 0.20)
+		k.box(Vector3(0.38, 1.64, 0.26), Vector3(-1.66, 0.88, 0.52), 0.0)
+		k.glow(Color("#6cd4ff"), 0.72, true)
+		k.box(Vector3(0.24, 0.30, 0.03), Vector3(-1.66, 1.18, 0.38), 0.0)
+		for dx: float in [-0.74, 0.08, 0.86, 1.62]:
+			k.paint(steel_col, 0.38, 0.78, 0.18)
+			k.box(Vector3(0.14, 0.72, 0.22), Vector3(dx, 0.42, 0.52), 0.0)
+		for bx: float in bike_xs:
+			k.rubber()
+			k.cyl(0.30, 0.06, Vector3(bx, 0.32, 0.24), "x", 6)
+			k.cyl(0.30, 0.06, Vector3(bx, 0.32, -0.78), "x", 6)
+			k.livery(1, 0.34, 0.16, 0.10)
+			k.box(Vector3(0.08, 0.52, 0.94), Vector3(bx, 0.62, -0.27), 0.0)
+			k.iron()
+			k.box(Vector3(0.46, 0.05, 0.05), Vector3(bx, 0.98, 0.16), 0.0)
+		return
+
+	# === LOD 0 ===
+	# 1. 지면 거치대 플랫폼 + 결제 단말기 토템(태양광 상단 캡 + 발광 화면)
+	_stone(k, Color("#5c605d"), 0.28)
+	k.box(Vector3(3.88, 0.07, 0.64), Vector3(0, 0.035, 0.52), 0.012)
+	k.paint(dock_dark, 0.42, 0.62, 0.20)
+	k.box(Vector3(3.68, 0.06, 0.24), Vector3(0, 0.09, 0.56), 0.0)
+	# 왼쪽 결제 단말기 토템(x=-1.66)
+	k.box(Vector3(0.38, 1.56, 0.24), Vector3(-1.66, 0.85, 0.52), 0.014)
+	k.glow(Color("#6cd4ff"), 0.72, true)
+	k.box(Vector3(0.24, 0.30, 0.02), Vector3(-1.66, 1.18, 0.395), 0.0)
+	k.paint(Color("#1a3554"), 0.28, 0.30, 0.06)
+	k.at(Vector3(-1.66, 1.67, 0.52), Vector3(0.26, 0, 0))
+	k.box(Vector3(0.42, 0.035, 0.32), Vector3.ZERO, 0.0)
+	k.home()
+
+	# 2. 4개 자전거 잠금 도킹 볼라드(상태 LED 링 포함)
+	var dock_xs: Array = [-0.74, 0.08, 0.86, 1.62]
+	for di: int in range(4):
+		var dx: float = dock_xs[di]
+		var occupied: bool = (di != 2)
+		k.paint(steel_col, 0.34, 0.82, 0.16)
+		k.box(Vector3(0.14, 0.68, 0.22), Vector3(dx, 0.42, 0.52), 0.010)
+		k.paint(dock_dark, 0.42, 0.55, 0.18)
+		k.box(Vector3(0.11, 0.26, 0.12), Vector3(dx, 0.38, 0.38), 0.0)
+		k.glow(Color("#2ee07a") if occupied else Color("#f0a828"), 0.70, true)
+		k.box(Vector3(0.15, 0.045, 0.08), Vector3(dx, 0.72, 0.46), 0.0)
+
+	# 3. 거치된 공유 자전거 3대(스텝스루 프레임·바퀴·핸들·앞바구니·안장, livery 1)
+	for bx: float in bike_xs:
+		var z_f: float = 0.22   # 앞바퀴(도크 쪽)
+		var z_r: float = -0.82  # 뒷바퀴
+		var wr: float = 0.31
+		# 앞·뒷바퀴(고무 타이어 + 알로이 허브 + 간결한 십자 스포크)
+		for wz: float in [z_f, z_r]:
+			k.rubber()
+			k.cyl(wr, 0.050, Vector3(bx, wr, wz), "x", 8)
+			k.paint(steel_col, 0.32, 0.84, 0.12)
+			k.cyl(wr * 0.74, 0.056, Vector3(bx, wr, wz), "x", 8)
+		# 차체 프레임(livery 1 스텝스루 도시 자전거)
+		k.livery(1, 0.32, 0.18, 0.08)
+		_strut(k, Vector3(bx, wr, z_f), Vector3(bx, 0.94, z_f - 0.12), 0.036, 0.036)     # 포크+헤드튜브
+		_strut(k, Vector3(bx, 0.76, z_f - 0.08), Vector3(bx, 0.34, -0.34), 0.042, 0.042)  # 다운튜브
+		_strut(k, Vector3(bx, 0.34, -0.34), Vector3(bx, 0.84, -0.52), 0.038, 0.038)       # 시트튜브
+		_strut(k, Vector3(bx, 0.34, -0.34), Vector3(bx, wr, z_r), 0.028, 0.028)           # 체인스테이
+		_strut(k, Vector3(bx, 0.72, -0.48), Vector3(bx, wr, z_r), 0.024, 0.024)           # 시트스테이
+		# 핸들바 + 그립 + 앞 바구니 + 안장
+		k.paint(dock_dark, 0.42, 0.55, 0.14)
+		k.cyl(0.018, 0.52, Vector3(bx, 0.95, z_f - 0.14), "x", 6)
+		k.box(Vector3(0.28, 0.18, 0.22), Vector3(bx, 0.84, z_f + 0.06), 0.0)
+		_cloth(k, Color("#1d2024"), 0.08)
+		k.box(Vector3(0.16, 0.065, 0.24), Vector3(bx, 0.88, -0.54), 0.0)
+
+
+# =========================================================================
+# 21. ev_charger_a : 2000년대 전기차 급속 충전기 2포트 (1.72 x 2.08 x 1.06m)
+# =========================================================================
+static func _ev_charger_a(k: MeshKit) -> void:
+	var white_body := Color("#e8ecef")
+	var dark_trim := Color("#232930")
+	var led_cyan := Color("#2ee8a6")
+	var bollard_yel := Color("#d69e18")
+
+	if k.lod >= 2:
+		_stone(k, Color("#606360"), 0.30)
+		k.box(Vector3(1.72, 0.14, 1.06), Vector3(0, 0.07, 0), 0.0)
+		_enamel(k, white_body, 0.30, 0.08)
+		k.box(Vector3(0.76, 1.88, 0.46), Vector3(0, 1.08, 0.05), 0.0)
+		k.glow(led_cyan, 0.80, true)
+		k.box(Vector3(0.80, 0.10, 0.48), Vector3(0, 1.98, 0.05), 0.0)
+		return
+
+	if k.lod == 1:
+		_stone(k, Color("#606360"), 0.30)
+		k.box(Vector3(1.72, 0.14, 1.06), Vector3(0, 0.07, 0), 0.0)
+		for sx: float in [-0.66, 0.66]:
+			_enamel(k, bollard_yel, 0.36, 0.12)
+			k.cyl(0.058, 0.74, Vector3(sx, 0.51, -0.32), "y", 6)
+		_enamel(k, white_body, 0.30, 0.08)
+		k.box(Vector3(0.78, 1.88, 0.48), Vector3(0, 1.08, 0.06), 0.0)
+		k.paint(dark_trim, 0.38, 0.45, 0.12)
+		k.box(Vector3(0.56, 1.24, 0.05), Vector3(0, 1.22, -0.19), 0.0)
+		k.glow(led_cyan, 0.82, true)
+		k.box(Vector3(0.82, 0.08, 0.50), Vector3(0, 1.96, 0.06), 0.0)
+		k.glow(Color("#68d6ff"), 0.72, true)
+		k.box(Vector3(0.36, 0.28, 0.03), Vector3(0, 1.44, -0.22), 0.0)
+		return
+
+	# === LOD 0 ===
+	# 1. 모따기 콘크리트 아일랜드 연석 + 보호용 노란 강철 볼라드 2기
+	_stone(k, Color("#5e625e"), 0.30)
+	k.box(Vector3(1.72, 0.14, 1.06), Vector3(0, 0.07, 0), 0.024)
+	for sx: float in [-0.66, 0.66]:
+		k.iron()
+		k.cyl(0.088, 0.03, Vector3(sx, 0.155, -0.32), "y", 8)
+		_enamel(k, bollard_yel, 0.34, 0.12)
+		k.cyl(0.055, 0.72, Vector3(sx, 0.52, -0.32), "y", 10)
+		k.paint(dark_trim, 0.45, 0.2, 0.1)
+		k.cyl(0.058, 0.10, Vector3(sx, 0.74, -0.32), "y", 10)
+		_enamel(k, bollard_yel, 0.34, 0.12)
+		k.ball(0.055, Vector3(sx, 0.88, -0.32), 8)
+
+	# 2. 충전기 본체(화이트 모따기 모노리스 + 어두운 전면 디스플레이 패널 + 뒤쪽 냉각 루버)
+	k.paint(dark_trim, 0.42, 0.50, 0.16)
+	k.box(Vector3(0.82, 0.12, 0.52), Vector3(0, 0.20, 0.06), 0.0)
+	_enamel(k, white_body, 0.28, 0.08)
+	k.box(Vector3(0.76, 1.76, 0.46), Vector3(0, 1.14, 0.06), 0.022)
+	# 상단 비스듬한 빗물 캡 + 발광 LED 상태 띠(밤에 또렷한 민트 그린)
+	k.glow(led_cyan, 0.84, true)
+	k.box(Vector3(0.80, 0.075, 0.50), Vector3(0, 1.94, 0.06), 0.0)
+	k.paint(dark_trim, 0.36, 0.55, 0.12)
+	k.box(Vector3(0.78, 0.065, 0.50), Vector3(0, 2.01, 0.06), 0.012)
+	# 앞면 검은 강화유리 제어부 + 발광 터치 스크린 + 번개/충전 도형 아이콘(글자 없음)
+	k.glass()
+	k.box(Vector3(0.56, 1.16, 0.036), Vector3(0, 1.24, -0.175), 0.0)
+	k.glow(Color("#68d6ff"), 0.72, true)
+	k.box(Vector3(0.38, 0.28, 0.020), Vector3(0, 1.48, -0.194), 0.0)
+	# 번개 도형 심볼(화면 아래)
+	k.glow(led_cyan, 0.65, true)
+	_strut(k, Vector3(-0.04, 1.24, -0.196), Vector3(0.05, 1.16, -0.196), 0.032, 0.012)
+	_strut(k, Vector3(0.05, 1.16, -0.196), Vector3(-0.04, 1.06, -0.196), 0.032, 0.012)
+	# 뒤쪽(+Z) 방열판 루버(4면 마감)
+	k.paint(dark_trim, 0.46, 0.55, 0.18)
+	for ly: float in [0.62, 0.76, 0.90, 1.04, 1.56]:
+		k.box(Vector3(0.54, 0.055, 0.024), Vector3(0, ly, 0.296), 0.0)
+
+	# 3. 좌·우 2포트 충전 케이블 & 커넥터 홀스터(부드러운 곡선 호스)
+	for sx: float in [-1.0, 1.0]:
+		var hx: float = sx * 0.415
+		# 커넥터 꽂이 홀스터 + 충전 건 손잡이
+		k.paint(dark_trim, 0.40, 0.50, 0.12)
+		k.box(Vector3(0.09, 0.20, 0.14), Vector3(hx, 1.26, -0.02), 0.0)
+		_enamel(k, Color("#247c94"), 0.34, 0.08)
+		k.box(Vector3(0.075, 0.14, 0.09), Vector3(hx + sx * 0.03, 1.24, -0.06), 0.0)
+		# 늘어진 두꺼운 고무 급속 충전 케이블(완만한 U곡선 tube)
+		k.rubber()
+		k.tube([
+			Vector3(hx, 1.66, 0.08),
+			Vector3(hx + sx * 0.11, 1.20, 0.14),
+			Vector3(hx + sx * 0.14, 0.62, 0.09),
+			Vector3(hx + sx * 0.10, 0.46, 0.00),
+			Vector3(hx + sx * 0.05, 0.86, -0.05),
+			Vector3(hx + sx * 0.03, 1.18, -0.06),
+		], 0.022, 6)
+
+
+# =========================================================================
+# 22. food_truck_a : 2000년대 모던 푸드트럭(열린 서빙 차양·조리창·지붕 간판, 2.52 x 2.78 x 4.92m)
+# =========================================================================
+static func _food_truck_a(k: MeshKit) -> void:
+	var cream := Color("#efe8d8")
+	var dark_trim := Color("#23272c")
+	var counter_st := Color("#b8c0c6")
+	var hw: float = 1.02
+
+	if k.lod >= 2:
+		k.rubber()
+		for sz: float in [-1.42, 1.32]:
+			for sx: float in [-0.94, 0.94]:
+				k.cyl(0.35, 0.22, Vector3(sx, 0.35, sz), "x", 6)
+		k.livery(1, 0.34, 0.12, 0.14)
+		k.box(Vector3(hw * 2.0, 0.84, 4.78), Vector3(0, 0.78, 0.0), 0.0)
+		_enamel(k, cream, 0.36, 0.12)
+		k.box(Vector3(hw * 1.96, 1.28, 3.68), Vector3(0, 1.82, 0.50), 0.0)
+		k.glass()
+		k.box(Vector3(1.76, 0.68, 0.74), Vector3(0, 1.56, -1.56), 0.0)
+		return
+
+	if k.lod == 1:
+		for sz: float in [-1.42, 1.32]:
+			for sx: float in [-0.92, 0.92]:
+				k.rubber()
+				k.cyl(0.35, 0.20, Vector3(sx, 0.35, sz), "x", 8)
+				k.steel()
+				k.cyl(0.20, 0.22, Vector3(sx, 0.35, sz), "x", 8)
+		k.livery(1, 0.32, 0.12, 0.14)
+		k.box(Vector3(hw * 2.0, 0.82, 4.78), Vector3(0, 0.76, 0.0), 0.0)
+		_enamel(k, cream, 0.36, 0.12)
+		k.box(Vector3(hw * 1.96, 1.34, 3.70), Vector3(0, 1.84, 0.52), 0.0)
+		k.glass()
+		k.box(Vector3(1.80, 0.68, 0.78), Vector3(0, 1.56, -1.60), 0.0)
+		# 열린 서빙 차양(-X 측면) + 발광 조리창
+		k.livery(1, 0.32, 0.12, 0.12)
+		k.at(Vector3(-1.38, 2.20, 0.42), Vector3(0, 0, -0.45))
+		k.box(Vector3(0.86, 0.06, 2.20), Vector3.ZERO, 0.0)
+		k.home()
+		k.lit_glass()
+		k.box(Vector3(0.08, 0.86, 2.12), Vector3(-0.98, 1.62, 0.42), 0.0)
+		k.steel()
+		k.box(Vector3(0.56, 0.24, 0.78), Vector3(0.0, 2.62, 0.55), 0.0)
+		return
+
+	# === LOD 0 (<= 1,500 tris) ===
+	# 1. 하부 섀시 + 4개 바퀴(타이어 + 림 + 허브) + 앞뒤 범퍼
+	k.iron()
+	k.box(Vector3(1.48, 0.14, 4.30), Vector3(0, 0.34, 0.0), 0.0)
+	for sz: float in [-1.42, 1.32]:
+		for sx: float in [-0.91, 0.91]:
+			k.rubber()
+			k.cyl(0.35, 0.21, Vector3(sx, 0.35, sz), "x", 10)
+			k.steel()
+			k.cyl(0.21, 0.225, Vector3(sx, 0.35, sz), "x", 10)
+			k.bright_steel()
+			k.cyl(0.075, 0.24, Vector3(sx, 0.35, sz), "x", 8)
+	# 앞(-Z)·뒤(+Z) 범퍼
+	k.paint(dark_trim, 0.46, 0.25, 0.22)
+	k.box(Vector3(hw * 2.04, 0.18, 0.16), Vector3(0, 0.40, -2.40), 0.0)
+	k.box(Vector3(hw * 2.04, 0.18, 0.16), Vector3(0, 0.40, 2.40), 0.0)
+
+	# 2. 투톤 스텝밴 차체(아래 회사색 livery 1, 위 크림 화이트, 앞 보닛·캐빈)
+	k.livery(1, 0.30, 0.14, 0.12)
+	k.box(Vector3(hw * 2.0, 0.78, 4.74), Vector3(0, 0.80, 0.0), 0.020)
+	# 휠아치 장식 플레어 4개
+	k.paint(dark_trim, 0.50, 0.15, 0.22)
+	for sz: float in [-1.42, 1.32]:
+		for sx: float in [-1.01, 1.01]:
+			k.box(Vector3(0.06, 0.10, 0.82), Vector3(sx, 0.72, sz), 0.0)
+	# 상부 주방 박스(크림 화이트) + 허리 포인트 스트라이프
+	_enamel(k, cream, 0.34, 0.10)
+	k.box(Vector3(hw * 1.96, 1.34, 3.68), Vector3(0, 1.84, 0.52), 0.022)
+	k.livery(1, 0.30, 0.14, 0.10, 0.90)
+	k.box(Vector3(hw * 2.00, 0.11, 3.72), Vector3(0, 2.44, 0.52), 0.0)
+
+	# 3. 앞 운전석 캐빈(경사 앞유리·측면 창·전조등·그릴·사이드미러)
+	k.livery(1, 0.30, 0.14, 0.12)
+	k.box(Vector3(1.94, 0.46, 0.92), Vector3(0, 1.18, -1.88), 0.018)
+	k.glass()
+	k.at(Vector3(0, 1.72, -1.62), Vector3(0.32, 0, 0))
+	k.box(Vector3(1.76, 0.72, 0.08), Vector3.ZERO, 0.0)
+	k.home()
+	# 운전석 지붕 연결부 + 좌·우 필러 + 측면 운전석 창
+	_enamel(k, cream, 0.34, 0.10)
+	k.box(Vector3(1.88, 0.18, 0.62), Vector3(0, 2.24, -1.38), 0.014)
+	for sx: float in [-0.90, 0.90]:
+		_strut(k, Vector3(sx, 1.34, -1.80), Vector3(sx, 2.18, -1.48), 0.07, 0.07)
+		k.glass()
+		k.box(Vector3(0.05, 0.58, 0.52), Vector3(sx * 1.01, 1.66, -1.44), 0.0)
+		# 사이드 미러
+		k.paint(dark_trim, 0.42, 0.3, 0.12)
+		k.box(Vector3(0.10, 0.18, 0.08), Vector3(sx * 1.15, 1.56, -1.70), 0.0)
+	# 앞 그릴 + 야간 전조등 + 뒤 후미등 + 빈 번호판
+	k.paint(dark_trim, 0.50, 0.35, 0.22)
+	k.box(Vector3(1.06, 0.28, 0.05), Vector3(0, 0.86, -2.38), 0.0)
+	for sx: float in [-0.74, 0.74]:
+		k.glow(Color("#fff2c8"), 0.88, true)
+		k.box(Vector3(0.24, 0.16, 0.05), Vector3(sx, 0.88, -2.38), 0.0)
+		k.glow(Color("#c81614"), 0.36, true)
+		k.box(Vector3(0.14, 0.34, 0.05), Vector3(sx * 1.14, 0.92, 2.38), 0.0)
+	# 뒤쪽 양문형 출입문 이음선 + 손잡이
+	k.paint(dark_trim, 0.48, 0.2, 0.18)
+	k.box(Vector3(0.02, 1.80, 0.025), Vector3(0, 1.46, 2.37), 0.0)
+	k.bright_steel()
+	k.box(Vector3(0.04, 0.14, 0.04), Vector3(0.08, 1.32, 2.39), 0.0)
+
+	# 4. 왼쪽(-X) 열린 서빙 차양 해치 + 따뜻한 야간 주방 창 + 접이식 서빙 카운터
+	k.paint(dark_trim, 0.40, 0.55, 0.15)
+	k.box(Vector3(0.08, 0.96, 2.32), Vector3(-0.98, 1.66, 0.46), 0.0)
+	k.lit_glass()
+	k.box(Vector3(0.06, 0.84, 2.18), Vector3(-0.96, 1.66, 0.46), 0.0)
+	# 위로 열린 서빙 차양 해치 + 유압 지지대 2개 + 차양 아래 메뉴 조명
+	k.livery(1, 0.30, 0.14, 0.10)
+	k.at(Vector3(-1.38, 2.26, 0.46), Vector3(0, 0, -0.38))
+	k.box(Vector3(0.88, 0.055, 2.30), Vector3.ZERO, 0.0)
+	k.home()
+	k.steel()
+	for sz: float in [-0.62, 1.54]:
+		_strut(k, Vector3(-1.01, 1.72, sz), Vector3(-1.54, 2.30, sz), 0.022, 0.022)
+	k.glow(Color("#ffe2a4"), 0.82, true)
+	k.box(Vector3(0.08, 0.03, 1.90), Vector3(-1.18, 2.14, 0.46), 0.0)
+	# 접이식 스테인리스 카운터 선반 + 소스병 2개
+	k.paint(counter_st, 0.28, 0.86, 0.10)
+	k.box(Vector3(0.32, 0.045, 2.26), Vector3(-1.16, 1.18, 0.46), 0.0)
+	_enamel(k, Color("#b8241e"), 0.34, 0.06)
+	k.cyl(0.032, 0.14, Vector3(-1.16, 1.27, -0.18), "y", 6)
+	_enamel(k, Color("#d8a422"), 0.34, 0.06)
+	k.cyl(0.032, 0.14, Vector3(-1.16, 1.27, -0.06), "y", 6)
+
+	# 5. 지붕 위 주방 배기 후드 + 원형 도형 루프 간판(글자 없음) + 에어컨 박스
+	k.steel()
+	k.box(Vector3(0.82, 0.24, 0.96), Vector3(0.18, 2.62, 0.42), 0.0)
+	k.box(Vector3(0.68, 0.18, 0.62), Vector3(-0.10, 2.59, 1.62), 0.0)
+	# 지붕 앞쪽 도형 간판(원형 메달 + 줄무늬, 글자 없음)
+	k.livery(1, 0.30, 0.14, 0.10)
+	k.cyl(0.30, 0.075, Vector3(-0.88, 2.66, -0.45), "x", 10)
+	k.glow(Color("#fff2d2"), 0.62, true)
+	k.cyl(0.22, 0.088, Vector3(-0.88, 2.66, -0.45), "x", 10)
+
+
+# =========================================================================
+# 23. cafe_table_a : 2000년대 노천 카페 테이블(파라솔과 의자 둘, 2.28 x 2.50 x 2.28m)
+# =========================================================================
+static func _cafe_table_a(k: MeshKit) -> void:
+	var iron_dark := Color("#23272a")
+	var marble := Color("#ebe6dc")
+	var fabric_main := Color("#b6492e")
+	var fabric_cream := Color("#ece4d2")
+	var wood_seat := Color("#885d38")
+
+	if k.lod >= 2:
+		k.iron()
+		k.cyl(0.28, 0.06, Vector3(0, 0.03, 0), "y", 6)
+		k.cyl(0.04, 2.34, Vector3(0, 1.20, 0), "y", 6)
+		_enamel(k, marble, 0.34, 0.06)
+		k.cyl(0.46, 0.05, Vector3(0, 0.74, 0), "y", 6)
+		_enamel(k, fabric_main, 0.48, 0.12)
+		k.cone(1.14, 0.08, 0.36, Vector3(0, 2.28, 0), "y", 6)
+		k.wood(wood_seat)
+		for sx: float in [-0.74, 0.74]:
+			k.box(Vector3(0.42, 0.44, 0.42), Vector3(sx, 0.22, 0), 0.0)
+			k.box(Vector3(0.06, 0.42, 0.42), Vector3(sx + signf(sx) * 0.19, 0.64, 0), 0.0)
+		return
+
+	if k.lod == 1:
+		k.paint(iron_dark, 0.44, 0.62, 0.20)
+		k.cyl(0.28, 0.06, Vector3(0, 0.03, 0), "y", 8)
+		k.cyl(0.036, 0.70, Vector3(0, 0.38, 0), "y", 6)
+		_enamel(k, marble, 0.32, 0.06)
+		k.cyl(0.46, 0.045, Vector3(0, 0.74, 0), "y", 10)
+		k.wood(wood_seat)
+		k.cyl(0.026, 1.68, Vector3(0, 1.58, 0), "y", 6)
+		_enamel(k, fabric_main, 0.48, 0.12)
+		k.cone(1.14, 0.06, 0.36, Vector3(0, 2.28, 0), "y", 8)
+		for sx: float in [-1.0, 1.0]:
+			var cx: float = sx * 0.76
+			k.paint(iron_dark, 0.44, 0.62, 0.18)
+			for dx: float in [-0.17, 0.17]:
+				for dz: float in [-0.17, 0.17]:
+					k.box(Vector3(0.03, 0.44, 0.03), Vector3(cx + dx, 0.22, dz), 0.0)
+			k.wood(wood_seat)
+			k.cyl(0.22, 0.04, Vector3(cx, 0.45, 0), "y", 8)
+			k.box(Vector3(0.04, 0.40, 0.38), Vector3(cx + sx * 0.19, 0.66, 0), 0.0)
+		return
+
+	# === LOD 0 ===
+	# 1. 주철 비스트로 테이블(무거운 원형 받침 + 플루트 기둥 + 대리석 상판 + 황동 테두리 + 커피잔 2개)
+	k.paint(iron_dark, 0.42, 0.66, 0.22)
+	k.lathe([[0.0, 0.29], [0.045, 0.28], [0.08, 0.14], [0.14, 0.065], [0.71, 0.045]], Vector3.ZERO, "y", 12, 0.75)
+	k.brass()
+	k.cyl(0.475, 0.042, Vector3(0, 0.74, 0), "y", 16)
+	_enamel(k, marble, 0.26, 0.05)
+	k.cyl(0.458, 0.048, Vector3(0, 0.745, 0), "y", 16)
+	# 테이블 위 에스프레소 잔 2세트 + 접시
+	for sx: float in [-0.24, 0.24]:
+		_enamel(k, Color("#f2efe8"), 0.24, 0.02)
+		k.cyl(0.068, 0.014, Vector3(sx, 0.776, sx * 0.25), "y", 8)
+		k.cyl(0.042, 0.065, Vector3(sx, 0.812, sx * 0.25), "y", 8)
+		_enamel(k, Color("#3a2214"), 0.22, 0.0)
+		k.cyl(0.036, 0.010, Vector3(sx, 0.842, sx * 0.25), "y", 7)
+
+	# 2. 중앙 나무 파라솔 기둥 + 8각 팔분할 투톤 파라솔 + 안쪽 우산살 + 황동 꼭지
+	k.wood(Color("#7c5330"))
+	k.cyl(0.028, 1.66, Vector3(0, 1.60, 0), "y", 8)
+	k.brass()
+	k.cyl(0.038, 0.08, Vector3(0, 1.98, 0), "y", 8)
+	# 8각 투톤(테라코타·크림 교차) 파라솔 천면 + 처마 드롭 자락
+	var p_r: float = 1.14
+	var y_rim: float = 2.08
+	var y_apex: float = 2.46
+	var apex := Vector3(0, y_apex, 0)
+	for i: int in range(8):
+		var a0: float = TAU * float(i) / 8.0
+		var a1: float = TAU * float(i + 1) / 8.0
+		var p0 := Vector3(cos(a0) * p_r, y_rim, sin(a0) * p_r)
+		var p1 := Vector3(cos(a1) * p_r, y_rim, sin(a1) * p_r)
+		var p0d := Vector3(cos(a0) * p_r, y_rim - 0.11, sin(a0) * p_r)
+		var p1d := Vector3(cos(a1) * p_r, y_rim - 0.11, sin(a1) * p_r)
+		_cloth(k, fabric_main if i % 2 == 0 else fabric_cream, 0.10)
+		# 위·아래 양면 천(밑에서 올려다봐도 뚫리지 않게)
+		k.tri(apex, p1, p0)
+		k.tri(apex + Vector3(0, -0.015, 0), p0 + Vector3(0, -0.015, 0), p1 + Vector3(0, -0.015, 0))
+		var am: float = (a0 + a1) * 0.5
+		var out_v := Vector3(cos(am), 0, sin(am))
+		_quad_out(k, p0, p1, p1d, p0d, out_v)
+		_quad_out(k, p0, p1, p1d, p0d, -out_v)
+		# 안쪽 나무 우산살
+		k.wood(Color("#6b4526"))
+		_strut(k, Vector3(0, 1.98, 0), p0 * 0.72 + Vector3(0, y_rim * 0.28 + 0.04, 0), 0.016, 0.016)
+	k.brass()
+	k.ball(0.042, Vector3(0, y_apex + 0.03, 0), 7)
+
+	# 3. 마주 보는 노천 카페 의자 둘(자연스럽게 살짝 비튼 배치, 다리 4개 지면 접지)
+	for side_i: int in range(2):
+		var s: float = -1.0 if side_i == 0 else 1.0
+		var yaw: float = 0.18 if side_i == 0 else -0.22
+		k.at(Vector3(s * 0.76, 0, s * 0.06), Vector3(0, yaw, 0))
+		k.paint(iron_dark, 0.42, 0.66, 0.18)
+		# 4개 경사 철제 다리 + 하부 보강 링
+		for dx: float in [-0.18, 0.18]:
+			for dz: float in [-0.18, 0.18]:
+				_strut(k, Vector3(dx * 1.15, 0.0, dz * 1.15), Vector3(dx * 0.92, 0.44, dz * 0.92), 0.024, 0.024)
+		k.box(Vector3(0.36, 0.022, 0.022), Vector3(0, 0.18, -0.18), 0.0)
+		k.box(Vector3(0.36, 0.022, 0.022), Vector3(0, 0.18, 0.18), 0.0)
+		# 둥근 나무 좌판 + 등받이 기둥 2개 + 곡면 나무 등받이 살 2개
+		k.wood(wood_seat)
+		k.cyl(0.225, 0.034, Vector3(0, 0.455, 0), "y", 10)
+		k.paint(iron_dark, 0.42, 0.66, 0.18)
+		for dz: float in [-0.16, 0.16]:
+			_strut(k, Vector3(s * 0.17, 0.45, dz), Vector3(s * 0.24, 0.86, dz), 0.024, 0.024)
+		k.wood(wood_seat)
+		for by: float in [0.66, 0.81]:
+			var bx: float = s * lerpf(0.20, 0.235, (by - 0.66) / 0.15)
+			k.box(Vector3(0.030, 0.085, 0.38), Vector3(bx, by, 0), 0.0)
+		k.home()
