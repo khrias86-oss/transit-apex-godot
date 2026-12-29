@@ -1,17 +1,17 @@
 keys,ko,en
 ERR_UNKNOWN_COMMAND,알 수 없는 명령입니다,Unknown command
 ERR_MISSING_FIELD,필요한 값이 빠졌습니다 (%s),Missing value (%s)
-ERR_BAD_TYPE,값의 형식이 맞지 않습니다 (%s),Wrong value type (%s)
+ERR_BAD_TYPE,값의 형식이 맞지 않습니다 (%s),Invalid value type (%s)
 ERR_OUT_OF_RANGE,허용 범위를 벗어난 값입니다 (%s),Value out of range (%s)
 ERR_OFF_MAP,지도 밖입니다,Outside the map
-ERR_IDENTITY,다른 회사 이름으로는 명령할 수 없습니다,You cannot act for another company
+ERR_IDENTITY,다른 회사 이름으로는 명령할 수 없습니다,Cannot act for another company
 ERR_INVALID_COMPANY,활동 중인 회사가 아닙니다,Company is not active
 ERR_LAST_ERA,이미 마지막 시대입니다,Already in the final era
 ERR_LOAN_LIMIT,대출 한도에 도달했습니다,Loan limit reached
-ERR_CANNOT_REPAY,갚을 대출이나 현금이 없습니다,No loan or cash to repay
-ERR_SAVE_WRITE,저장하지 못했습니다. 남은 공간을 확인하세요,Could not save. Check free space
-ERR_SAVE_CORRUPT,저장 파일을 읽을 수 없습니다,This save cannot be read
-ERR_NO_SAVE,저장된 게임이 없습니다,No saved game yet
+ERR_CANNOT_REPAY,갚을 대출이나 현금이 없습니다,No loan to repay or not enough cash
+ERR_SAVE_WRITE,저장하지 못했습니다. 남은 공간을 확인하세요,Could not save. Check available space
+ERR_SAVE_CORRUPT,저장 파일을 읽을 수 없습니다,Save file cannot be read
+ERR_NO_SAVE,저장된 게임이 없습니다,No saved game found
 MSG_SPEED,속도 %d배,Speed %dx
 MSG_LOAN_TAKEN,%s 대출했습니다,Borrowed %s
 MSG_LOAN_REPAID,%s 상환했습니다,Repaid %s
@@ -20,22 +20,22 @@ MSG_ERA,시대 %d 시작,Era %d begins
 MSG_SAVED,저장했습니다,Game saved
 MSG_LOADED,저장한 게임을 불러왔습니다,Game loaded
 ERR_NEED_CASH,자금이 부족합니다. %s 필요,Not enough cash. %s needed
-ERR_ERA_LOCKED,시대 %d부터 쓸 수 있습니다,Unlocks in era %d
-ERR_AIRPORT_ERA,공항은 시대 2(1975년)부터 지을 수 있습니다,Airports unlock in era 2 (1975)
-ERR_HYPERLOOP_ERA,하이퍼루프 역은 시대 5(2035년)부터 지을 수 있습니다,Hyperloop hubs unlock in era 5 (2035)
+ERR_ERA_LOCKED,시대 %d부터 쓸 수 있습니다,Unlocks in Era %d
+ERR_AIRPORT_ERA,공항은 시대 2(1975년)부터 지을 수 있습니다,Airports unlock in Era 2 (1975)
+ERR_HYPERLOOP_ERA,하이퍼루프 역은 시대 5(2035년)부터 지을 수 있습니다,Hyperloop stations unlock in Era 5 (2035)
 ERR_SITE_BLOCKED,이 자리에는 지을 수 없습니다,Cannot build here
 ERR_SITE_WATER,물 위에는 지을 수 없습니다,Cannot build on water
-ERR_PORT_COAST,항구는 해안에만 지을 수 있습니다,Ports must be on the coast
-ERR_RIVAL_LAND,다른 회사의 선로나 도로가 있는 자리입니다,Another company's track or road is here
-ERR_NOT_OWNER,우리 회사 시설이 아닙니다,You do not own this
+ERR_PORT_COAST,항구는 해안에만 지을 수 있습니다,Ports must be built on the coast
+ERR_RIVAL_LAND,다른 회사의 선로나 도로가 있는 자리입니다,Occupied by a rival's track or road
+ERR_NOT_OWNER,우리 회사 시설이 아닙니다,You do not own this facility
 ERR_NOTHING_HERE,철거할 시설이 없습니다,Nothing to demolish here
 ERR_NOTHING_TO_UNDO,되돌릴 건설이 없습니다,Nothing to undo
-ERR_IN_USE,운행 중인 노선이 쓰고 있습니다. 노선을 먼저 정리하세요,A running line uses this. Close the line first
+ERR_IN_USE,운행 중인 노선이 쓰고 있습니다. 노선을 먼저 정리하세요,Used by an active line. Close the line first
 ERR_NOT_DAMAGED,손상된 선로가 아닙니다,This track is not damaged
 ERR_NO_POINTS,지점을 고르세요,Pick a point first
 ERR_PATH_BLOCKED,경로가 막혀 있습니다,The path is blocked
 ERR_BRIDGE_LONG,다리는 %d칸까지 지을 수 있습니다. 경유지로 돌아가세요,Bridges span up to %d tiles. Add a waypoint
-ERR_MANUAL_BLOCKED,도시나 시설에 막혔습니다. 경유지로 돌아가세요,Blocked by a town or plant. Add a waypoint
+ERR_MANUAL_BLOCKED,도시나 시설에 막혔습니다. 경유지로 돌아가세요,Blocked by a city or plant. Add a waypoint
 ERR_NO_CORRIDOR,이어지는 길을 찾지 못했습니다,No route found
 MSG_TRACK_BUILT,%d칸을 이었습니다 (%s),Built %d tiles (%s)
 MSG_STATION_BUILT,%s 완공,%s completed
@@ -45,48 +45,48 @@ MSG_TRACK_DEMOLISHED,선로를 철거했습니다,Track demolished
 MSG_ROAD_DEMOLISHED,도로를 철거했습니다,Road demolished
 MSG_REPAIRED,선로를 수리했습니다 (-%s),Track repaired (-%s)
 NAME_STATION_RAIL,%s역,%s Station
-NAME_STATION_ROAD,%s 화물터미널,%s Depot
-NAME_STATION_PORT,%s항,%s Harbor
+NAME_STATION_ROAD,%s 화물터미널,%s Truck Depot
+NAME_STATION_PORT,%s항,%s Port
 NAME_STATION_AIRPORT,%s공항,%s Airport
-NAME_STATION_HYPERLOOP,%s 하이퍼루프역,%s HyperHub
+NAME_STATION_HYPERLOOP,%s 하이퍼루프역,%s Hyperloop Station
 ERR_ALREADY_PUBLIC,이미 상장한 회사입니다,Already public
-ERR_BOND_COUNT,채권은 동시에 %d개까지 발행할 수 있습니다,Up to %d bonds at a time
-ERR_BOND_LIMIT,지금 신용으로는 %s까지 발행할 수 있습니다,Your credit allows up to %s
-ERR_BOND_MIN,채권은 %s부터 발행합니다,Bonds start at %s
-ERR_FOUNDER_STAKE,경영권을 위해 지분 %d%%는 남겨야 합니다,Keep at least %d%% to stay in control
-ERR_IPO_WORTH,상장하려면 순자산 %s가 필요합니다 (지금 %s),IPO needs net worth of %s (now %s)
-ERR_NOT_CONNECTED,역들이 이어져 있지 않습니다,The stations are not connected
+ERR_BOND_COUNT,채권은 동시에 %d개까지 발행할 수 있습니다,You can issue up to %d bonds at once
+ERR_BOND_LIMIT,지금 신용으로는 %s까지 발행할 수 있습니다,Your credit limit allows up to %s
+ERR_BOND_MIN,채권은 %s부터 발행합니다,Minimum bond issue is %s
+ERR_FOUNDER_STAKE,경영권을 위해 지분 %d%%는 남겨야 합니다,Keep at least a %d%% stake to retain control
+ERR_IPO_WORTH,상장하려면 순자산 %s가 필요합니다 (지금 %s),IPO requires %s net worth (currently %s)
+ERR_NOT_CONNECTED,역들이 이어져 있지 않습니다,Stations are not connected
 ERR_NOT_DRIVING,운전 중이 아닙니다,You are not driving
 ERR_NOT_PUBLIC,먼저 상장해야 합니다,Go public first
-ERR_NO_DILEMMA,고를 안건이 없습니다,No decision to make
+ERR_NO_DILEMMA,고를 안건이 없습니다,No pending decision
 ERR_NO_FLOAT,시장에 나온 주식이 없습니다,No shares on the market
 ERR_NO_SHARES,거래할 주식이 없습니다,No shares to trade
 ERR_NO_SITE,근처에 역을 지을 자리가 없습니다,No room for a station nearby
-ERR_NO_VEHICLE,이 시대에 쓸 수 있는 차량이 없습니다,No vehicle available in this era
+ERR_NO_VEHICLE,이 시대에 쓸 수 있는 차량이 없습니다,No vehicles available in this era
 ERR_PLANT_GONE,공장을 찾을 수 없습니다,Plant not found
-ERR_PLANT_MAJORITY,지분 50% 이상이어야 합니다,You need 50% or more of the plant
-ERR_PLANT_MAX,이미 최고 단계입니다,Already at the top level
-ERR_PLANT_RETROFIT,이 공장은 그렇게 바꿀 수 없습니다,This plant cannot be converted to that
-ERR_PLANT_SITE,이 자리에는 공장을 지을 수 없습니다,A plant cannot be built here
+ERR_PLANT_MAJORITY,지분 50% 이상이어야 합니다,You need at least a 50% stake
+ERR_PLANT_MAX,이미 최고 단계입니다,Already at max level
+ERR_PLANT_RETROFIT,이 공장은 그렇게 바꿀 수 없습니다,Cannot convert this plant
+ERR_PLANT_SITE,이 자리에는 공장을 지을 수 없습니다,Cannot build a plant here
 ERR_PLANT_SOLD_OUT,남은 지분이 없습니다,No stake left to buy
 ERR_ROUTE_GONE,노선을 찾을 수 없습니다,Line not found
 ERR_SAME_PLACE,서로 다른 두 곳을 고르세요,Pick two different places
-ERR_SAME_STATION,같은 역이 이어서 들어 있습니다,The same station appears twice in a row
+ERR_SAME_STATION,같은 역이 이어서 들어 있습니다,Cannot add the same station twice in a row
 ERR_STATION_GONE,역을 찾을 수 없습니다,Station not found
 ERR_STATION_KIND,이 노선에 맞지 않는 역입니다,Wrong station type for this line
-ERR_TAKEOVER_STAKE,먼저 지분 %d%%를 모으세요 (지금 %d%%),Collect a %d%% stake first (now %d%%)
-ERR_TARGET_NOT_PUBLIC,상장한 회사의 주식만 거래할 수 있습니다,Only listed companies can be traded
+ERR_TAKEOVER_STAKE,먼저 지분 %d%%를 모으세요 (지금 %d%%),Acquire a %d%% stake first (currently %d%%)
+ERR_TARGET_NOT_PUBLIC,상장한 회사의 주식만 거래할 수 있습니다,Only public companies can be traded
 ERR_UNKNOWN_VEHICLE,없는 차량입니다,Unknown vehicle
 ERR_VEHICLE_GONE,차량을 찾을 수 없습니다,Vehicle not found
 ERR_VEHICLE_MODE,이 노선에서 달릴 수 없는 차량입니다,This vehicle cannot run on this line
-ERR_VEHICLE_STRANDED,선로가 끊겨 운전할 수 없습니다,The track is cut. This train cannot move
+ERR_VEHICLE_STRANDED,선로가 끊겨 운전할 수 없습니다,Track is broken. Cannot drive this train
 MSG_OK,확인,OK
-MSG_BOND_ISSUED,채권 %s 발행 (연 %.1f%%),Issued %s bond (%.1f%% a year)
-MSG_BUYBACK_DONE,지분 %d%%를 되샀습니다 (-%s),Bought back %d%% (-%s)
+MSG_BOND_ISSUED,채권 %s 발행 (연 %.1f%%),Issued %s bond (%.1f%%/yr)
+MSG_BUYBACK_DONE,지분 %d%%를 되샀습니다 (-%s),Bought back %d%% stake (-%s)
 MSG_DILEMMA_DONE,결정을 반영했습니다,Decision applied
-MSG_DRIVE_DONE,운전 종료 · 승차감 %d%% · 할증 +%s,Drive over · comfort %d%% · bonus +%s
-MSG_DRIVE_START,%s 운전석입니다,You are driving %s
-MSG_IPO_DONE,상장 완료 (+%s),Listed (+%s)
+MSG_DRIVE_DONE,운전 종료 · 승차감 %d%% · 할증 +%s,Drive complete · comfort %d%% · bonus +%s
+MSG_DRIVE_START,%s 운전석입니다,Driving %s
+MSG_IPO_DONE,상장 완료 (+%s),IPO complete (+%s)
 MSG_LINE_BUILT,노선을 열었습니다 (-%s),Line opened (-%s)
 MSG_LINE_CLOSED,노선을 정리했습니다 (+%s),Line closed (+%s)
 MSG_LINE_OPENED,노선을 만들었습니다,Line created
@@ -94,32 +94,32 @@ MSG_PLANT_FUNDED,%s 준공,%s opened
 MSG_PLANT_RETROFIT,%s(으)로 바꿨습니다,Converted to %s
 MSG_PLANT_STAKE,%s 지분 %d%%,%s stake %d%%
 MSG_PLANT_UPGRADED,공장이 %d단계가 되었습니다,Plant is now level %d
-MSG_SECONDARY_DONE,주식을 더 팔았습니다 (+%s),Sold more shares (+%s)
-MSG_STOCK_BOUGHT,지분 %d%% 매수 (보유 %d%%),Bought %d%% (now %d%%)
-MSG_STOCK_SOLD,지분 %d%% 매도 (+%s),Sold %d%% (+%s)
-MSG_TAKEOVER_DONE,%s 인수 완료,Took over %s
+MSG_SECONDARY_DONE,주식을 더 팔았습니다 (+%s),Sold additional shares (+%s)
+MSG_STOCK_BOUGHT,지분 %d%% 매수 (보유 %d%%),Bought %d%% stake (now %d%%)
+MSG_STOCK_SOLD,지분 %d%% 매도 (+%s),Sold %d%% stake (+%s)
+MSG_TAKEOVER_DONE,%s 인수 완료,Acquired %s
 MSG_VEHICLE_BOUGHT,%s 투입,%s deployed
 MSG_VEHICLE_SOLD,차량을 팔았습니다 (+%s),Vehicle sold (+%s)
 MSG_WAIT_FULL_ON,가득 찰 때까지 기다립니다,Vehicles wait for a full load
-MSG_WAIT_FULL_OFF,기다리지 않고 출발합니다,Vehicles leave without waiting
-NEWS_WELCOME,회사를 세웠습니다. 첫 노선을 열어 보세요,Your company is open. Start your first line
+MSG_WAIT_FULL_OFF,기다리지 않고 출발합니다,Vehicles depart without waiting
+NEWS_WELCOME,회사를 세웠습니다. 첫 노선을 열어 보세요,Company founded. Open your first line
 NEWS_BANKRUPT,%s 파산,%s went bankrupt
 NEWS_CASH_WARNING,현금이 바닥났습니다. %d달 안에 회복하지 못하면 파산합니다,Out of cash. Recover within %d months or go bankrupt
-NEWS_ECONOMY_BOOM,호황이 시작됐습니다. 운임이 오릅니다,Boom time. Fares rise
+NEWS_ECONOMY_BOOM,호황이 시작됐습니다. 운임이 오릅니다,Economic boom. Fares rise
 NEWS_ECONOMY_STABLE,경기가 안정됐습니다,The economy is stable
-NEWS_ECONOMY_TIGHTENING,긴축이 시작됐습니다. 운임이 조금 내립니다,Money tightens. Fares dip
+NEWS_ECONOMY_TIGHTENING,긴축이 시작됐습니다. 운임이 조금 내립니다,Credit tightens. Fares dip slightly
 NEWS_ECONOMY_RECESSION,불황입니다. 운임이 내립니다,Recession. Fares fall
-NEWS_ERA_2,시대 2: 석유와 컨테이너. 공항이 열렸습니다,Era 2: oil and containers. Airports unlocked
-NEWS_ERA_3,시대 3: 반도체와 고속철,Era 3: chips and high-speed rail
+NEWS_ERA_2,시대 2: 석유와 컨테이너. 공항이 열렸습니다,Era 2: Oil and containers. Airports unlocked
+NEWS_ERA_3,시대 3: 반도체와 고속철,Era 3: Semiconductors and high-speed rail
 NEWS_ERA_4,시대 4: 전기차와 탄소 규제,Era 4: EVs and carbon rules
-NEWS_ERA_5,시대 5: 수소와 하이퍼루프,Era 5: hydrogen and hyperloop
+NEWS_ERA_5,시대 5: 수소와 하이퍼루프,Era 5: Hydrogen and hyperloop
 NEWS_GOAL,목표 달성: %s (+%s),Goal reached: %s (+%s)
 NEWS_IPO,%s 상장 (%s 조달),%s went public (raised %s)
-NEWS_LINE_BROKEN,%s – %s 노선이 끊겼습니다,Line %s – %s is cut
+NEWS_LINE_BROKEN,%s – %s 노선이 끊겼습니다,Line %s – %s is broken
 NEWS_PLANT_OPENED,%s: %s 준공,%s opened a %s
-NEWS_STORM,폭풍으로 선로가 손상됐습니다. 수리비 %s,Storm damaged your track. Repair %s
+NEWS_STORM,폭풍으로 선로가 손상됐습니다. 수리비 %s,Storm damaged your track. Repair cost: %s
 NEWS_SUBSIDY,보조금: %s 운임 +%d%% (12개월),Subsidy: %s fares +%d%% (12 months)
-NEWS_TAKEOVER,%s가 %s을(를) 인수했습니다,%s took over %s
+NEWS_TAKEOVER,%s가 %s을(를) 인수했습니다,%s acquired %s
 New York,뉴욕,New York
 Tokyo,도쿄,Tokyo
 London,런던,London
@@ -187,20 +187,20 @@ Whaleback Freighter,웨일백 화물기,Whaleback Freighter
 Autonomous Hybrid VTOL,자율 수직이착륙기,Autonomous Hybrid VTOL
 Hyperloop Mach-1 Pod,하이퍼루프 포드,Hyperloop Mach-1 Pod
 GOAL_FIRST_LINE,첫 노선 열기,Open your first line
-GOAL_DELIVER_150,승객·화물 150 나르기,Carry 150 units
-GOAL_NET_15K,한 달 순이익 $15K,Earn $15K in a month
+GOAL_DELIVER_150,승객·화물 150 나르기,Deliver 150 units
+GOAL_NET_15K,한 달 순이익 $15K,Earn $15K monthly net
 GOAL_FLEET_4,차량 4대 운행,Run 4 vehicles
-GOAL_FREIGHT_100,공장 화물 100 나르기,Carry 100 freight
-GOAL_TOWNS_4,도시 4곳 잇기,Connect 4 towns
+GOAL_FREIGHT_100,공장 화물 100 나르기,Deliver 100 freight
+GOAL_TOWNS_4,도시 4곳 잇기,Connect 4 cities
 GOAL_SUPPLY_PLANT,공장에 원료 대기,Supply a plant
-GOAL_NET_60K,한 달 순이익 $60K,Earn $60K in a month
-GOAL_WORTH_2M,순자산 $2.5M,Net worth $2.5M
-GOAL_NET_200K,한 달 순이익 $200K,Earn $200K in a month
-GOAL_WORTH_10M,순자산 $10M,Net worth $10M
+GOAL_NET_60K,한 달 순이익 $60K,Earn $60K monthly net
+GOAL_WORTH_2M,순자산 $2.5M,Reach $2.5M net worth
+GOAL_NET_200K,한 달 순이익 $200K,Earn $200K monthly net
+GOAL_WORTH_10M,순자산 $10M,Reach $10M net worth
 DIL_GRANT_T,정부 교통 보조금,Transport grant
-DIL_GRANT_B,정부가 철도 보조금 방식을 고르라고 합니다.,The government offers two kinds of support.
+DIL_GRANT_B,정부가 철도 보조금 방식을 고르라고 합니다.,The government offers two rail grant options.
 DIL_GRANT_LUMP,한 번에 받기,Take a lump sum
-DIL_GRANT_OPEX,운영비 지원받기,Cut running costs
+DIL_GRANT_OPEX,운영비 지원받기,Operating subsidy
 DIL_STRIKE_T,승무원 파업 예고,Strike notice
 DIL_STRIKE_B,임금 협상이 막혔습니다.,Wage talks have stalled.
 DIL_STRIKE_RAISE,일시금 지급,Pay a bonus
@@ -214,30 +214,30 @@ DIL_EXPO_B,박람회로 여행객이 몰립니다.,An expo brings crowds.
 DIL_EXPO_SPONSOR,공식 후원,Sponsor it
 DIL_EXPO_CHARTER,전세 열차 계약,Run charters
 DIL_CANAL_T,운하 폐쇄,Canal closed
-DIL_CANAL_B,뱃길이 막혀 화물이 육지로 몰립니다.,Cargo moves inland.
+DIL_CANAL_B,뱃길이 막혀 화물이 육지로 몰립니다.,"Waterways are blocked, pushing freight inland."
 DIL_CANAL_EXPRESS,급행 화물 편성,Run express freight
 DIL_CANAL_STORAGE,창고 임대,Rent out storage
-DIL_DISPATCH_T,자동 배차 시스템,Smart dispatch
+DIL_DISPATCH_T,자동 배차 시스템,Automated dispatch
 DIL_DISPATCH_B,새 배차 시스템을 제안받았습니다.,A vendor offers a new dispatch system.
 DIL_DISPATCH_ADOPT,전면 도입,Adopt it
 DIL_DISPATCH_PILOT,시범 운영만,Pilot only
 DIL_HERITAGE_T,역사 보존 요청,Heritage station
-DIL_HERITAGE_B,시민들이 옛 역사를 지켜 달라고 합니다.,Citizens want an old station kept.
+DIL_HERITAGE_B,시민들이 옛 역사를 지켜 달라고 합니다.,Citizens want to preserve a historic station.
 DIL_HERITAGE_RESTORE,복원하기,Restore it
 DIL_HERITAGE_SELL,부지 매각,Sell the land
 ERR_PLATFORM_MAX,승강장은 %d개까지 지을 수 있습니다,A station can have up to %d platforms
-MSG_PLATFORM_ADDED,승강장을 %d개로 늘렸습니다 (-%s),Station now has %d platforms (-%s)
-ERR_STOCK_LIMIT,순자산의 %d%%까지만 주식에 넣을 수 있습니다,Stocks may hold at most %d%% of net worth
+MSG_PLATFORM_ADDED,승강장을 %d개로 늘렸습니다 (-%s),Expanded to %d platforms (-%s)
+ERR_STOCK_LIMIT,순자산의 %d%%까지만 주식에 넣을 수 있습니다,Stocks cannot exceed %d%% of net worth
 ERR_STOCK_NONE,가진 주식이 없습니다,You hold no shares
 MSG_SEC_BOUGHT,%s 주식 %d주를 샀습니다 (%s),Bought %s ×%d (%s)
 MSG_SEC_SOLD,%s 주식 %d주를 팔았습니다 (%s),Sold %s ×%d (%s)
 NEWS_STOCK_UP,%s 주가가 뛰었습니다,%s shares surged
 NEWS_STOCK_DOWN,%s 주가가 급락했습니다,%s shares plunged
 ERR_BANK_OPEN,이미 은행을 열었습니다,The bank is already open
-ERR_BANK_WORTH,순자산이 %s 이상이어야 은행 면허를 받습니다,A bank licence needs a net worth of %s
+ERR_BANK_WORTH,순자산이 %s 이상이어야 은행 면허를 받습니다,A bank license requires %s net worth
 ERR_BANK_CLOSED,먼저 은행을 여세요,Open the bank first
-ERR_BANK_CAPITAL,대출을 받칠 자본은 남겨야 합니다,Enough capital must stay to back the loans
-MSG_BANK_OPEN,은행을 열었습니다,The bank is open
+ERR_BANK_CAPITAL,대출을 받칠 자본은 남겨야 합니다,Must keep enough capital to back loans
+MSG_BANK_OPEN,은행을 열었습니다,Bank opened
 MSG_BANK_POLICY,대출 방침: %s,Lending policy: %s
 MSG_BANK_CAPITAL,은행 자본금 %s,Bank capital %s
 BANK_SAFE,안전하게,Cautious
@@ -249,18 +249,18 @@ ERR_GOODS_NONE,보관 중인 상품이 없습니다,Nothing in storage
 MSG_GOODS_STORE,창고를 늘렸습니다 (최대 %d묶음),Warehouse expanded (max %d lots)
 MSG_GOODS_BOUGHT,%s %d묶음을 샀습니다 (%s),Bought %s ×%d lots (%s)
 MSG_GOODS_SOLD,%s %d묶음을 팔았습니다 (%s),Sold %s ×%d lots (%s)
-ERR_TRADE_GONE,이미 끝난 제안입니다,That offer is gone
-ERR_TRADE_GATE,항구나 공항이 있어야 무역을 할 수 있습니다,You need a port or an airport to trade abroad
-ERR_TRADE_MANY,계약은 한 번에 %d건까지 맺을 수 있습니다,At most %d contracts at once
+ERR_TRADE_GONE,이미 끝난 제안입니다,That offer has expired
+ERR_TRADE_GATE,항구나 공항이 있어야 무역을 할 수 있습니다,You need a port or airport for foreign trade
+ERR_TRADE_MANY,계약은 한 번에 %d건까지 맺을 수 있습니다,You can hold up to %d contracts at once
 MSG_TRADE_SIGNED,%s와(과) 계약했습니다: %s %d,Signed with %s: %s ×%d
 MSG_TRADE_DROPPED,계약을 포기했습니다,Contract dropped
 NEWS_TRADE_DONE,%s 수출 계약을 끝냈습니다 (%s),Export contract with %s completed (%s)
 NEWS_TRADE_FAILED,%s 수출 계약을 지키지 못했습니다,Export contract with %s failed
-ERR_RND_PLANT,경영권(지분 50% 이상)을 가진 공장이 있어야 합니다,You must control a plant (50% or more)
-ERR_RND_BUSY,이미 개발 중인 기술이 있습니다,Research is already under way
-ERR_RND_TOP,더 올릴 단계가 없습니다,Already at the top level
+ERR_RND_PLANT,경영권(지분 50% 이상)을 가진 공장이 있어야 합니다,You must control a plant (50%+ stake)
+ERR_RND_BUSY,이미 개발 중인 기술이 있습니다,Research is already underway
+ERR_RND_TOP,더 올릴 단계가 없습니다,Already at max level
 MSG_RND_START,%s 개발을 시작했습니다 (%d개월),%s research started (%d months)
-MSG_RND_AUTO_ON,기술 개발을 전문 경영인에게 맡겼습니다,Research is now delegated
+MSG_RND_AUTO_ON,기술 개발을 전문 경영인에게 맡겼습니다,Research delegated to executives
 MSG_RND_AUTO_OFF,기술 개발을 직접 정합니다,You now direct research yourself
 RND_YIELD,생산 기술,Production
 RND_QUALITY,품질,Quality
@@ -339,38 +339,38 @@ Daedalus,다이달로스,Daedalus
 Quarryman Dump Truck,쿼리맨 덤프트럭,Quarryman Dump Truck
 Silverline Tanker,실버라인 탱크로리,Silverline Tanker
 Titan Dump Truck,타이탄 대형 덤프,Titan Dump Truck
-ERR_PORT_SMALL_WATER,큰 배가 다닐 수 없는 작은 물입니다. 바다나 큰 호수에 지으세요,This water is too small for ships. Build on the sea or a large lake
+ERR_PORT_SMALL_WATER,큰 배가 다닐 수 없는 작은 물입니다. 바다나 큰 호수에 지으세요,Water is too small for ships. Build on the sea or a large lake
 DIL_SNOW_T,폭설 예보,Blizzard warning
-DIL_SNOW_B,며칠 안에 큰눈이 내립니다. 제설차를 미리 부를까요?,Heavy snow is days away. Hire ploughs in advance?
-DIL_SNOW_PLOUGH,제설차를 부른다,Hire snow ploughs
+DIL_SNOW_B,며칠 안에 큰눈이 내립니다. 제설차를 미리 부를까요?,Heavy snow is days away. Hire snowplows in advance?
+DIL_SNOW_PLOUGH,제설차를 부른다,Hire snowplows
 DIL_SNOW_WAIT,천천히 달린다,Run slowly
 DIL_FILM_T,영화 촬영 요청,Film crew
 DIL_FILM_B,감독이 우리 역에서 이별 장면을 찍고 싶답니다.,A director wants our station for a farewell scene.
 DIL_FILM_RENT,장소 사용료를 받는다,Charge for the location
 DIL_FILM_POSTER,우리 열차를 포스터에 싣는다,Put our train on the poster
-DIL_SAFETY_T,새 신호 장치,New signalling
-DIL_SAFETY_B,기술팀이 사고를 미리 막는 신호 장치를 시험해 보자고 합니다.,Engineering proposes a safer signalling system.
+DIL_SAFETY_T,새 신호 장치,New signaling
+DIL_SAFETY_B,기술팀이 사고를 미리 막는 신호 장치를 시험해 보자고 합니다.,Engineering proposes a safer signaling system.
 DIL_SAFETY_INSTALL,모든 노선에 단다,Install it everywhere
-DIL_SAFETY_LATER,지금 것을 계속 쓴다,Keep the current one
+DIL_SAFETY_LATER,지금 것을 계속 쓴다,Keep current system
 DIL_HARVEST_T,풍년,Bumper harvest
 DIL_HARVEST_B,들판마다 거둘 것이 넘칩니다. 농부들이 차를 찾습니다.,The fields are full and farmers need transport.
 DIL_HARVEST_EXTRA,화물편을 늘린다,Add freight runs
-DIL_HARVEST_LEASE,빈 창고를 빌려준다,Lease out our sheds
+DIL_HARVEST_LEASE,빈 창고를 빌려준다,Lease empty sheds
 DIL_SCHOOL_T,기관사 학교,Drivers' school
-DIL_SCHOOL_B,젊은 사람들이 운전을 배우고 싶어 합니다.,Young people want to learn to drive.
+DIL_SCHOOL_B,젊은 사람들이 운전을 배우고 싶어 합니다.,Young people want to learn to drive trains.
 DIL_SCHOOL_OPEN,학교를 연다,Open a school
-DIL_SCHOOL_SKIP,경력자만 뽑는다,Hire only experienced crews
-DIL_NIGHT_T,밤 손님,Night travellers
-DIL_NIGHT_B,막차가 끊긴 뒤에도 역에 사람이 남습니다.,People still wait after the last service.
+DIL_SCHOOL_SKIP,경력자만 뽑는다,Hire veterans only
+DIL_NIGHT_T,밤 손님,Night travelers
+DIL_NIGHT_B,막차가 끊긴 뒤에도 역에 사람이 남습니다.,Passengers still wait after the last train.
 DIL_NIGHT_RUN,밤에도 다닌다,Run through the night
-DIL_NIGHT_REST,차고를 밤에 빌려준다,Rent out the depot at night
+DIL_NIGHT_REST,차고를 밤에 빌려준다,Rent depot at night
 DIL_RELIEF_T,구호 물자,Relief supplies
 DIL_RELIEF_B,큰물이 난 마을에서 도움을 청합니다.,A flooded town asks for help.
 DIL_RELIEF_GIVE,공짜로 나른다,Carry it for free
 DIL_RELIEF_NORMAL,평소처럼 영업한다,Business as usual
 DIL_ANNIV_T,창립 기념일,Company anniversary
 DIL_ANNIV_B,회사가 생긴 날입니다. 직원들이 무언가 해 보자고 합니다.,It is our founding day and the staff want to celebrate.
-DIL_ANNIV_FREE,하루 무료로 태운다,A day of free rides
+DIL_ANNIV_FREE,하루 무료로 태운다,Free rides today
 DIL_ANNIV_TICKET,기념 승차권을 판다,Sell souvenir tickets
 DIL_PRICEWAR_T,콘티넨털의 요금 인하,Continental cuts fares
 DIL_PRICEWAR_B,크레인 회장이 우리 역 앞에서 반값 표를 팝니다. “손님은 싼 쪽으로 간다네.”,"Crane is selling half-price tickets outside our stations. ""Passengers go where it is cheap."""
@@ -397,11 +397,11 @@ DIL_AIRSHOW_B,레나 볼크가 하늘과 땅의 축제를 함께 열자고 합�
 DIL_AIRSHOW_TOGETHER,함께 연다,Host it together
 DIL_AIRSHOW_SEATS,관람석만 판다,Just sell the seats
 DIL_ADVANCE_T,메리디안의 선금,An advance from Meridian
-DIL_ADVANCE_B,“돈은 시간을 사는 도구입니다.” 에이드리언 로가 수표를 내밉니다. 대신 매달 몫을 떼어 갑니다.,"""Money buys time."" Adrian Roe offers a cheque, for a slice of every month."
+DIL_ADVANCE_B,“돈은 시간을 사는 도구입니다.” 에이드리언 로가 수표를 내밉니다. 대신 매달 몫을 떼어 갑니다.,"""Money buys time."" Adrian Roe offers a check, for a monthly cut."
 DIL_ADVANCE_TAKE,받는다,Take it
 DIL_ADVANCE_DECLINE,사양한다,Decline
-DIL_RUMOR_T,나쁜 소문,A bad rumour
-DIL_RUMOR_B,우리 회사가 어렵다는 소문이 돕니다. 메리디안 사무실에서 나온 말 같습니다.,Rumour says we are in trouble. It seems to come from Meridian's office.
+DIL_RUMOR_T,나쁜 소문,Bad rumor
+DIL_RUMOR_B,우리 회사가 어렵다는 소문이 돕니다. 메리디안 사무실에서 나온 말 같습니다.,Rumors say we are in trouble. It seems to come from Meridian's office.
 DIL_RUMOR_AUDIT,장부를 공개한다,Open our books
 DIL_RUMOR_IGNORE,그냥 둔다,Ignore it
 DIL_FUTURES_T,연료를 미리 사는 계약,Fuel futures
@@ -440,17 +440,17 @@ Sensing Track · about,무너지기 전에 먼저 안다. 폭풍 피해가 반�
 Self-Healing Materials,스스로 낫는 재료,Self-Healing Materials
 Self-Healing Materials · about,금이 가면 저절로 메워진다,Cracks close by themselves
 Standard Workshops,표준 정비소,Standard Workshops
-Standard Workshops · about,"어느 차고든 같은 공구, 같은 순서",Same tools and same steps in every depot
+Standard Workshops · about,"어느 차고든 같은 공구, 같은 순서",Same tools and procedures in every depot
 Turbocharged Engines,과급 엔진,Turbocharged Engines
 Turbocharged Engines · about,같은 연료로 더 힘차게 달린다,More power from the same fuel
 Roller Bearings,구름 베어링,Roller Bearings
 Roller Bearings · about,바퀴가 미끄러지듯 구른다,Wheels that glide
-Aluminium Bodies,알루미늄 차체,Aluminium Bodies
+Aluminium Bodies,알루미늄 차체,Aluminum Bodies
 Aluminium Bodies · about,가벼워서 빠르고 덜 먹는다,Lighter means faster and cheaper
 Regenerative Braking,회생 제동,Regenerative Braking
 Regenerative Braking · about,멈추는 힘을 다시 전기로 돌려받는다,Stopping makes electricity
 Predictive Maintenance,예측 정비,Predictive Maintenance
-Predictive Maintenance · about,고장 나기 전에 고쳐 낡은 차도 덜 먹는다,Old vehicles cost less to keep
+Predictive Maintenance · about,고장 나기 전에 고쳐 낡은 차도 덜 먹는다,Fix issues early so old vehicles cost less to run
 Next-Gen Batteries,차세대 배터리,Next-Gen Batteries
 Next-Gen Batteries · about,더 가볍고 더 오래 간다,Lighter and longer lasting
 Self-Driving Fleet,자율 운행,Self-Driving Fleet
@@ -534,10 +534,10 @@ MSG_STAFF_LEFT,%s 님을 내보냈습니다,%s has been let go
 MSG_STAFF_RENEWED,%s 님과 다시 계약했습니다,Contract renewed with %s
 MSG_STAFF_AUTO_ON,계약이 끝나면 저절로 다시 맺습니다,Contracts will renew on their own
 MSG_STAFF_AUTO_OFF,계약이 끝나면 떠납니다. 직접 다시 맺으세요,Executives leave when contracts end unless you renew
-NEWS_STAFF_GROW,%s 님의 솜씨가 %d단계로 늘었습니다,%s has grown to skill %d
+NEWS_STAFF_GROW,%s 님의 솜씨가 %d단계로 늘었습니다,%s reached skill level %d
 NEWS_STAFF_LEFT,%s 님이 계약을 마치고 떠났습니다,%s has left at the end of the contract
 NEWS_STAFF_TERM,%s 님의 계약이 석 달 뒤 끝납니다,%s has three months left on the contract
-ERR_STAFF_GONE,그 사람은 이미 다른 회사로 갔습니다,That person has taken another job
+ERR_STAFF_GONE,그 사람은 이미 다른 회사로 갔습니다,That candidate joined another company
 ERR_STAFF_EMPTY,비어 있는 자리입니다,That seat is empty
 ERR_BANNED,이 도전에서는 쓸 수 없는 이동 수단입니다,Not allowed in this trial
 DIL_LASTTRAIN_T,산골 학생들의 막차,Stranded students
@@ -585,7 +585,7 @@ DIL_DINING_B,유명 요리사가 장거리 열차에 식당차를 다시 열자�
 DIL_DINING_KITCHEN,식당차 편성,Add dining cars
 DIL_DINING_BENTO,역 도시락 브랜드화,Station bentos
 DIL_BRIDGEPAINT_T,철교 녹 제거 공사,Rusting bridge
-DIL_BRIDGEPAINT_B,"강을 건너는 큰 철교에 녹이 슬었습니다. 지금 칠할지, 통째로 보강할지 골라야 합니다.",Salt air rusted the river bridge. Repaint now or overhaul?
+DIL_BRIDGEPAINT_B,"강을 건너는 큰 철교에 녹이 슬었습니다. 지금 칠할지, 통째로 보강할지 골라야 합니다.",The great river bridge is rusting. Repaint now or overhaul?
 DIL_BRIDGEPAINT_OVERHAUL,전면 방청 보강,Full overhaul
 DIL_BRIDGEPAINT_PATCH,부분 도색만 진행,Patch worst spots
 DIL_BICYCLE_T,자전거 승차 요청,Bikes on board
@@ -593,9 +593,9 @@ DIL_BICYCLE_B,주말 여행객들이 자전거를 싣고 탈 수 있는 전용 �
 DIL_BICYCLE_RACK,거치대 개조,Fit bike racks
 DIL_BICYCLE_RENTAL,역 앞 대여점 제휴,Partner rentals
 DIL_SUBCABLE_T,해저 케이블 공사,Undersea cable
-DIL_SUBCABLE_B,통신사가 우리 철길과 항구 부지를 지나 해저 광케이블을 묻겠다고 합니다.,A telecom asks to lay undersea fibre along our rail and port.
+DIL_SUBCABLE_B,통신사가 우리 철길과 항구 부지를 지나 해저 광케이블을 묻겠다고 합니다.,A telecom asks to lay undersea fiber along our rail and port.
 DIL_SUBCABLE_LEASE,통행 사용료 받기,Charge access fee
-DIL_SUBCABLE_FIBER,광통신망 공동 사용,Share the fibre
+DIL_SUBCABLE_FIBER,광통신망 공동 사용,Share the fiber
 DIL_CLEANROOM_T,반도체 무진동 수송,Zero-shock chips
 DIL_CLEANROOM_B,반도체 공장이 미세 진동도 없는 특수 화물 편성을 맡겨 보겠다고 합니다.,A chip fab offers a contract for vibration-free wafer runs.
 DIL_CLEANROOM_DAMP,방진 대차 개조,Fit damped bogies
@@ -626,25 +626,25 @@ DIL_CARBONTAG_B,시가 승차권에 탄소 절감량을 찍어 주는 친환경 
 DIL_CARBONTAG_CERT,친환경 인증 참여,Join badge plan
 DIL_CARBONTAG_OFFSET,나무 심기 기부,Fund tree planting
 DIL_CARBONTAG_AUDIT,에너지 효율 점검,Efficiency audit
-DIL_BATTERYREC_T,노후 배터리 교체,Ageing batteries
+DIL_BATTERYREC_T,노후 배터리 교체,Aging batteries
 DIL_BATTERYREC_B,전기 버스 배터리가 수명에 다다랐습니다. 새 팩으로 바꿀지 재활용할지 정합니다.,Electric bus batteries are fading. Replace or repurpose them?
 DIL_BATTERYREC_STORAGE,역 전력 저장 재활용,Station power bank
 DIL_BATTERYREC_SELLPACK,전문 업체에 매각,Sell to recyclers
 DIL_SILENTCAR_T,조용한 객실 운영,Quiet car
-DIL_SILENTCAR_B,출근길 통화 소리에 지친 승객들이 대화 금지 객실을 만들어 달라고 합니다.,Commuters tired of phone calls ask for a quiet carriage.
-DIL_SILENTCAR_QUIET,조용한 칸 지정,Designate quiet
+DIL_SILENTCAR_B,출근길 통화 소리에 지친 승객들이 대화 금지 객실을 만들어 달라고 합니다.,Commuters tired of phone calls ask for a quiet car.
+DIL_SILENTCAR_QUIET,조용한 칸 지정,Add quiet car
 DIL_SILENTCAR_WORK,업무용 좌석 개조,Fit work desks
 DIL_HEATWAVE_T,폭염 속 선로 팽창,Heatwave rails
 DIL_HEATWAVE_B,한여름 폭염에 강철 레일이 휘어질 위험이 커졌습니다. 대책을 세워야 합니다.,Scorching heat threatens to buckle steel rails across the map.
 DIL_HEATWAVE_PAINT,레일 차열 도장,Paint rails white
-DIL_HEATWAVE_SLOW,낮 시간 서행,Slow afternoon
+DIL_HEATWAVE_SLOW,낮 시간 서행,Slow midday runs
 DIL_HEATWAVE_SPRAY,선로 살수 작업,Spray cool water
 DIL_REMOTEWORK_T,통근객 감소 대응,Fewer commuters
 DIL_REMOTEWORK_B,재택근무가 늘며 평일 출근객이 줄고 주말 교외 나들이객이 늘었습니다.,Remote work cut weekday rushes but boosted weekend day trips.
 DIL_REMOTEWORK_WEEKEND,주말 관광 증편,Boost weekends
 DIL_REMOTEWORK_TRIM,평일 배차 최적화,Trim weekdays
 DIL_H2SAFETY_T,수소 충전소 설명회,Hydrogen depot
-DIL_H2SAFETY_B,새 수소 충전소 안전을 걱정하는 이웃 주민들이 공개 점검을 요구합니다.,Neighbours worry about the hydrogen depot and ask for a tour.
+DIL_H2SAFETY_B,새 수소 충전소 안전을 걱정하는 이웃 주민들이 공개 점검을 요구합니다.,Neighbors worry about the hydrogen depot and ask for a tour.
 DIL_H2SAFETY_TOUR,안전 체험관 개방,Host safety tour
 DIL_H2SAFETY_SENSOR,이중 감지기 추가,Add extra sensors
 DIL_TUBEVIEW_T,하이퍼루프 풍경 화면,Pod sky screens
@@ -665,7 +665,7 @@ DIL_OLDTRACK_B,고속선 개통 뒤 남은 옛 철길을 시민 공원으로 꾸
 DIL_OLDTRACK_PARK,숲길 공원 기부,Donate as a park
 DIL_OLDTRACK_RAILBIKE,레일바이크 운영,Run rail-bikes
 DIL_TIMEZONE_T,대륙 횡단 침대편,Sleeper pods
-DIL_TIMEZONE_B,장거리 출장객들이 밤에 자면서 이동하는 침대형 고속 편성을 원합니다.,Business travellers want overnight sleeper pods across the map.
+DIL_TIMEZONE_B,장거리 출장객들이 밤에 자면서 이동하는 침대형 고속 편성을 원합니다.,Business travelers want overnight sleeper pods across the map.
 DIL_TIMEZONE_SLEEPER,침대 객실 개조,Fit sleeper pods
 DIL_TIMEZONE_EARLY,새벽 첫차 증편,Add dawn runs
 DIL_LUNARWED_T,달 기지 첫 결혼식,First lunar wedding
@@ -687,11 +687,11 @@ DIL_SOLARFLARE_SHIELD,차폐 판재 긴급 보강,Add extra shields
 DIL_SOLARFLARE_PAUSE,지하 대피·감속,Shelter and slow
 DIL_GREENHOUSE_T,달 기지 첫 딸기,First lunar berries
 DIL_GREENHOUSE_B,수경 농장에서 첫 생과일을 거뒀습니다. 기지마다 신선하게 배달해 달라고 합니다.,Hydroponic domes harvested fresh berries for the colonies.
-DIL_GREENHOUSE_FRESH,급행 신선 수송,Express chilled
+DIL_GREENHOUSE_FRESH,급행 신선 수송,Chilled express
 DIL_GREENHOUSE_FEAST,기지 축제에 기증,Donate to feast
 DIL_LOWGRAV_T,저중력 화물 고정,Low-g cargo lock
 DIL_LOWGRAV_B,낮은 중력 탓에 급제동 시 화물이 뜨는 일이 잦습니다. 새 고정 장치가 나왔습니다.,Cargo shifts under low gravity when braking. New locks are out.
 DIL_LOWGRAV_MAGLOCK,자석 고정장치 도입,Magnetic locks
 DIL_LOWGRAV_STRAPS,기존 묶음 강화,Tighter straps
-NEWS_PRESS,새 신문이 나왔습니다,A new paper is out
+NEWS_PRESS,새 신문이 나왔습니다,A new issue is out
 ERR_WRONG_WORLD,이 땅에서는 쓸 수 없습니다,Not usable on this world
