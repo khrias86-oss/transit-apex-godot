@@ -24,6 +24,21 @@ const OFFICES: Dictionary = {
 	4: ["b2020_tower_a", "b2000_office_a", "b2020_tower_b", "b2020_tower_c", "b2000_office_b", "b2000_office_c", "b2020_condo_a"],
 	5: ["b2035_tower_a", "b2035_office_a", "b2020_tower_a", "b2035_tower_b", "b2020_tower_c", "b2035_tower_c", "b2035_farm_a", "b2035_office_a"]
 }
+# 그 땅의 집과 가게. 시대가 흐르면 온 세상의 집이 섞이지만 그 땅의 집도 남는다. mix: 시대마다 그 땅의 집이 나오는 몫
+const NATIVE: Dictionary = {
+	"desert": {"house": ["adobe_house_a", "adobe_house_b"], "shop": ["adobe_shop_a"]},
+	"arctic": {"house": ["nordic_house_a", "nordic_house_b", "nordic_shop_a"], "shop": ["nordic_shop_a"]},
+	"delta": {"house": ["tile_house_a", "tile_house_b"], "shop": ["tile_shop_a"]},
+	"highland": {"house": ["chalet_a"], "shop": []}
+}
+const NATIVE_MIX: Array = [0, 88, 76, 60, 46, 36]
+# 우주 기지. 산업 도시가 아니라 사람이 사는 기지라 돔과 땅집이 가장 많다
+const COLONY: Dictionary = {
+	"house": ["colony_dome_a", "colony_terrace_a", "colony_dome_b", "colony_tube", "colony_terrace_a", "colony_dome_c"],
+	"shop": ["colony_hub", "colony_dome_b", "colony_terrace_a"],
+	"office": ["colony_tower", "colony_hub", "antenna_array_a", "colony_tower"],
+	"public": ["colony_landing", "reactor_a", "launch_tower_a", "fuel_farm_a", "antenna_array_a", "colony_hub"]
+}
 const PUBLIC: Array = ["b1950_townhall_a", "b1950_church_a", "b1950_school_a", "plaza_a", "b1950_warehouse_a", "b1950_gas_a"]
 
 # 도시마다 다른 명물. [모형, 나오는 시대]
@@ -57,7 +72,7 @@ func refresh() -> void:
 		var key: String = town["id"]
 		alive[key] = true
 		var lots: Array = town.get("lots", [int(town["y"]) * world._grid_w + int(town["x"])])
-		if _changed(key, hash(["b7", lots, town["era_style"], int(eng.state["era"]), town["x"], town["y"]])):
+		if _changed(key, hash(["b8", lots, town["era_style"], int(eng.state["era"]), town["x"], town["y"]])):
 			_town(_fresh(key), town, lots)
 	for ind: Dictionary in eng.state["industries"]:
 		var key: String = ind["id"]
@@ -122,8 +137,11 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 				pool = [PUBLIC[0] if hash(town["id"]) % 2 == 0 else "b1950_townhall_b"] if publics == 0 else [marks[(publics - 1) % marks.size()]]
 				publics += 1
 			_: pool = ["park_a", "park_b", "plaza_a"] if era < 2 else ["park_a", "playground_a", "park_b", "tennis_a", "plaza_a", "pool_a"]
-		if Lands.world(world.engine) == "space":
-			pool = {"house": ["colony_dome_a", "colony_dome_b", "colony_dome_c", "colony_tube"], "shop": ["colony_hub", "colony_dome_b"], "office": ["colony_tower", "colony_hub"], "public": ["colony_landing", "colony_hub"]}.get(kind, ["colony_garden"])
+		var native: Array = (NATIVE.get(world.engine.state["config"].get("preset", ""), {}) as Dictionary).get(kind, [])
+		if not native.is_empty() and absi(hash([town["id"], p.y, p.x, 7])) % 100 < int(NATIVE_MIX[era]):
+			pool = native
+		if space:
+			pool = COLONY.get(kind, ["colony_garden", "colony_plaza_a", "solar_field_a"])
 			if _known(pool).is_empty():
 				pool = ["b2020_lab_a", "b2020_lab_b"]
 		pool = _known(pool)

@@ -925,11 +925,13 @@ const COUNTRY: Array = [
 	["lighthouse_a", "coast", 1, 9, 5], ["camp_a", "coast", 1, 9, 1]]
 # 그 땅에서만 보이는 풍경. [모형, 땅, 무게]. 사막은 유럽 시골 대신 이것만 놓는다
 const LAND_SPOTS: Dictionary = {
-	"desert": [["sandrock_a", "grass", 5], ["sandarch_a", "grass", 2], ["oasis_a", "grass", 3], ["gasstation_a", "grass", 1], ["watertower_a", "grass", 1], ["solar_a", "grass", 1], ["sandrock_a", "hill", 4], ["sandarch_a", "hill", 2], ["ruin_a", "hill", 1], ["oasis_a", "forest", 3], ["lighthouse_a", "coast", 1], ["oasis_a", "coast", 2]],
+	"desert": [["sandrock_a", "grass", 5], ["sandarch_a", "grass", 1], ["oasis_a", "grass", 3], ["gasstation_a", "grass", 1], ["watertower_a", "grass", 1], ["solar_a", "grass", 1], ["sandrock_a", "hill", 4], ["sandarch_a", "hill", 2], ["ruin_a", "hill", 1], ["oasis_a", "forest", 3], ["lighthouse_a", "coast", 1], ["oasis_a", "coast", 2]],
 	"arctic": [["igloo_a", "grass", 6], ["aurora_hut_a", "grass", 6], ["snowrock_a", "grass", 6], ["aurora_hut_a", "forest", 4], ["snowrock_a", "hill", 6], ["igloo_a", "coast", 3]],
 	"delta": [["rice_field_a", "grass", 22], ["stilt_house_a", "grass", 8], ["shrine_a", "grass", 2], ["stilt_house_a", "forest", 3], ["stilt_house_a", "coast", 8], ["shrine_a", "hill", 3]],
 	"archipelago": [["stilt_house_a", "coast", 6], ["stilt_house_a", "grass", 4], ["shrine_a", "hill", 3], ["rice_field_a", "grass", 4]],
 	"highland": [["chalet_a", "grass", 10], ["chalet_a", "forest", 3], ["boulder_a", "grass", 4], ["boulder_a", "hill", 4], ["waterfall_a", "hill", 4], ["shrine_a", "hill", 2]],
+	"moon": [["moon_rock_a", "grass", 9], ["moon_rock_a", "hill", 6], ["lander_old_a", "grass", 1], ["rover_small_a", "grass", 2], ["astronaut_a", "grass", 2], ["solar_field_a", "grass", 2]],
+	"mars": [["mars_rock_a", "grass", 9], ["mars_arch_a", "grass", 2], ["mars_rock_a", "hill", 6], ["mars_arch_a", "hill", 3], ["rover_small_a", "grass", 2], ["astronaut_a", "grass", 1], ["solar_field_a", "grass", 2]],
 	"balanced": [["boulder_a", "grass", 2], ["boulder_a", "hill", 3], ["waterfall_a", "hill", 2], ["chalet_a", "forest", 1]]
 }
 # 그 땅에서만 자라는 나무. share: 보통 나무 가운데 이만큼을 바꾼다. shore: 바닷가에 심는 나무
@@ -947,7 +949,7 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 	var land: String = engine.state["config"].get("preset", "balanced")
 	# 삼각주의 논은 여러 칸이 이어져 들판을 이룬다
 	var paddy: bool = land == "delta" and t["terrain"] == "grass" and absi(hash([engine.state["config"]["seed"], x / 4, y / 3, "paddy"])) % 100 < 13
-	if (not paddy and roll % 1000 >= {"grass": 16, "forest": 6, "hill": 14, "coast": 30}.get(t["terrain"], 0) * (4 if land == "desert" else 1)) or Lands.world(engine) != "earth" or _occupied(x, y):
+	if (not paddy and roll % 1000 >= {"grass": 16, "forest": 6, "hill": 14, "coast": 30}.get(t["terrain"], 0) * (4 if land == "desert" else (3 if Lands.world(engine) == "space" else 1))) or _occupied(x, y):
 		return ""
 	var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 	var low: float = 99.0
@@ -966,7 +968,7 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 		if e[1] == t["terrain"] and era >= int(e[2]) and era <= int(e[3]) and ModelLib.names().has(e[0]):
 			for _i: int in range(int(e[4])):
 				bag.append(e[0])
-	if land == "desert":
+	if land == "desert" or Lands.world(engine) == "space":
 		bag.clear()
 	for e: Array in LAND_SPOTS.get(land, []):
 		if e[1] == t["terrain"] and ModelLib.names().has(e[0]):
@@ -1067,11 +1069,19 @@ func _plant_chunk(key: Vector2i) -> void:
 	_multi(root, _mesh_pine, mat_conifer, pine, true, 0.0)
 	_multi(root, _mesh_trunk, mat_bark, trunks, false, 70.0)
 	_multi(root, _mesh_grass, mat_grass_tuft, grass, false, [30.0, 46.0, 70.0][_detail])
+	# 바위는 그 땅의 바위산과 같은 색이다
+	_mat_rock.albedo_color = {"moon": Color("#8c8c8c"), "mars": Color("#c4673c"), "desert": Color("#b0714c")}.get(engine.state["config"].get("preset", ""), Color("#8a837a"))
 	_multi(root, _mesh_rock, _mat_rock, rock, true, 0.0)
 
 
 # 가로수: 들판의 나무와 같은 잎을 쓴다
 func plant_street(root: Node3D, places: Array) -> void:
+	if engine.state["config"].get("preset", "") in ["desert", "archipelago"] and ModelLib.names().has("palm_a"):
+		var palms: Array = []
+		for t: Transform3D in places:
+			palms.append(Transform3D(Basis(Vector3.UP, t.origin.x * 3.7).scaled(Vector3.ONE * (0.15 + 0.03 * absf(sin(t.origin.z * 5.1)))), t.origin + Vector3(0, 0.04, 0)))
+		ModelPlacer.place(root, "palm_a", palms)
+		return
 	_build_nature_multimeshes()
 	var crowns: Array = []
 	var trunks: Array = []
