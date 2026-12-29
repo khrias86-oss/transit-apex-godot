@@ -5,5 +5,5 @@ cd "$(dirname "$0")/.."
 D="${1:-$HOME/claude/backups}"; mkdir -p "$D"
 git fetch -q --all || true
 F="$D/transit-apex-$(date +%Y%m%d-%H%M).bundle"
-git bundle create "$F" --all 2>/dev/null
+git bundle create "$F" --exclude=refs/heads/media --exclude=refs/remotes/origin/media --all 2>/dev/null
 git bundle verify "$F" >/dev/null 2>&1 && echo "백업 확인: $F ($(du -h "$F" | cut -f1))"

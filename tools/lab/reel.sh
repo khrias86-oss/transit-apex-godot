@@ -11,6 +11,6 @@ printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s
 "$GODOT" --path . --fixed-fps 30 --write-movie $T/raw.avi --rendering-method "${METHOD:-forward_plus}" --resolution "$SIZE" -s tests/visual/reel.gd -- --fresh --ui-scale="${UI:-2}" ${2:+--only=$2} > $T/log.txt 2>&1
 grep -E "SCRIPT ERROR|LOG|SCENE|CUT|at: .*res" $T/log.txt | sort | uniq -c | sort -k2,3 | head -60
 swiftc -O tools/lab/avi2mp4.swift -o $T/avi2mp4 2>&1 | grep error:
-$T/avi2mp4 $T/raw.avi $T/log.txt "$OUT" "${BITS:-5500000}"
+$T/avi2mp4 $T/raw.avi $T/log.txt "$OUT" "${BITS:-2600000}"
 ls -la $T/raw.avi "$OUT"
 rm -f $T/raw.avi
