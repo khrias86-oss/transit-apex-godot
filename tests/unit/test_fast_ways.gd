@@ -57,3 +57,17 @@ func test_straight_way_bores_through_hills() -> void:
 	assert_eq(RouteSystem._segment_speed(eng, "rail", Vector2i(8, 20), Vector2i(9, 20)), 1.0, "굴 안은 평평하다")
 	assert_true(eng.dispatch({"type": "BULLDOZE", "x": 10, "y": 20})["ok"])
 	assert_eq(String(eng.tile_at(Vector2i(10, 20))["tunnel"]), "")
+
+
+func test_trains_slow_down_for_sharp_bends() -> void:
+	var none := func(_p: Vector2i) -> bool: return false
+	var straight: Array = range(12).map(func(i: int) -> Vector2i: return Vector2i(i, 0))
+	for cap: float in RouteSystem.bend_caps(straight, none):
+		assert_gt(cap, 90.0, "곧은 길에는 제한이 없다")
+	var wide: Array = straight + range(1, 12).map(func(i: int) -> Vector2i: return Vector2i(11, i))
+	var tight: Array = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2), Vector2i(3, 2)]
+	var w: PackedFloat32Array = RouteSystem.bend_caps(wide, none)
+	var t: PackedFloat32Array = RouteSystem.bend_caps(tight, none)
+	assert_gt(w[11], t[2] * 1.5, "크게 도는 길이 훨씬 빠르다")
+	assert_gt(w[6], w[9], "굽이에 가까울수록 미리 줄인다")
+	assert_gt(t[2], 1.4, "증기기관차는 좁은 굽이도 제 속도로 돈다")

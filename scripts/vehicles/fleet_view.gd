@@ -497,7 +497,8 @@ func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -
 	var near: float = INF
 	for stop: int in route["stops"]:
 		near = minf(near, absf(s - lp.dist_at(float(stop))))
-	var push: float = half * (1.0 - clampf(near / maxf(half, 4.0), 0.0, 1.0))
+	# 짧은 거리에서 바꾸면 들어올 때 두 배로 빨라지고 나갈 때 잠깐 멈춰 보인다. 넉넉히 나누어 바꾼다
+	var push: float = half * (1.0 - smoothstep(0.0, maxf(half, 4.0) * 1.8, near))
 	return s + float(dir) * (push - half)
 
 

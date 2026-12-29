@@ -134,7 +134,10 @@ static func _find_segment(
 	var goal: int = to_pos.y * w + to_pos.x
 	g[start] = 0.0
 	heap.push(0.0, start)
-	var by_rail: bool = mode.begins_with("rail") or mode == "hyperloop"
+	var mouth: Dictionary = {}
+	if mode.begins_with("rail") or mode == "hyperloop":
+		_mark_mouths(state["tiles"], from_pos, w, h, mouth)
+		_mark_mouths(state["tiles"], to_pos, w, h, mouth)
 	var tiles: Array = state["tiles"]
 	while not heap.is_empty():
 		var ci: int = heap.pop()
@@ -164,11 +167,6 @@ static func _find_segment(
 				turn_pen = 2600.0 if strategy == "direct" else (1100.0 if strategy == "flat" else 1500.0)
 				if mode.ends_with("_fast"):
 					turn_pen *= 3.5 # 빠른 길은 굽이를 싫어한다
-				# 승강장을 나서자마자 꺾으면 긴 열차가 억지로 휘어 보인다. 웬만하면 한두 칸은 곧게 나간다
-				if by_rail:
-					var last: Dictionary = tiles[came[ci]]
-					if last.has("st_axis") or n_tile.has("st_axis"):
-						turn_pen += THROAT_TURN
 			if strategy == "direct":
 				# 다리와 터널을 써서라도 곧게
 				step_weight = 3800.0 + float(step_money) * 0.22
@@ -179,6 +177,11 @@ static func _find_segment(
 				elif n_tile["terrain"] == "mountain":
 					step_weight += 56000.0
 				step_weight += float(absi(int(n_tile["elevation"]) - int(cur_tile["elevation"]))) * 14000.0
+			if not mouth.is_empty():
+				# 승강장을 나서자마자 꺾으면 긴 열차가 억지로 휘어 보인다. 웬만하면 한두 칸은 곧게 나간다
+				for at: int in [ci, ni]:
+					if mouth.has(at) and (mouth[at][0] == "h") != (d.y == 0):
+						turn_pen += float(mouth[at][1])
 			var tent: float = g[ci] + step_weight + turn_pen
 			if tent < g[ni]:
 				came[ni] = ci
@@ -186,6 +189,22 @@ static func _find_segment(
 				heap.push(tent + float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)) * h_weight, ni)
 
 	return {"valid": false, "code": "ERR_NO_CORRIDOR", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+
+
+# 역의 양쪽 문 앞 두 칸: 칸 번호 → [역의 방향, 옆으로 꺾는 벌점]
+static func _mark_mouths(tiles: Array, at: Vector2i, w: int, h: int, out: Dictionary) -> void:
+	var axis: String = (tiles[at.y * w + at.x] as Dictionary).get("st_axis", "")
+	if axis == "":
+		return
+	for way: int in [-1, 1]:
+		var step: Vector2i = Vector2i(way, 0) if axis == "h" else Vector2i(0, way)
+		var p: Vector2i = at
+		while _in_bounds(p, w, h) and (tiles[p.y * w + p.x] as Dictionary).get("st_axis", "") == axis:
+			p += step
+		for k: int in range(2):
+			if _in_bounds(p, w, h):
+				out[p.y * w + p.x] = [axis, THROAT_TURN if k == 0 else THROAT_TURN * 0.45]
+			p += step
 
 
 static func _build_ortho_L(a: Vector2i, b: Vector2i, horiz_first: bool) -> Array[Vector2i]:

@@ -100,6 +100,7 @@ static func _trace(eng: TycoonEngine, route: Dictionary) -> bool:
 	for i: int in range(path.size() - 1):
 		fast.append(1 if eng.tile_at(Vector2i(path[i].round())).get(key, false) and eng.tile_at(Vector2i(path[i + 1].round())).get(key, false) else 0)
 	route["fast"] = fast
+	route["bend"] = bend_caps(path, func(p: Vector2i) -> bool: return eng.tile_at(p)["station_id"] != "") if route["mode"] in ["rail", "hyperloop"] else PackedFloat32Array()
 	if Traffic.applies_to(route):
 		Traffic.describe_path(eng, route)
 	return true
@@ -112,6 +113,36 @@ static func cruise(mode: String, speed: float, fast: bool) -> float:
 	if mode == "road" and fast:
 		return maxf(speed, minf(speed * Balance.ROAD_BOOST, Balance.ROAD_FAST_MAX))
 	return speed
+
+
+# 굽은 선로의 제한 속도(칸과 칸 사이마다, 칸/초). 곧은 구간이 길수록 크게 돌 수 있어 덜 줄인다.
+# 굽이 앞에서 미리 줄이도록 앞뒤 칸의 제한을 제동 거리만큼 이어 준다. 화면의 곡선(LanePath)과 같은 반경을 쓴다.
+static func bend_caps(cells: Array, in_station: Callable) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var n: int = cells.size()
+	if n < 2:
+		return out
+	out.resize(n - 1)
+	out.fill(99.0)
+	var corners: Array[int] = []
+	for i: int in range(1, n - 1):
+		if absf((Vector2(cells[i]) - Vector2(cells[i - 1])).dot(Vector2(cells[i + 1]) - Vector2(cells[i]))) < 0.1:
+			corners.append(i)
+	for k: int in range(corners.size()):
+		var c: int = corners[k]
+		var turn: float = minf(Balance.BEND_MAX, minf(float(c - corners[k - 1]) * 0.5 if k > 0 else float(c), float(corners[k + 1] - c) * 0.5 if k < corners.size() - 1 else float(n - 1 - c)))
+		for q: int in range(1, ceili(turn) + 1):
+			if (c - q >= 0 and in_station.call(Vector2i(cells[c - q]))) or (c + q < n and in_station.call(Vector2i(cells[c + q]))):
+				turn = minf(turn, float(q) - 0.5)
+				break
+		var cap: float = Balance.BEND_BASE + Balance.BEND_SPEED * sqrt(maxf(0.45, turn))
+		out[c - 1] = minf(out[c - 1], cap)
+		out[c] = minf(out[c], cap)
+	for i: int in range(1, n - 1):
+		out[i] = minf(out[i], sqrt(out[i - 1] * out[i - 1] + 2.0 * Balance.BRAKE))
+	for i: int in range(n - 3, -1, -1):
+		out[i] = minf(out[i], sqrt(out[i + 1] * out[i + 1] + 2.0 * Balance.BRAKE))
+	return out
 
 
 # 경사와 손상 때문에 느려지는 비율(칸과 칸 사이)

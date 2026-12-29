@@ -128,6 +128,9 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 	var seg: int = mini(int(v["path_index"]), int(v["next"]))
 	var fast: PackedByteArray = route.get("fast", PackedByteArray())
 	var cruise: float = RouteSystem.cruise(v["mode"], float(v["speed"]), seg < fast.size() and fast[seg] == 1) * weather * float(route["pace"][seg])
+	var bend: PackedFloat32Array = route.get("bend", PackedFloat32Array())
+	if seg < bend.size():
+		cruise = minf(cruise, bend[seg])
 	var to_stop: float = float(absi(_next_stop(route, int(v["path_index"]), dir) - int(v["next"]))) + pos.distance_to(path[v["next"]])
 	var braking: float = sqrt(2.0 * Balance.BRAKE * to_stop) + Balance.CREEP
 	var speed: float = float(v["v"])

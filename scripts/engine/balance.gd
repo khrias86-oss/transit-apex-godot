@@ -22,6 +22,9 @@ const FARE_FLOOR: float = 0.25          # 아무리 늦어도 받는 최저 비�
 # ----- 운행 -----
 const ACCEL: float = 1.6                # 칸/초²
 const BRAKE: float = 2.4
+const BEND_MAX: float = 2.6            # 선로가 크게 도는 한계(칸)
+const BEND_BASE: float = 0.4           # 굽은 선로 제한 속도 = BASE + SPEED × √반경
+const BEND_SPEED: float = 2.6
 const CREEP: float = 0.45               # 역 앞에서 유지하는 최저 속도(칸/초)
 const LOAD_TICKS: int = 8               # 정차 기본 시간
 const LOAD_PER_TICK: int = 12           # 틱당 싣고 내리는 양

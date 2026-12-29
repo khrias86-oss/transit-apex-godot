@@ -94,6 +94,13 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var share: float = float(way.get("fast_share", 0.0))
 	var own: float = unit["speed"]
 	unit["speed"] = 1.0 / (share / RouteSystem.cruise(mode, own, true) + (1.0 - share) / RouteSystem.cruise(mode, own, false))
+	# 굽이에서 줄이는 만큼 평균 속도를 낮춰 잡는다
+	var bend: PackedFloat32Array = way.get("bend", PackedFloat32Array())
+	if not bend.is_empty():
+		var time: float = 0.0
+		for cap: float in bend:
+			time += maxf(1.0, float(unit["speed"]) / cap)
+		unit["speed"] = float(unit["speed"]) * float(bend.size()) / time
 	var steps: int = maxi(1, int(way["steps"]))
 	var upkeep: int = int(way["upkeep"]) + int(float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE)
 	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
@@ -312,6 +319,8 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 	way["steps"] = tiles.size() - 1
 	way["pace"] = float(tiles.size() - 1) / maxf(1.0, pace_sum)
 	way["upkeep"] = upkeep
+	if mode == "rail" or mode == "hyperloop":
+		way["bend"] = RouteSystem.bend_caps(tiles, func(p: Vector2i) -> bool: return eng.tile_at(p)["station_id"] != "" or (sa["cells"] as Array).has(p) or (sb["cells"] as Array).has(p))
 	way["fast"] = fast
 	way["fast_share"] = float(quick) / float(maxi(1, tiles.size()))
 	return way
