@@ -5,7 +5,7 @@ extends RefCounted
 # 쓰는 도중 앱이 꺼져도 이전 저장이 남도록 임시 파일에 쓴 뒤 바꿔 넣고, 직전 저장은 .bak로 둔다.
 
 const MAGIC: String = "TAPX"
-const VERSION: int = 2
+const VERSION: int = 3
 
 
 static func write(eng: TycoonEngine, path: String) -> Dictionary:
@@ -128,7 +128,26 @@ static func _migrate(payload: Dictionary, version: int) -> Dictionary:
 	if version < 2:
 		_from_v1(payload["state"])
 		payload["from_v1"] = true
+	if version < 3:
+		_from_v2(payload["state"])
 	return payload
+
+
+# 버전 2에는 임무, 부속 사업, 새 화물, 편성 길이가 없었다. 있던 것은 그대로 두고 빈 값만 채운다.
+static func _from_v2(st: Dictionary) -> void:
+	st.merge({"ext": {}, "mission": {}, "modifiers": []})
+	(st["config"] as Dictionary).merge({"mission": "", "perks": []})
+	for c: String in GameData.CARGOS:
+		(st["market_mult"] as Dictionary).get_or_add(c, 1.0)
+	for c: Dictionary in st["companies"]:
+		c.merge({"by_mode": {}, "by_cargo": {}, "side_income": 0, "freight_delivered": 0})
+	for s: Dictionary in st["stations"]:
+		s.merge({"cells": [Vector2i(int(s["x"]), int(s["y"]))], "axis": "", "cover": {}, "radius": 4 if s["kind"] in ["airport", "hyperloop"] else 3, "platforms": Balance.PLATFORMS_START})
+	for v: Dictionary in st["vehicles"]:
+		if not GameData.has_vehicle(v["spec_id"]):
+			continue
+		var u: Dictionary = GameData.consist(GameData.get_vehicle_spec(v["spec_id"]), 0)
+		v.merge({"cars": int(u["cars"]), "len": 1, "price": int(GameData.get_vehicle_spec(v["spec_id"])["cost"]), "accel": 1.0, "plats": {}, "total_profit": 0})
 
 
 # 버전 1에는 없던 값을 채운다. 돈·시설·노선은 그대로 두고, 차량은 첫 역에서 다시 출발한다.

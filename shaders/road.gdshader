@@ -6,7 +6,14 @@ uniform sampler2D noise : hint_default_white, filter_linear_mipmap, repeat_enabl
 global uniform float night_factor;
 varying vec3 wp;
 
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// 칸 모서리에서 풀밭이 길 위로 비치지 않게 깊이만 살짝 앞으로 당긴다
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION = PROJECTION_MATRIX * v;
+	vec4 n = PROJECTION_MATRIX * (v - vec4(normalize(v.xyz) * 0.16, 0.0));
+	POSITION.z = n.z / n.w * POSITION.w;
+}
 
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;

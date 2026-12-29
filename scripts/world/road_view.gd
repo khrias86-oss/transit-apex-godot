@@ -84,6 +84,9 @@ func _build(root: Node3D, tiles: Array) -> void:
 			ways += (mask >> i) & 1
 		if city:
 			_flat(st, c + Vector3(0, -0.01, 0), Vector3(2, 0, 0), Vector3(0, 0, 2), Color(1, 0, 0), 8.0)
+		elif ways == 2 and mask != 3 and mask != 12:
+			_bend(st, t, c, mask)
+			continue
 		# 가운데
 		var straight_h: bool = mask == 3 or mask == 1 or mask == 2 or mask == 0
 		var straight_v: bool = mask == 12 or mask == 4 or mask == 8
@@ -124,6 +127,48 @@ func _build(root: Node3D, tiles: Array) -> void:
 	root.add_child(mi)
 	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 150.0)
 	ModelPlacer.place(root, "tree_street", trees, [], 260.0)
+
+
+# 시골 길의 모퉁이: 두 변의 가운데를 잇는 둥근 길
+func _bend(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int) -> void:
+	var dirs: Array = []
+	for i: int in range(4):
+		if (mask >> i) & 1:
+			dirs.append(SmartPathfinder.DIRS[i])
+	var ends: Array = []
+	var wide: Array = []
+	for d: Vector2i in dirs:
+		var nt: Dictionary = world.engine.tile_at(Vector2i(t["x"], t["y"]) + d)
+		var e: Vector3 = c + Vector3(d.x, 0, d.y) * 2.0
+		e.y = (world.road_y(nt) + world.road_y(t)) * 0.5 + LIFT
+		ends.append(e)
+		wide.append((CITY_HALF + RURAL_HALF) * 0.5 if nt.get("lot", "") == "road" else RURAL_HALF)
+	var pivot := Vector3(ends[0].x + ends[1].x - c.x, c.y, ends[0].z + ends[1].z - c.z)
+	var from: Vector3 = Vector3(ends[0].x, 0, ends[0].z) - Vector3(pivot.x, 0, pivot.z)
+	var to: Vector3 = Vector3(ends[1].x, 0, ends[1].z) - Vector3(pivot.x, 0, pivot.z)
+	var turn: float = from.signed_angle_to(to, Vector3.UP)
+	var n: int = 8
+	for k: int in range(n):
+		var u0: float = float(k) / float(n)
+		var u1: float = float(k + 1) / float(n)
+		var pts: Array = []
+		var uv: Array = []
+		var hs: Array = []
+		for u: float in [u0, u1]:
+			var out: Vector3 = from.normalized().rotated(Vector3.UP, turn * u)
+			var h: float = lerpf(wide[0], wide[1], u)
+			var y: float = lerpf(ends[0].y, ends[1].y, u)
+			for side: float in [-1.0, 1.0]:
+				var p: Vector3 = pivot + out * (2.0 + side * h)
+				p.y = y
+				pts.append(p)
+				uv.append(Vector2(side * h * 4.0, u * PI * 4.0))
+				hs.append(h * 0.4)
+		for i: int in ([0, 1, 2, 1, 3, 2] if turn > 0.0 else [0, 2, 1, 1, 2, 3]):
+			st.set_normal(Vector3.UP)
+			st.set_color(Color(0, 1, 0, hs[i]))
+			st.set_uv(uv[i])
+			st.add_vertex(pts[i])
 
 
 func _flat(st: SurfaceTool, c: Vector3, x: Vector3, z: Vector3, col: Color, meters: float) -> void:

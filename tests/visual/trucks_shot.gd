@@ -45,4 +45,19 @@ func _walk() -> void:
 			for _i: int in range(30):
 				await process_frame
 			await _shot("%d_%s" % [n, pair[0]])
+		var line: Array = []
+		for dy: int in range(-6, 7):
+			var row: String = ""
+			for dx: int in range(-9, 10):
+				var q := Vector2i(int(st["x"]) + dx, int(st["y"]) + dy)
+				var tt: Dictionary = eng.tile_at(q) if main.world_builder.on_map(Vector2(q)) else {}
+				row += "?" if tt.is_empty() else ("S" if tt["station_id"] != "" else ("#" if tt["road_owner"] != "" else ("i" if tt["industry_id"] != "" else ("~" if tt["terrain"] == "water" else "."))))
+			line.append(row)
+		if only.contains("map"):
+			print("LOGMAP %d\n%s" % [n, "\n".join(line)])
+			rig._target_pitch = 1.45; rig.pitch = 1.45; rig._target_dist = 40.0; rig.distance = 40.0; rig._target_yaw = 0.0; rig.yaw = 0.0
+			for _i: int in range(30):
+				await process_frame
+			await _shot("map%d" % n)
+			RenderingServer.render_loop_enabled = false
 	quit()

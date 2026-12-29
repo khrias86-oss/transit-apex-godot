@@ -34,9 +34,11 @@ static func medal_now(eng: TycoonEngine, m: Dictionary) -> String:
 
 
 static func check(eng: TycoonEngine) -> void:
-	var rec: Dictionary = eng.state["mission"]
 	var m: Dictionary = current(eng)
-	if m.is_empty() or rec["medal"] != "":
+	if m.is_empty():
+		return
+	var rec: Dictionary = eng.state["mission"]
+	if rec["medal"] != "":
 		return
 	var goals: Array = m["goals"]
 	for i: int in range(goals.size()):

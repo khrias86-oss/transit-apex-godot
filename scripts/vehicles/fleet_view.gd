@@ -43,6 +43,7 @@ var hidden_vehicle: String = ""
 var _lanes: Dictionary = {}           # 노선 id → LanePath(도로·바다·하늘)
 var _seen: Dictionary = {}            # 차량 id → 화면용 기록
 var _sets: Dictionary = {}            # "모형/단계" → {node, buf, n}
+var _queue: Dictionary = {}           # 이번 프레임에 정류장마다 서 있는 차 수
 var _infra: int = -1
 var _t: float = 0.0
 var _lamps: Array = []
@@ -221,6 +222,7 @@ func _process(delta: float) -> void:
 		_sets[key]["n"] = 0
 	var night: float = world._night_factor
 	var lamp_list: Array = []
+	_queue.clear()
 	var alive: Dictionary = {}
 	for v: Dictionary in engine.state["vehicles"]:
 		var route: Dictionary = engine._find_route(v["route_id"])
@@ -287,6 +289,8 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	var face: int = rec["face"]
 	# 엔진의 위치는 열차 머리다. 역에서는 열차 가운데가 역 가운데에 오도록 승강장 안에서 조금씩 앞으로 밀어 준다
 	var mid: float = float(rec["s"])
+	if mode == "road":
+		mid += _line_up(v, route, rec, i, n, total, delta)
 	if rail:
 		mid = _middle(route, lp, float(rec["s"]), dir, half)
 	var far: float = lp.at(clampf(mid, 0.0, lp.length)).distance_to(eye)
@@ -334,6 +338,12 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			var cant: float = lp.ahead(s + 2.0).cross(lp.ahead(s - 2.0)).y
 			var sway: float = sin(s * 1.7 + float(ci)) * 0.0035 * clampf(float(rec["speed"]) / 8.0, 0.0, 1.0)
 			up = (Vector3.UP + lp.right(s) * (cant * 0.10 + sway)).normalized()
+		if mode == "road" and float(rec.get("turn", 0.0)) > 0.0:
+			# 끝 정류장에서 차를 돌린다: 건너편 차로까지 반원을 그린다
+			var u: float = smoothstep(0.0, 1.0, float(rec["turn"]))
+			var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * RoadView.LANE * float(dir)
+			at = hub + (at - hub).rotated(Vector3.UP, u * PI) - fwd * sin(u * PI) * 0.9
+			fwd = fwd.rotated(Vector3.UP, u * PI)
 		var b := Basis.looking_at(-fwd if car.size() > 2 else fwd, up).scaled(Vector3.ONE * scale)
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far)
 		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
@@ -342,6 +352,26 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			_puff(rec, v, spec, at, fwd, up, scale, delta, far)
 	if mode == "sea" and far < 170.0:
 		_smoke.wake(v["id"], lp, float(rec["s"]), dir, float(rec["speed"]), total)
+
+
+# 정류장에 먼저 온 차가 있으면 그 뒤에 줄을 선다. 방향이 바뀌면 차를 돌리기 시작한다.
+func _line_up(v: Dictionary, route: Dictionary, rec: Dictionary, i: int, n: int, len: float, delta: float) -> float:
+	var dir: int = int(v["direction"])
+	if int(rec.get("last_dir", dir)) != dir:
+		rec["turn"] = 1.0
+	rec["last_dir"] = dir
+	rec["turn"] = maxf(0.0, float(rec.get("turn", 0.0)) - delta / 1.6 * clampf(float(engine.state["speed"]), 0.0, 2.0))
+	var want: float = 0.0
+	if v["state"] == "loading" or v["state"] == "waiting":
+		var spot: Vector2 = route["path"][i]
+		var key: String = "%d,%d,%d" % [int(spot.x), int(spot.y), 0 if i == 0 or i == n - 1 else dir]
+		var k: int = int(_queue.get(key, 0))
+		_queue[key] = k + 1
+		# 끝 정류장에서는 온 길 쪽으로, 중간 정류장에서는 뒤로 물러선다
+		var back: float = 1.0 if i == 0 else (-1.0 if i == n - 1 else -float(dir))
+		want = back * float(k) * (len + 0.55)
+	rec["line"] = lerpf(float(rec.get("line", want)), want, clampf(delta * 3.0, 0.0, 1.0))
+	return float(rec["line"])
 
 
 # 역 근처에서 머리 위치를 열차 가운데 위치로 바꾼다

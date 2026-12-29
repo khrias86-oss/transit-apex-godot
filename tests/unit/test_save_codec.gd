@@ -71,3 +71,39 @@ func test_newer_or_missing_save_is_refused_without_touching_state() -> void:
 	f.close()
 	assert_eq(String(eng.load_from_file(PATH)["code"]), "ERR_SAVE_CORRUPT")
 	assert_eq(eng.state_hash(), before)
+
+
+func test_version_2_save_gains_new_fields_and_keeps_running() -> void:
+	var a: TycoonEngine = WorldFixture.create_connected_rail_world()["engine"]
+	_run(a, 700)
+	# 버전 2 때의 모습으로 되돌린 저장을 만든다
+	var st: Dictionary = a.state.duplicate(true)
+	for k: String in ["ext", "mission"]:
+		st.erase(k)
+	for k: String in ["mission", "perks"]:
+		st["config"].erase(k)
+	for c: String in ["grain", "cement", "ice"]:
+		st["market_mult"].erase(c)
+	for c: Dictionary in st["companies"]:
+		for k: String in ["by_mode", "by_cargo", "side_income"]:
+			c.erase(k)
+	for s: Dictionary in st["stations"]:
+		for k: String in ["cells", "axis", "cover"]:
+			s.erase(k)
+	for v: Dictionary in st["vehicles"]:
+		for k: String in ["cars", "len", "price", "accel"]:
+			v.erase(k)
+	var f: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
+	f.store_buffer("TAPX".to_ascii_buffer())
+	f.store_32(2)
+	var raw: PackedByteArray = var_to_bytes({"state": st, "rng_state": 5})
+	f.store_32(raw.size())
+	f.store_buffer(raw.compress(FileAccess.COMPRESSION_DEFLATE))
+	f.close()
+	var cash: int = int(a.get_player()["cash"])
+	var b := TycoonEngine.new({"seed": 1})
+	assert_true(b.load_from_file(PATH)["ok"])
+	assert_eq(int(b.get_player()["cash"]), cash, "돈은 그대로다")
+	_run(b, 1500)
+	assert_gt(int(b.get_player()["lifetime_delivered"]), 0)
+	assert_true(b.state.has("ext"))
