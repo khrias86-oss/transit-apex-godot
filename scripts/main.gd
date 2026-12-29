@@ -52,7 +52,8 @@ func _ready() -> void:
 	_connect_signals()
 	hud.quality = Quality.default_level()
 	Quality.apply(self, hud.quality)
-	use_autosave = use_autosave and not OS.get_cmdline_user_args().has("--fresh")
+	var soak: bool = Soak.wanted()
+	use_autosave = use_autosave and not soak and not OS.get_cmdline_user_args().has("--fresh")
 	if not use_autosave:
 		Career.path = "user://career_test.save"
 		Career.d = Career.FRESH.duplicate(true)
@@ -63,8 +64,12 @@ func _ready() -> void:
 	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
 	_focus_start()
-	if use_autosave:
+	if use_autosave or soak:
 		hud.title.open(had_save)
+	if soak:
+		var lab := Soak.new()
+		add_child(lab)
+		lab.run(self)
 
 
 func _connect_signals() -> void:

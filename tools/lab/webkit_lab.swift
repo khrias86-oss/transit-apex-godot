@@ -69,7 +69,7 @@ class Lab: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             if self.up < 0, !(j["b"] as! Bool), j["c"] as! String != "" { self.up = s }
             if self.up >= 0 { self.fps.append(d) }
             print(String(format: "%4.0f초 웹 %dMB 그래픽 %dMB 화면 %d장 %@ %@", s, w, g, d, j["c"] as! String, j["n"] as! String))
-            for l in j["l"] as! [String] { print("      ", l) }
+            for l in j["l"] as! [String] { print("      ", l); if l.contains("SOAK 끝") { self.finish() } }
             fflush(stdout)
         }
         if Int(s) % 10 == 0 { shot("\(Int(s))") }

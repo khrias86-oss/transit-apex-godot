@@ -97,7 +97,9 @@ p{margin:6px 0 14px;max-width:60ch}
     engine.init('index').then(() => mark('엔진')).then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
   }
   // 주소 끝에 ?check를 붙이면 시험판이 뜬다. 이 화면을 찍어 보내면 기기 상태를 알 수 있다
-  if (location.search.includes('check')) {
+  window.lsmStage = s => mark(s);
+  const soak = location.search.includes('soak');
+  if (soak || location.search.includes('check')) {
     const box = document.createElement('pre');
     box.style.cssText = 'position:fixed;left:8px;top:8px;margin:0;padding:8px 10px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,monospace;z-index:9;pointer-events:none;border-radius:6px;white-space:pre-wrap;max-width:90vw';
     document.body.append(box);
@@ -111,7 +113,7 @@ p{margin:6px 0 14px;max-width:60ch}
       const now = performance.now(), fps = Math.round(n * 1000 / (now - t));
       n = 0; t = now;
       if (!document.getElementById('boot') && steps.length > 2) low = Math.min(low, fps);
-      box.textContent = ['판 __VER__', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', steps.join(' > '), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
+      box.textContent = ['판 __VER__', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
     }, 1000);
   }
 }
