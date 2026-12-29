@@ -207,6 +207,8 @@ void fragment() {
 
 	vec3 nv = NORMAL + (tu * -bump.x + tv * -bump.y) * 0.5 * relief;
 	NORMAL = normalize(nv);
+	// 새하얀 지붕이 한낮에 하얗게 타지 않게 아주 밝은 면만 눌러 준다
+	base *= 1.0 - 0.30 * smoothstep(0.45, 0.95, max(base.r, max(base.g, base.b)));
 	ALBEDO = base;
 	ROUGHNESS = clamp(mix(rough, 0.93, dirt), 0.04, 1.0);
 	METALLIC = metal * (1.0 - dirt * 0.85);
@@ -217,4 +219,15 @@ void fragment() {
 		EMISSION = mix(vec3(1.0, 0.78, 0.48), COLOR.rgb, 0.35) * (e - 0.5) * 7.0 * night_factor * room;
 	}
 	else if (e > 0.0) EMISSION = COLOR.rgb * e * 7.0;
+	if (stuff == 6 && wall) {
+		// 위에서 내려다보면 유리벽은 하늘이 아니라 건너편 거리와 건물을 비춘다. 하늘 그림에는 그것이 없어 까맣게 보이므로 여기서 채운다
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		vec3 r = reflect(-wv, wn);
+		float up = smoothstep(-0.75, 0.35, r.y);
+		float fres = 0.55 + 0.45 * pow(1.0 - clamp(dot(wn, wv), 0.0, 1.0), 3.0);
+		float block = 0.72 + 0.56 * texture(detail_noise, vec2(r.x + r.z, r.y * 1.7) * 0.35 + uv * vec2(0.012, 0.006)).r;
+		vec3 town = mix(vec3(0.27, 0.33, 0.38), vec3(0.46, 0.62, 0.78), up) * block;
+		EMISSION += town * fres * (1.0 - night_factor) * (1.0 - dirt) * 0.95;
+	}
 }
