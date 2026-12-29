@@ -222,7 +222,29 @@ static func _end_name(eng: TycoonEngine, route: Dictionary, idx: int) -> String:
 	return "" if st.is_empty() else "@" + String(st["base"])
 
 
+static func _industry_by(eng: TycoonEngine, sid: String) -> String:
+	var st: Dictionary = eng._find_station(sid)
+	if st.is_empty():
+		return ""
+	var best: int = int(st["radius"]) + 1
+	var out: String = ""
+	for ind: Dictionary in eng.state["industries"]:
+		var d: int = maxi(absi(int(ind["x"]) - int(st["x"])), absi(int(ind["y"]) - int(st["y"])))
+		if d < best:
+			best = d
+			out = Names.industry(ind)
+	return out
+
+
 static func display_name(eng: TycoonEngine, route: Dictionary) -> String:
 	var a: String = Names.t(_end_name(eng, route, 0).trim_prefix("@"))
 	var b: String = Names.t(_end_name(eng, route, -1).trim_prefix("@"))
+	# 같은 도시 둘레의 공장과 광산을 이으면 양쪽 이름이 같아진다. 그때는 곁에 있는 산업 이름을 쓴다
+	if a == b:
+		var near: String = _industry_by(eng, route["station_ids"][-1])
+		if near != "":
+			b = near
+		else:
+			near = _industry_by(eng, route["station_ids"][0])
+			a = near if near != "" else a
 	return "%s – %s" % [a, b]

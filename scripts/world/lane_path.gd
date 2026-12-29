@@ -8,6 +8,7 @@ extends RefCounted
 
 const STEP: float = 0.5  # 표본 간격(화면 단위)
 const FINE: int = 10     # 한 칸을 나누는 수
+const EASE: int = 9      # 계단 선로를 펼 때 앞뒤로 섞는 표본 수
 
 var pos := PackedVector3Array()
 var length: float = 0.0
@@ -42,6 +43,7 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 					t = minf(t, float(q) - 0.5)
 		turn.append(maxf(0.45, t))
 	# 잘게 나눠 좌표를 얻는다
+	var flat := PackedVector2Array()
 	var raw := PackedVector3Array()
 	var acc := PackedFloat32Array()
 	var next_corner: int = 0
@@ -65,8 +67,13 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 		else:
 			var i: int = mini(floori(m), n - 2)
 			g = (cells[i] as Vector2).lerp(cells[i + 1], m - float(i))
+		flat.append(g)
+	if rmax > 1.0 and corners.size() > 1:
+		flat = _ease(flat, keep, n)
+	for q: int in range(flat.size()):
+		var g: Vector2 = flat[q]
 		var p: Vector3 = origin + ex * g.x + ez * g.y
-		p.y = height_at(heights, m)
+		p.y = height_at(heights, float(q) / float(FINE))
 		if q > 0:
 			total += raw[q - 1].distance_to(p)
 		raw.append(p)
@@ -84,6 +91,36 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 		var span: float = acc[j + 1] - acc[j]
 		lp.pos.append(raw[j].lerp(raw[j + 1], (s - acc[j]) / span if span > 0.0001 else 0.0))
 	return lp
+
+
+# 계단처럼 잘게 꺾이는 선로를 비스듬한 곧은 선으로 편다. 곧은 곳은 그대로이고, 역과 양 끝은 건드리지 않는다
+static func _ease(line: PackedVector2Array, keep: PackedByteArray, n: int) -> PackedVector2Array:
+	var count: int = line.size()
+	# 표본마다 역까지의 거리(표본 수). 이 안에서만 앞뒤를 섞는다
+	var room := PackedInt32Array()
+	room.resize(count)
+	var far: int = 0
+	for q: int in range(count):
+		far = 0 if q == 0 or _kept(keep, q, n) else far + 1
+		room[q] = far
+	far = 0
+	for q: int in range(count - 1, -1, -1):
+		far = 0 if q == count - 1 or _kept(keep, q, n) else far + 1
+		room[q] = mini(room[q], far)
+	var sum := PackedVector2Array()
+	sum.resize(count + 1)
+	for _pass: int in range(2):
+		for q: int in range(count):
+			sum[q + 1] = sum[q] + line[q]
+		for q: int in range(count):
+			var w: int = mini(EASE, room[q] / 2)
+			if w > 0:
+				line[q] = (sum[q + w + 1] - sum[q - w]) / float(w * 2 + 1)
+	return line
+
+
+static func _kept(keep: PackedByteArray, q: int, n: int) -> bool:
+	return not keep.is_empty() and (keep[mini(n - 1, floori((float(q) + 0.5 * FINE) / float(FINE)))] == 1)
 
 
 static func height_at(h: PackedFloat32Array, m: float) -> float:
