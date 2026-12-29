@@ -32,12 +32,12 @@ p{margin:6px 0 14px;max-width:60ch}
 <div id="note" role="status">받는 중</div>
 <div style="font-size:12px;opacity:.65;margin-top:4px">개인이 만든 게임이며 Atari의 Transport Tycoon과 관련이 없습니다.</div>
 </div></div>
-<script src="index.js?v=3095766282"></script>
+<script src="index.js?v=4028304695"></script>
 <script>
 {
   // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
-  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin'], 'application/octet-stream', 28241400]};
-  const total = 34906183;
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin','game1.bin'], 'application/octet-stream', 28850836]};
+  const total = 35482011;
   const canvas = document.getElementById('canvas');
   const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
   let got = 0;
@@ -63,7 +63,7 @@ p{margin:6px 0 14px;max-width:60ch}
     if (!key) return realFetch(url, init);
     const [names, type, size] = FILES[key];
     const parts = await Promise.all(names.map(async n => {
-      const r = await realFetch(n + '?v=3095766282');
+      const r = await realFetch(n + '?v=4028304695');
       if (!r.ok) throw new Error(n + ' ' + r.status);
       return r.body.getReader();
     }));
@@ -89,11 +89,11 @@ p{margin:6px 0 14px;max-width:60ch}
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {
-    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 28241400, 'index.wasm': 39514754}});
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 28850836, 'index.wasm': 39514754}});
     const ready = () => { boot.remove(); mark('첫 화면'); };
     const hd = async () => {
       if (!HD) return;
-      try { const r = await realFetch('hd.bin?v=3095766282'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
+      try { const r = await realFetch('hd.bin?v=4028304695'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
     };
     engine.init('index').then(() => mark('엔진')).then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
   }
@@ -114,7 +114,7 @@ p{margin:6px 0 14px;max-width:60ch}
       const now = performance.now(), fps = Math.round(n * 1000 / (now - t));
       n = 0; t = now;
       if (!document.getElementById('boot') && steps.length > 2) low = Math.min(low, fps);
-      box.textContent = ['판 3095766282', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
+      box.textContent = ['판 4028304695', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
     }, 1000);
   }
 }
