@@ -101,11 +101,11 @@ const TIME_KEYS: Array[Dictionary] = [
 		"zenith": Color(0.11, 0.21, 0.48), "mid": Color(0.42, 0.42, 0.60), "horizon": Color(0.95, 0.59, 0.36),
 		"sun_glow": Color(1.00, 0.66, 0.30), "anti_solar": Color(0.44, 0.36, 0.54), "anti_strength": 0.65,
 		"ground": Color(0.08, 0.07, 0.07), "fog": Color(0.84, 0.60, 0.46),
-		"sun_color": Color(1.00, 0.67, 0.36), "sun_energy": 1.68, "moon_color": Color(0.75, 0.82, 0.95), "moon_energy": 0.0,
-		"ambient_color": Color(0.66, 0.56, 0.64), "ambient_energy": 0.58,
+		"sun_color": Color(1.00, 0.67, 0.36), "sun_energy": 2.05, "moon_color": Color(0.75, 0.82, 0.95), "moon_energy": 0.0,
+		"ambient_color": Color(0.64, 0.60, 0.74), "ambient_energy": 0.72,
 		"cloud_lit": Color(1.00, 0.76, 0.50), "cloud_shadow": Color(0.34, 0.31, 0.46), "cloud_rim": Color(1.00, 0.66, 0.30),
 		"fog_density": 0.0026, "vol_fog_density": 0.0028, "fog_scatter": 0.56,
-		"exposure": 1.02, "glow_intensity": 0.42, "glow_bloom": 0.11, "glow_threshold": 1.18,
+		"exposure": 1.24, "glow_intensity": 0.42, "glow_bloom": 0.11, "glow_threshold": 1.18,
 		"sun_disk": 15.0, "sun_glow_str": 1.18, "moon_disk": 0.0, "moon_glow_str": 0.0, "stars": 0.0, "milky_way": 0.0,
 	},
 	{
@@ -504,7 +504,7 @@ func _apply_atmosphere() -> void:
 
 	environment.ambient_light_color = _apply_weather_color(s["ambient_color"], desat * 0.65, mix_f(1.0, sky_dark, 0.50), tint)
 	# 달빛 아래에서도 땅과 건물의 모양이 읽혀야 한다
-	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * lerpf(1.55, 7.0, float(s["night"]))
+	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * lerpf(1.95, 7.6, float(s["night"]))
 	# 밤에는 하늘 반사 기반 주변광 비중을 낮춰 푸른 바다보다 지형이 자연스럽게 읽히게 한다.
 	environment.ambient_light_sky_contribution = lerpf(0.45, 0.05, float(s["night"]))
 
