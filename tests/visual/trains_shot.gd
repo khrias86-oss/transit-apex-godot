@@ -7,7 +7,7 @@ func _walk() -> void:
 	RenderingServer.render_loop_enabled = false # --fixed-fps로만 쓴다
 	for _i: int in range(20):
 		await process_frame
-	for era: int in [2]:
+	for era: int in [1, 3, 4]:
 		var eng: TycoonEngine = main.engine
 		eng.new_game({"seed": 77, "width": 150, "height": 150, "start_era": era, "ai_count": 0})
 		main.hud.visible = false

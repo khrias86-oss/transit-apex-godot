@@ -215,6 +215,14 @@ func _consist(v: Dictionary) -> Array:
 		for k: int in range(part):
 			var id: String = _coach(kinds[i], k, part, hash(v["id"]))
 			out.append([id, 20.4 if id.begins_with("coach_") or id == "mail_van" else (16.5 if id.begins_with("space_") else 13.6)])
+	if String(out[-1][0]) == "coach_2000_b":
+		out[-1].append(true)      # 운전실이 바깥을 보게 돌려 단다
+	# 2000년부터는 손님만 태우는 짧은 전기 열차 가운데 절반이 앞뒤에 운전실이 달린 전동차다
+	if spec.get("look", "") == "electric" and int(engine.state["era"]) >= 3 and n >= 2 and n <= 6 and want.keys() == ["coach_1975"] and hash(v["id"]) % 2 == 0 and ModelLib.names().has("emu_head_a"):
+		out = [["emu_head_a", 20.0]]
+		for _k: int in range(n - 1):
+			out.append(["emu_car_a", 20.0])
+		out.append(["emu_head_a", 20.0, true])
 	# 1950년 화물열차는 맨 뒤에 차장차를 단다
 	if int(spec["era"]) == 1 and int(engine.state["era"]) == 1 and n >= 3 and not String(out[-1][0]).begins_with("coach_") and ModelLib.names().has("caboose_a"):
 		out.append(["caboose_a", 9.0])
@@ -229,7 +237,7 @@ static func _fit(cars: Array, room: float) -> void:
 	var long: float = 0.0
 	var fixed: float = 0.0
 	for c: Array in cars:
-		if String(c[0]).begins_with("coach_") or c[0] == "mail_van":
+		if String(c[0]).begins_with("coach_") or String(c[0]).begins_with("emu_") or c[0] == "mail_van":
 			long += float(c[1])
 		else:
 			fixed += float(c[1])
@@ -237,9 +245,11 @@ static func _fit(cars: Array, room: float) -> void:
 		return
 	var k: float = clampf((room - fixed) / long, 0.74, 1.0)
 	for c: Array in cars:
-		if String(c[0]).begins_with("coach_") or c[0] == "mail_van":
+		if String(c[0]).begins_with("coach_") or String(c[0]).begins_with("emu_") or c[0] == "mail_van":
 			c[1] = float(c[1]) * k
-			c.append_array([false, k])
+			if c.size() < 3:
+				c.append(false)
+			c.append(k)
 
 
 # 같은 차종이라도 열차마다 다른 기관차가 끈다. 차 번호로 정하므로 한 열차의 기관차는 늘 같다
@@ -264,6 +274,8 @@ func _coach(kind: String, k: int, count: int, salt: int) -> String:
 		id = "coach_2000_b" if k == count - 1 else "coach_2000_a"
 	elif kind == "coach_1975" and salt % 3 == 0:
 		id = "coach_1975_b"
+	elif kind == "wagon_timber" and k % 2 == 1:
+		id = "wagon_log_a"
 	return id if ModelLib.names().has(id) else kind
 
 

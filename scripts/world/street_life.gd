@@ -101,7 +101,7 @@ func _populate(town: Dictionary, sig: int, old: Dictionary) -> Dictionary:
 			if tiles.has(a["tile"]) and _dirs(a["tile"]).has(a["out"]):
 				out[kind].append(a)
 				used[[a["tile"], a["in"]]] = true
-	for i: int in range(int(minf(tiles.size() * 0.5, 56.0) * light) - (out["cars"] as Array).size()):
+	for i: int in range(int(minf(tiles.size() * 0.85, 100.0) * light) - (out["cars"] as Array).size()):
 		var fresh: Dictionary = _agent(rng, tiles, kinds[rng.randi() % kinds.size()], Color(PAINTS[rng.randi() % PAINTS.size()]), 1.0, 0.56, CAR_SPEED * rng.randf_range(0.8, 1.15))
 		if not used.has([fresh["tile"], fresh["in"]]):
 			used[[fresh["tile"], fresh["in"]]] = true

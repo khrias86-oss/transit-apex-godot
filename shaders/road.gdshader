@@ -20,7 +20,7 @@ void fragment() {
 	float px = length(fwidth(UV));
 	float broad = texture(noise, wp.xz * 0.045).r;
 	float grit = texture(noise, wp.xz * 1.1).r;
-	vec3 asphalt = mix(vec3(0.095, 0.097, 0.10), vec3(0.17, 0.168, 0.162), broad * 0.7 + grit * 0.3);
+	vec3 asphalt = mix(vec3(0.135, 0.138, 0.143), vec3(0.215, 0.213, 0.206), broad * 0.7 + grit * 0.3);
 	// 바퀴가 다닌 자리는 매끈하고 가운데는 기름때
 	float lane = abs(abs(UV.x) - 2.3);
 	asphalt *= 1.0 - 0.18 * smoothstep(0.5, 0.0, abs(lane - 0.8));
@@ -63,6 +63,8 @@ void fragment() {
 		vec2 q = mod(wp.xz + 0.0, 4.0) - 2.0;
 		EMISSION = col * vec3(1.0, 0.74, 0.42) * exp(-dot(q, q) * 0.75) * 2.6 * night_factor;
 	}
+	// 고층 건물 그늘에서도 길이 까맣게 묻히지 않게 하늘빛을 조금 더한다
+	EMISSION += col * vec3(0.13, 0.15, 0.18) * (1.0 - night_factor);
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 }
