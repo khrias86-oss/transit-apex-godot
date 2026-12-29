@@ -16,7 +16,7 @@ static func quote_path(eng: TycoonEngine, cid: String, mode: String, points: Arr
 	var paid: Dictionary = {}
 	for p: Vector2i in prev["tiles"]:
 		var t: Dictionary = eng.tile_at(p)
-		if t["station_id"] == "" and int(t["rail_level"]) < 2 and not paid.has(p):
+		if t["station_id"] == "" and not t.has("plan") and int(t["rail_level"]) < 2 and not paid.has(p):
 			paid[p] = true
 			prev["total_cost"] += int(GameData.COSTS["rail_double"])
 	return prev
@@ -79,10 +79,51 @@ static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: 
 	return {"tick": int(eng.state["tick"]), "cost": total, "tiles": snaps, "stations": [], "route_id": ""}
 
 
+# 역이 차지하는 칸. 가운데가 pos이고, 짝수 길이면 뒤쪽이 한 칸 길다.
+static func strip(pos: Vector2i, length: int, axis: String) -> Array:
+	var d := Vector2i(1, 0) if axis == "h" else Vector2i(0, 1)
+	var out: Array = []
+	for i: int in range(length):
+		out.append(pos + d * (i - (length - 1) / 2))
+	return out
+
+
+# 역 종류마다 차지하는 땅. 공항은 큰 지도에서 활주로가 들어가는 넓이를 쓴다.
+static func footprint(eng: TycoonEngine, kind: String, pos: Vector2i, length: int, axis: String) -> Array:
+	if kind == "airport" and LinePlanner.is_big(eng):
+		var out: Array = []
+		var size := Vector2i(5, 4) if axis != "v" else Vector2i(4, 5)
+		for dy: int in range(size.y):
+			for dx: int in range(size.x):
+				out.append(pos + Vector2i(dx - (size.x - 1) / 2, dy - (size.y - 1) / 2))
+		return out
+	return strip(pos, length, axis)
+
+
+static func strip_error(eng: TycoonEngine, cid: String, kind: String, cells: Array) -> String:
+	var level: int = int(eng.tile_at(cells[cells.size() / 2])["elevation"]) if _on_map(eng, cells[cells.size() / 2]) else 0
+	for p: Vector2i in cells:
+		if not _on_map(eng, p):
+			return "ERR_OFF_MAP"
+		var err: String = station_error(eng, cid, kind, p)
+		if err != "":
+			return err
+		var t: Dictionary = eng.tile_at(p)
+		if cells.size() > 1 and (t["rail_owner"] != "" or t["road_owner"] != "" or int(t["elevation"]) != level):
+			return "ERR_SITE_BLOCKED"
+	return ""
+
+
+static func _on_map(eng: TycoonEngine, p: Vector2i) -> bool:
+	return p.x >= 0 and p.y >= 0 and p.x < int(eng.state["width"]) and p.y < int(eng.state["height"])
+
+
+static func station_cost(kind: String, length: int) -> int:
+	return int(GameData.COSTS["stations"][kind]) + int(GameData.COSTS["station_tile"]) * (length - 1)
+
+
 static func station_error(eng: TycoonEngine, cid: String, kind: String, pos: Vector2i) -> String:
 	var t: Dictionary = eng.tile_at(pos)
-	if kind == "airport" and int(eng.state["era"]) < 2:
-		return "ERR_AIRPORT_ERA"
 	if kind == "hyperloop" and int(eng.state["era"]) < 5:
 		return "ERR_HYPERLOOP_ERA"
 	if t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or t["terrain"] == "mountain":
@@ -91,7 +132,7 @@ static func station_error(eng: TycoonEngine, cid: String, kind: String, pos: Vec
 		return "ERR_PORT_COAST"
 	if kind != "port" and t["terrain"] == "water":
 		return "ERR_SITE_WATER"
-	if (t["rail_owner"] != "" and t["rail_owner"] != cid) or (t["road_owner"] != "" and t["road_owner"] != cid):
+	if (t["rail_owner"] != "" and t["rail_owner"] != cid) or (t["road_owner"] != "" and t["road_owner"] != cid and not (kind == "road" and t["road_owner"] == TownSystem.PUBLIC)):
 		return "ERR_RIVAL_LAND"
 	return ""
 
@@ -99,14 +140,16 @@ static func station_error(eng: TycoonEngine, cid: String, kind: String, pos: Vec
 static func cmd_build_station(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary) -> Dictionary:
 	var kind: String = cmd["kind"]
 	var pos := Vector2i(cmd["x"], cmd["y"])
-	var err: String = station_error(eng, comp["id"], kind, pos)
+	var length: int = int(cmd.get("length", 1)) if kind == "rail" or kind == "hyperloop" else 1
+	var axis: String = cmd.get("axis", "h") if length > 1 or kind == "airport" else ""
+	var err: String = strip_error(eng, comp["id"], kind, footprint(eng, kind, pos, length, axis))
 	if err != "":
 		return Msg.fail(err)
-	var cost: int = int(GameData.COSTS["stations"][kind])
+	var cost: int = station_cost(kind, length)
 	if int(comp["cash"]) < cost:
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(cost)])
 	var record: Dictionary = {"tick": int(eng.state["tick"]), "cost": 0, "tiles": [], "stations": [], "route_id": ""}
-	var st: Dictionary = place_station(eng, comp, kind, pos, record)
+	var st: Dictionary = place_station(eng, comp, kind, pos, record, length, axis)
 	if comp["is_human"]:
 		push_undo(eng, record)
 		eng.sfx_requested.emit("build_station")
@@ -140,35 +183,42 @@ static func cmd_add_platform(eng: TycoonEngine, comp: Dictionary, sid: String) -
 
 
 # 검사를 마친 자리에 역을 놓는다. 비용과 원래 타일 모습은 record에 더한다.
-static func place_station(eng: TycoonEngine, comp: Dictionary, kind: String, pos: Vector2i, record: Dictionary) -> Dictionary:
-	var t: Dictionary = eng.tile_at(pos)
-	var before: Dictionary = _infra_of(t)
-	var cost: int = int(GameData.COSTS["stations"][kind])
+static func place_station(eng: TycoonEngine, comp: Dictionary, kind: String, pos: Vector2i, record: Dictionary, length: int = 1, axis: String = "") -> Dictionary:
+	var cells: Array = footprint(eng, kind, pos, length, axis)
+	var cost: int = station_cost(kind, length)
 	var base: String = _nearest_place_name(eng, pos)
 	var st: Dictionary = {
 		"id": "st_%d" % eng._next_id(), "base": base, "name": "%s %s" % [base, kind.capitalize()],
 		"owner_id": comp["id"], "kind": kind, "x": pos.x, "y": pos.y,
 		"radius": 4 if (kind == "airport" or kind == "hyperloop") else 3,
-		"cost": cost, "waiting": {}, "accepts": [], "supplies": [], "rating": 60, "platforms": Balance.PLATFORMS_START
+		"cost": cost, "waiting": {}, "accepts": [], "supplies": [], "rating": 60, "platforms": Balance.PLATFORMS_START,
+		"cells": cells, "axis": axis
 	}
 	refresh_station_catchment(eng, st)
 	eng.state["stations"].append(st)
-	t["station_id"] = st["id"]
-	match kind:
-		"rail":
-			t["rail_owner"] = comp["id"]
-			t["rail_level"] = maxi(int(t["rail_level"]), 1)
-		"hyperloop":
-			t["rail_owner"] = comp["id"]
-			t["rail_level"] = 3
-		"road":
-			t["road_owner"] = comp["id"]
-	if t["terrain"] == "forest":
-		t["terrain"] = "grass"
+	var befores: Array = []
+	for p: Vector2i in cells:
+		var t: Dictionary = eng.tile_at(p)
+		befores.append(_infra_of(t))
+		t["station_id"] = st["id"]
+		if length > 1:
+			t["st_axis"] = axis
+		match kind:
+			"rail":
+				t["rail_owner"] = comp["id"]
+				t["rail_level"] = maxi(int(t["rail_level"]), 1)
+			"hyperloop":
+				t["rail_owner"] = comp["id"]
+				t["rail_level"] = 3
+			"road":
+				if t["road_owner"] == "":
+					t["road_owner"] = comp["id"]
+		if t["terrain"] == "forest":
+			t["terrain"] = "grass"
 	comp["cash"] -= cost
 	comp["monthly_exp"] += cost
 	record["cost"] += cost
-	record["stations"].append({"id": st["id"], "pos": pos, "before": before, "cost": cost})
+	record["stations"].append({"id": st["id"], "pos": pos, "cells": cells, "befores": befores, "cost": cost})
 	eng.mark_index_dirty()
 	return st
 
@@ -212,7 +262,7 @@ static func cmd_undo(eng: TycoonEngine, comp: Dictionary) -> Dictionary:
 		for v: Dictionary in eng.state["vehicles"]:
 			if v["route_id"] == own_route:
 				Traffic.release(eng, v)
-				refund += (float(GameData.get_vehicle_spec(v["spec_id"])["cost"]) if fresh else float(OpsSystem.resale_value(eng, v)) / rate)
+				refund += (float(OpsSystem.price_of(v)) if fresh else float(OpsSystem.resale_value(eng, v)) / rate)
 			else:
 				kept.append(v)
 		eng.state["vehicles"] = kept
@@ -226,9 +276,11 @@ static func cmd_undo(eng: TycoonEngine, comp: Dictionary) -> Dictionary:
 		refund += float(s["cost"])
 		var sid: String = s["id"]
 		eng.state["stations"] = eng.state["stations"].filter(func(x: Dictionary) -> bool: return x["id"] != sid)
-		var t: Dictionary = eng.tile_at(s["pos"])
-		t.merge(s["before"], true)
-		t["station_id"] = ""
+		for i: int in range((s["cells"] as Array).size()):
+			var t: Dictionary = eng.tile_at(s["cells"][i])
+			t.merge(s["befores"][i], true)
+			t["station_id"] = ""
+			t.erase("st_axis")
 	var paid_back: int = int(refund * rate)
 	comp["cash"] += paid_back
 	comp["monthly_exp"] -= paid_back
@@ -248,7 +300,10 @@ static func cmd_bulldoze(eng: TycoonEngine, comp: Dictionary, pos: Vector2i) -> 
 			return Msg.fail("ERR_IN_USE")
 		var sid: String = st["id"]
 		eng.state["stations"] = eng.state["stations"].filter(func(s: Dictionary) -> bool: return s["id"] != sid)
-		t.merge({"station_id": "", "rail_owner": "", "rail_level": 0, "road_owner": ""}, true)
+		for p: Vector2i in cells_of(st):
+			var c: Dictionary = eng.tile_at(p)
+			c.merge({"station_id": "", "rail_owner": "", "rail_level": 0, "road_owner": TownSystem.PUBLIC if c.get("lot", "") == "road" else ""}, true)
+			c.erase("st_axis")
 		eng.mark_index_dirty()
 		eng.structures_changed.emit()
 		eng.notify_infra_changed(comp["id"])
@@ -293,6 +348,10 @@ static func routes_using(eng: TycoonEngine, pos: Vector2i, except: String = "") 
 		return r["id"] != except and (r["path"] as Array).has(target))
 
 
+static func cells_of(st: Dictionary) -> Array:
+	return st.get("cells", [Vector2i(st["x"], st["y"])])
+
+
 static func _infra_of(t: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for k: String in INFRA_FIELDS:
@@ -322,20 +381,32 @@ static func _nearest_place_name(eng: TycoonEngine, pos: Vector2i) -> String:
 static func refresh_station_catchment(eng: TycoonEngine, st: Dictionary) -> void:
 	var accepts: Dictionary = {}
 	var supplies: Dictionary = {}
-	var sp := Vector2(st["x"], st["y"])
-	var reach: float = float(st["radius"]) + 0.6
+	var cells: Array = cells_of(st)
+	var covers: Dictionary = {}
 	for town: Dictionary in eng.state["towns"]:
-		if Vector2(town["x"], town["y"]).distance_to(sp) <= reach:
+		var share: float = TownSystem.cover(town, cells, float(st["radius"]), int(eng.state["width"]))
+		if share > 0.0:
+			covers[town["id"]] = share
 			supplies["passengers"] = true
 			supplies["mail"] = true
 			for c: String in GameData.TOWN_ACCEPTED:
 				if int(GameData.CARGOS[c]["era"]) <= int(eng.state["era"]):
 					accepts[c] = true
 	for ind: Dictionary in eng.state["industries"]:
-		if Vector2(ind["x"], ind["y"]).distance_to(sp) <= reach:
+		if reaches(st, Vector2(ind["x"], ind["y"])):
 			for c: String in ind["produces"]:
 				supplies[c] = true
 			for c: String in ind["accepts"]:
 				accepts[c] = true
+	st["cover"] = covers
 	st["accepts"] = accepts.keys()
 	st["supplies"] = supplies.keys()
+
+
+# 이 자리가 역의 반경 안인가. 긴 역은 어느 칸에서 재도 된다.
+static func reaches(st: Dictionary, at: Vector2) -> bool:
+	var reach: float = float(st["radius"]) + 0.6
+	for c: Vector2i in cells_of(st):
+		if Vector2(c).distance_to(at) <= reach:
+			return true
+	return false

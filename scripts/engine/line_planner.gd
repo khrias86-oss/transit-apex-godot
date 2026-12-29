@@ -8,44 +8,77 @@ const RATING_GUESS: float = 0.66
 const MAX_AUTO_VEHICLES: int = 4
 
 
-# opts: mode, from, to, via(타일 목록), double, spec_id, count(0이면 자동)
+# opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성)
 static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionary:
 	var mode: String = opts["mode"]
-	var spec: Dictionary = _pick_spec(eng, mode, String(opts.get("spec_id", "")))
-	if spec.is_empty():
+	var specs: Array = GameData.get_available_vehicles(mode, int(eng.state["era"]))
+	if specs.is_empty():
 		return _invalid("ERR_NO_VEHICLE")
+	var wanted: Array = specs.filter(func(s: Dictionary) -> bool: return s["id"] == String(opts.get("spec_id", "")))
+	if not wanted.is_empty():
+		specs = wanted
 	var kind: String = RouteSystem.STATION_KIND[mode]
 	var a: Dictionary = resolve_target(eng, cid, kind, opts["from"])
 	var b: Dictionary = resolve_target(eng, cid, kind, opts["to"])
 	if a["pos"] == b["pos"]:
 		return _invalid("ERR_SAME_PLACE")
+	var cars: int = int(opts.get("cars", 0))
+	# 승강장은 이 노선에서 가장 긴 열차가 들어갈 길이로 놓는다
+	var length: int = 1
+	if (mode == "rail" or mode == "hyperloop") and is_big(eng):
+		for s: Dictionary in specs:
+			length = maxi(length, int(GameData.consist(s, cars)["tiles"]))
 	var via: Array = opts.get("via", [])
 	var is_double: bool = bool(opts.get("double", false)) and mode == "rail"
 	var best: Dictionary = {}
 	var fail: Dictionary = _invalid("ERR_NO_SITE")
-	for sa: Dictionary in _sites(eng, cid, kind, a, b["pos"]):
-		for sb: Dictionary in _sites(eng, cid, kind, b, a["pos"]):
-			if sa["pos"] == sb["pos"]:
+	var toward_a: Vector2i = via[0] if not via.is_empty() else b["pos"]
+	var toward_b: Vector2i = via[-1] if not via.is_empty() else a["pos"]
+	for sa: Dictionary in _sites(eng, cid, kind, a, toward_a, length):
+		for sb: Dictionary in _sites(eng, cid, kind, b, toward_b, length):
+			if sa["pos"] == sb["pos"] or _overlap(sa["cells"], sb["cells"]):
 				continue
-			var way: Dictionary = _connect(eng, cid, mode, sa["pos"], sb["pos"], via, is_double)
+			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double)
 			if not way["valid"]:
 				fail = way
 				continue
+			# 조금 비싸도 도시를 더 많이 덮는 자리가 낫다
 			var total: int = int(way["cost"]) + int(sa["cost"]) + int(sb["cost"])
-			if best.is_empty() or total < int(best["infra_cost"]):
-				best = {"site_a": sa, "site_b": sb, "way": way, "infra_cost": total}
+			var rank: float = float(total) * (1.6 - 0.3 * (float(sa.get("cover", 1.0)) + float(sb.get("cover", 1.0))))
+			if best.is_empty() or rank < float(best["rank"]):
+				best = {"site_a": sa, "site_b": sb, "way": way, "infra_cost": total, "rank": rank}
 	if best.is_empty():
 		return fail
-	return _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)))
+	var pick: Dictionary = {}
+	var flows: Array = _flows(eng, cid, best["site_a"]["cells"], best["site_b"]["cells"], 4 if (mode == "air" or mode == "hyperloop") else 3)
+	for spec: Dictionary in specs:
+		var usable: Array = flows.filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
+		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable)
+		# 5년 동안 남는 돈이 가장 많은 차량을 고른다
+		q["worth"] = int(q["net"]) * 60 - int(q["vehicle_cost"])
+		if pick.is_empty() or int(q["worth"]) > int(pick["worth"]):
+			pick = q
+	return pick
 
 
-static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Dictionary, a: Dictionary, b: Dictionary, best: Dictionary, is_double: bool, count: int) -> Dictionary:
+# 큰 지도(실제 게임)인가. 작은 지도는 규칙 시험용이라 역과 공항을 한 칸으로 둔다.
+static func is_big(eng: TycoonEngine) -> bool:
+	return int(eng.state["width"]) > 60
+
+
+static func _overlap(a: Array, b: Array) -> bool:
+	for p: Vector2i in a:
+		if b.has(p):
+			return true
+	return false
+
+
+static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Dictionary, a: Dictionary, b: Dictionary, best: Dictionary, is_double: bool, count: int, cars: int, flows: Array) -> Dictionary:
 	var sa: Dictionary = best["site_a"]
 	var sb: Dictionary = best["site_b"]
 	var way: Dictionary = best["way"]
-	var radius: int = 4 if (mode == "air" or mode == "hyperloop") else 3
+	var unit: Dictionary = GameData.consist(spec, cars)
 	var steps: int = maxi(1, int(way["steps"]))
-	var flows: Array = _flows(eng, cid, sa["pos"], sb["pos"], radius)
 	var upkeep: int = int(way["upkeep"]) + int(float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE)
 	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
 	var running: int = 0
@@ -57,21 +90,22 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var picks: Array = [count] if count > 0 else range(1, MAX_AUTO_VEHICLES + 1)
 	var chosen: Dictionary = {}
 	for n: int in picks:
-		var est: Dictionary = estimate(flows, steps, float(way["pace"]), spec, n, sa["pos"], sb["pos"], single, running)
-		est["net"] = int(est["rev"]) - int(spec["run"]) * n - upkeep
+		var est: Dictionary = estimate(flows, steps, float(way["pace"]), unit, n, sa["pos"], sb["pos"], single, running)
+		est["net"] = int(est["rev"]) - int(unit["run"]) * n - upkeep
 		est["count"] = n
 		# 차량을 더 사는 돈이 18개월 안에 돌아올 때만 늘린다
-		if chosen.is_empty() or int(est["net"]) - int(chosen["net"]) > int(spec["cost"]) * (n - int(chosen["count"])) / 18:
+		if chosen.is_empty() or int(est["net"]) - int(chosen["net"]) > int(unit["cost"]) * (n - int(chosen["count"])) / 18:
 			chosen = est
-	var vehicles_cost: int = int(spec["cost"]) * int(chosen["count"])
+	var vehicles_cost: int = int(unit["cost"]) * int(chosen["count"])
 	var total: int = int(best["infra_cost"]) + vehicles_cost
 	return {
 		"valid": true, "code": "", "args": [], "mode": mode, "spec_id": spec["id"], "double": is_double,
+		"cars": int(unit["cars"]), "train_tiles": int(unit["tiles"]), "cap": int(unit["cap"]),
 		"site_a": sa, "site_b": sb, "target_a": a, "target_b": b,
 		"tiles": way["tiles"], "bridges": way["bridges"], "tunnels": way["tunnels"], "max_grade": way["max_grade"],
 		"track_cost": way["cost"], "station_cost": int(sa["cost"]) + int(sb["cost"]), "vehicle_cost": vehicles_cost,
 		"total_cost": total, "count": chosen["count"], "rev": chosen["rev"],
-		"run": int(spec["run"]) * int(chosen["count"]), "upkeep": upkeep, "net": chosen["net"],
+		"run": int(unit["run"]) * int(chosen["count"]), "upkeep": upkeep, "net": chosen["net"],
 		"cargo": chosen["cargo"], "days": chosen["days"],
 		"payback": (float(total) / float(chosen["net"])) if int(chosen["net"]) > 0 else -1.0
 	}
@@ -94,10 +128,26 @@ static func resolve_target(eng: TycoonEngine, cid: String, kind: String, tile: V
 	var best: Dictionary = {"kind": "tile", "pos": tile, "name": ""}
 	var best_d: float = 2.3
 	for st: Dictionary in eng.state["stations"]:
-		var d: float = Vector2(st["x"], st["y"]).distance_to(Vector2(tile)) + 0.05
-		if st["owner_id"] == cid and st["kind"] == kind and d < best_d:
-			best_d = d
-			best = {"kind": "station", "pos": Vector2i(st["x"], st["y"]), "name": Names.station(st), "id": st["id"]}
+		if st["owner_id"] != cid or st["kind"] != kind:
+			continue
+		for c: Vector2i in BuildSystem.cells_of(st):
+			var d: float = Vector2(c).distance_to(Vector2(tile)) + 0.05
+			if d < best_d:
+				best_d = d
+				best = {"kind": "station", "pos": Vector2i(st["x"], st["y"]), "name": Names.station(st), "id": st["id"]}
+	# 버스와 트럭은 도시 안 아무 길가에나 선다. 같은 도시 안에서도 노선을 만들 수 있다
+	var here: Dictionary = TownSystem.at_tile(eng, tile)
+	if kind == "road":
+		if best["kind"] == "station" and best_d < 1.2:
+			return best
+		var street: Vector2i = TownSystem.nearest_street(eng, tile)
+		if street.x >= 0:
+			var home: Dictionary = TownSystem.at_tile(eng, street)
+			return {"kind": "stop", "pos": street, "name": Names.t(home["name"]), "id": home["id"]}
+	if best["kind"] == "station":
+		return best
+	if not here.is_empty():
+		return {"kind": "town", "pos": Vector2i(here["x"], here["y"]), "name": Names.t(here["name"]), "id": here["id"]}
 	for town: Dictionary in eng.state["towns"]:
 		var d: float = Vector2(town["x"], town["y"]).distance_to(Vector2(tile))
 		if d < best_d:
@@ -111,21 +161,49 @@ static func resolve_target(eng: TycoonEngine, cid: String, kind: String, tile: V
 	return best
 
 
-# 역 후보. 쓸 수 있는 우리 역이 이미 있으면 그것을 쓰고, 없으면 상대 쪽에 가까운 빈칸 셋을 본다.
-static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Dictionary, toward: Vector2i) -> Array:
+# 역 후보. 쓸 수 있는 우리 역이 이미 있으면 그것을 쓰고, 없으면 도시를 많이 덮고 상대 쪽에 가까운 자리를 본다.
+static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Dictionary, toward: Vector2i, length: int) -> Array:
 	var center: Vector2i = target["pos"]
-	var cost: int = int(GameData.COSTS["stations"][kind])
 	if target["kind"] == "station":
-		return [{"pos": center, "cost": 0, "station_id": target["id"]}]
+		return [_own_site(eng._find_station(target["id"]))]
 	var reach: float = 4.6 if (kind == "airport" or kind == "hyperloop") else 3.6
+	var town: Dictionary = {}
+	for t: Dictionary in eng.state["towns"]:
+		if target["kind"] in ["town", "stop"] and t["id"] == target.get("id", ""):
+			town = t
+	if target["kind"] == "stop":
+		if eng.tile_at(center)["station_id"] != "":
+			var old: Dictionary = eng._find_station(eng.tile_at(center)["station_id"])
+			if old["owner_id"] == cid and old["kind"] == kind:
+				return [_own_site(old)]
+		var stops: Array = []
+		for d: Vector2i in [Vector2i.ZERO] + SmartPathfinder.DIRS + [Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			var p: Vector2i = center + d
+			if eng.tile_at(p)["road_owner"] == TownSystem.PUBLIC and BuildSystem.station_error(eng, cid, kind, p) == "":
+				stops.append(_new_site(kind, p, 1, "", 1.0))
+				break
+		return stops
 	for st: Dictionary in eng.state["stations"]:
-		if st["owner_id"] == cid and st["kind"] == kind and Vector2(st["x"], st["y"]).distance_to(Vector2(center)) <= reach:
-			return [{"pos": Vector2i(st["x"], st["y"]), "cost": 0, "station_id": st["id"]}]
+		if st["owner_id"] == cid and st["kind"] == kind:
+			var good: bool = float((st.get("cover", {}) as Dictionary).get(town["id"], 0.0)) > 0.25 if town.has("lots") else BuildSystem.reaches(st, Vector2(center)) or Vector2(st["x"], st["y"]).distance_to(Vector2(center)) <= reach
+			if good:
+				return [_own_site(st)]
+	var delta := toward - center
+	var axes: Array = ["h", "v"] if absi(delta.x) >= absi(delta.y) else ["v", "h"]
+	if length == 1 and kind != "airport":
+		axes = [""]
 	if target["kind"] == "tile":
-		if BuildSystem.station_error(eng, cid, kind, center) == "":
-			return [{"pos": center, "cost": cost, "station_id": ""}]
+		for axis: String in axes:
+			for n: int in range(length, 0, -1):
+				if (n > 1 or length == 1) and BuildSystem.strip_error(eng, cid, kind, BuildSystem.footprint(eng, kind, center, n, axis)) == "":
+					return [_new_site(kind, center, n, axis, 1.0, eng)]
 		return []
-	var span: int = 3 if kind == "port" else 2
+	var far: int = ceili(TownSystem.radius_of(town))
+	var span: int = far + 3 if town.has("lots") else (3 if kind == "port" else 2)
+	if kind == "airport" and is_big(eng):
+		span = far + 6
+	elif kind == "port" and is_big(eng):
+		span = far + 6
 	var spots: Array = []
 	for dy: int in range(-span, span + 1):
 		for dx: int in range(-span, span + 1):
@@ -137,10 +215,41 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 			var near: float = Vector2(dx, dy).length()
 			spots.append([Vector2(p).distance_to(Vector2(toward)) + near * 1.6, p])
 	spots.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] if x[0] != y[0] else x[1] < y[1])
-	return spots.slice(0, 3).map(func(s: Array) -> Dictionary: return {"pos": s[1], "cost": cost, "station_id": ""})
+	var out: Array = []
+	for s: Array in spots.slice(0, 90 if is_big(eng) else 3):
+		for i: int in range(axes.size()):
+			var cells: Array = BuildSystem.footprint(eng, kind, s[1], length, axes[i])
+			if cells.size() > 1 and BuildSystem.strip_error(eng, cid, kind, cells) != "":
+				continue
+			var cover: float = 1.0
+			if town.has("lots"):
+				cover = TownSystem.cover(town, cells, 4.0 if kind == "airport" else 3.0, int(eng.state["width"]))
+			elif target["kind"] == "industry":
+				cover = 0.0
+				for c: Vector2i in cells:
+					cover = 1.0 if Vector2(c).distance_to(Vector2(center)) <= 3.6 else cover
+			if cover <= 0.0:
+				continue
+			var site: Dictionary = _new_site(kind, s[1], length, axes[i], cover, eng)
+			site["score"] = float(s[0]) - cover * 22.0 + float(i) * 2.0
+			out.append(site)
+			break
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] < y["score"] if x["score"] != y["score"] else x["pos"] < y["pos"])
+	return out.slice(0, 2 if is_big(eng) else 3)
 
 
-static func _connect(eng: TycoonEngine, cid: String, mode: String, a: Vector2i, b: Vector2i, via: Array, is_double: bool) -> Dictionary:
+static func _own_site(st: Dictionary) -> Dictionary:
+	return {"pos": Vector2i(st["x"], st["y"]), "cost": 0, "station_id": st["id"], "cells": BuildSystem.cells_of(st), "axis": st.get("axis", ""), "length": BuildSystem.cells_of(st).size(), "cover": 1.0}
+
+
+static func _new_site(kind: String, p: Vector2i, length: int, axis: String, cover: float, eng: TycoonEngine = null) -> Dictionary:
+	var cells: Array = [p] if eng == null else BuildSystem.footprint(eng, kind, p, length, axis)
+	return {"pos": p, "cost": BuildSystem.station_cost(kind, length), "station_id": "", "cells": cells, "axis": axis, "length": length, "cover": cover}
+
+
+static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionary, sb: Dictionary, via: Array, is_double: bool) -> Dictionary:
+	var a: Vector2i = sa["pos"]
+	var b: Vector2i = sb["pos"]
 	if mode == "air" or mode == "sea":
 		var lane: Array[Vector2] = SmartPathfinder.find_operational_path(eng.state, mode, a, b, cid)
 		if lane.size() < 2:
@@ -149,7 +258,18 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, a: Vector2i, 
 		for p: Vector2 in lane:
 			spots.append(Vector2i(p.round()))
 		return {"valid": true, "tiles": spots, "bridges": [], "tunnels": [], "max_grade": 0, "cost": 0, "steps": lane.size() - 1, "pace": 1.0, "upkeep": 0}
+	# 아직 짓지 않은 역 자리를 잠깐 표시해 두면 길찾기가 그 자리의 방향을 지킨다
+	var marked: Array = []
+	for s: Dictionary in [sa, sb]:
+		if s["station_id"] == "" and (s["cells"] as Array).size() > 1:
+			for p: Vector2i in s["cells"]:
+				eng.tile_at(p)["st_axis"] = s["axis"]
+				eng.tile_at(p)["plan"] = true
+				marked.append(p)
 	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], "balanced", is_double)
+	for p: Vector2i in marked:
+		eng.tile_at(p).erase("st_axis")
+		eng.tile_at(p).erase("plan")
 	if not way["valid"]:
 		return way
 	var pace_sum: float = 0.0
@@ -181,11 +301,11 @@ static func _has_double(eng: TycoonEngine, tiles: Array) -> bool:
 
 # ===== 예상 수익 =====
 # 두 자리 사이에 오갈 수 있는 화물: [{cargo, per_day, dir(0: a→b, 1: b→a)}]
-static func _flows(eng: TycoonEngine, cid: String, a: Vector2i, b: Vector2i, radius: int) -> Array:
+static func _flows(eng: TycoonEngine, cid: String, a: Array, b: Array, radius: int) -> Array:
 	var out: Array = []
 	for dir: int in range(2):
-		var from: Vector2i = a if dir == 0 else b
-		var to: Vector2i = b if dir == 0 else a
+		var from: Array = a if dir == 0 else b
+		var to: Array = b if dir == 0 else a
 		var takes: Dictionary = _accepts_at(eng, to, radius)
 		var gives: Dictionary = _supplies_at(eng, cid, from, radius)
 		for cargo_id: String in gives:
@@ -198,48 +318,56 @@ static func _flows(eng: TycoonEngine, cid: String, a: Vector2i, b: Vector2i, rad
 	return out
 
 
-static func _in_reach(x: Dictionary, p: Vector2i, radius: int) -> bool:
-	return Vector2(x["x"], x["y"]).distance_to(Vector2(p)) <= float(radius) + 0.6
+static func _in_reach(x: Dictionary, cells: Array, radius: int) -> bool:
+	for c: Vector2i in cells:
+		if Vector2(x["x"], x["y"]).distance_to(Vector2(c)) <= float(radius) + 0.6:
+			return true
+	return false
 
 
-static func _accepts_at(eng: TycoonEngine, p: Vector2i, radius: int) -> Dictionary:
+static func _accepts_at(eng: TycoonEngine, cells: Array, radius: int) -> Dictionary:
 	var out: Dictionary = {}
 	for town: Dictionary in eng.state["towns"]:
-		if _in_reach(town, p, radius):
+		if TownSystem.cover(town, cells, float(radius), int(eng.state["width"])) > 0.0:
 			for c: String in GameData.TOWN_ACCEPTED:
 				if int(GameData.CARGOS[c]["era"]) <= int(eng.state["era"]):
 					out[c] = true
 	for ind: Dictionary in eng.state["industries"]:
-		if _in_reach(ind, p, radius):
+		if _in_reach(ind, cells, radius):
 			for c: String in ind["accepts"]:
 				out[c] = true
 	return out
 
 
-static func _supplies_at(eng: TycoonEngine, cid: String, p: Vector2i, radius: int) -> Dictionary:
+static func _supplies_at(eng: TycoonEngine, cid: String, cells: Array, radius: int) -> Dictionary:
 	var out: Dictionary = {}
 	# 이미 우리 노선이 서는 역이면 남는 화물만 센다
 	var spare: float = 1.0
-	var here: Dictionary = eng._find_station(eng.tile_at(p)["station_id"])
+	var here: Dictionary = eng._find_station(eng.tile_at(cells[0])["station_id"])
 	if not here.is_empty() and here["owner_id"] == cid:
 		spare = maxf(0.08, SupplySystem.spare_ratio(here))
 	for town: Dictionary in eng.state["towns"]:
-		if _in_reach(town, p, radius):
-			var pax: float = SupplySystem.daily_passengers(town) * _share(eng, town, p) * spare
+		var part: float = TownSystem.cover(town, cells, float(radius), int(eng.state["width"]))
+		if part > 0.0:
+			var pax: float = SupplySystem.daily_passengers(town) * part * _share(eng, town, cells) * spare
 			out["passengers"] = float(out.get("passengers", 0.0)) + pax
 			out["mail"] = float(out.get("mail", 0.0)) + pax * Balance.TOWN_MAIL_RATIO
 	for ind: Dictionary in eng.state["industries"]:
-		if _in_reach(ind, p, radius):
+		if _in_reach(ind, cells, radius):
 			for c: String in ind["produces"]:
-				out[c] = float(out.get(c, 0.0)) + SupplySystem.daily_output(ind) * _share(eng, ind, p) * spare
+				out[c] = float(out.get(c, 0.0)) + SupplySystem.daily_output(ind) * _share(eng, ind, cells) * spare
 	return out
 
 
 # 다른 역과 나눠 갖는 몫
-static func _share(eng: TycoonEngine, source: Dictionary, p: Vector2i) -> float:
+static func _share(eng: TycoonEngine, source: Dictionary, cells: Array) -> float:
 	var others: float = 0.0
 	for st: Dictionary in eng.state["stations"]:
-		if Vector2i(st["x"], st["y"]) != p and int(st.get("last_visit", -1)) >= 0 and _in_reach(source, Vector2i(st["x"], st["y"]), int(st["radius"])):
+		if cells.has(Vector2i(st["x"], st["y"])) or int(st.get("last_visit", -1)) < 0:
+			continue
+		if source.has("population"):
+			others += float(st["rating"]) / 100.0 * float((st.get("cover", {}) as Dictionary).get(source["id"], 0.0))
+		elif BuildSystem.reaches(st, Vector2(source["x"], source["y"])):
 			others += float(st["rating"]) / 100.0
 	return RATING_GUESS * RATING_GUESS / (RATING_GUESS + others)
 
@@ -276,7 +404,7 @@ static func cmd_build_line(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 	for key: String in ["site_a", "site_b"]:
 		var site: Dictionary = q[key]
 		if site["station_id"] == "":
-			ids.append(BuildSystem.place_station(eng, comp, kind, site["pos"], record)["id"])
+			ids.append(BuildSystem.place_station(eng, comp, kind, site["pos"], record, int(site["length"]), site["axis"])["id"])
 		else:
 			ids.append(site["station_id"])
 	if q["mode"] != "air" and q["mode"] != "sea":
@@ -294,7 +422,7 @@ static func cmd_build_line(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 		route_id = made["route_id"]
 		record["route_id"] = route_id
 	for _i: int in range(int(q["count"])):
-		OpsSystem.cmd_buy_vehicle(eng, comp, route_id, q["spec_id"])
+		OpsSystem.cmd_buy_vehicle(eng, comp, route_id, q["spec_id"], int(q["cars"]))
 	_spread_out(eng, route_id)
 	if comp["is_human"]:
 		BuildSystem.push_undo(eng, record)

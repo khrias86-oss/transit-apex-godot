@@ -11,7 +11,7 @@ extends RefCounted
 const STATION: int = 0
 const SINGLE: int = 1
 const DOUBLE: int = 2
-const TRAIN_TILES: int = 2   # 열차 한 편성이 차지하는 칸
+const TRAIN_TILES: int = 2   # 길이를 모르는 옛 저장의 열차가 차지하는 칸
 const GAP_TILES: int = 2     # 앞차와 띄우는 칸
 const LOOP_MIN: int = 3      # 교행 구간으로 인정하는 최소 연속 복선
 const YARD_AFTER: int = 40   # 이만큼(틱) 막히면 승강장을 비우고 대기선으로 간다
@@ -101,6 +101,11 @@ static func yield_platform(eng: TycoonEngine, v: Dictionary, route: Dictionary) 
 		_give_up(eng, v, sid)
 
 
+# 열차가 차지하는 칸 수. 기관차와 차량 길이에서 나온다.
+static func tiles_of(v: Dictionary) -> int:
+	return int(v.get("len", TRAIN_TILES))
+
+
 static func _side(d: Vector2i) -> int:
 	if d.x > 0: return 0
 	if d.x < 0: return 1
@@ -138,8 +143,10 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	if kinds[j] == SINGLE and kinds[j - dir] != SINGLE and not _reserve_run(eng, v, route, j, dir):
 		return false
 	_occupy(eng, v, route, j, dir)
-	if kinds[j - dir] == STATION:
-		_give_up(eng, v, route["halts"][j - dir])
+	# 꼬리까지 빠져나온 뒤에야 승강장을 비운다
+	var tail: int = j - dir * tiles_of(v)
+	if tail >= 0 and tail < kinds.size() and kinds[tail] == STATION and kinds[tail + dir] != STATION:
+		_give_up(eng, v, route["halts"][tail])
 	return true
 
 
@@ -161,30 +168,39 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 	var kinds: PackedByteArray = route["kinds"]
 	var key: String = _run_key(route, j, dir)
 	var tiles: Array = []
-	var idx: int = j
-	while idx >= 0 and idx < kinds.size() and kinds[idx] == SINGLE:
-		var tid: int = route["tile_ids"][idx]
-		if eng.occ_run.has(tid) and eng.occ_run[tid]["k"] != key:
-			return false
-		tiles.append(tid)
-		idx += dir
-	# 단선 끝이 역이면 거기 승강장을 먼저 잡는다
-	if idx >= 0 and idx < kinds.size() and kinds[idx] == STATION and not _claim(eng, v, route["halts"][idx]):
-		return false
-	# 나갈 곳이 교행 구간이면, 거기에 이 열차까지 들어갈 자리가 있어야 한다
 	var entry: int = -1
-	if idx >= 0 and idx < kinds.size() and kinds[idx] == DOUBLE:
+	var idx: int = j
+	while true:
+		while idx >= 0 and idx < kinds.size() and kinds[idx] == SINGLE:
+			var tid: int = route["tile_ids"][idx]
+			if eng.occ_run.has(tid) and eng.occ_run[tid]["k"] != key:
+				return false
+			if not (v["run"] as Array).has(tid):
+				tiles.append(tid)
+			idx += dir
+		if idx < 0 or idx >= kinds.size():
+			break
+		# 단선 끝이 역이면 거기 승강장을 먼저 잡는다
+		if kinds[idx] == STATION:
+			if not _claim(eng, v, route["halts"][idx]):
+				return false
+			break
+		# 나갈 곳이 교행 구간이면, 거기에 이 열차까지 들어갈 자리가 있어야 한다
 		var lane_keys: Dictionary = {}
 		var m: int = idx
 		while m >= 0 and m < kinds.size() and kinds[m] == DOUBLE:
 			lane_keys[_body_key(route, m, dir)] = true
 			m += dir
 		var ends_at_station: bool = m >= 0 and m < kinds.size() and kinds[m] == STATION
-		# 자리가 모자라도 바로 이어진 역의 승강장을 잡을 수 있으면 지나갈 수 있다
-		if _trains_in(eng, lane_keys, v["id"]) >= (lane_keys.size() + 1) / (TRAIN_TILES + 1) \
-				and not (ends_at_station and _claim(eng, v, route["halts"][m])):
-			return false
-		entry = _body_key(route, idx, dir)
+		if lane_keys.size() >= tiles_of(v):
+			# 자리가 모자라도 바로 이어진 역의 승강장을 잡을 수 있으면 지나갈 수 있다
+			if _tiles_in(eng, lane_keys, v["id"]) + tiles_of(v) > lane_keys.size() \
+					and not (ends_at_station and _claim(eng, v, route["halts"][m])):
+				return false
+			entry = _body_key(route, idx, dir)
+			break
+		# 교행 구간이 열차보다 짧으면 비켜 설 수 없다. 그 너머 대피할 곳까지 이어서 예약한다
+		idx = m
 	v["run_key"] = key
 	for tid: int in tiles:
 		_add_run(eng, tid, key)
@@ -194,15 +210,15 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 	return true
 
 
-# 이 복선 쪽에 이미 있거나 들어오기로 한 다른 열차 수
-static func _trains_in(eng: TycoonEngine, keys: Dictionary, except: String) -> int:
+# 이 복선 쪽에 이미 있거나 들어오기로 한 다른 열차들이 쓰는 칸(앞뒤 간격 한 칸 포함)
+static func _tiles_in(eng: TycoonEngine, keys: Dictionary, except: String) -> int:
 	var n: int = 0
 	for u: Dictionary in eng.state["vehicles"]:
 		if u["id"] == except:
 			continue
 		for k: int in (u["body"] as Array) + (u["ahead"] as Array):
 			if keys.has(k):
-				n += 1
+				n += tiles_of(u) + 1
 				break
 	return n
 
@@ -224,7 +240,7 @@ static func _drop_run(eng: TycoonEngine, tid: int) -> void:
 static func _occupy(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int, dir: int) -> void:
 	var kinds: PackedByteArray = route["kinds"]
 	var keys: Array = []
-	for k: int in range(TRAIN_TILES):
+	for k: int in range(tiles_of(v)):
 		var idx: int = j - dir * k
 		if idx < 0 or idx >= kinds.size() or kinds[idx] == STATION:
 			break
@@ -236,7 +252,7 @@ static func _occupy(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 		eng.occ_body[bk] = v["id"]
 		(v["ahead"] as Array).erase(bk)
 	v["body"] = keys
-	var tail: int = j - dir * TRAIN_TILES
+	var tail: int = j - dir * tiles_of(v)
 	if tail >= 0 and tail < kinds.size():
 		var tid: int = route["tile_ids"][tail]
 		if (v["run"] as Array).has(tid):

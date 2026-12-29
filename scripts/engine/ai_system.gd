@@ -127,11 +127,11 @@ static func rank_pairs(eng: TycoonEngine, cid: String, mode: String) -> Array:
 			var a: Vector2i = spots[i]
 			var b: Vector2i = spots[j]
 			var dist: float = Vector2(a).distance_to(Vector2(b))
-			if dist < 5.0 or dist > (40.0 if mode == "air" else 20.0):
+			if dist < 5.0 or dist > ((40.0 if mode == "air" else 20.0) if not LinePlanner.is_big(eng) else (120.0 if mode == "air" else 45.0)):
 				continue
 			if _already_linked(ends, Vector2(a), Vector2(b)):
 				continue
-			var flows: Array = LinePlanner._flows(eng, cid, a, b, 3)
+			var flows: Array = LinePlanner._flows(eng, cid, [a], [b], 3).filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
 			if flows.is_empty():
 				continue
 			var steps: int = roundi(dist * 1.25)

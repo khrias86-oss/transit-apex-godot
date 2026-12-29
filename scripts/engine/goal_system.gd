@@ -48,7 +48,7 @@ static func connected_towns(eng: TycoonEngine, cid: String) -> Array:
 				stops.append(eng._find_station(sid))
 	return (eng.state["towns"] as Array).filter(func(town: Dictionary) -> bool:
 		for st: Dictionary in stops:
-			if not st.is_empty() and Vector2(st["x"], st["y"]).distance_to(Vector2(town["x"], town["y"])) <= float(st["radius"]) + 0.6:
+			if not st.is_empty() and (st.get("cover", {}) as Dictionary).has(town["id"]):
 				return true
 		return false)
 

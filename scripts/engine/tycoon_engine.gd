@@ -196,7 +196,7 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 		"SET_WAIT_FULL":
 			return RouteSystem.cmd_set_wait_full(self, comp, cmd["route_id"], cmd["on"])
 		"BUY_VEHICLE":
-			return OpsSystem.cmd_buy_vehicle(self, comp, cmd["route_id"], cmd["spec_id"])
+			return OpsSystem.cmd_buy_vehicle(self, comp, cmd["route_id"], cmd["spec_id"], int(cmd.get("cars", 0)))
 		"SELL_VEHICLE":
 			return OpsSystem.cmd_sell_vehicle(self, comp, cmd["vehicle_id"])
 		"START_DRIVING":

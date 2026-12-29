@@ -58,46 +58,55 @@ const TOWN_ACCEPTED: Array[String] = [
 ]
 
 const INDUSTRIES: Dictionary = {
-	"coal_mine": {"name": "Coal Basin Mine", "ko": "탄광", "produces": ["coal"], "accepts": [], "rate": 4.5, "val": 320000, "fund": 420000, "era": 1, "retrofits": ["lithium_mine", "hydrogen_plant"], "color": Color("#44403c")},
-	"iron_mine": {"name": "Iron Ore Quarry", "ko": "철광산", "produces": ["iron"], "accepts": [], "rate": 4.2, "val": 360000, "fund": 460000, "era": 1, "retrofits": ["silicon_quarry", "lithium_mine"], "color": Color("#9a3412")},
-	"forest_camp": {"name": "Alpine Timber Mill", "ko": "목재 단지", "produces": ["timber"], "accepts": [], "rate": 4.0, "val": 280000, "fund": 360000, "era": 1, "retrofits": [], "color": Color("#3f6212")},
+	"coal_mine": {"place": "hill", "name": "Coal Basin Mine", "ko": "탄광", "produces": ["coal"], "accepts": [], "rate": 4.5, "val": 320000, "fund": 420000, "era": 1, "retrofits": ["lithium_mine", "hydrogen_plant"], "color": Color("#44403c")},
+	"iron_mine": {"place": "hill", "name": "Iron Ore Quarry", "ko": "철광산", "produces": ["iron"], "accepts": [], "rate": 4.2, "val": 360000, "fund": 460000, "era": 1, "retrofits": ["silicon_quarry", "lithium_mine"], "color": Color("#9a3412")},
+	"forest_camp": {"place": "forest", "name": "Alpine Timber Mill", "ko": "목재 단지", "produces": ["timber"], "accepts": [], "rate": 4.0, "val": 280000, "fund": 360000, "era": 1, "retrofits": [], "color": Color("#3f6212")},
 	"steel_mill": {"name": "Integrated Steelworks", "ko": "제철소", "produces": ["steel"], "accepts": ["coal", "iron"], "rate": 3.8, "val": 520000, "fund": 680000, "era": 1, "retrofits": ["gigafactory", "ev_plant"], "color": Color("#475569")},
 	"goods_factory": {"name": "Industrial Goods Plant", "ko": "소비재 공장", "produces": ["goods"], "accepts": ["steel", "timber", "fuel"], "rate": 4.0, "val": 480000, "fund": 640000, "era": 1, "retrofits": ["fulfillment", "ev_plant"], "color": Color("#c2410c")},
-	"oil_rig": {"name": "Coastal Oil Terminal", "ko": "원유 기지", "produces": ["crude_oil"], "accepts": [], "rate": 4.6, "val": 450000, "fund": 580000, "era": 2, "retrofits": ["hydrogen_plant"], "color": Color("#1e293b")},
+	"oil_rig": {"place": "coast", "name": "Coastal Oil Terminal", "ko": "원유 기지", "produces": ["crude_oil"], "accepts": [], "rate": 4.6, "val": 450000, "fund": 580000, "era": 2, "retrofits": ["hydrogen_plant"], "color": Color("#1e293b")},
 	"refinery": {"name": "Petrochemical Refinery", "ko": "정유소", "produces": ["fuel"], "accepts": ["crude_oil"], "rate": 4.2, "val": 620000, "fund": 780000, "era": 2, "retrofits": ["hydrogen_plant", "biolab"], "color": Color("#991b1b")},
-	"container_hub": {"name": "Global Container Hub", "ko": "컨테이너 허브", "produces": ["containers"], "accepts": ["goods", "steel", "semiconductors"], "rate": 4.4, "val": 680000, "fund": 850000, "era": 2, "retrofits": [], "color": Color("#0369a1")},
-	"silicon_quarry": {"name": "High-Purity Silicon Plant", "ko": "실리콘 정제소", "produces": ["silicon"], "accepts": [], "rate": 3.6, "val": 600000, "fund": 760000, "era": 3, "retrofits": [], "color": Color("#1d4ed8")},
+	"container_hub": {"place": "coast", "name": "Global Container Hub", "ko": "컨테이너 허브", "produces": ["containers"], "accepts": ["goods", "steel", "semiconductors"], "rate": 4.4, "val": 680000, "fund": 850000, "era": 2, "retrofits": [], "color": Color("#0369a1")},
+	"silicon_quarry": {"place": "hill", "name": "High-Purity Silicon Plant", "ko": "실리콘 정제소", "produces": ["silicon"], "accepts": [], "rate": 3.6, "val": 600000, "fund": 760000, "era": 3, "retrofits": [], "color": Color("#1d4ed8")},
 	"semi_fab": {"name": "Semiconductor Foundry Fab", "ko": "반도체 팹", "produces": ["semiconductors"], "accepts": ["silicon", "fuel"], "rate": 3.4, "val": 1150000, "fund": 1450000, "era": 3, "retrofits": [], "color": Color("#1e40af")},
 	"biolab": {"name": "Bio-Pharma Campus", "ko": "바이오 캠퍼스", "produces": ["pharma"], "accepts": ["fuel", "goods"], "rate": 3.2, "val": 960000, "fund": 1200000, "era": 3, "retrofits": [], "color": Color("#0f766e")},
 	"fulfillment": {"name": "E-Commerce Mega-Hub", "ko": "풀필먼트 허브", "produces": ["ecommerce"], "accepts": ["goods", "semiconductors", "containers"], "rate": 4.8, "val": 820000, "fund": 1050000, "era": 3, "retrofits": [], "color": Color("#b45309")},
-	"lithium_mine": {"name": "Lithium Extraction Basin", "ko": "리튬 채굴장", "produces": ["lithium"], "accepts": [], "rate": 3.8, "val": 880000, "fund": 1100000, "era": 4, "retrofits": [], "color": Color("#047857")},
+	"lithium_mine": {"place": "hill", "name": "Lithium Extraction Basin", "ko": "리튬 채굴장", "produces": ["lithium"], "accepts": [], "rate": 3.8, "val": 880000, "fund": 1100000, "era": 4, "retrofits": [], "color": Color("#047857")},
 	"gigafactory": {"name": "Battery Gigafactory", "ko": "배터리 기가팩토리", "produces": ["batteries"], "accepts": ["lithium", "steel"], "rate": 3.6, "val": 1350000, "fund": 1700000, "era": 4, "retrofits": [], "color": Color("#065f46")},
 	"ev_plant": {"name": "Autonomous EV Assembly", "ko": "스마트 EV 공장", "produces": ["evs"], "accepts": ["batteries", "semiconductors", "steel"], "rate": 3.4, "val": 1650000, "fund": 2100000, "era": 4, "retrofits": [], "color": Color("#0369a1")},
-	"hydrogen_plant": {"name": "Green Hydrogen Electrolyzer", "ko": "그린수소 플랜트", "produces": ["hydrogen"], "accepts": [], "rate": 4.2, "val": 1800000, "fund": 2250000, "era": 5, "retrofits": [], "color": Color("#0e7490")}
+	"hydrogen_plant": {"place": "coast", "name": "Green Hydrogen Electrolyzer", "ko": "그린수소 플랜트", "produces": ["hydrogen"], "accepts": [], "rate": 4.2, "val": 1800000, "fund": 2250000, "era": 5, "retrofits": [], "color": Color("#0e7490")}
 }
+
+# speed는 한 칸 16m 기준 초당 칸 수(시속 ÷ 57.6). 비행기와 진공관은 지도에서 눈으로 좇을 수 있게 줄였다.
+# 길이(미터): loco_m 앞차, car_m 달린 차 한 량. carries: 여객(pax)·화물(freight)·모두(all). look: 어떤 모형 묶음을 쓰는지.
+const TILE_METERS: float = 16.0
 
 const VEHICLES: Array[Dictionary] = [
 	# RAIL
-	{"id": "rail_steam_1", "name": "Highland Steamer", "mode": "rail", "era": 1, "cost": 68000, "run": 2200, "speed": 2.1, "cap": 48, "cars": 4, "max_kmh": 110, "color": Color("#27272a"), "accent": Color("#f59e0b")},
-	{"id": "rail_diesel_1", "name": "Meridian Diesel", "mode": "rail", "era": 1, "cost": 112000, "run": 3100, "speed": 2.9, "cap": 64, "cars": 4, "max_kmh": 145, "color": Color("#b91c1c"), "accent": Color("#fde047")},
-	{"id": "rail_electric_2", "name": "Voltline Electric", "mode": "rail", "era": 2, "cost": 185000, "run": 4200, "speed": 4.0, "cap": 90, "cars": 5, "max_kmh": 240, "color": Color("#0369a1"), "accent": Color("#e0f2fe")},
-	{"id": "rail_hsr_3", "name": "Aerostream HS-3", "mode": "rail", "era": 3, "cost": 320000, "run": 6500, "speed": 5.6, "cap": 115, "cars": 5, "max_kmh": 320, "color": Color("#f8fafc"), "accent": Color("#2563eb")},
-	{"id": "rail_ev_4", "name": "Magline Freight IV", "mode": "rail", "era": 4, "cost": 440000, "run": 7200, "speed": 6.4, "cap": 155, "cars": 5, "max_kmh": 360, "color": Color("#059669"), "accent": Color("#a7f3d0")},
+	{"id": "rail_steam_1", "name": "Highland Steamer", "mode": "rail", "era": 1, "cost": 68000, "run": 2200, "speed": 1.39, "cap": 48, "cars": 4, "cars_min": 1, "cars_max": 6, "car_m": 13.5, "loco_m": 20.5, "kw": 850, "carries": "all", "look": "steam", "max_kmh": 80, "color": Color("#23402f"), "accent": Color("#d6a94a")},
+	{"id": "rail_diesel_1", "name": "Meridian Diesel", "mode": "rail", "era": 1, "cost": 112000, "run": 3100, "speed": 1.91, "cap": 64, "cars": 4, "cars_min": 1, "cars_max": 8, "car_m": 14.5, "loco_m": 17.5, "kw": 1500, "carries": "all", "look": "diesel", "max_kmh": 110, "color": Color("#8f1d1d"), "accent": Color("#e9d9a6")},
+	{"id": "rail_electric_2", "name": "Voltline Electric", "mode": "rail", "era": 2, "cost": 185000, "run": 4200, "speed": 2.78, "cap": 90, "cars": 5, "cars_min": 1, "cars_max": 9, "car_m": 15.0, "loco_m": 18.0, "kw": 3600, "carries": "all", "look": "electric", "max_kmh": 160, "color": Color("#0f4c75"), "accent": Color("#dfe9ef")},
+	{"id": "rail_hsr_3", "name": "Aerostream HS-3", "mode": "rail", "era": 3, "cost": 320000, "run": 6500, "speed": 5.21, "cap": 115, "cars": 5, "cars_min": 2, "cars_max": 8, "car_m": 24.5, "loco_m": 25.0, "kw": 8800, "carries": "pax", "look": "hsr", "max_kmh": 300, "color": Color("#e8ecef"), "accent": Color("#1f4fa3")},
+	{"id": "rail_ev_4", "name": "Gridline Heavy Electric", "mode": "rail", "era": 4, "cost": 440000, "run": 7200, "speed": 3.47, "cap": 155, "cars": 6, "cars_min": 1, "cars_max": 10, "car_m": 15.5, "loco_m": 18.5, "kw": 6400, "carries": "all", "look": "electric", "max_kmh": 200, "color": Color("#1b6e58"), "accent": Color("#cfe8dc")},
 	# ROAD
-	{"id": "road_truck_1", "name": "Ironside Hauler", "mode": "road", "era": 1, "cost": 34000, "run": 2100, "speed": 1.7, "cap": 18, "cars": 2, "max_kmh": 85, "color": Color("#ea580c"), "accent": Color("#ffedd5")},
-	{"id": "road_semi_2", "name": "Longhaul Semi", "mode": "road", "era": 2, "cost": 68000, "run": 4600, "speed": 2.5, "cap": 28, "cars": 2, "max_kmh": 105, "color": Color("#0284c7"), "accent": Color("#bae6fd")},
-	{"id": "road_cold_3", "name": "Frostline Reefer", "mode": "road", "era": 3, "cost": 140000, "run": 8200, "speed": 2.9, "cap": 30, "cars": 2, "max_kmh": 120, "color": Color("#0d9488"), "accent": Color("#ccfbf1")},
-	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 210000, "run": 9400, "speed": 3.6, "cap": 42, "cars": 2, "max_kmh": 135, "color": Color("#10b981"), "accent": Color("#ecfdf5")},
+	{"id": "bus_city_1", "name": "Avenue Coach 32", "mode": "road", "era": 1, "cost": 16000, "run": 900, "speed": 0.87, "cap": 32, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 9.5, "kw": 90, "carries": "pax", "look": "bus", "max_kmh": 50, "color": Color("#b23a2e"), "accent": Color("#efe6cf")},
+	{"id": "road_truck_1", "name": "Ironside Hauler", "mode": "road", "era": 1, "cost": 34000, "run": 2100, "speed": 0.95, "cap": 18, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 8.0, "kw": 110, "carries": "freight", "look": "truck", "max_kmh": 55, "color": Color("#b4551f"), "accent": Color("#f2dfc4")},
+	{"id": "bus_city_2", "name": "Metroline 70", "mode": "road", "era": 2, "cost": 34000, "run": 1700, "speed": 1.13, "cap": 70, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 12.0, "kw": 170, "carries": "pax", "look": "bus", "max_kmh": 65, "color": Color("#1f6f9f"), "accent": Color("#e6edf0")},
+	{"id": "road_semi_2", "name": "Longhaul Semi", "mode": "road", "era": 2, "cost": 68000, "run": 4600, "speed": 1.56, "cap": 28, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 15.5, "kw": 260, "carries": "freight", "look": "truck", "max_kmh": 90, "color": Color("#1b5c86"), "accent": Color("#d7e6ee")},
+	{"id": "road_cold_3", "name": "Frostline Reefer", "mode": "road", "era": 3, "cost": 140000, "run": 8200, "speed": 1.74, "cap": 30, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.0, "kw": 330, "carries": "freight", "look": "truck", "max_kmh": 100, "color": Color("#1b7f78"), "accent": Color("#e2efec")},
+	{"id": "bus_ev_4", "name": "Volt City Bus", "mode": "road", "era": 4, "cost": 72000, "run": 2100, "speed": 1.3, "cap": 96, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 18.0, "kw": 300, "carries": "pax", "look": "bus", "max_kmh": 75, "color": Color("#2a8f6d"), "accent": Color("#eef6f1")},
+	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 210000, "run": 9400, "speed": 1.91, "cap": 42, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.5, "kw": 500, "carries": "freight", "look": "truck", "max_kmh": 110, "color": Color("#2c8f70"), "accent": Color("#edf5f0")},
 	# SEA
-	{"id": "sea_bulk_1", "name": "Canal Bulk Carrier", "mode": "sea", "era": 1, "cost": 115000, "run": 2400, "speed": 1.35, "cap": 110, "cars": 1, "max_kmh": 38, "color": Color("#475569"), "accent": Color("#f97316")},
-	{"id": "sea_container_2", "name": "Titan Container Ship", "mode": "sea", "era": 2, "cost": 260000, "run": 4500, "speed": 1.95, "cap": 220, "cars": 1, "max_kmh": 48, "color": Color("#0369a1"), "accent": Color("#f59e0b")},
-	{"id": "sea_h2_5", "name": "Zero-Carbon H2 Autonomous", "mode": "sea", "era": 5, "cost": 490000, "run": 5200, "speed": 3.1, "cap": 320, "cars": 1, "max_kmh": 68, "color": Color("#0891b2"), "accent": Color("#a5f3fc")},
+	{"id": "sea_ferry_1", "name": "Harbor Ferry", "mode": "sea", "era": 1, "cost": 98000, "run": 2100, "speed": 0.8, "cap": 90, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 46.0, "kw": 1200, "carries": "pax", "look": "ferry", "max_kmh": 34, "color": Color("#f1efe8"), "accent": Color("#1d4e79")},
+	{"id": "sea_bulk_1", "name": "Canal Bulk Carrier", "mode": "sea", "era": 1, "cost": 115000, "run": 2400, "speed": 0.66, "cap": 110, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 78.0, "kw": 1800, "carries": "freight", "look": "ship", "max_kmh": 28, "color": Color("#3c4a57"), "accent": Color("#b5522b")},
+	{"id": "sea_container_2", "name": "Titan Container Ship", "mode": "sea", "era": 2, "cost": 260000, "run": 4500, "speed": 0.98, "cap": 220, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 120.0, "kw": 9000, "carries": "freight", "look": "ship", "max_kmh": 42, "color": Color("#164a6e"), "accent": Color("#c58a2c")},
+	{"id": "sea_h2_5", "name": "Zero-Carbon H2 Carrier", "mode": "sea", "era": 5, "cost": 490000, "run": 5200, "speed": 1.31, "cap": 320, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 120.0, "kw": 12000, "carries": "freight", "look": "ship", "max_kmh": 56, "color": Color("#1c7382"), "accent": Color("#cfe9ea")},
 	# AIR
-	{"id": "air_jet_2", "name": "Skylark Wide-Body", "mode": "air", "era": 2, "cost": 340000, "run": 8200, "speed": 6.2, "cap": 68, "cars": 1, "max_kmh": 880, "color": Color("#f8fafc"), "accent": Color("#0284c7")},
-	{"id": "air_cargo_3", "name": "Whaleback Freighter", "mode": "air", "era": 3, "cost": 520000, "run": 10800, "speed": 7.4, "cap": 110, "cars": 1, "max_kmh": 920, "color": Color("#1e293b"), "accent": Color("#38bdf8")},
-	{"id": "air_drone_5", "name": "Autonomous Hybrid VTOL", "mode": "air", "era": 5, "cost": 680000, "run": 9600, "speed": 9.2, "cap": 150, "cars": 1, "max_kmh": 980, "color": Color("#06b6d4"), "accent": Color("#f0f9ff")},
+	{"id": "air_prop_1", "name": "Pioneer Twin Prop", "mode": "air", "era": 1, "cost": 150000, "run": 3600, "speed": 4.6, "cap": 28, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 20.0, "kw": 1800, "carries": "pax", "look": "plane", "max_kmh": 310, "color": Color("#dfe3e6"), "accent": Color("#9b2c2c")},
+	{"id": "air_jet_2", "name": "Skylark Jetliner", "mode": "air", "era": 2, "cost": 340000, "run": 8200, "speed": 6.4, "cap": 68, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 38.0, "kw": 0, "carries": "pax", "look": "plane", "max_kmh": 820, "color": Color("#f3f5f7"), "accent": Color("#1d6ea5")},
+	{"id": "air_cargo_3", "name": "Whaleback Freighter", "mode": "air", "era": 3, "cost": 520000, "run": 10800, "speed": 6.6, "cap": 110, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 56.0, "kw": 0, "carries": "freight", "look": "plane", "max_kmh": 860, "color": Color("#33404d"), "accent": Color("#5fa8c9")},
+	{"id": "air_drone_5", "name": "Hybrid VTOL Airliner", "mode": "air", "era": 5, "cost": 680000, "run": 9600, "speed": 7.2, "cap": 150, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 40.0, "kw": 0, "carries": "all", "look": "plane", "max_kmh": 900, "color": Color("#2b8c9e"), "accent": Color("#eef4f6")},
 	# HYPERLOOP
-	{"id": "hyper_pod_5", "name": "Hyperloop Mach-1 Pod", "mode": "hyperloop", "era": 5, "cost": 760000, "run": 11000, "speed": 11.5, "cap": 180, "cars": 4, "max_kmh": 1120, "color": Color("#e0f2fe"), "accent": Color("#06b6d4")}
+	{"id": "hyper_pod_5", "name": "Vacuum Tube Mach-1 Pod", "mode": "hyperloop", "era": 5, "cost": 760000, "run": 11000, "speed": 11.5, "cap": 180, "cars": 4, "cars_min": 1, "cars_max": 4, "car_m": 12.0, "loco_m": 14.0, "kw": 0, "carries": "all", "look": "pod", "max_kmh": 1100, "color": Color("#dce9ef"), "accent": Color("#2391a8")}
 ]
 
 const COSTS: Dictionary = {
@@ -110,6 +119,8 @@ const COSTS: Dictionary = {
 	"slope_extra": 2500,
 	"repair": 12000,
 	"platform": 22000,
+	"station_tile": 9000,
+	"car_share": 0.55,
 	"stations": {
 		"rail": 45000,
 		"road": 24000,
@@ -174,6 +185,30 @@ static func has_vehicle(spec_id: String) -> bool:
 	return false
 
 
+# 차량이 이 화물을 실을 수 있는가
+static func can_carry(spec: Dictionary, cargo_id: String) -> bool:
+	var kind: String = spec.get("carries", "all")
+	var pax: bool = cargo_id == "passengers" or cargo_id == "mail"
+	return kind == "all" or (kind == "pax") == pax
+
+
+# 달린 차 수를 정했을 때의 길이(칸), 값, 싣는 양, 운영비, 속도
+static func consist(spec: Dictionary, cars: int) -> Dictionary:
+	var n: int = clampi(cars if cars > 0 else int(spec["cars"]), int(spec.get("cars_min", 1)), int(spec.get("cars_max", int(spec["cars"]))))
+	var base: int = int(spec["cars"])
+	var k: float = float(n) / float(base) if spec["mode"] in ["rail", "hyperloop"] else 1.0
+	var meters: float = float(spec.get("loco_m", 20.0)) + float(spec.get("car_m", 0.0)) * float(n)
+	# 견인력에 견줘 무거우면 느려지고 가벼우면 조금 빨라진다
+	var pace: float = clampf(1.0 + 0.10 * (1.0 - k), 0.82, 1.08)
+	return {
+		"cars": n, "meters": meters, "tiles": clampi(ceili(meters / TILE_METERS - 0.15), 1, 8),
+		"cost": int(float(spec["cost"]) * (1.0 - float(COSTS["car_share"]) + float(COSTS["car_share"]) * k)),
+		"cap": maxi(1, roundi(float(spec["cap"]) * k)),
+		"run": int(float(spec["run"]) * (0.6 + 0.4 * k)),
+		"speed": float(spec["speed"]) * pace, "accel": clampf(1.0 / sqrt(maxf(k, 0.2)), 0.7, 1.4)
+	}
+
+
 static func get_vehicle_spec(spec_id: String) -> Dictionary:
 	for v in VEHICLES:
 		if v["id"] == spec_id:
@@ -189,6 +224,7 @@ static func get_available_vehicles(mode: String, era: int) -> Array[Dictionary]:
 
 static func get_new_era_industries(era: int) -> Array[String]:
 	match era:
+		1: return ["coal_mine", "iron_mine", "forest_camp", "steel_mill", "goods_factory", "coal_mine", "forest_camp"]
 		2: return ["oil_rig", "refinery", "container_hub"]
 		3: return ["silicon_quarry", "semi_fab", "biolab", "fulfillment"]
 		4: return ["lithium_mine", "gigafactory", "ev_plant"]

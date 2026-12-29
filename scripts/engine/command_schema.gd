@@ -21,7 +21,7 @@ const RULES: Dictionary = {
 		"double": ["bool", false, []],
 		"strategy": ["str", false, STRATEGIES]
 	},
-	"BUILD_STATION": {"kind": ["str", true, STATION_KINDS], "x": ["coord", true, []], "y": ["coord", true, []]},
+	"BUILD_STATION": {"kind": ["str", true, STATION_KINDS], "x": ["coord", true, []], "y": ["coord", true, []], "length": ["int", false, [1, 8]], "axis": ["str", false, ["h", "v"]]},
 	"ADD_PLATFORM": {"station_id": ["str", true, []]},
 	"BULLDOZE": {"x": ["coord", true, []], "y": ["coord", true, []]},
 	"UNDO": {},
@@ -37,11 +37,12 @@ const RULES: Dictionary = {
 		"via": ["tiles", false, [0, 12]],
 		"double": ["bool", false, []],
 		"spec_id": ["str", false, []],
-		"count": ["int", false, [0, 8]]
+		"count": ["int", false, [0, 8]],
+		"cars": ["int", false, [0, 12]]
 	},
 	"DELETE_ROUTE": {"route_id": ["str", true, []]},
 	"SET_WAIT_FULL": {"route_id": ["str", true, []], "on": ["bool", true, []]},
-	"BUY_VEHICLE": {"route_id": ["str", true, []], "spec_id": ["str", true, []]},
+	"BUY_VEHICLE": {"route_id": ["str", true, []], "spec_id": ["str", true, []], "cars": ["int", false, [0, 12]]},
 	"SELL_VEHICLE": {"vehicle_id": ["str", true, []]},
 	"TAKE_LOAN": {"amount": ["int", true, [1, MAX_MONEY]]},
 	"REPAY_LOAN": {"amount": ["int", true, [1, MAX_MONEY]]},

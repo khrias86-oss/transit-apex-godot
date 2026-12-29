@@ -291,6 +291,8 @@ static func step_ok(from: Dictionary, to: Dictionary, d: Vector2i) -> bool:
 static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictionary, mode: String, company_id: String) -> int:
 	if tile["town_id"] != "" or tile["industry_id"] != "":
 		return -1
+	if tile.has("plan"):
+		return 0
 	if tile["station_id"] != "":
 		for st in state["stations"]:
 			if st["id"] == tile["station_id"]:
@@ -311,10 +313,10 @@ static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictiona
 		if tile["rail_owner"] == company_id and int(tile["rail_level"]) >= 3:
 			return 0
 	else:
-		if tile["road_owner"] != "" and tile["road_owner"] != company_id:
-			return -1
-		if tile["road_owner"] == company_id:
+		if tile["road_owner"] == company_id or tile["road_owner"] == TownSystem.PUBLIC:
 			return 0
+		if tile["road_owner"] != "":
+			return -1
 
 	var cost: int = GameData.COSTS["hyperloop"] if mode == "hyperloop" else (GameData.COSTS["rail"] if mode == "rail" else GameData.COSTS["road"])
 	if tile["terrain"] == "water":
