@@ -33,6 +33,7 @@ const PROVIDERS: Array = [
 	"res://scripts/models/space_models_2.gd",
 	"res://scripts/models/harbor_props.gd",
 	"res://scripts/models/town_props.gd",
+	"res://scripts/models/regional_models.gd",
 ]
 
 static var _mat: ShaderMaterial = null
