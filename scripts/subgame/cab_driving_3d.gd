@@ -85,10 +85,13 @@ func _lighten() -> void:
 		m.normal_enabled = false
 		m.uv1_triplanar = false
 		m.roughness_texture = null
-		if m.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
-			m.emission_enabled = true
-			if m.emission_texture == null and m.emission == Color.BLACK:
-				m.emission_energy_multiplier = 0.0
+		m.emission_enabled = true
+		if m.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY:
+			# 곱하기와 더하기도 서로 다른 재질로 친다. 검정에 그림을 더하면 같은 모양이다
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+			m.emission = Color.BLACK
+		if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 
 func _build_3d_cockpit_interior() -> void:
