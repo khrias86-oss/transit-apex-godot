@@ -1176,6 +1176,20 @@ func track_sep(route: Dictionary, f_idx: float) -> float:
 	return lerpf(a, _sep_at(path[mini(i + 1, path.size() - 1)]), smoothstep(0.0, 1.0, clampf(f_idx - float(i), 0.0, 1.0)))
 
 
+# 역에 선 열차는 맡은 승강장 번호대로 나란히 선다. 대기선 열차는 그 바깥에 선다.
+func platform_sep(v: Dictionary, route: Dictionary, f_idx: float, sep: float) -> float:
+	if route["mode"] != "rail" or not route.has("halts"):
+		return sep
+	var sid: String = route["halts"][clampi(roundi(f_idx), 0, (route["halts"] as PackedStringArray).size() - 1)]
+	if sid == "":
+		return sep
+	var no: int = int((v["plats"] as Dictionary).get(sid, Balance.PLATFORMS_MAX))
+	var slot: float = 0.50 + float(no / 2) * 0.85
+	var into: float = 1.0 - smoothstep(0.0, 0.5, absf(f_idx - roundf(f_idx)))
+	# 진행 방향이 바뀌어도 같은 승강장에 남도록 방향을 곱한다
+	return lerpf(sep, slot * (1.0 if no % 2 == 0 else -1.0) * float(v["direction"]), into)
+
+
 func _sep_at(p: Vector2) -> float:
 	var t: Dictionary = engine.state["tiles"][roundi(p.y) * _grid_w + roundi(p.x)]
 	if t["station_id"] != "":

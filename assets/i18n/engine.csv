@@ -225,3 +225,5 @@ DIL_HERITAGE_T,역사 보존 요청,Heritage station
 DIL_HERITAGE_B,시민들이 옛 역사를 지켜 달라고 합니다.,Citizens want an old station kept.
 DIL_HERITAGE_RESTORE,복원하기,Restore it
 DIL_HERITAGE_SELL,부지 매각,Sell the land
+ERR_PLATFORM_MAX,승강장은 %d개까지 지을 수 있습니다,A station can have up to %d platforms
+MSG_PLATFORM_ADDED,승강장을 %d개로 늘렸습니다 (-%s),Station now has %d platforms (-%s)

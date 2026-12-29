@@ -643,7 +643,7 @@ func _process(delta: float) -> void:
 			var fwd: Vector3 = (curve.sample_baked(ahead_s) - curve.sample_baked(behind_s)).normalized()
 			if fwd.length_squared() < 0.001:
 				fwd = Vector3.FORWARD
-			var side: Vector3 = fwd.cross(Vector3.UP).normalized() * world.track_sep(route, shape.index_at(s_car))
+			var side: Vector3 = fwd.cross(Vector3.UP).normalized() * world.platform_sep(v, route, shape.index_at(s_car), world.track_sep(route, shape.index_at(s_car)))
 			pos += side
 			if ci == 0:
 				entry["side"] = side

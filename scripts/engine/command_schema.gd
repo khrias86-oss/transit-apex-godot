@@ -22,6 +22,7 @@ const RULES: Dictionary = {
 		"strategy": ["str", false, STRATEGIES]
 	},
 	"BUILD_STATION": {"kind": ["str", true, STATION_KINDS], "x": ["coord", true, []], "y": ["coord", true, []]},
+	"ADD_PLATFORM": {"station_id": ["str", true, []]},
 	"BULLDOZE": {"x": ["coord", true, []], "y": ["coord", true, []]},
 	"UNDO": {},
 	"CREATE_ROUTE": {

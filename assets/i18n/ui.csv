@@ -140,3 +140,7 @@ UI_MODE_ROAD,도로,Road
 UI_MODE_SEA,바다,Sea
 UI_MODE_AIR,하늘,Air
 UI_MODE_HYPERLOOP,진공관,Tube
+UI_PLATFORMS_B,승강장 %d / %d 사용 중,Platforms in use %d / %d
+UI_ADD_PLATFORM,승강장 추가 %s,Add platform %s
+UI_PLATFORM_WAIT,승강장 대기,Waiting for a platform
+UI_PLATFORM_HINT,역이 꽉 차서 열차가 밖에서 기다립니다. 지도에서 역을 눌러 승강장을 늘리세요.,Stations are full. Tap a station on the map to add platforms.

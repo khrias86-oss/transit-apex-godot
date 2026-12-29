@@ -304,6 +304,8 @@ static func settle_month(eng: TycoonEngine) -> void:
 		r["last_rev"] = r["rev"]
 		r["last_cost"] = r["cost"]
 		r["last_waits"] = r["waits"]
+		r["last_plat_waits"] = int(r.get("plat_waits", 0))
+		r["plat_waits"] = 0
 		r["rev"] = 0
 		r["cost"] = 0
 		r["waits"] = 0

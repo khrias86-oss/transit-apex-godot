@@ -109,6 +109,7 @@ const COSTS: Dictionary = {
 	"tunnel_extra": 24000,
 	"slope_extra": 2500,
 	"repair": 12000,
+	"platform": 22000,
 	"stations": {
 		"rail": 45000,
 		"road": 24000,

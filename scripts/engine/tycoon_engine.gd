@@ -28,6 +28,7 @@ var infra_version: int = 0
 # 선로 점유(저장하지 않고 차량 기록에서 다시 만든다). traffic.gd 참고
 var occ_body: Dictionary = {}
 var occ_run: Dictionary = {}
+var occ_plat: Dictionary = {}  # 역 id -> {차량 id: 승강장 번호}
 
 var _index_dirty: bool = true
 var _station_index: Dictionary = {}
@@ -97,6 +98,7 @@ func new_game(partial: Dictionary = {}) -> void:
 	mark_index_dirty()
 	occ_body.clear()
 	occ_run.clear()
+	occ_plat.clear()
 	WorldGen.generate_world(self)
 	_push_news("NEWS_WELCOME", [], "era")
 	world_rebuilt.emit()
@@ -177,6 +179,8 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return BuildSystem.cmd_build_path(self, comp, cmd)
 		"BUILD_STATION":
 			return BuildSystem.cmd_build_station(self, comp, cmd)
+		"ADD_PLATFORM":
+			return BuildSystem.cmd_add_platform(self, comp, cmd["station_id"])
 		"BULLDOZE":
 			return BuildSystem.cmd_bulldoze(self, comp, Vector2i(cmd["x"], cmd["y"]))
 		"UNDO":

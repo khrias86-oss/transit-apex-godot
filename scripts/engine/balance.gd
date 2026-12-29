@@ -38,6 +38,8 @@ const TOWN_PASSENGER_DIV: float = 350.0 # 인구 ÷ 이 값 = 하루 승객
 const TOWN_MAIL_RATIO: float = 0.35
 const INDUSTRY_OUTPUT: float = 3.2
 const WAITING_CAP: float = 320.0
+const PLATFORMS_START: int = 2          # 새 역의 승강장 수
+const PLATFORMS_MAX: int = 6
 const RATING_START: int = 60
 const RATING_STEP: int = 2              # 하루에 바뀌는 평점
 const OWNER_PRIORITY: float = 1.35      # 공장 지분 50% 이상일 때 화물 배정 가중치

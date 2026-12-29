@@ -42,6 +42,10 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 		if not fleet.is_empty():
 			var wait_pct: int = roundi(100.0 * float(r["last_waits"]) / float(300 * fleet.size()))
 			items.append(UiKit.stat(_tr("UI_SIGNAL_WAIT"), "%d%%" % wait_pct, UiKit.BAD if wait_pct >= 25 else UiKit.TEXT))
+			var plat_pct: int = roundi(100.0 * float(r.get("last_plat_waits", 0)) / float(300 * fleet.size()))
+			if plat_pct >= 5:
+				items.append(UiKit.stat(_tr("UI_PLATFORM_WAIT"), "%d%%" % plat_pct, UiKit.BAD if plat_pct >= 15 else UiKit.TEXT))
+				items.append(UiKit.label(_tr("UI_PLATFORM_HINT"), "Dim", true))
 			if wait_pct >= 25:
 				items.append(UiKit.label(_tr("UI_WAIT_HINT"), "Dim", true))
 		var rid: String = r["id"]

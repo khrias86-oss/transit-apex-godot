@@ -115,6 +115,30 @@ static func cmd_build_station(eng: TycoonEngine, comp: Dictionary, cmd: Dictiona
 	return Msg.ok("MSG_STATION_BUILT", [Names.station(st)], {"station_id": st["id"], "cost": cost})
 
 
+static func cmd_add_platform(eng: TycoonEngine, comp: Dictionary, sid: String) -> Dictionary:
+	var st: Dictionary = eng._find_station(sid)
+	if st.is_empty():
+		return Msg.fail("ERR_STATION_GONE")
+	if st["owner_id"] != comp["id"]:
+		return Msg.fail("ERR_NOT_OWNER")
+	if st["kind"] != "rail" and st["kind"] != "hyperloop":
+		return Msg.fail("ERR_STATION_KIND")
+	var n: int = Traffic.platform_count(st)
+	if n >= Balance.PLATFORMS_MAX:
+		return Msg.fail("ERR_PLATFORM_MAX", [Balance.PLATFORMS_MAX])
+	var cost: int = int(GameData.COSTS["platform"])
+	if int(comp["cash"]) < cost:
+		return Msg.fail("ERR_NEED_CASH", [Msg.money(cost)])
+	comp["cash"] -= cost
+	comp["monthly_exp"] += cost
+	st["platforms"] = n + 1
+	st["cost"] = int(st["cost"]) + cost
+	if comp["is_human"]:
+		eng.sfx_requested.emit("build_station")
+	eng.structures_changed.emit()
+	return Msg.ok("MSG_PLATFORM_ADDED", [n + 1, Msg.money(cost)], {"platforms": n + 1, "cost": cost})
+
+
 # 검사를 마친 자리에 역을 놓는다. 비용과 원래 타일 모습은 record에 더한다.
 static func place_station(eng: TycoonEngine, comp: Dictionary, kind: String, pos: Vector2i, record: Dictionary) -> Dictionary:
 	var t: Dictionary = eng.tile_at(pos)
@@ -125,7 +149,7 @@ static func place_station(eng: TycoonEngine, comp: Dictionary, kind: String, pos
 		"id": "st_%d" % eng._next_id(), "base": base, "name": "%s %s" % [base, kind.capitalize()],
 		"owner_id": comp["id"], "kind": kind, "x": pos.x, "y": pos.y,
 		"radius": 4 if (kind == "airport" or kind == "hyperloop") else 3,
-		"cost": cost, "waiting": {}, "accepts": [], "supplies": [], "rating": 60
+		"cost": cost, "waiting": {}, "accepts": [], "supplies": [], "rating": 60, "platforms": Balance.PLATFORMS_START
 	}
 	refresh_station_catchment(eng, st)
 	eng.state["stations"].append(st)

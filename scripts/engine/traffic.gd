@@ -4,7 +4,8 @@ extends RefCounted
 # 선로 점유. 열차가 서로 부딪히지 않게 하고, 노선 설계가 수송량을 가르게 한다.
 #  - 단선 구간: 한 번에 한 방향만 쓴다. 역이나 교행 구간에서 기다렸다가 구간 전체를 예약하고 들어간다.
 #  - 복선 구간: 방향마다 선로가 따로 있다. 연속 3칸 이상이면 교행 구간으로 쓸 수 있다.
-#  - 역: 여러 열차가 함께 머물 수 있다.
+#  - 역: 승강장 하나에 열차 하나. 떠나기 전에 다음 역의 승강장까지 잡아야 출발한다.
+#    승강장이 꽉 찬 역에서 오래 막힌 열차는 대기선으로 비켜난다. 그래서 역이 서로 꽉 차도 영원히 멈추지 않는다.
 # 단선에 들어간 열차는 나갈 자리까지 미리 잡아 두므로 서로 마주 보고 멈추는 일이 생기지 않는다.
 
 const STATION: int = 0
@@ -13,6 +14,7 @@ const DOUBLE: int = 2
 const TRAIN_TILES: int = 2   # 열차 한 편성이 차지하는 칸
 const GAP_TILES: int = 2     # 앞차와 띄우는 칸
 const LOOP_MIN: int = 3      # 교행 구간으로 인정하는 최소 연속 복선
+const YARD_AFTER: int = 40   # 이만큼(틱) 막히면 승강장을 비우고 대기선으로 간다
 
 
 static func applies_to(route: Dictionary) -> bool:
@@ -26,11 +28,13 @@ static func describe_path(eng: TycoonEngine, route: Dictionary) -> void:
 	var kinds := PackedByteArray()
 	var lanes := PackedByteArray()
 	var ids := PackedInt32Array()
+	var halts := PackedStringArray()
 	var w: int = int(eng.state["width"])
 	for i: int in range(n):
 		var p := Vector2i(path[i])
 		var t: Dictionary = eng.tile_at(p)
 		ids.append(p.y * w + p.x)
+		halts.append(t["station_id"])
 		kinds.append(STATION if t["station_id"] != "" else (DOUBLE if int(t["rail_level"]) >= 2 else SINGLE))
 		var before: int = _side(Vector2i(path[maxi(0, i - 1)]) - p)
 		var after: int = _side(Vector2i(path[mini(n - 1, i + 1)]) - p)
@@ -52,6 +56,49 @@ static func describe_path(eng: TycoonEngine, route: Dictionary) -> void:
 	route["kinds"] = kinds
 	route["lanes"] = lanes
 	route["tile_ids"] = ids
+	route["halts"] = halts
+
+
+# ===== 승강장 =====
+static func platform_count(st: Dictionary) -> int:
+	return int(st.get("platforms", Balance.PLATFORMS_START))
+
+
+static func trains_at(eng: TycoonEngine, sid: String) -> int:
+	return (eng.occ_plat.get(sid, {}) as Dictionary).size()
+
+
+# 역의 빈 승강장 하나를 맡는다. 이미 맡았으면 그대로 둔다.
+static func _claim(eng: TycoonEngine, v: Dictionary, sid: String) -> bool:
+	var held: Dictionary = eng.occ_plat.get_or_add(sid, {})
+	if held.has(v["id"]):
+		return true
+	var used: Array = held.values()
+	for no: int in range(platform_count(eng._find_station(sid))):
+		if not used.has(no):
+			held[v["id"]] = no
+			v["plats"][sid] = no
+			return true
+	return false
+
+
+static func _give_up(eng: TycoonEngine, v: Dictionary, sid: String) -> void:
+	(v["plats"] as Dictionary).erase(sid)
+	if eng.occ_plat.has(sid):
+		(eng.occ_plat[sid] as Dictionary).erase(v["id"])
+
+
+# 서 있는 역에서 짐을 싣고 내릴 승강장이 있는가. 없으면 빈자리를 잡아 본다.
+static func at_platform(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> bool:
+	return _claim(eng, v, route["halts"][v["path_index"]])
+
+
+# 떠날 길이 막힌 채 꽉 찬 역의 승강장을 붙들고 있으면 대기선으로 비켜난다.
+static func yield_platform(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
+	var sid: String = route["halts"][v["path_index"]]
+	if sid != "" and int(v["waited"]) >= YARD_AFTER and (v["plats"] as Dictionary).has(sid) \
+			and trains_at(eng, sid) >= platform_count(eng._find_station(sid)):
+		_give_up(eng, v, sid)
 
 
 static func _side(d: Vector2i) -> int:
@@ -73,7 +120,10 @@ static func _body_key(route: Dictionary, i: int, dir: int) -> int:
 static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int, dir: int) -> bool:
 	var kinds: PackedByteArray = route["kinds"]
 	if kinds[j] == STATION:
-		release(eng, v)
+		if not _claim(eng, v, route["halts"][j]):
+			return false
+		release_track(eng, v)
+		_leave_others(eng, v, route["halts"][j])
 		return true
 	for k: int in range(GAP_TILES):
 		var idx: int = j + dir * k
@@ -88,7 +138,15 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	if kinds[j] == SINGLE and kinds[j - dir] != SINGLE and not _reserve_run(eng, v, route, j, dir):
 		return false
 	_occupy(eng, v, route, j, dir)
+	if kinds[j - dir] == STATION:
+		_give_up(eng, v, route["halts"][j - dir])
 	return true
+
+
+static func _leave_others(eng: TycoonEngine, v: Dictionary, keep: String) -> void:
+	for sid: String in (v["plats"] as Dictionary).keys():
+		if sid != keep:
+			_give_up(eng, v, sid)
 
 
 static func _run_key(route: Dictionary, j: int, dir: int) -> String:
@@ -110,6 +168,9 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 			return false
 		tiles.append(tid)
 		idx += dir
+	# 단선 끝이 역이면 거기 승강장을 먼저 잡는다
+	if idx >= 0 and idx < kinds.size() and kinds[idx] == STATION and not _claim(eng, v, route["halts"][idx]):
+		return false
 	# 나갈 곳이 교행 구간이면, 거기에 이 열차까지 들어갈 자리가 있어야 한다
 	var entry: int = -1
 	if idx >= 0 and idx < kinds.size() and kinds[idx] == DOUBLE:
@@ -119,7 +180,9 @@ static func _reserve_run(eng: TycoonEngine, v: Dictionary, route: Dictionary, j:
 			lane_keys[_body_key(route, m, dir)] = true
 			m += dir
 		var ends_at_station: bool = m >= 0 and m < kinds.size() and kinds[m] == STATION
-		if not ends_at_station and _trains_in(eng, lane_keys, v["id"]) >= (lane_keys.size() + 1) / (TRAIN_TILES + 1):
+		# 자리가 모자라도 바로 이어진 역의 승강장을 잡을 수 있으면 지나갈 수 있다
+		if _trains_in(eng, lane_keys, v["id"]) >= (lane_keys.size() + 1) / (TRAIN_TILES + 1) \
+				and not (ends_at_station and _claim(eng, v, route["halts"][m])):
 			return false
 		entry = _body_key(route, idx, dir)
 	v["run_key"] = key
@@ -181,8 +244,14 @@ static func _occupy(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 			_drop_run(eng, tid)
 
 
-# 잡아 둔 자리를 모두 놓는다(역 도착, 매각, 노선 변경).
+# 선로와 승강장을 모두 놓는다(매각, 노선 변경).
 static func release(eng: TycoonEngine, v: Dictionary) -> void:
+	release_track(eng, v)
+	_leave_others(eng, v, "")
+
+
+# 선로만 놓는다(역 도착).
+static func release_track(eng: TycoonEngine, v: Dictionary) -> void:
 	for bk: int in v["body"]:
 		if eng.occ_body.get(bk, "") == v["id"]:
 			eng.occ_body.erase(bk)
@@ -195,7 +264,7 @@ static func release(eng: TycoonEngine, v: Dictionary) -> void:
 
 # 선로 종류만 바뀌었을 때(예: 단선을 복선으로) 달리던 열차의 자리를 새 기준으로 다시 잡는다.
 static func reseat(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
-	release(eng, v)
+	release_track(eng, v)
 	var i: int = int(v["path_index"])
 	var dir: int = int(v["direction"])
 	if route["kinds"][i] == STATION and int(v["next"]) < 0:
@@ -217,8 +286,14 @@ static func reseat(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
 static func rebuild(eng: TycoonEngine) -> void:
 	eng.occ_body.clear()
 	eng.occ_run.clear()
+	eng.occ_plat.clear()
 	for v: Dictionary in eng.state["vehicles"]:
 		for bk: int in v["body"]:
 			eng.occ_body[bk] = v["id"]
 		for tid: int in v["run"]:
 			_add_run(eng, tid, v["run_key"])
+		for sid: String in v.get_or_add("plats", {}):
+			eng.occ_plat.get_or_add(sid, {})[v["id"]] = int(v["plats"][sid])
+	for route: Dictionary in eng.state["routes"]:
+		if applies_to(route) and not route.has("halts") and route["status"] == "ok":
+			describe_path(eng, route)

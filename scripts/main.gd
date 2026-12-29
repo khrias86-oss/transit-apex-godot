@@ -347,7 +347,16 @@ func _inspect(tile: Vector2i) -> void:
 				if int(st["waiting"][c]) > 0:
 					parts.append("%s %d" % [Names.cargo(c), int(st["waiting"][c])])
 			var rp: Dictionary = SupplySystem.rating_parts(engine, st)
-			hud.show_info(Names.station(st), tr("UI_STATION_B") % [int(st["rating"]), int(rp["visit"]), int(rp["speed"]), int(rp["crowd"]), ", ".join(parts) if not parts.is_empty() else "–"], [from_here])
+			var actions: Array = [from_here]
+			var extra: String = ""
+			if st["kind"] == "rail" or st["kind"] == "hyperloop":
+				var plats: int = Traffic.platform_count(st)
+				extra = "\n" + tr("UI_PLATFORMS_B") % [Traffic.trains_at(engine, st["id"]), plats]
+				if plats < Balance.PLATFORMS_MAX:
+					actions.append(UiKit.button(tr("UI_ADD_PLATFORM") % Msg.money(int(GameData.COSTS["platform"])), func() -> void:
+						hud.command({"type": "ADD_PLATFORM", "station_id": st["id"]})
+						_inspect(tile)))
+			hud.show_info(Names.station(st), tr("UI_STATION_B") % [int(st["rating"]), int(rp["visit"]), int(rp["speed"]), int(rp["crowd"]), ", ".join(parts) if not parts.is_empty() else "–"] + extra, actions)
 		_:
 			hud.hide_plan()
 

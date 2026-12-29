@@ -55,6 +55,12 @@ static func _manage_lines(eng: TycoonEngine, comp: Dictionary) -> void:
 			eng.dispatch({"type": "DELETE_ROUTE", "route_id": r["id"]}, comp["id"])
 			continue
 		var spec: Dictionary = GameData.get_vehicle_spec(fleet[0]["spec_id"])
+		# 승강장이 모자라 줄을 서면 큰 역부터 늘린다
+		if int(r.get("last_plat_waits", 0)) > 60 and int(comp["cash"]) > int(GameData.COSTS["platform"]) * 6:
+			for sid: String in r["station_ids"]:
+				if Traffic.trains_at(eng, sid) >= Traffic.platform_count(eng._find_station(sid)):
+					eng.dispatch({"type": "ADD_PLATFORM", "station_id": sid}, comp["id"])
+					break
 		var piled: float = 0.0
 		for sid: String in r["station_ids"]:
 			for c: String in eng._find_station(sid)["waiting"]:

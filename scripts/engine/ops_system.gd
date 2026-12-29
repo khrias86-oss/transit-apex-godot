@@ -25,7 +25,7 @@ static func cmd_buy_vehicle(eng: TycoonEngine, comp: Dictionary, route_id: Strin
 		"path_index": 0, "next": -1, "direction": 1, "state": "loading", "timer": 10,
 		"v": 0.0, "loads": [], "capacity": int(spec["cap"]), "speed": float(spec["speed"]),
 		"run_cost": int(spec["run"]), "born": int(eng.state["tick"]), "waited": 0,
-		"body": [], "ahead": [], "run": [], "run_key": "", "total_profit": 0
+		"body": [], "ahead": [], "run": [], "run_key": "", "plats": {}, "total_profit": 0
 	}
 	place_at_stop(v, route, 0)
 	if route["status"] != "ok":
@@ -99,6 +99,9 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 		if route.is_empty():
 			continue
 		if v["state"] == "loading":
+			if Traffic.applies_to(route) and not Traffic.at_platform(eng, v, route):
+				route["plat_waits"] = int(route.get("plat_waits", 0)) + 1
+				continue
 			v["timer"] = int(v["timer"]) - 1
 			if int(v["timer"]) <= 0:
 				_finish_loading(eng, v, route)
@@ -154,6 +157,7 @@ static func _enter_next(eng: TycoonEngine, v: Dictionary, route: Dictionary, dir
 		v["v"] = 0.0
 		v["waited"] = int(v["waited"]) + 1
 		route["waits"] = int(route["waits"]) + 1
+		Traffic.yield_platform(eng, v, route)
 		return false
 	v["state"] = "moving"
 	v["waited"] = 0
@@ -173,7 +177,8 @@ static func _next_stop(route: Dictionary, from_index: int, dir: int) -> int:
 
 # ===== 정차 =====
 static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
-	Traffic.release(eng, v)
+	if Traffic.applies_to(route):
+		Traffic.release_track(eng, v)
 	var stop_no: int = (route["stops"] as Array).find(v["path_index"])
 	var st: Dictionary = eng._find_station(route["station_ids"][stop_no])
 	v["state"] = "loading"
