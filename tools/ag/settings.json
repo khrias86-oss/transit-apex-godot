@@ -16,7 +16,24 @@
       "command(find)",
       "command(wc)",
       "command(head)",
-      "command(tail)"
+      "command(tail)",
+      "command(pwd)",
+      "command(echo)",
+      "command(sort)",
+      "command(uniq)",
+      "command(cut)",
+      "command(stat)",
+      "command(file)",
+      "command(true)",
+      "command(cd)",
+      "command(mkdir)",
+      "command(diff)",
+      "command(sed -n)",
+      "command(git branch)",
+      "command(git rev-parse)",
+      "command(git ls-files)",
+      "command(git restore)",
+      "command(git switch)"
     ],
     "deny": [
       "command(sudo)",
@@ -31,7 +48,8 @@
       "command(wget)",
       "write_file(.git/)",
       "write_file(tests/unit/)",
-      "write_file(tools/ag/)"
+      "write_file(tools/ag/)",
+      "command(regex:sed .*-i.*)"
     ]
   }
 }
