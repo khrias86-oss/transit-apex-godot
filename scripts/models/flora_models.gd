@@ -46,9 +46,9 @@ const ICE_KEEL := Color("#18486e")
 const BARK_ARCTIC := Color("#3b2c23")
 const PINE_ARCTIC_DARK := Color("#112b20")
 const PINE_ARCTIC_MID := Color("#1c3f2e")
-const ARCTIC_SLATE_A := Color("#3a424d")
-const ARCTIC_SLATE_B := Color("#282e36")
-const ARCTIC_SLATE_C := Color("#4f5866")
+const ARCTIC_SLATE_A := Color("#2a313b")
+const ARCTIC_SLATE_B := Color("#1c2129")
+const ARCTIC_SLATE_C := Color("#3a424f")
 const LOG_WARM := Color("#6e4526")
 const LOG_DARK := Color("#4c2e19")
 const LOG_CUT := Color("#a88255")
@@ -128,6 +128,7 @@ static func names() -> Array:
 		"cactus_a", "cactus_b", "palm_a", "palm_b",
 		"joshua_a", "dead_tree_a", "sandrock_a", "sandarch_a", "oasis_a",
 		"snowpine_a", "snowpine_b", "iceberg_a", "iceberg_b",
+		"igloo_a", "snowrock_a", "aurora_hut_a",
 	]
 
 
@@ -147,6 +148,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"snowpine_b": _snowpine_b(k)
 		"iceberg_a": _iceberg_a(k)
 		"iceberg_b": _iceberg_b(k)
+		"igloo_a": _igloo_a(k)
+		"snowrock_a": _snowrock_a(k)
+		"aurora_hut_a": _aurora_hut_a(k)
 	return k
 
 
@@ -1631,5 +1635,440 @@ static func _iceberg_b(k: MeshKit) -> void:
 	_blob(k, Vector3(-0.20, 1.55, 2.25), Vector3(1.55, 0.46, 1.10), 3, 8, 0.18, 1217, 0.7, Vector3(0.08, 0.2, 0.0), 0.45)
 	k.paint(ICE_WHITE, 0.30, 0.0, 0.0)
 	_ice_spire(k, Vector3(4.85, 0.0, 2.35), 1.18, 0.95, -0.55, 0.85, 3, 8, 1218, 0.35, 0.40, 0.8)
+
+
+# ===== 소규모 자연 건축 공용 도우미 (박공지붕, 깊은 창틀, 등불) =====
+
+# Z축으로 길게 뻗은 박공 지붕(좌·우 두 개의 볼록 사각 경사판으로 나누어 박공 삼각형이 막히지 않게 한다).
+static func _gable_roof(
+	k: MeshKit,
+	center_x: float,
+	eave_y: float,
+	ridge_y: float,
+	z0: float,
+	z1: float,
+	half_w: float,
+	thick: float,
+	roof_col: Color,
+	roof_rough: float,
+	roof_grime: float
+) -> void:
+	k.paint(roof_col, roof_rough, 0.0, roof_grime)
+	# 왼쪽 경사판(볼록 4각형 단면)
+	var left_prof: Array = [
+		Vector2(center_x - half_w, eave_y),
+		Vector2(center_x + 0.04, ridge_y),
+		Vector2(center_x + 0.04, ridge_y + thick),
+		Vector2(center_x - half_w, eave_y + thick),
+	]
+	# 오른쪽 경사판(볼록 4각형 단면)
+	var right_prof: Array = [
+		Vector2(center_x - 0.04, ridge_y),
+		Vector2(center_x + half_w, eave_y),
+		Vector2(center_x + half_w, eave_y + thick),
+		Vector2(center_x - 0.04, ridge_y + thick),
+	]
+	k.extrude(left_prof, z0, z1, 0.35)
+	k.extrude(right_prof, z0, z1, 0.35)
+
+
+# 벽면에서 0.18~0.24m 안으로 들어간 깊은 창틀 + 십자 살 + 밤에 켜지는 유리(lit_glass).
+# face: "front"(-Z), "back"(+Z), "left"(-X), "right"(+X).
+static func _recessed_win(
+	k: MeshKit,
+	wall_pos: Vector3,
+	w: float,
+	h: float,
+	face: String,
+	frame_col: Color,
+	depth: float = 0.22,
+	mullion: bool = true
+) -> void:
+	var n_dir := Vector3(0, 0, -1)
+	var right_v := Vector3(1, 0, 0)
+	match face:
+		"back":
+			n_dir = Vector3(0, 0, 1)
+			right_v = Vector3(-1, 0, 0)
+		"left":
+			n_dir = Vector3(-1, 0, 0)
+			right_v = Vector3(0, 0, -1)
+		"right":
+			n_dir = Vector3(1, 0, 0)
+			right_v = Vector3(0, 0, 1)
+	var is_x_wall: bool = (face == "left" or face == "right")
+	var frame_t: float = 0.09
+	# 돌출 창틀(상·하·좌·우)과 창턱
+	k.paint(frame_col, 0.80, 0.0, 0.22)
+	var top_p: Vector3 = wall_pos + Vector3(0, h * 0.5 + frame_t * 0.45, 0) + n_dir * (depth * 0.35)
+	var bot_p: Vector3 = wall_pos - Vector3(0, h * 0.5 + frame_t * 0.5, 0) + n_dir * (depth * 0.48)
+	var l_p: Vector3 = wall_pos - right_v * (w * 0.5 + frame_t * 0.45) + n_dir * (depth * 0.35)
+	var r_p: Vector3 = wall_pos + right_v * (w * 0.5 + frame_t * 0.45) + n_dir * (depth * 0.35)
+	if is_x_wall:
+		k.box(Vector3(depth, frame_t, w + frame_t * 2.2), top_p, 0.0)
+		k.box(Vector3(depth * 1.3, frame_t * 1.15, w + frame_t * 2.6), bot_p, 0.0)
+		k.box(Vector3(depth, h, frame_t), l_p, 0.0)
+		k.box(Vector3(depth, h, frame_t), r_p, 0.0)
+	else:
+		k.box(Vector3(w + frame_t * 2.2, frame_t, depth), top_p, 0.0)
+		k.box(Vector3(w + frame_t * 2.6, frame_t * 1.15, depth * 1.3), bot_p, 0.0)
+		k.box(Vector3(frame_t, h, depth), l_p, 0.0)
+		k.box(Vector3(frame_t, h, depth), r_p, 0.0)
+	# 창 안쪽 깊은 유리(wall_pos보다 약간 안쪽, 밤에 따뜻하게 빛남)
+	k.lit_glass()
+	var g_pos: Vector3 = wall_pos - n_dir * 0.01
+	if is_x_wall:
+		k.box(Vector3(0.06, h, w), g_pos, 0.0)
+	else:
+		k.box(Vector3(w, h, 0.06), g_pos, 0.0)
+	# 십자 창살
+	if mullion and k.lod == 0:
+		k.paint(frame_col, 0.80, 0.0, 0.18)
+		var m_pos: Vector3 = wall_pos + n_dir * 0.04
+		if is_x_wall:
+			k.box(Vector3(0.05, h, 0.05), m_pos, 0.0)
+			k.box(Vector3(0.05, 0.05, w), m_pos, 0.0)
+		else:
+			k.box(Vector3(0.05, h, 0.05), m_pos, 0.0)
+			k.box(Vector3(w, 0.05, 0.05), m_pos, 0.0)
+
+
+# 처마/현관에 매다는 따뜻한 야간 등불.
+static func _lantern(k: MeshKit, pos: Vector3, scale: float = 1.0) -> void:
+	k.iron()
+	k.cyl(0.11 * scale, 0.07 * scale, pos + Vector3(0, 0.18 * scale, 0), "y", 6)
+	k.cyl(0.09 * scale, 0.05 * scale, pos - Vector3(0, 0.15 * scale, 0), "y", 6)
+	k.glow(Color("#ffbc64"), 0.85, true)
+	k.cyl(0.075 * scale, 0.24 * scale, pos, "y", 6)
+
+
+# ===== 14. 북극: igloo_a (얼음 블록 이글루 + 아치 출입구 + 썰매, 폭 ~7.5m, 높이 ~3.6m) =====
+static func _igloo_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 반구 돔(60) + 입구 터널(24) + 따뜻한 입구 불빛(12) = 96 tris (<=150)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_blob(k, Vector3(0.0, 0.15, 0.2), Vector3(2.85, 3.05, 2.85), 4, 7, 0.04, 1301, 0.8, Vector3.ZERO, 0.85)
+		k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+		k.extrude(MeshKit.arch_profile(1.75, 0.0, 0.85, 1.72, 4), -4.0, -2.0, 0.5)
+		k.glow(Color("#ffae52"), 0.72, true)
+		k.box(Vector3(1.15, 1.15, 0.18), Vector3(0.0, 0.62, -3.95), 0.0)
+		return
+
+	if k.lod == 1:
+		# 5단 계단식 돔(200) + 아치 입구(72) + 안쪽 불빛(12) + 눈더미(72) + 썰매(48) = ~404 tris (<=25% of ~2,600)
+		for ci: int in range(5):
+			var t0: float = float(ci) / 5.0
+			var t1: float = float(ci + 1) / 5.0
+			var a0: float = t0 * PI * 0.48
+			var a1: float = t1 * PI * 0.48
+			var r0: float = cos(a0) * 2.85
+			var r1: float = maxf(0.28, cos(a1) * 2.85)
+			var y0: float = sin(a0) * 3.05
+			var y1: float = sin(a1) * 3.05
+			k.paint(SNOW_BRIGHT if ci % 2 == 0 else SNOW_SHADE, 0.94, 0.0, 0.0)
+			k.lathe([[y0, r0], [y1, r1]], Vector3(0.0, 0.0, 0.2), "y", 10, 0.35, ci == 4)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		k.extrude(MeshKit.arch_profile(1.85, 0.0, 0.88, 1.78, 6), -4.15, -2.0, 0.4)
+		k.glow(Color("#ffaa4c"), 0.75, true)
+		k.box(Vector3(1.22, 1.18, 0.18), Vector3(0.0, 0.62, -4.02), 0.0)
+		k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+		_blob(k, Vector3(-2.65, 0.25, 1.15), Vector3(1.45, 0.65, 1.65), 3, 6, 0.16, 1305, 1.1, Vector3.ZERO, 0.55)
+		k.paint(LOG_WARM, 0.80, 0.0, 0.20)
+		k.box(Vector3(0.85, 0.12, 2.05), Vector3(3.15, 0.32, -0.55), 0.0)
+		return
+
+	# LOD 0: 7단 개별 얼음 블록 돔(~1,580) + 아치형 얼음 블록 터널(~460) + 따뜻한 내부 불빛·얼음창(~120) + 썰매·예비 얼음블록·눈더미(~580) ≈ 2,740 tris
+	# 1) 지면에 포근히 내려앉은 눈 언덕 받침
+	k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(0.0, 0.12, -0.25), Vector3(4.15, 0.38, 4.45), 3, 12, 0.14, 1310, 1.1, Vector3.ZERO, 0.65)
+	# 2) 속이 비지 않는 내부 돔 코어(블록 틈새가 검게 뚫리지 않게 얼음빛 시멘트 역할)
+	k.paint(ICE_CYAN, 0.36, 0.0, 0.0)
+	k.lathe([
+		[0.0, 2.74], [0.58, 2.68], [1.18, 2.50], [1.76, 2.20],
+		[2.28, 1.76], [2.70, 1.18], [2.98, 0.52], [3.10, 0.22],
+	], Vector3(0.0, 0.0, 0.2), "y", 16, 0.85, true)
+	# 3) 6단 엇갈려 쌓인 개별 얼음/눈 블록(Y축 회전 후 로컬 X축 안쪽 기울임으로 깔끔한 수평 돔 정렬!)
+	var courses: Array = [
+		[0.00, 0.56, 2.86, 14],
+		[0.54, 1.12, 2.74, 14],
+		[1.10, 1.66, 2.50, 12],
+		[1.64, 2.16, 2.14, 11],
+		[2.14, 2.60, 1.64, 9],
+		[2.58, 2.96, 1.02, 7],
+	]
+	for ci: int in range(courses.size()):
+		var y0: float = float(courses[ci][0])
+		var y1: float = float(courses[ci][1])
+		var rad: float = float(courses[ci][2])
+		var cnt: int = int(courses[ci][3])
+		var ym: float = (y0 + y1) * 0.5
+		var bh: float = (y1 - y0) * 0.90
+		var bw: float = TAU * rad / float(cnt) * 0.91
+		var tilt_in: float = (float(ci) + 0.35) * 0.21
+		for bi: int in range(cnt):
+			var a: float = (float(bi) + (0.5 if ci % 2 == 1 else 0.0)) * TAU / float(cnt)
+			# 앞쪽(-Z) 입구 터널 자리의 하단 2줄 블록은 생략해 입구와 자연스럽게 연결
+			if ci < 2 and absf(cos(a)) < 0.36 and sin(a) < -0.5:
+				continue
+			var bx: float = cos(a) * rad
+			var bz: float = 0.2 + sin(a) * rad
+			var is_ice_win: bool = (ci == 2 and (bi == 2 or bi == 8))
+			if is_ice_win:
+				k.glow(Color("#ffbc70"), 0.55, true)
+			else:
+				var col_pick: Color = SNOW_BRIGHT if (ci + bi) % 3 != 0 else (SNOW_SHADE if bi % 2 == 0 else ICE_WHITE)
+				k.paint(col_pick, 0.94 if col_pick != ICE_WHITE else 0.35, 0.0, 0.0)
+			# 바깥 법선(rad_out)과 접선(tang_v)으로 정확한 돔 곡면 자세 계산
+			var rad_out := Vector3(cos(a), 0.0, sin(a))
+			var tang_v := Vector3(-sin(a), 0.0, cos(a))
+			var up_b: Vector3 = (Vector3.UP * cos(tilt_in) - rad_out * sin(tilt_in)).normalized()
+			var z_b: Vector3 = tang_v.cross(up_b).normalized()
+			k.xf = Transform3D(Basis(tang_v, up_b, z_b), Vector3(bx, ym, bz))
+			k.box(Vector3(bw, bh, 0.32), Vector3.ZERO, 0.0)
+	k.home()
+	# 4) 꼭대기 천장 굴뚝(환기구) 고리
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	k.lathe([[2.92, 0.62], [3.20, 0.54], [3.24, 0.34], [3.00, 0.30]], Vector3(0.0, 0.0, 0.2), "y", 10, 0.5)
+	# 5) -Z 아치형 출입구 터널(4겹 볼록한 얼음 아치 늑골 + 안쪽 어두운 테두리 + 따뜻한 호박색 내부 불빛)
+	for ti: int in range(4):
+		var z_a: float = -2.25 - float(ti) * 0.48
+		var z_b: float = z_a - 0.43
+		var sc: float = 1.0 - float(ti) * 0.03
+		k.paint(SNOW_BRIGHT if ti % 2 == 0 else SNOW_SHADE, 0.94, 0.0, 0.0)
+		k.extrude(MeshKit.arch_profile(1.92 * sc, 0.0, 0.92 * sc, 1.84 * sc, 8), z_b, z_a, 0.38)
+	# 출입구 어두운 문틀과 그 안쪽에 환하게 새어 나오는 따뜻한 불빛(밤에 명확히 보임)
+	k.paint(Color("#241e1a"), 0.92, 0.0, 0.1)
+	k.extrude(MeshKit.arch_profile(1.30, 0.0, 0.68, 1.36, 6), -4.14, -3.96, 0.5)
+	k.glow(Color("#ffab4c"), 0.88, true)
+	k.extrude(MeshKit.arch_profile(1.04, 0.04, 0.56, 1.14, 6), -4.18, -4.00, 0.5)
+	# 6) 이글루 옆 나무 썰매(곡선 썰매날 2개 + 세로 프레임 + 가로 판자 + 짐꾸러미)
+	k.paint(LOG_WARM, 0.80, 0.0, 0.22)
+	for sx: float in [2.95, 3.65]:
+		_taper_tube(k, [
+			Vector3(sx, 0.08, 0.65), Vector3(sx, 0.08, -0.75),
+			Vector3(sx, 0.18, -1.25), Vector3(sx, 0.48, -1.52),
+		], [0.05, 0.05, 0.048, 0.042], 5, 0.0, 0.0, 1340, true, true)
+		for sz: float in [-0.65, 0.0, 0.55]:
+			k.box(Vector3(0.06, 0.26, 0.06), Vector3(sx, 0.21, sz), 0.0)
+	for sp: int in range(6):
+		k.box(Vector3(0.84, 0.05, 0.20), Vector3(3.30, 0.36, -0.82 + float(sp) * 0.30), 0.01)
+	# 썰매 손잡이 + 묶인 짐꾸러미
+	k.paint(LOG_DARK, 0.82, 0.0, 0.22)
+	k.box(Vector3(0.06, 0.68, 0.06), Vector3(2.96, 0.68, 0.58), 0.0)
+	k.box(Vector3(0.06, 0.68, 0.06), Vector3(3.64, 0.68, 0.58), 0.0)
+	k.box(Vector3(0.76, 0.06, 0.06), Vector3(3.30, 0.98, 0.58), 0.0)
+	k.paint(Color("#6b4a34"), 0.90, 0.0, 0.15)
+	_blob(k, Vector3(3.30, 0.58, -0.15), Vector3(0.36, 0.24, 0.48), 3, 6, 0.14, 1345, 1.1, Vector3.ZERO, 0.35)
+	# 7) 반대편 쌓아 둔 예비 얼음 블록 3개 + 눈더미
+	for ib: Array in [
+		[Vector3(-3.05, 0.22, -1.25), Vector3(0.72, 0.42, 0.44), 0.22, SNOW_BRIGHT],
+		[Vector3(-3.18, 0.22, -0.68), Vector3(0.68, 0.42, 0.42), -0.15, ICE_WHITE],
+		[Vector3(-3.10, 0.62, -0.95), Vector3(0.66, 0.40, 0.40), 0.10, SNOW_SHADE],
+	]:
+		k.paint(ib[3], 0.94 if ib[3] != ICE_WHITE else 0.34, 0.0, 0.0)
+		k.at(ib[0], Vector3(0, float(ib[2]), 0))
+		k.box(ib[1], Vector3.ZERO, 0.03)
+	k.home()
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(-2.65, 0.32, 1.65), Vector3(1.45, 0.68, 1.55), 3, 7, 0.18, 1350, 1.1, Vector3.ZERO, 0.52)
+
+
+# ===== 15. 북극: snowrock_a (눈이 두껍게 쌓인 북극 암반, 높이 ~3.3m, 폭 ~5.0m) =====
+static func _snowrock_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		k.paint(ARCTIC_SLATE_A, 0.94, 0.0, 0.10)
+		_rock_chunk(k, Vector3(-0.3, 0.4, 0.0), Vector3(2.15, 2.75, 1.85), 3, 5, 1401, 0.24, 0.08, 0.38)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_blob(k, Vector3(-0.3, 2.75, 0.0), Vector3(1.55, 0.55, 1.35), 2, 5, 0.14, 1402, 1.1, Vector3.ZERO, 0.45)
+		return
+
+	if k.lod == 1:
+		# 바위 3개(168) + 눈 모자 2개(52) = 220 tris (<=25% of ~1,160)
+		k.paint(ARCTIC_SLATE_A, 0.94, 0.0, 0.10)
+		_rock_chunk(k, Vector3(-0.35, 0.85, 0.12), Vector3(1.95, 2.35, 1.70), 5, 8, 1405, 0.25, 0.10, 0.38, Vector3(0.05, 0.3, -0.06))
+		k.paint(ARCTIC_SLATE_B, 0.94, 0.0, 0.12)
+		_rock_chunk(k, Vector3(1.45, 0.55, -0.45), Vector3(1.35, 1.55, 1.18), 4, 7, 1406, 0.24, 0.08, 0.38, Vector3(-0.06, 1.3, 0.06))
+		k.paint(ARCTIC_SLATE_C, 0.94, 0.0, 0.08)
+		_rock_chunk(k, Vector3(-1.35, 0.42, -1.05), Vector3(1.10, 1.15, 0.98), 4, 6, 1407, 0.24, 0.08, 0.38)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		_blob(k, Vector3(-0.40, 2.85, 0.12), Vector3(1.38, 0.48, 1.22), 3, 6, 0.18, 1408, 1.1, Vector3(0.08, 0.2, -0.08), 0.45)
+		k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+		_blob(k, Vector3(1.38, 1.85, -0.42), Vector3(0.95, 0.36, 0.85), 2, 5, 0.16, 1409, 1.1, Vector3.ZERO, 0.45)
+		return
+
+	# LOD 0: 3개 각진 한대 편마암 바위 + 4개 파편 + 5개 두꺼운 눈 이불·설원 밑동 (~1,160 tris)
+	k.paint(ARCTIC_SLATE_A, 0.94, 0.0, 0.10)
+	_rock_chunk(k, Vector3(-0.35, 0.88, 0.12), Vector3(1.98, 2.38, 1.72), 9, 13, 1410, 0.25, 0.12, 0.36, Vector3(0.05, 0.35, -0.06))
+	k.paint(ARCTIC_SLATE_B, 0.94, 0.0, 0.12)
+	_rock_chunk(k, Vector3(1.48, 0.58, -0.46), Vector3(1.38, 1.58, 1.22), 8, 11, 1411, 0.25, 0.10, 0.36, Vector3(-0.07, 1.3, 0.06))
+	k.paint(ARCTIC_SLATE_C, 0.94, 0.0, 0.08)
+	_rock_chunk(k, Vector3(-1.38, 0.44, -1.08), Vector3(1.12, 1.18, 1.02), 7, 10, 1412, 0.24, 0.08, 0.38, Vector3(0.08, 2.2, 0.05))
+	for ch: Array in [
+		[Vector3(0.55, 0.28, 1.55), Vector3(0.88, 0.62, 0.76), ARCTIC_SLATE_C, 1413],
+		[Vector3(-1.88, 0.25, 0.92), Vector3(0.76, 0.54, 0.68), ARCTIC_SLATE_B, 1414],
+		[Vector3(2.15, 0.22, 0.72), Vector3(0.68, 0.48, 0.62), ARCTIC_SLATE_A, 1415],
+		[Vector3(0.32, 0.20, -1.68), Vector3(0.72, 0.46, 0.64), ARCTIC_SLATE_B, 1416],
+	]:
+		k.paint(ch[2], 0.94, 0.0, 0.10)
+		_rock_chunk(k, ch[0], ch[1], 5, 8, int(ch[3]), 0.24, 0.06, 0.38)
+	# 바위 꼭대기와 바람받이 틈새에 푹신하고 넓게 쌓인 눈 이불 6개
+	for sp: Array in [
+		[Vector3(-0.36, 2.74, 0.10), Vector3(1.68, 0.68, 1.48), SNOW_BRIGHT, 1420],
+		[Vector3(1.42, 1.84, -0.44), Vector3(1.18, 0.48, 1.02), SNOW_BRIGHT, 1421],
+		[Vector3(-1.35, 1.38, -1.04), Vector3(0.95, 0.38, 0.86), SNOW_SHADE, 1422],
+		[Vector3(0.52, 0.72, 1.52), Vector3(0.75, 0.28, 0.66), SNOW_BRIGHT, 1423],
+		[Vector3(-0.15, 0.22, 1.95), Vector3(1.58, 0.42, 1.05), SNOW_SHADE, 1424],
+		[Vector3(-1.62, 0.68, 0.88), Vector3(0.68, 0.26, 0.62), SNOW_BRIGHT, 1425],
+	]:
+		k.paint(sp[2], 0.94, 0.0, 0.0)
+		_blob(k, sp[0], sp[1], 4, 7, 0.18, int(sp[3]), 1.15, Vector3(0.06, float(int(sp[3]) % 5), -0.06), 0.48)
+
+
+# ===== 16. 북극: aurora_hut_a (통나무 오두막 + 눈 덮인 지붕 + 굴뚝 + 야간 창불, 9.6x9.2m, 높이 ~6.8m) =====
+static func _aurora_hut_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 돌기단(12) + 통나무 몸체(12) + 눈 지붕(18) + 굴뚝(12) + 현관(12) + 창불 4면(48) = ~114 tris (<=200)
+		k.paint(STONE_FOUND, 0.94, 0.0, 0.18)
+		k.box(Vector3(6.8, 0.60, 7.6), Vector3(0.0, 0.30, -0.3), 0.0)
+		k.paint(LOG_WARM, 0.80, 0.0, 0.22)
+		k.box(Vector3(6.2, 2.85, 6.0), Vector3(0.0, 2.0, 0.4), 0.0)
+		_gable_roof(k, 0.0, 3.10, 6.45, -4.35, 3.95, 4.15, 0.45, SNOW_BRIGHT, 0.94, 0.0)
+		k.paint(STONE_FOUND, 0.94, 0.0, 0.15)
+		k.box(Vector3(0.95, 2.4, 0.95), Vector3(2.25, 5.4, 1.45), 0.0)
+		k.lit_glass()
+		k.box(Vector3(1.1, 1.0, 0.10), Vector3(-1.35, 2.05, -2.62), 0.0)
+		k.box(Vector3(0.10, 1.0, 1.4), Vector3(-3.12, 2.05, 0.4), 0.0)
+		k.box(Vector3(0.10, 1.0, 1.4), Vector3(3.12, 2.05, 0.4), 0.0)
+		k.box(Vector3(1.4, 1.0, 0.10), Vector3(0.0, 2.05, 3.42), 0.0)
+		return
+
+	if k.lod == 1:
+		# 돌기단 + 통나무 본체 + 박공벽 + 지붕·눈 이불 + 현관 기둥 + 굴뚝 + 4면 깊은 창 (~520 tris, <=25% of ~3,500)
+		k.paint(STONE_FOUND, 0.94, 0.0, 0.18)
+		k.box(Vector3(6.8, 0.58, 8.2), Vector3(0.0, 0.29, -0.35), 0.0)
+		k.paint(LOG_WARM, 0.80, 0.0, 0.22)
+		k.box(Vector3(6.2, 2.95, 6.0), Vector3(0.0, 2.05, 0.4), 0.0)
+		# 앞뒤 박공벽 삼각형
+		k.extrude([Vector2(-3.1, 3.5), Vector2(3.1, 3.5), Vector2(0.0, 6.15)], -2.6, 3.4, 0.35)
+		# 어두운 지붕판 + 두꺼운 흰 눈 덮개
+		_gable_roof(k, 0.0, 3.05, 6.15, -4.45, 4.05, 4.15, 0.24, LOG_DARK, 0.84, 0.20)
+		_gable_roof(k, 0.0, 3.28, 6.38, -4.52, 4.12, 4.22, 0.42, SNOW_BRIGHT, 0.94, 0.0)
+		# 돌 굴뚝 + 눈 모자
+		k.paint(STONE_FOUND, 0.94, 0.0, 0.15)
+		k.box(Vector3(0.98, 2.6, 0.98), Vector3(2.25, 5.4, 1.45), 0.0)
+		k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+		k.box(Vector3(1.12, 0.24, 1.12), Vector3(2.25, 6.76, 1.45), 0.0)
+		# 현관 기둥 4개 + 계단
+		k.paint(LOG_DARK, 0.82, 0.0, 0.22)
+		for px: float in [-2.85, -0.95, 0.95, 2.85]:
+			k.cyl(0.14, 2.8, Vector3(px, 1.95, -4.05), "y", 5)
+		k.box(Vector3(1.9, 0.32, 0.75), Vector3(0.0, 0.16, -4.65), 0.0)
+		# 4면 깊은 창
+		_recessed_win(k, Vector3(-1.45, 2.05, -2.60), 1.15, 1.05, "front", LOG_DARK, 0.18, false)
+		_recessed_win(k, Vector3(1.45, 2.05, -2.60), 1.15, 1.05, "front", LOG_DARK, 0.18, false)
+		_recessed_win(k, Vector3(-3.10, 2.05, 0.45), 1.55, 1.05, "left", LOG_DARK, 0.18, false)
+		_recessed_win(k, Vector3(3.10, 2.05, 0.45), 1.55, 1.05, "right", LOG_DARK, 0.18, false)
+		_recessed_win(k, Vector3(0.0, 2.05, 3.40), 1.65, 1.05, "back", LOG_DARK, 0.18, false)
+		_recessed_win(k, Vector3(0.0, 4.55, -2.60), 0.95, 0.85, "front", LOG_DARK, 0.18, false)
+		return
+
+	# LOD 0: 진짜 둥근 통나무 교차 조립 오두막 + 눈 덮인 지붕·고드름 + 돌굴뚝 + 현관·장작·등불 + 4면 깊은 창 (~3,700 tris)
+	# 1) 돌 기단(지면 밀착) + 앞쪽 눈 언덕
+	k.paint(STONE_FOUND, 0.94, 0.0, 0.22)
+	k.box(Vector3(6.85, 0.62, 6.55), Vector3(0.0, 0.31, 0.40), 0.04)
+	k.box(Vector3(6.65, 0.48, 1.85), Vector3(0.0, 0.24, -3.58), 0.03)
+	k.paint(SNOW_SHADE, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(-3.65, 0.24, 1.65), Vector3(1.15, 0.52, 2.35), 3, 7, 0.18, 1501, 1.1, Vector3.ZERO, 0.55)
+	_blob(k, Vector3(3.65, 0.22, -0.85), Vector3(1.10, 0.48, 2.05), 3, 7, 0.18, 1502, 1.1, Vector3.ZERO, 0.55)
+	# 2) 내부 벽체 코어(통나무 틈새 차단) + 앞뒤 박공벽
+	k.paint(LOG_DARK, 0.84, 0.0, 0.24)
+	k.box(Vector3(6.02, 2.90, 5.82), Vector3(0.0, 2.05, 0.40), 0.0)
+	k.paint(LOG_WARM, 0.80, 0.0, 0.20)
+	k.extrude([Vector2(-3.08, 3.45), Vector2(3.08, 3.45), Vector2(0.0, 6.18)], -2.56, 3.36, 0.35)
+	# 3) 8단 둥근 통나무 벽(네 모서리로 삐죽 튀어나온 전통 귀틀 맞춤!)
+	for row: int in range(8):
+		var ly: float = 0.78 + float(row) * 0.36
+		var col_log: Color = LOG_WARM if row % 2 == 0 else _tint(LOG_WARM, 0.88, 0.05)
+		k.paint(col_log, 0.80, 0.0, 0.22)
+		# 앞(-Z)·뒤(+Z) 가로 통나무(모서리 밖으로 0.45m 돌출)
+		k.cyl(0.20, 7.15, Vector3(0.0, ly, -2.52), "x", 7)
+		k.cyl(0.20, 7.15, Vector3(0.0, ly, 3.32), "x", 7)
+		# 좌(-X)·우(+X) 세로 통나무(반 단 엇갈림)
+		k.cyl(0.20, 6.95, Vector3(-3.04, ly + 0.14, 0.40), "z", 7)
+		k.cyl(0.20, 6.95, Vector3(3.04, ly + 0.14, 0.40), "z", 7)
+		# 튀어나온 통나무 단면의 밝은 절단면(속살)
+		if row % 2 == 0:
+			k.paint(LOG_CUT, 0.84, 0.0, 0.08)
+			for sx: float in [-3.59, 3.59]:
+				k.cyl(0.15, 0.04, Vector3(sx, ly, -2.52), "x", 6)
+				k.cyl(0.15, 0.04, Vector3(sx, ly, 3.32), "x", 6)
+			for sz: float in [-3.09, 3.89]:
+				k.cyl(0.15, 0.04, Vector3(-3.04, ly + 0.14, sz), "z", 6)
+				k.cyl(0.15, 0.04, Vector3(3.04, ly + 0.14, sz), "z", 6)
+	# 4) 지붕(어두운 목조 지붕판 + 서까래 + 두툼한 흰 눈 이불 + 고드름 10개)
+	_gable_roof(k, 0.0, 3.05, 6.18, -4.55, 4.10, 4.18, 0.24, LOG_DARK, 0.84, 0.20)
+	_gable_roof(k, 0.0, 3.28, 6.42, -4.64, 4.18, 4.28, 0.44, SNOW_BRIGHT, 0.94, 0.0)
+	# 지붕 위 용마루를 포근하게 감싼 눈 덩어리(틈 없이 밀착)
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(0.0, 6.56, -0.22), Vector3(0.72, 0.28, 4.35), 3, 7, 0.12, 1510, 1.15, Vector3.ZERO, 0.45)
+	# 앞뒤 처마 밑 노출 대들보·서까래
+	k.paint(LOG_DARK, 0.82, 0.0, 0.22)
+	k.cyl(0.14, 8.95, Vector3(0.0, 6.08, -0.22), "z", 6)
+	for rx: float in [-2.65, 2.65]:
+		k.cyl(0.11, 8.85, Vector3(rx, 4.02, -0.22), "z", 6)
+	# 처마 끝에 매달린 반짝이는 고드름 10개
+	k.paint(ICE_WHITE, 0.26, 0.0, 0.0)
+	for ic: int in range(5):
+		var iz: float = -3.85 + float(ic) * 1.85
+		var il: float = 0.42 + float(ic % 3) * 0.16
+		k.cone(0.012, 0.065, il, Vector3(-4.22, 3.22 - il * 0.5, iz), "y", 5)
+		k.cone(0.012, 0.065, il * 0.9, Vector3(4.22, 3.22 - il * 0.45, iz + 0.4), "y", 5)
+	# 5) 묵직한 북극 돌 굴뚝(지붕 뚫고 올라옴 + 눈 테두리)
+	k.paint(STONE_FOUND, 0.94, 0.0, 0.20)
+	k.box(Vector3(1.18, 3.6, 1.18), Vector3(2.35, 2.4, 1.55), 0.03)
+	k.box(Vector3(0.96, 2.9, 0.96), Vector3(2.35, 5.45, 1.55), 0.03)
+	k.box(Vector3(1.18, 0.22, 1.18), Vector3(2.35, 6.82, 1.55), 0.02)
+	k.paint(SNOW_BRIGHT, 0.94, 0.0, 0.0)
+	_blob(k, Vector3(2.35, 7.02, 1.55), Vector3(0.62, 0.20, 0.62), 3, 6, 0.15, 1515, 1.1, Vector3.ZERO, 0.45)
+	# 6) -Z 전면 지붕 덮인 현관 데크 + 통나무 기둥 + 난간 + 나무 계단 + 장작 더미 + 등불
+	k.paint(LOG_WARM, 0.80, 0.0, 0.24)
+	k.box(Vector3(6.45, 0.14, 1.85), Vector3(0.0, 0.54, -3.55), 0.02)
+	k.paint(LOG_DARK, 0.82, 0.0, 0.22)
+	for px: float in [-2.95, -1.05, 1.05, 2.95]:
+		k.cyl(0.13, 2.85, Vector3(px, 1.98, -4.22), "y", 6)
+	# 현관 양쪽 나무 난간(가운데 계단 입구는 열어 둠)
+	for side_x: float in [-2.0, 2.0]:
+		k.box(Vector3(1.90, 0.10, 0.10), Vector3(side_x, 1.42, -4.22), 0.01)
+		k.box(Vector3(1.90, 0.08, 0.08), Vector3(side_x, 0.98, -4.22), 0.01)
+	# 나무 계단 3단(지면 y=0 연결)
+	k.paint(LOG_WARM, 0.82, 0.0, 0.24)
+	k.box(Vector3(2.05, 0.16, 0.42), Vector3(0.0, 0.40, -4.60), 0.015)
+	k.box(Vector3(2.15, 0.16, 0.44), Vector3(0.0, 0.24, -4.92), 0.015)
+	k.box(Vector3(2.25, 0.14, 0.46), Vector3(0.0, 0.07, -5.24), 0.015)
+	# 현관 오른쪽 처마 아래 차곡차곡 쌓인 장작 더미
+	k.paint(LOG_CUT, 0.82, 0.0, 0.15)
+	for fi: int in range(8):
+		var fx: float = 1.45 + float(fi % 4) * 0.24
+		var fy: float = 0.72 + float(fi / 4) * 0.22
+		k.cyl(0.10, 0.68, Vector3(fx, fy, -3.05), "z", 5)
+	# 7) 전면 목조 문 + 네 면 깊은 창(0.22m 입체 창틀 + 밤에 켜지는 lit_glass) + 현관 등불
+	k.paint(LOG_DARK, 0.82, 0.0, 0.20)
+	k.box(Vector3(1.22, 2.15, 0.22), Vector3(0.0, 1.68, -2.62), 0.02)
+	k.paint(LOG_WARM, 0.78, 0.0, 0.18)
+	k.box(Vector3(0.98, 1.98, 0.12), Vector3(0.0, 1.66, -2.66), 0.015)
+	k.brass()
+	k.ball(0.06, Vector3(0.32, 1.62, -2.74), 6)
+	_recessed_win(k, Vector3(-1.72, 2.02, -2.64), 1.08, 1.02, "front", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(1.72, 2.02, -2.64), 1.08, 1.02, "front", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(0.0, 4.48, -2.56), 0.96, 0.88, "front", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(-3.16, 2.02, -0.35), 1.15, 1.02, "left", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(-3.16, 2.02, 1.65), 1.15, 1.02, "left", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(3.16, 2.02, -0.55), 1.15, 1.02, "right", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(-1.15, 2.02, 3.44), 1.18, 1.02, "back", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(1.15, 2.02, 3.44), 1.18, 1.02, "back", LOG_DARK, 0.22, true)
+	_recessed_win(k, Vector3(0.0, 4.48, 3.36), 0.96, 0.88, "back", LOG_DARK, 0.22, true)
+	_lantern(k, Vector3(-0.78, 2.62, -2.88), 1.05)
+	_lantern(k, Vector3(0.78, 2.62, -2.88), 1.05)
+
 
 
