@@ -80,6 +80,7 @@ func _connect_signals() -> void:
 	engine.goal_completed.connect(func(_g: Dictionary) -> void: _buzz(40))
 	engine.month_passed.connect(_autosave)
 	engine.month_passed.connect(_observe)
+	engine.month_passed.connect(_advise)
 	engine.mission_step.connect(func(info: Dictionary) -> void: _talk(info["talk"]))
 	engine.mission_done.connect(_mission_done)
 	hud.title.play_requested.connect(_new_game)
@@ -151,6 +152,7 @@ func _new_game(cfg: Dictionary) -> void:
 	var m: Dictionary = MissionSystem.current(engine)
 	hud.start_guide(m.get("id", "") == "m01")
 	_guide_from = camera_rig.target_pos
+	_advice_month = 0
 	if not m.is_empty():
 		_talk(m["talk"])
 	_save_in = 1.0 if use_autosave else 0.0
@@ -176,6 +178,29 @@ func _observe() -> void:
 		audio_mgr.play("fanfare")
 	elif not (got["cards"] as Array).is_empty():
 		hud.toast(tr("UI_NEW_CARD") % Album.title(got["cards"][0]), "info")
+
+
+# 배울 때가 된 일을 회사 사람이 한 번 알려 준다. 길잡이, 운전, 계획 중에는 끼어들지 않는다
+var _advice_month: int = 0
+
+
+func _advise() -> void:
+	if hud.guide_at >= 0 or hud.story.visible or hud.title.visible or tool != "" or camera_rig.driving_locked or Soak.wanted():
+		return
+	var seen: Dictionary = Career.d["seen"]
+	_advice_month = mini(_advice_month, Ext.month_no(engine))
+	var a: Dictionary = Advice.pick(engine, seen, _advice_month)
+	if a.is_empty():
+		return
+	seen["tip_" + String(a["id"])] = true
+	Career.save_file()
+	_advice_month = Ext.month_no(engine)
+	hud.story.play([[a["who"], a["text"]]])
+	if a.has("open"):
+		hud.story.finished.connect(func() -> void:
+			if hud.open_tab != "biz":
+				hud.toggle_panel("biz")
+			hud.open_business(a["open"]), CONNECT_ONE_SHOT)
 
 
 func _buzz(ms: int) -> void:
