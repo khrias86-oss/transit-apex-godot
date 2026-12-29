@@ -356,8 +356,8 @@ func _s_cab() -> void:
 	for _i: int in range(50):
 		await process_frame
 	_cap.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_cap.offset_top = 122
-	_cap.offset_bottom = 122
+	_cap.offset_top = 158
+	_cap.offset_bottom = 158
 	_say("원하면 운전석에 앉아 직접 몹니다")
 	await _open_curtain()
 	for i: int in range(270):

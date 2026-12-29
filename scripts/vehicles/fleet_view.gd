@@ -117,7 +117,7 @@ func _flight(route: Dictionary) -> LanePath:
 		else:
 			var k: float = (u - 0.05) / 0.9
 			p = p1.bezier_interpolate(p1 + da * pull, p2 - db * pull, p2, k)
-			p.y = lerpf(p1.y, p2.y, k) + top * smoothstep(0.0, 0.42, k) * (1.0 - smoothstep(0.52, 1.0, k))
+			p.y = lerpf(p1.y, p2.y, k) + top * _climb(k / 0.40) * _climb((1.0 - k) / 0.46)
 		raw.append(p)
 	var acc: Array = [0.0]
 	for i: int in range(1, raw.size()):
@@ -132,6 +132,12 @@ func _flight(route: Dictionary) -> LanePath:
 	for i: int in range(n):
 		lp.index_s.append(lp.length * float(i) / float(maxi(1, n - 1)))
 	return lp
+
+
+# 바퀴가 뜨자마자 오르기 시작해서 위에서 천천히 눕는다. 활주로 끝의 나무를 스치지 않게
+static func _climb(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return lerpf(x * x * (3.0 - 2.0 * x), 1.0 - (1.0 - x) * (1.0 - x), 0.55)
 
 
 func _runway_dir(sid: String, other: String) -> Vector3:

@@ -746,6 +746,22 @@ func show_grid(on: bool) -> void:
 	mat_terrain.set_shader_parameter("grid_amount", 1.0 if on else 0.0)
 
 
+# 활주로 앞뒤 여덟 칸은 비행기가 낮게 지나는 자리라 나무와 건물을 두지 않는다
+func _under_flight(x: int, y: int) -> bool:
+	for st: Dictionary in engine.state["stations"]:
+		if st["kind"] != "airport":
+			continue
+		var dx: int = absi(x - int(st["x"]))
+		var dy: int = absi(y - int(st["y"]))
+		if String(st.get("axis", "h")) == "v":
+			var swap: int = dx
+			dx = dy
+			dy = swap
+		if dx <= 9 and dy <= (0 if dx < 6 else 1):
+			return true
+	return false
+
+
 func _occupied(x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= _grid_w or y >= _grid_h:
 		return false
@@ -783,7 +799,7 @@ func _nature_sig(key: Vector2i) -> int:
 	var sig: int = hash([engine.state["config"]["seed"], engine.state["config"].get("preset", ""), _detail, int(engine.state["era"])])
 	for y: int in range(key.y * CHUNK_TILES - 1, (key.y + 1) * CHUNK_TILES + 1):
 		for x: int in range(key.x * CHUNK_TILES - 1, (key.x + 1) * CHUNK_TILES + 1):
-			sig = hash(sig * 2 + int(_occupied(x, y)))
+			sig = hash(sig * 4 + int(_occupied(x, y)) + 2 * int(_under_flight(x, y)))
 	return sig
 
 
@@ -852,6 +868,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	var grass: Array = []
 	var rock: Array = []
 	var spots: Dictionary = {}
+	var flights: bool = (engine.state["stations"] as Array).any(func(st: Dictionary) -> bool: return st["kind"] == "airport")
 	var tuft_n: int = 0
 	var wood: float = Lands.of(engine)["look"].get("trees", 1.0)
 	var rng := RandomNumberGenerator.new()
@@ -859,7 +876,7 @@ func _plant_chunk(key: Vector2i) -> void:
 		for x: int in range(key.x * CHUNK_TILES, mini(_grid_w, (key.x + 1) * CHUNK_TILES)):
 			var t: Dictionary = engine.state["tiles"][y * _grid_w + x]
 			var terr: String = t["terrain"]
-			if terr == "water" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "":
+			if terr == "water" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or (flights and _under_flight(x, y)):
 				continue
 			rng.seed = hash([engine.state["config"]["seed"], x, y])  # 칸마다 고정된 씨앗이라 다시 심어도 같은 숲이 된다
 			var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
