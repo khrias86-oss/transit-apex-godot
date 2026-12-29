@@ -340,10 +340,12 @@ func _commit(root: Node3D, lot: Dictionary) -> void:
 	var ties: Array = lot["ties"]
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = _sleeper
 	mm.instance_count = ties.size()
 	for i: int in range(ties.size()):
 		mm.set_instance_transform(i, ties[i])
+		mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = ModelLib.material()

@@ -129,3 +129,12 @@ func index_at(s: float) -> float:
 		return 0.0
 	var i: int = clampi(index_s.bsearch(s, false) - 1, 0, index_s.size() - 2)
 	return float(i) + clampf((s - index_s[i]) / maxf(0.001, index_s[i + 1] - index_s[i]), 0.0, 1.0) - float(lead)
+
+
+# 운전 화면이 쓰는 이름
+func sample_baked(s: float) -> Vector3:
+	return at(s)
+
+
+func get_baked_length() -> float:
+	return length

@@ -12,7 +12,7 @@ extends DrivingSubGameBase
 
 signal horn_blasted()
 
-var _curve: Curve3D
+var _curve: LanePath
 var _camera: Camera3D
 var _cab_root: Node3D
 var _throttle_lever: Node3D
@@ -49,7 +49,7 @@ func get_plugin_id() -> String:
 func set_rain_mode(active: bool) -> void:
 	_rain_wipers = active
 
-func start_session(vehicle: Dictionary, route: Dictionary, curve: Curve3D, camera: Camera3D) -> void:
+func start_session(vehicle: Dictionary, route: Dictionary, curve: LanePath, camera: Camera3D) -> void:
 	super.start_session(vehicle, route, curve, camera)
 	_curve = curve
 	_camera = camera

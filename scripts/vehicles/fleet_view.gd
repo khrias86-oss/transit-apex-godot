@@ -1,0 +1,440 @@
+class_name FleetView
+extends Node3D
+
+# 모든 차량. 모형마다 거리별 세 묶음(MultiMesh)으로 그려 수백 량이 달려도 그리기 호출이 늘지 않는다.
+# 차 한 량은 앞뒤 대차 두 점을 곡선 위에 놓고 그 사이에 걸친다. 그래서 굽은 길에서 차체가 레일을 가로지르지 않는다.
+
+const LOD_AT: Array = [34.0, 110.0]
+const FAR_SKIP: float = 420.0
+const MAX_HEADLIGHTS: int = 6
+const STRIDE: int = 20                 # 변환 12 + 색 4 + 개체 값 4
+
+# 화물 → 화차
+const WAGON_OF: Dictionary = {
+	"coal": "wagon_coal", "iron": "wagon_ore", "timber": "wagon_timber", "steel": "wagon_steel", "goods": "wagon_box",
+	"crude_oil": "wagon_tank", "fuel": "wagon_tank", "containers": "wagon_container", "silicon": "wagon_stone",
+	"semiconductors": "wagon_container", "pharma": "wagon_reefer", "ecommerce": "wagon_container", "lithium": "wagon_ore",
+	"batteries": "wagon_container", "evs": "wagon_cars", "hydrogen": "wagon_tank", "grain": "wagon_grain", "livestock": "wagon_stock",
+	"stone": "wagon_stone", "food": "wagon_reefer", "cement": "wagon_grain", "machinery": "wagon_machine", "mail": "mail_van"
+}
+# 차량 → [모형, 길이(m)] 목록. 화물열차의 뒤쪽은 _consist에서 화물에 맞춰 붙인다
+const LOOKS: Dictionary = {
+	"bus_city_1": [["bus_1950", 9.5]], "bus_city_2": [["bus_1975", 11.0]], "bus_ev_4": [["bus_2020", 18.0]],
+	"road_truck_1": [["truck_1950_box", 8.0]], "road_semi_2": [["truck_1975_container", 15.5]], "road_cold_3": [["truck_2000_reefer", 16.0]], "road_ev_4": [["truck_2020_ev", 16.0]],
+	"sea_ferry_1": [["ferry_1950", 70.0]], "sea_bulk_1": [["ship_1950_cargo", 95.0]], "sea_container_2": [["ship_1975_container", 200.0]], "sea_h2_5": [["ship_2035_h2", 180.0]],
+	"air_prop_1": [["plane_1950_prop", 35.0]], "air_jet_2": [["plane_1975_narrow", 38.0]], "air_cargo_3": [["plane_2000_cargo", 64.0]], "air_drone_5": [["plane_2035_vtol", 18.0]]
+}
+
+var engine: TycoonEngine
+var world: WorldBuilder3D
+var hidden_vehicle: String = ""
+
+var _lanes: Dictionary = {}           # 노선 id → LanePath(도로·바다·하늘)
+var _seen: Dictionary = {}            # 차량 id → 화면용 기록
+var _sets: Dictionary = {}            # "모형/단계" → {node, buf, n}
+var _infra: int = -1
+var _t: float = 0.0
+var _lamps: Array = []
+var _smoke: SmokeField
+var _center := Vector3.ZERO
+
+
+func bind(eng: TycoonEngine, wb: WorldBuilder3D) -> void:
+	engine = eng
+	world = wb
+	engine.world_rebuilt.connect(func() -> void: _lanes.clear(); _seen.clear())
+	for _i: int in range(MAX_HEADLIGHTS):
+		var l := SpotLight3D.new()
+		l.spot_range = 26.0
+		l.spot_angle = 24.0
+		l.spot_attenuation = 1.1
+		l.light_color = Color("#ffe6bd")
+		l.visible = false
+		add_child(l)
+		_lamps.append(l)
+	_smoke = SmokeField.new()
+	add_child(_smoke)
+	world.fleet_smoke = _smoke
+
+
+# ===== 길 =====
+func lane(route: Dictionary) -> LanePath:
+	if route["mode"] == "rail":
+		return world.tracks.lane_of(route)
+	if not _lanes.has(route["id"]):
+		match String(route["mode"]):
+			"air": _lanes[route["id"]] = _flight(route)
+			"sea": _lanes[route["id"]] = LanePath.build(route["path"], _flat(route["path"], 0.10), world.grid_flat, 2.0)
+			"road": _lanes[route["id"]] = LanePath.build(route["path"], world.road_heights(route["path"]), world.grid_flat, 0.46)
+			_: _lanes[route["id"]] = LanePath.build(route["path"], world.track_heights(route["path"]), world.grid_flat, 2.6)
+	return _lanes[route["id"]]
+
+
+static func _flat(path: Array, y: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(path.size())
+	out.fill(y)
+	return out
+
+
+# 하늘길: 활주로를 달려 떠오르고, 순항하다가, 활주로 방향으로 내려앉는다.
+func _flight(route: Dictionary) -> LanePath:
+	var ids: Array = route["station_ids"]
+	var lp := LanePath.new()
+	var n: int = (route["path"] as Array).size()
+	var a: Vector3 = _runway(ids[0], true, ids[-1])
+	var b: Vector3 = _runway(ids[-1], false, ids[0])
+	var da: Vector3 = _runway_dir(ids[0], ids[-1])
+	var db: Vector3 = -_runway_dir(ids[-1], ids[0])
+	var dist: float = a.distance_to(b)
+	var roll: float = 9.0
+	var p1: Vector3 = a + da * roll
+	var p2: Vector3 = b - db * roll
+	var pull: float = clampf(dist * 0.4, 12.0, 90.0)
+	var top: float = clampf(dist * 0.16, 10.0, 42.0)
+	var raw: Array = []
+	for i: int in range(161):
+		var u: float = float(i) / 160.0
+		var p: Vector3
+		if u < 0.05:
+			p = a.lerp(p1, u / 0.05)
+		elif u > 0.95:
+			p = p2.lerp(b, (u - 0.95) / 0.05)
+		else:
+			var k: float = (u - 0.05) / 0.9
+			p = p1.bezier_interpolate(p1 + da * pull, p2 - db * pull, p2, k)
+			p.y = lerpf(p1.y, p2.y, k) + top * smoothstep(0.0, 0.42, k) * (1.0 - smoothstep(0.52, 1.0, k))
+		raw.append(p)
+	var acc: Array = [0.0]
+	for i: int in range(1, raw.size()):
+		acc.append(float(acc[-1]) + (raw[i] as Vector3).distance_to(raw[i - 1]))
+	lp.length = acc[-1]
+	var j: int = 0
+	for k: int in range(ceili(lp.length / LanePath.STEP) + 1):
+		var s: float = minf(lp.length, float(k) * LanePath.STEP)
+		while j < raw.size() - 2 and float(acc[j + 1]) < s:
+			j += 1
+		lp.pos.append((raw[j] as Vector3).lerp(raw[j + 1], (s - float(acc[j])) / maxf(0.0001, float(acc[j + 1]) - float(acc[j]))))
+	for i: int in range(n):
+		lp.index_s.append(lp.length * float(i) / float(maxi(1, n - 1)))
+	return lp
+
+
+func _runway_dir(sid: String, other: String) -> Vector3:
+	var st: Dictionary = engine._find_station(sid)
+	var to: Dictionary = engine._find_station(other)
+	if st.is_empty() or to.is_empty():
+		return Vector3.RIGHT
+	var d := Vector2(float(to["x"]) - float(st["x"]), float(to["y"]) - float(st["y"]))
+	if String(st.get("axis", "h")) == "v":
+		return Vector3(0, 0, signf(d.y) if d.y != 0.0 else 1.0)
+	return Vector3(signf(d.x) if d.x != 0.0 else 1.0, 0, 0)
+
+
+func _runway(sid: String, _start: bool, other: String) -> Vector3:
+	var st: Dictionary = engine._find_station(sid)
+	if st.is_empty():
+		return Vector3.ZERO
+	var c: Vector3 = world.tile_center(st["x"], st["y"])
+	var d: Vector3 = _runway_dir(sid, other)
+	var side: Vector3 = Vector3(-d.z, 0, d.x)
+	var p: Vector3 = c - d * 6.0 + side * 0.0
+	p.y = world.station_y(st) + 0.08
+	return p
+
+
+# ===== 편성 =====
+func _consist(v: Dictionary) -> Array:
+	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+	if LOOKS.has(v["spec_id"]):
+		return LOOKS[v["spec_id"]]
+	var n: int = int(v.get("cars", spec["cars"]))
+	var out: Array = []
+	match String(spec.get("look", "")):
+		"steam": out = [["steam_loco", 12.6], ["steam_tender", 7.6]]
+		"diesel": out = [["diesel_loco", 17.0]]
+		"electric": out = [["electric_loco", 17.6]]
+		"hsr":
+			out = [["hsr_head", 25.0]]
+			for _i: int in range(maxi(0, n - 1)):
+				out.append(["hsr_car", 24.5])
+			out.append(["hsr_head", 25.0, true])
+			return out
+		_:
+			for _i: int in range(n):
+				out.append(["hsr_car", 24.5])
+			return out
+	# 싣고 있는 화물의 비율대로 화차를 나눈다. 비어 있으면 마지막에 날랐던 구성을 지킨다
+	var want: Dictionary = {}
+	var total: int = 0
+	for b: Dictionary in v["loads"]:
+		var kind: String = ("coach_1950" if int(engine.state["era"]) < 2 else "coach_1975") if b["cargo"] == "passengers" else String(WAGON_OF.get(b["cargo"], "wagon_box"))
+		want[kind] = int(want.get(kind, 0)) + int(b["qty"])
+		total += int(b["qty"])
+	if want.is_empty():
+		want = _seen.get(v["id"], {}).get("want", {"coach_1950" if int(engine.state["era"]) < 2 else "coach_1975": 1})
+		for k: String in want:
+			total += int(want[k])
+	var kinds: Array = want.keys()
+	kinds.sort_custom(func(x: String, y: String) -> bool: return int(want[x]) > int(want[y]) if int(want[x]) != int(want[y]) else x < y)
+	var left: int = n
+	for i: int in range(kinds.size()):
+		var part: int = left if i == kinds.size() - 1 else clampi(roundi(float(n) * float(want[kinds[i]]) / float(maxi(1, total))), 1 if left > 0 else 0, left)
+		left -= part
+		for _k: int in range(part):
+			out.append([kinds[i], 20.4 if kinds[i] in ["coach_1950", "coach_1975", "mail_van"] else 13.6])
+	if _seen.has(v["id"]):
+		_seen[v["id"]]["want"] = want
+	return out
+
+
+# ===== 매 프레임 =====
+func _process(delta: float) -> void:
+	if engine == null or world == null or engine.state.is_empty() or world.tracks == null:
+		return
+	_t += delta
+	if _infra != engine.infra_version:
+		_infra = engine.infra_version
+		_lanes.clear()
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var eye: Vector3 = cam.global_position if cam != null else Vector3.ZERO
+	for key: String in _sets:
+		_sets[key]["n"] = 0
+	var night: float = world._night_factor
+	var lamp_list: Array = []
+	var alive: Dictionary = {}
+	for v: Dictionary in engine.state["vehicles"]:
+		var route: Dictionary = engine._find_route(v["route_id"])
+		if route.is_empty() or (route["path"] as Array).size() < 2:
+			continue
+		alive[v["id"]] = true
+		_draw(v, route, delta, eye, night, lamp_list)
+	for vid: String in _seen.keys():
+		if not alive.has(vid):
+			_seen.erase(vid)
+	for key: String in _sets:
+		var s: Dictionary = _sets[key]
+		var mm: MultiMesh = (s["node"] as MultiMeshInstance3D).multimesh
+		if int(s["n"]) > 0:
+			mm.buffer = s["buf"]
+		mm.visible_instance_count = s["n"]
+	lamp_list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i: int in range(_lamps.size()):
+		var l: SpotLight3D = _lamps[i]
+		l.visible = i < lamp_list.size() and night > 0.25
+		if l.visible:
+			l.look_at_from_position(lamp_list[i][1], lamp_list[i][1] + lamp_list[i][2], Vector3.UP)
+			l.light_energy = 5.0 * night
+
+
+func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: float, lamp_list: Array) -> void:
+	var lp: LanePath = lane(route)
+	if lp.length < 0.3:
+		return
+	var dir: int = int(v["direction"])
+	var n: int = (route["path"] as Array).size()
+	var i: int = int(v["path_index"])
+	var j: int = clampi(i + dir, 0, n - 1)
+	var pa: Vector2 = route["path"][i]
+	var pb: Vector2 = route["path"][j]
+	var gone: float = clampf(pa.distance_to(Vector2(v["x"], v["y"])) / maxf(0.001, pa.distance_to(pb)), 0.0, 1.0)
+	var goal: float = lp.dist_at(float(i) + float(j - i) * gone)
+	var rec: Dictionary = _seen.get_or_add(v["id"], {"s": goal, "face": dir, "want": {}, "sig": -1, "list": [], "speed": 0.0, "puff": 0.0})
+	var sig: int = hash([v["loads"].map(func(b: Dictionary) -> Array: return [b["cargo"], b["qty"]]), v.get("cars", 0), int(engine.state["era"])])
+	if rec["sig"] != sig and (v["state"] == "loading" or (rec["list"] as Array).is_empty()):
+		rec["sig"] = sig
+		rec["list"] = _consist(v)
+	# 엔진은 0.1초마다 움직이므로 화면은 그 사이를 부드럽게 잇는다
+	var before: float = rec["s"]
+	rec["s"] = goal if absf(goal - before) > 14.0 else lerpf(before, goal, clampf(delta * 9.0, 0.0, 1.0))
+	var moved: float = float(rec["s"]) - before
+	rec["speed"] = lerpf(float(rec["speed"]), absf(moved) / maxf(0.0001, delta), clampf(delta * 4.0, 0.0, 1.0))
+	if v["id"] == hidden_vehicle:
+		return
+	var mode: String = route["mode"]
+	var list: Array = rec["list"]
+	var rail: bool = mode == "rail"
+	var scale: float = 0.25 * (0.5 if mode == "sea" and float(list[0][1]) > 100.0 else (0.7 if mode == "sea" else (0.6 if mode == "air" else 1.0)))
+	var total: float = 0.0
+	for c: Array in list:
+		total += float(c[1]) * scale
+	var half: float = total * 0.5
+	# 앞뒤가 다른 증기기관차는 역에 서 있는 동안 전차대에서 돌아 나온 것으로 본다. 그 밖의 열차는 밀고 간다
+	if v["state"] == "loading" or not rail:
+		if rail and list[0][0] == "steam_loco":
+			rec["face"] = dir
+		elif not rail:
+			rec["face"] = dir
+	var face: int = rec["face"]
+	# 엔진의 위치는 열차 머리다. 역에서는 열차 가운데가 역 가운데에 오도록 승강장 안에서 조금씩 앞으로 밀어 준다
+	var mid: float = float(rec["s"])
+	if rail:
+		mid = _middle(route, lp, float(rec["s"]), dir, half)
+	var far: float = lp.at(clampf(mid, 0.0, lp.length)).distance_to(eye)
+	if far > FAR_SKIP:
+		return
+	var slot: Dictionary = v.get("plats", {})
+	if rail and v["state"] == "waiting" and slot.is_empty() and route["kinds"][i] == Traffic.STATION and (v["body"] as Array).is_empty():
+		return  # 승강장이 없어 차량기지로 물러난 열차
+	var slot_of := func(k: int) -> int:
+		return int(slot.get(route["halts"][k], 0)) if route.has("halts") else 0
+	var col: Color = engine.get_company(v["owner_id"]).get("color", Color.WHITE)
+	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+	col = (spec["color"] as Color).lerp(col, 0.12) if v["owner_id"] == "player" else col.darkened(0.25)
+	col = col.srgb_to_linear()
+	var along: float = half
+	for ci: int in range(list.size()):
+		var car: Array = list[ci]
+		var len: float = float(car[1]) * scale
+		var s: float = mid + float(face) * (along - len * 0.5)
+		along -= len
+		var front: Vector3
+		var back: Vector3
+		if mode == "sea" or mode == "air":
+			front = _point(route, lp, s + float(face) * len * 0.2, dir, mode, slot_of)
+			back = _point(route, lp, s - float(face) * len * 0.2, dir, mode, slot_of)
+		else:
+			front = _point(route, lp, s + float(face) * len * 0.34, dir, mode, slot_of)
+			back = _point(route, lp, s - float(face) * len * 0.34, dir, mode, slot_of)
+		var fwd: Vector3 = front - back
+		if fwd.length_squared() < 0.0001:
+			fwd = lp.ahead(s) * float(face)
+		fwd = fwd.normalized()
+		var up := Vector3.UP
+		var at: Vector3 = (front + back) * 0.5
+		if mode == "sea":
+			var roll: float = sin(_t * 0.8 + float(hash(v["id"]) % 60)) * 0.018
+			at.y += sin(_t * 0.7 + float(hash(v["id"]) % 60)) * 0.025
+			up = (Vector3.UP + fwd.cross(Vector3.UP) * roll).normalized()
+		elif mode == "air":
+			# 도는 쪽으로 기울인다
+			var bend: float = lp.ahead(s + 6.0).cross(lp.ahead(s - 6.0)).y
+			up = (Vector3.UP + fwd.cross(Vector3.UP) * clampf(-bend * 1.6 * float(face) * float(face), -0.55, 0.55)).normalized()
+		elif rail:
+			# 주행 진동과 굽은 길의 캔트
+			var cant: float = lp.ahead(s + 2.0).cross(lp.ahead(s - 2.0)).y
+			var sway: float = sin(s * 1.7 + float(ci)) * 0.0035 * clampf(float(rec["speed"]) / 8.0, 0.0, 1.0)
+			up = (Vector3.UP + lp.right(s) * (cant * 0.10 + sway)).normalized()
+		var b := Basis.looking_at(-fwd if car.size() > 2 else fwd, up).scaled(Vector3.ONE * scale)
+		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far)
+		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
+			lamp_list.append([far, at + fwd * len * 0.55 + Vector3(0, 0.45, 0), fwd + Vector3(0, -0.12, 0)])
+		if ci == 0 and far < 210.0 and delta > 0.0:
+			_puff(rec, v, spec, at, fwd, up, scale, delta, far)
+	if mode == "sea" and far < 170.0:
+		_smoke.wake(v["id"], lp, float(rec["s"]), dir, float(rec["speed"]), total)
+
+
+# 역 근처에서 머리 위치를 열차 가운데 위치로 바꾼다
+func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -> float:
+	var near: float = INF
+	for stop: int in route["stops"]:
+		near = minf(near, absf(s - lp.dist_at(float(stop))))
+	var push: float = half * (1.0 - clampf(near / maxf(half, 4.0), 0.0, 1.0))
+	return s + float(dir) * (push - half)
+
+
+func _point(route: Dictionary, lp: LanePath, s: float, dir: int, mode: String, slot_of: Callable) -> Vector3:
+	var q: float = clampf(s, 0.0, lp.length)
+	var p: Vector3 = lp.at(q)
+	if q != s:
+		p += lp.ahead(q) * (s - q)
+	if mode == "rail":
+		p += lp.right(q) * world.tracks.side_at(route, lp, q, dir, slot_of)
+	elif mode == "road":
+		p += lp.right(q) * RoadView.LANE * float(dir) + Vector3(0, RoadView.LIFT, 0)
+	elif mode == "sea":
+		p += lp.right(q) * 0.9 * float(dir)
+	return p
+
+
+func _add(id: String, t: Transform3D, col: Color, seed_val: float, far: float) -> void:
+	var lod: int = 0 if far < LOD_AT[0] else (1 if far < LOD_AT[1] else 2)
+	var key: String = "%s/%d" % [id, lod]
+	if not _sets.has(key):
+		if not ModelLib.names().has(id):
+			return
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = ModelLib.mesh(id, lod)
+		mm.instance_count = 16
+		mm.visible_instance_count = 0
+		mm.custom_aabb = AABB(Vector3(-2000, -50, -2000), Vector3(4000, 200, 4000))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = ModelLib.instanced_material()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		var buf := PackedFloat32Array()
+		buf.resize(16 * STRIDE)
+		_sets[key] = {"node": node, "buf": buf, "n": 0}
+	var set_rec: Dictionary = _sets[key]
+	var k: int = set_rec["n"]
+	var mm2: MultiMesh = (set_rec["node"] as MultiMeshInstance3D).multimesh
+	if k >= mm2.instance_count:
+		mm2.instance_count *= 2
+		var grown: PackedFloat32Array = set_rec["buf"]
+		grown.resize(mm2.instance_count * STRIDE)
+		set_rec["buf"] = grown
+	var o: int = k * STRIDE
+	var buf2: PackedFloat32Array = set_rec["buf"]
+	var x: Vector3 = t.basis.x
+	var y: Vector3 = t.basis.y
+	var z: Vector3 = t.basis.z
+	var row: Array = [x.x, y.x, z.x, t.origin.x, x.y, y.y, z.y, t.origin.y, x.z, y.z, z.z, t.origin.z, 1.0, 1.0, 1.0, 1.0, col.r, col.g, col.b, seed_val]
+	for q: int in range(STRIDE):
+		buf2[o + q] = row[q]
+	set_rec["buf"] = buf2
+	set_rec["n"] = k + 1
+
+
+# ===== 연기 =====
+# 힘을 쓸 때(출발, 오르막) 짙고 자주, 미끄러질 때는 옅다.
+func _puff(rec: Dictionary, v: Dictionary, spec: Dictionary, at: Vector3, fwd: Vector3, up: Vector3, scale: float, delta: float, _far: float) -> void:
+	var look: String = spec.get("look", "")
+	var speed: float = rec["speed"]
+	var top: float = float(v["speed"]) * 4.0
+	var effort: float = clampf(1.2 - speed / maxf(0.1, top), 0.15, 1.0) if speed > 0.05 else 0.05
+	var steam: bool = look == "steam"
+	if not steam and look != "diesel" and look != "truck" and look != "ferry" and look != "ship":
+		return
+	rec["puff"] = float(rec["puff"]) + delta * ((3.0 + speed * 1.5) if steam else 5.0) * (0.35 + effort)
+	if float(rec["puff"]) < 1.0:
+		return
+	rec["puff"] = 0.0
+	match look:
+		"steam": _smoke.emit(at + fwd * 5.35 * scale + up * 4.3 * scale, fwd * speed * 0.35 + Vector3(0, 2.2 + effort * 1.6, 0), 0.32 + 0.30 * effort, Color(0.86, 0.86, 0.87, 0.55).lerp(Color(0.20, 0.19, 0.18, 0.75), effort * 0.75), 2.6)
+		"diesel": _smoke.emit(at + up * 4.2 * scale, fwd * speed * 0.3 + Vector3(0, 1.8, 0), 0.18, Color(0.16, 0.16, 0.17, 0.42 * effort), 1.3)
+		"truck": _smoke.emit(at + fwd * 1.5 * scale + up * 2.6 * scale, Vector3(0, 0.8, 0), 0.07, Color(0.3, 0.3, 0.3, 0.30 * effort), 0.8)
+		_: _smoke.emit(at + up * 16.0 * scale - fwd * 4.0 * scale, Vector3(0, 1.2, 0), 0.45, Color(0.30, 0.29, 0.28, 0.40), 3.4)
+
+
+# ===== 다른 화면에서 쓰는 값 =====
+func get_route_curve(route_id: String) -> LanePath:
+	return lane(engine._find_route(route_id))
+
+
+func curve_position(vehicle_id: String) -> float:
+	return float(_seen[vehicle_id]["s"]) if _seen.has(vehicle_id) else 0.0
+
+
+func side_offset(vehicle_id: String) -> Vector3:
+	for v: Dictionary in engine.state["vehicles"]:
+		if v["id"] == vehicle_id and _seen.has(vehicle_id):
+			var route: Dictionary = engine._find_route(v["route_id"])
+			if route["mode"] != "rail":
+				return Vector3.ZERO
+			var lp: LanePath = lane(route)
+			var s: float = _seen[vehicle_id]["s"]
+			return lp.right(s) * world.tracks.side_at(route, lp, s, int(v["direction"]), func(k: int) -> int: return int((v["plats"] as Dictionary).get(route["halts"][k], 0)))
+	return Vector3.ZERO
+
+
+# 차량의 화면 위치(카메라 따라가기용)
+func position_of(vehicle_id: String) -> Vector3:
+	for v: Dictionary in engine.state["vehicles"]:
+		if v["id"] == vehicle_id and _seen.has(vehicle_id):
+			return lane(engine._find_route(v["route_id"])).at(_seen[vehicle_id]["s"])
+	return Vector3.INF

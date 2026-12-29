@@ -7,11 +7,13 @@ const TICK_RATE: float = 10.0        # 1배속에서 초당 틱
 const MAX_TICKS_PER_FRAME: int = 12  # 이보다 밀리면 남은 시간을 버린다(느린 기기에서 멈춘 듯 보이지 않게)
 
 @onready var world_builder: WorldBuilder3D = $WorldBuilder3D
-@onready var vehicle_manager: VehicleManager3D = $VehicleManager3D
+@onready var vehicle_manager: FleetView = $VehicleManager3D
 @onready var camera_rig: CameraRig3D = $CameraRig3D
 @onready var cab_driving: CabDriving3D = $CabDriving3D
 @onready var hud: HudController = $HudController
 @onready var audio_mgr: AudioManager = $AudioManager
+
+const MAP_SIDE: int = 150
 
 var engine: TycoonEngine
 var _accum: float = 0.0
@@ -34,9 +36,10 @@ var _speed_before_drive: int = 1
 func _ready() -> void:
 	Quality.apply_scale(get_window())
 	get_window().size_changed.connect(func() -> void: Quality.apply_scale(get_window()))
-	engine = TycoonEngine.new({"seed": 202604, "start_era": 1, "ai_count": 2})
+	engine = TycoonEngine.new({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE})
 	world_builder.bind_engine(engine)
 	vehicle_manager.bind(engine, world_builder)
+	camera_rig.sky = $SkyRig
 	camera_rig.set_world(world_builder)
 	hud.labels.world = world_builder
 	hud.labels.camera = camera_rig.camera
@@ -52,6 +55,7 @@ func _ready() -> void:
 
 func _connect_signals() -> void:
 	engine.sfx_requested.connect(func(s: String) -> void: audio_mgr.play(s))
+	engine.weather_changed.connect(func(w: String) -> void: ($SkyRig as SkyRig).set_weather(w))
 	engine.weather_changed.connect(func(w: String) -> void: cab_driving.set_rain_mode(w == "rain" or w == "storm"))
 	engine.goal_completed.connect(func(_g: Dictionary) -> void: _buzz(40))
 	engine.month_passed.connect(_autosave)
@@ -88,6 +92,7 @@ func _connect_signals() -> void:
 	hud.new_game_requested.connect(func(cfg: Dictionary) -> void:
 		cfg["seed"] = randi() % 900000 + 100000
 		_cancel_tool()
+		cfg.merge({"width": MAP_SIDE, "height": MAP_SIDE})
 		engine.new_game(cfg)
 		_focus_start()
 		hud.refresh())
@@ -125,7 +130,7 @@ func _notification(what: int) -> void:
 func _focus_start() -> void:
 	var pairs: Array = AiSystem.rank_pairs(engine, "player", "rail")
 	if not (engine.state["routes"] as Array).is_empty() or pairs.is_empty():
-		camera_rig.focus_world_pos(world_builder.grid_to_world(14, 14), 58.0)
+		camera_rig.focus_world_pos(world_builder.grid_to_world(MAP_SIDE / 2, MAP_SIDE / 2), 58.0)
 		return
 	camera_rig.focus_pair(world_builder.grid_to_world(pairs[0]["a"].x, pairs[0]["a"].y), world_builder.grid_to_world(pairs[0]["b"].x, pairs[0]["b"].y))
 

@@ -8,8 +8,6 @@ signal drag_moved(tile_pos: Vector2i)
 signal drag_ended
 
 @export var camera: Camera3D
-@export var sun_light: DirectionalLight3D
-@export var world_env: WorldEnvironment
 
 var world: WorldBuilder3D
 # 끌기를 시작할 때 묻는다. true를 돌려주면 지도 이동 대신 경로 고치기로 쓴다
@@ -39,6 +37,10 @@ var _drag_origin_screen := Vector2.ZERO
 
 # Atmosphere Lighting Mode ("day" | "sunset" | "night")
 var lighting_mode: String = "day"
+var sky: SkyRig
+
+const DIST_MIN: float = 6.0
+const DIST_MAX: float = 330.0
 
 func _ready() -> void:
 	_apply_lighting_preset("day")
@@ -55,83 +57,18 @@ func cycle_lighting_mode() -> String:
 	_apply_lighting_preset(lighting_mode)
 	return lighting_mode
 
-func _apply_lighting_preset(mode: String) -> void:
-	if sun_light == null or world_env == null or world_env.environment == null:
-		return
-	var env: Environment = world_env.environment
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	var sky_mat: PhysicalSkyMaterial = null
-	if env.sky and env.sky.sky_material is PhysicalSkyMaterial:
-		sky_mat = env.sky.sky_material
+const PRESET_HOUR: Dictionary = {"day": 10.5, "sunset": 18.2, "night": 22.5}
 
-	var probe: ReflectionProbe = get_node_or_null("../WorldReflectionProbe")
-	match mode:
-		"day":
-			sun_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
-			sun_light.light_color = Color("#fff8eb")
-			sun_light.light_energy = 2.15
-			env.ambient_light_color = Color("#bcd6ee")
-			env.ambient_light_energy = 0.85
-			env.fog_light_color = Color("#aed4f2")
-			env.fog_density = 0.0006
-			env.volumetric_fog_density = 0.0020
-			env.volumetric_fog_albedo = Color("#dceef9")
-			env.glow_intensity = 0.42
-			env.glow_hdr_threshold = 1.18
-			if sky_mat:
-				sky_mat.rayleigh_coefficient = 1.85
-				sky_mat.mie_coefficient = 0.0055
-				sky_mat.turbidity = 3.8
-			if probe:
-				probe.intensity = 1.05
-				probe.ambient_color = Color("#c8e2f8")
-				probe.ambient_color_energy = 0.35
-			if world: world.set_night_factor(0.0)
-		"sunset":
-			sun_light.rotation_degrees = Vector3(-14.0, 65.0, 0.0)
-			sun_light.light_color = Color("#ff9c54")
-			sun_light.light_energy = 2.15
-			env.ambient_light_color = Color("#d8b3a4")
-			env.ambient_light_energy = 0.75
-			env.fog_light_color = Color("#e09f7d")
-			env.fog_density = 0.0012
-			env.volumetric_fog_density = 0.0068
-			env.volumetric_fog_albedo = Color("#f5b895")
-			env.glow_intensity = 0.55
-			env.glow_hdr_threshold = 1.12
-			if sky_mat:
-				sky_mat.rayleigh_coefficient = 2.6
-				sky_mat.mie_coefficient = 0.012
-				sky_mat.turbidity = 8.5
-			if probe:
-				probe.intensity = 0.62
-				probe.ambient_color = Color("#f5a66c")
-				probe.ambient_color_energy = 0.45
-			if world: world.set_night_factor(0.45)
-		"night":
-			sun_light.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
-			sun_light.light_color = Color("#7ca8e8")
-			sun_light.light_energy = 1.05
-			env.ambient_light_color = Color("#6f93cf")
-			env.ambient_light_energy = 0.95
-			env.fog_light_color = Color("#112038")
-			env.fog_density = 0.0010
-			env.volumetric_fog_density = 0.0046
-			env.volumetric_fog_albedo = Color("#1e3454")
-			env.glow_intensity = 0.60
-			env.glow_hdr_threshold = 1.10
-			if sky_mat:
-				sky_mat.rayleigh_coefficient = 0.8
-				sky_mat.mie_coefficient = 0.0045
-				sky_mat.turbidity = 2.2
-			if probe:
-				probe.intensity = 0.24
-				probe.ambient_color = Color("#162844")
-				probe.ambient_color_energy = 0.55
-			if world: world.set_night_factor(1.0)
+func _apply_lighting_preset(mode: String) -> void:
+	if sky == null:
+		return
+	sky.set_time(PRESET_HOUR.get(mode, 10.5))
+	if world:
+		world.set_night_factor(sky.get_night_factor())
+
 
 func zoom_step(delta_dist: float) -> void:
-	_target_dist = clampf(_target_dist + delta_dist, 7.5, 96.0)
+	_target_dist = clampf(_target_dist + delta_dist, DIST_MIN, DIST_MAX)
 
 func rotate_step(delta_yaw: float) -> void:
 	_target_yaw += delta_yaw
@@ -142,7 +79,7 @@ func tilt_step() -> void:
 
 func focus_world_pos(wpos: Vector3, dist: float = 28.0) -> void:
 	_target_goal = Vector3(wpos.x, maxf(0.8, wpos.y), wpos.z)
-	_target_dist = clampf(dist, 7.5, 82.0)
+	_target_dist = clampf(dist, DIST_MIN, DIST_MAX)
 
 # 두 지점을 화면 좌우에 나란히 놓는다. 아래쪽은 계획 막대가 차지하므로 조금 위로 올린다.
 func focus_pair(a: Vector3, b: Vector3) -> void:
@@ -192,8 +129,9 @@ func _process(delta: float) -> void:
 	camera.look_at(target_pos, Vector3.UP)
 
 func _clamp_target() -> void:
-	_target_goal.x = clampf(_target_goal.x, -56.0, 56.0)
-	_target_goal.z = clampf(_target_goal.z, -56.0, 56.0)
+	var lim := Vector2(56.0, 56.0) if world == null else Vector2(world._grid_w, world._grid_h) * 2.0
+	_target_goal.x = clampf(_target_goal.x, -lim.x, lim.x)
+	_target_goal.z = clampf(_target_goal.z, -lim.y, lim.y)
 
 const TAP_SLOP: float = 10.0
 const TWIST_DEAD_ZONE: float = 0.175  # 약 10도. 확대만 하려는 손가락에 화면이 돌지 않게 한다
@@ -339,14 +277,22 @@ func _raycast_tile(screen_pos: Vector2) -> Vector2i:
 		return Vector2i(-1, -1)
 	var from_p: Vector3 = camera.project_ray_origin(screen_pos)
 	var dir: Vector3 = camera.project_ray_normal(screen_pos)
-	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from_p, from_p + dir * 280.0)
-	var hit: Dictionary = space.intersect_ray(query)
-	if not hit.is_empty():
-		return world.world_to_grid(hit["position"])
-	# Fallback horizontal plane intersection at y = 0.6
-	if absf(dir.y) > 0.001:
-		var t: float = (0.6 - from_p.y) / dir.y
-		if t > 0.0:
+	# 물리 충돌체 없이 땅 높이를 따라 광선을 좁혀 간다
+	var t: float = 0.0
+	var step: float = maxf(0.5, from_p.y * 0.02)
+	var before: float = 0.0
+	while t < 1200.0:
+		var p: Vector3 = from_p + dir * t
+		var ground: float = maxf(0.05, world.sample_height(p.x, p.z))
+		if p.y <= ground:
+			for _k: int in range(8):
+				var mid: float = (before + t) * 0.5
+				var q: Vector3 = from_p + dir * mid
+				if q.y <= maxf(0.05, world.sample_height(q.x, q.z)):
+					t = mid
+				else:
+					before = mid
 			return world.world_to_grid(from_p + dir * t)
+		before = t
+		t += maxf(step, (p.y - 9.0) * 0.6)
 	return Vector2i(-1, -1)

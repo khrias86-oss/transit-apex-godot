@@ -465,7 +465,8 @@ func _apply_atmosphere() -> void:
 	environment.ambient_light_sky_contribution = lerpf(0.65, 0.14, float(s["night"]))
 
 	environment.fog_light_color = fog_col
-	environment.fog_density = float(s["fog_density"]) * float(w["fog_mult"])
+	# 지도가 600단위로 넓어져 안개를 그만큼 옅게 한다
+	environment.fog_density = 0.26 * float(s["fog_density"]) * float(w["fog_mult"])
 	environment.fog_sun_scatter = float(s["fog_scatter"]) * float(w["sun_mult"])
 
 	environment.volumetric_fog_density = float(s["vol_fog_density"]) * float(w["vol_fog_mult"])

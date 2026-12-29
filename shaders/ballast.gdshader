@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // 자갈 도상. 가까이서는 돌 하나하나, 멀리서는 고른 회갈색으로 보인다.
 uniform sampler2D noise : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -31,6 +31,7 @@ vec3 cell(vec2 p) {
 }
 
 void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 	float px = length(fwidth(wp));
 	float near = 1.0 - smoothstep(0.010, 0.05, px);
 	float broad = texture(noise, wp.xz * 0.09).r;

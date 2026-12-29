@@ -32,24 +32,11 @@ static func default_level() -> int:
 
 static func apply(main: Node3D, level: int) -> void:
 	var vp: Viewport = main.get_viewport()
-	var env: Environment = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
-	var sun: DirectionalLight3D = main.get_node("SunLight")
-	var rich: bool = RenderingServer.get_current_rendering_method() == "forward_plus" and level == 2
-	# 웹 렌더러는 톤매핑 뒤 결과가 더 밝다
-	env.tonemap_exposure = 0.84 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.05
-	env.ssr_enabled = rich
-	env.ssao_enabled = rich
-	env.ssil_enabled = false
-	env.volumetric_fog_enabled = rich
-	(main.get_node("WorldReflectionProbe") as ReflectionProbe).visible = rich
-	env.glow_enabled = level > 0
+	(main.get_node("SkyRig") as SkyRig).set_quality(level)
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	var pixels: float = float(main.get_window().size.x * main.get_window().size.y)
 	# 3D만 낮은 해상도로 그린다. 낮음 약 90만, 보통 약 220만 화소
 	vp.scaling_3d_scale = clampf(sqrt([1100000.0, 2200000.0, 1.0e9][level] / maxf(1.0, pixels)), 0.55, 1.0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = [70.0, 100.0, 150.0][level]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][level], true)
 	(main.get_node("WorldBuilder3D") as WorldBuilder3D).set_detail(level)

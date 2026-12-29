@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // 도로. UV.x: 도로를 가로지르는 거리(m, 가운데 0), UV.y: 따라가는 거리(m). COLOR.r: 0 아스팔트, 1 보도. COLOR.g: 차선을 그릴지. COLOR.b: 횡단보도
 uniform sampler2D noise : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -9,6 +9,7 @@ varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 	float px = length(fwidth(UV));
 	float broad = texture(noise, wp.xz * 0.045).r;
 	float grit = texture(noise, wp.xz * 1.1).r;

@@ -100,7 +100,7 @@ void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wave_crest = clamp(h * 4.5 + 0.35, 0.0, 1.0) * shore_damp;
 	// 섬 주변 바다는 맑게 남기고 원거리 외해(185~375m)부터 서서히 안개 색으로 섞인다
-	v_horizon_fog = smoothstep(185.0, 375.0, cam_d);
+	v_horizon_fog = smoothstep(420.0, 1150.0, cam_d);
 }
 
 void fragment() {
@@ -187,7 +187,7 @@ void fragment() {
 	float base_alpha = smoothstep(0.0, 0.11, depth) * mix(0.42, 1.0, smoothstep(0.08, 0.90, depth));
 	float alpha_body = clamp(base_alpha + foam * 0.62, 0.0, 1.0);
 	float open_ocean_mask = 1.0 - inside;
-	float horizon_fade = 1.0 - smoothstep(215.0, 392.0, cam_dist) * open_ocean_mask;
+	float horizon_fade = 1.0 - smoothstep(900.0, 1280.0, cam_dist) * open_ocean_mask;
 	ALPHA = alpha_body * horizon_fade;
 
 	ROUGHNESS = mix(0.10, 0.82, foam);

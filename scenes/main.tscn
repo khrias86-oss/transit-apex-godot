@@ -1,8 +1,9 @@
-[gd_scene load_steps=11 format=3 uid="uid://transit_apex_main_scene"]
+[gd_scene format=3 uid="uid://transit_apex_main_scene"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/world/world_builder_3d.gd" id="2_world"]
-[ext_resource type="Script" path="res://scripts/vehicles/vehicle_manager_3d.gd" id="3_vehicles"]
+[ext_resource type="Script" path="res://scripts/world/sky_rig.gd" id="9_sky"]
+[ext_resource type="Script" path="res://scripts/vehicles/fleet_view.gd" id="3_vehicles"]
 [ext_resource type="Script" path="res://scripts/world/camera_rig_3d.gd" id="4_camrig"]
 [ext_resource type="Script" path="res://scripts/subgame/cab_driving_3d.gd" id="5_cab"]
 [ext_resource type="Script" path="res://scripts/ui/hud_controller.gd" id="6_hud"]
@@ -67,28 +68,11 @@ adjustment_saturation = 1.10
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_1")
 
-[node name="WorldReflectionProbe" type="ReflectionProbe" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 0)
-update_mode = 0
-intensity = 1.15
-max_distance = 160.0
-size = Vector3(180, 70, 180)
-box_projection = true
-enable_shadows = false
-ambient_mode = 1
 
-[node name="SunLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.848048, -0.368295, 0.381264, 0, 0.71934, 0.694658, -0.529919, -0.589103, 0.610035, 0, 32, 0)
-light_color = Color(1, 0.972549, 0.921569, 1)
-light_energy = 2.15
-shadow_enabled = true
-shadow_bias = 0.04
-shadow_normal_bias = 1.2
-directional_shadow_mode = 2
-directional_shadow_max_distance = 160.0
+
+[node name="SkyRig" type="Node3D" parent="."]
+script = ExtResource("9_sky")
 
 [node name="WorldBuilder3D" type="Node3D" parent="."]
 script = ExtResource("2_world")
@@ -96,17 +80,15 @@ script = ExtResource("2_world")
 [node name="VehicleManager3D" type="Node3D" parent="."]
 script = ExtResource("3_vehicles")
 
-[node name="CameraRig3D" type="Node3D" parent="." node_paths=PackedStringArray("camera", "sun_light", "world_env")]
+[node name="CameraRig3D" type="Node3D" parent="." node_paths=PackedStringArray("camera")]
 script = ExtResource("4_camrig")
 camera = NodePath("MainCamera3D")
-sun_light = NodePath("../SunLight")
-world_env = NodePath("../WorldEnvironment")
 
 [node name="MainCamera3D" type="Camera3D" parent="CameraRig3D"]
 transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 28, 32)
 fov = 48.0
 near = 0.08
-far = 420.0
+far = 1500.0
 
 [node name="CabDriving3D" type="Node" parent="."]
 script = ExtResource("5_cab")

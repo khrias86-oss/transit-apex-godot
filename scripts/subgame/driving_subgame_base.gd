@@ -22,7 +22,7 @@ func get_plugin_id() -> String:
 func supports_mode(_mode: String) -> bool:
 	return true
 
-func start_session(_vehicle: Dictionary, _route: Dictionary, _curve: Curve3D, _camera: Camera3D) -> void:
+func start_session(_vehicle: Dictionary, _route: Dictionary, _curve: LanePath, _camera: Camera3D) -> void:
 	is_active = true
 	active_vehicle = _vehicle
 	active_route = _route
