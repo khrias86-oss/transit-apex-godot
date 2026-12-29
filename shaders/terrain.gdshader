@@ -29,13 +29,23 @@ float node_h(ivec2 i) {
 	return texelFetch(tile_height, clamp(i, ivec2(0), ivec2(grid_size) - 1), 0).r;
 }
 
-float height(vec2 w) {
+float height_flat(vec2 w) {
 	vec2 f = w / tile + grid_size * 0.5 - 0.5;
 	vec2 c = clamp(f, vec2(0.0), grid_size - 1.0);
 	ivec2 i = ivec2(floor(c));
 	vec2 t = c - vec2(i);
 	t = t * t * (3.0 - 2.0 * t);
-	float h = mix(mix(node_h(i), node_h(i + ivec2(1, 0)), t.x), mix(node_h(i + ivec2(0, 1)), node_h(i + ivec2(1, 1)), t.x), t.y);
+	return mix(mix(node_h(i), node_h(i + ivec2(1, 0)), t.x), mix(node_h(i + ivec2(0, 1)), node_h(i + ivec2(1, 1)), t.x), t.y);
+}
+
+float height(vec2 w) {
+	float h = height_flat(w);
+	// 물가는 칸 모양이 드러나지 않게 자리를 비틀어 구불구불하게 만든다. terrain_view.gd의 sample()과 같아야 한다
+	float shore = 1.0 - smoothstep(0.42, 0.64, h);
+	if (shore > 0.0 && airless < 0.5) {
+		vec2 off = vec2(sin(w.y * 0.71 + sin(w.x * 0.37) * 1.7), sin(w.x * 0.63 + sin(w.y * 0.41) * 1.9)) * 1.05;
+		h = min(mix(h, height_flat(w + off), shore), 0.64);
+	}
 	float n = textureLod(crag, w / 64.0, 0.0).r * 2.0 - 1.0;
 	h += n * clamp((h - 1.35) * 0.30, 0.0, 1.5);
 	vec2 o = max(abs(w) - grid_size * 0.5 * tile, vec2(0.0));
@@ -75,18 +85,50 @@ void fragment() {
 	col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1))) * vec3(1.42, 1.18, 0.62), smoothstep(0.45, 0.78, patchy) * (0.30 + dryness) * (1.0 - airless));
 	col = mix(col, col * vec3(0.62, 0.74, 0.55), use.b * 0.55);
 
-	// 밭: 24단위마다 경계가 있고 고랑 방향과 작물이 다르다
+	// 밭: 크기와 모양이 제각각인 땅 조각. 큰 조각을 엇갈려 놓고, 조각마다 다르게 나눈다
 	float field = smoothstep(0.45, 0.62, use.g);
 	if (field > 0.01) {
-		vec2 cell = floor(wpos.xz / vec2(13.0, 9.0));
-		float r = fract(sin(dot(cell, vec2(12.98, 78.23))) * 43758.5);
-		vec2 q = r > 0.5 ? wpos.xz : wpos.zx;
-		float row = sin(q.x * 9.0) * 0.5 + 0.5;
-		vec3 crop = r < 0.3 ? vec3(0.44, 0.37, 0.18) : (r < 0.6 ? vec3(0.17, 0.225, 0.085) : (r < 0.82 ? vec3(0.27, 0.29, 0.12) : vec3(0.25, 0.18, 0.115)));
-		vec2 rim = abs(fract(wpos.xz / vec2(13.0, 9.0)) - 0.5) * 2.0;
-		float hedge = smoothstep(0.93, 0.97, max(rim.x, rim.y));
-		crop *= mix(1.0, 0.72 + 0.4 * row, 1.0 - smoothstep(0.02, 0.14, length(dx.xz)));
-		col = mix(col, mix(crop * (0.8 + 0.4 * fine), vec3(0.13, 0.20, 0.08), hedge), field * 0.9);
+		vec2 bend = vec2(sin(wpos.z * 0.034 + sin(wpos.x * 0.019) * 1.4), sin(wpos.x * 0.029 + sin(wpos.z * 0.023) * 1.2));
+		vec2 p = mat2(vec2(0.978, 0.208), vec2(-0.208, 0.978)) * wpos.xz + bend * 2.6;
+		vec2 big = vec2(27.0, 19.0);
+		float line = floor(p.y / big.y);
+		p.x += fract(sin(line * 41.7) * 951.3) * big.x;
+		vec2 id = vec2(floor(p.x / big.x), line);
+		float r0 = fract(sin(dot(id, vec2(12.98, 78.23))) * 43758.5);
+		float r1 = fract(sin(dot(id, vec2(39.35, 11.13))) * 24634.6);
+		vec2 at = fract(p / big) * big;
+		vec2 lo = vec2(0.0);
+		vec2 hi = big;
+		float cut = mix(0.34, 0.66, r1);
+		if (r0 < 0.42) { if (at.x < cut * big.x) hi.x = cut * big.x; else lo.x = cut * big.x; }
+		if (r0 > 0.30 && r0 < 0.72) { if (at.y < cut * big.y) hi.y = cut * big.y; else lo.y = cut * big.y; }
+		vec2 sub = id * 7.0 + lo * 0.37;
+		float r = fract(sin(dot(sub, vec2(17.31, 53.17))) * 31415.9);
+		float turn = fract(r * 57.0);
+		vec2 q = turn > 0.5 ? p.xy : p.yx;
+		vec3 crop = vec3(0.43, 0.36, 0.17);                       // 익은 밀
+		if (r > 0.20) crop = vec3(0.155, 0.225, 0.075);           // 어린 싹
+		if (r > 0.38) crop = vec3(0.235, 0.265, 0.105);           // 풀밭
+		if (r > 0.56) crop = vec3(0.335, 0.315, 0.165);           // 베어 낸 자리
+		if (r > 0.70) crop = vec3(0.225, 0.170, 0.115);           // 갈아 놓은 흙
+		if (r > 0.84) crop = vec3(0.115, 0.190, 0.070);           // 짙은 채소
+		if (r > 0.955) crop = vec3(0.52, 0.45, 0.075);            // 유채
+		float near_w = 1.0 - smoothstep(0.02, 0.14, length(dx.xz));
+		float row = sin(q.x * 11.0 + fine * 0.8) * 0.5 + 0.5;
+		crop *= mix(1.0, 0.74 + 0.40 * row, near_w * (r > 0.38 && r < 0.56 ? 0.15 : 1.0));
+		// 트랙터가 지나간 두 줄
+		float lane = abs(fract(q.x / 3.4) - 0.5) * 3.4;
+		float wheel = smoothstep(0.075, 0.03, abs(lane - 0.24)) * (1.0 - smoothstep(0.06, 0.30, length(dx.xz)));
+		crop = mix(crop, vec3(0.24, 0.20, 0.135), wheel * 0.55);
+		crop *= 0.74 + 0.30 * fine + 0.26 * patchy;
+		// 가장자리: 좁은 풀길과 군데군데 끊긴 생울타리
+		vec2 rim2 = min(at - lo, hi - at);
+		float rim = min(rim2.x, rim2.y) + (fine - 0.5) * 0.5;
+		float verge = 1.0 - smoothstep(0.32, 0.55, rim);
+		float hedge = (1.0 - smoothstep(0.14, 0.30, rim)) * smoothstep(0.40, 0.52, texture(crag, wpos.xz / 41.0 + 0.7).r);
+		crop = mix(crop, vec3(0.215, 0.245, 0.10) * (0.8 + 0.4 * fine), verge);
+		crop = mix(crop, vec3(0.085, 0.130, 0.048), hedge);
+		col = mix(col, crop, field * 0.94);
 	}
 	// 도시 땅: 다져진 흙과 포장
 	col = mix(col, vec3(0.34, 0.335, 0.32) * (0.82 + 0.3 * fine), smoothstep(0.35, 0.75, use.r) * 0.9);

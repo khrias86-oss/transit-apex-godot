@@ -12,14 +12,14 @@ uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable;
 
 uniform vec2 map_size = vec2(136.0);
 // 순수 물 본체 색상 (하늘 반사는 light()에서 시간대별로 덧입히므로 본체는 깊고 맑게 유지)
-uniform vec3 shallow_color : source_color = vec3(0.14, 0.56, 0.55);
-uniform vec3 bay_color : source_color = vec3(0.062, 0.28, 0.42);
-uniform vec3 deep_color : source_color = vec3(0.032, 0.15, 0.28);
+uniform vec3 shallow_color : source_color = vec3(0.15, 0.40, 0.38);
+uniform vec3 bay_color : source_color = vec3(0.070, 0.235, 0.300);
+uniform vec3 deep_color : source_color = vec3(0.036, 0.125, 0.185);
 uniform vec3 foam_color : source_color = vec3(0.84, 0.89, 0.92);
 
 // 시간대별 하늘 반사색 & 수평선 안개색 (필요 시 외부에서 uniform으로 직접 연결 가능)
 uniform vec3 day_horizon_color : source_color = vec3(0.64, 0.76, 0.86);
-uniform vec3 day_zenith_color : source_color = vec3(0.18, 0.40, 0.68);
+uniform vec3 day_zenith_color : source_color = vec3(0.27, 0.42, 0.58);
 uniform vec3 day_fog_color : source_color = vec3(0.64, 0.73, 0.81);
 
 uniform vec3 sunset_horizon_color : source_color = vec3(0.86, 0.52, 0.26);
@@ -75,6 +75,26 @@ vec3 sample_ocean_waves(vec2 p, float t, float far_damp, float mid_damp, float n
 	return acc;
 }
 
+// 높이맵은 성긴 격자라 그대로 읽으면 물가 선이 각진다. 네 번 읽어 부드럽게 잇는다(B-스플라인)
+float smooth_height(vec2 uv) {
+	vec2 size = vec2(textureSize(height_map, 0));
+	vec2 st = uv * size - 0.5;
+	vec2 f = fract(st);
+	vec2 b = st - f;
+	vec2 f2 = f * f;
+	vec2 f3 = f2 * f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+	vec2 w3 = f3 / 6.0;
+	vec2 w2 = 1.0 - w0 - w1 - w3;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = w2 + w3;
+	vec2 p0 = (b + w1 / g0 - 0.5) / size;
+	vec2 p1 = (b + w3 / g1 + 1.5) / size;
+	return mix(mix(textureLod(height_map, p1, 0.0).r, textureLod(height_map, vec2(p0.x, p1.y), 0.0).r, g0.x),
+		mix(textureLod(height_map, vec2(p1.x, p0.y), 0.0).r, textureLod(height_map, p0, 0.0).r, g0.x), g0.y);
+}
+
 float sample_depth_lod(vec2 world_xz, float water_y) {
 	vec2 uv = world_xz / map_size + 0.5;
 	float inside = smoothstep(0.0, 0.035, uv.x) * smoothstep(0.0, 0.035, 1.0 - uv.x)
@@ -118,7 +138,7 @@ void fragment() {
 	vec2 h_uv = p / map_size + 0.5;
 	float inside = smoothstep(0.0, 0.04, h_uv.x) * smoothstep(0.0, 0.04, 1.0 - h_uv.x)
 		* smoothstep(0.0, 0.04, h_uv.y) * smoothstep(0.0, 0.04, 1.0 - h_uv.y);
-	float terrain_h = texture(height_map, clamp(h_uv, vec2(0.0), vec2(1.0))).r;
+	float terrain_h = smooth_height(clamp(h_uv, vec2(0.0), vec2(1.0)));
 	float depth = mix(2.2, max(0.0, v_world_pos.y - terrain_h), inside);
 
 	// 2. 방향·파장이 불규칙한 6개 파도 기울기 계산
@@ -160,7 +180,7 @@ void fragment() {
 	float fn_b = texture(foam_map, p * 0.28 - vec2(0.013, 0.020) * t).r;
 	float foam_lace = fn_a * 0.60 + fn_b * 0.40;
 
-	float d_warp = depth + (fn_a - 0.5) * 0.30 + wave_h * 0.08;
+	float d_warp = depth + (fn_a - 0.5) * 0.55 + (fn_macro - 0.5) * 0.9 + wave_h * 0.08;
 	float surf_zone = smoothstep(0.03, 0.12, depth) * (1.0 - smoothstep(0.28, 0.66, depth));
 	float phase_1 = fract(d_warp * 2.2 + t * 0.34 + fn_macro * 0.65);
 	float ribbon_1 = smoothstep(0.02, 0.10, phase_1) * (1.0 - smoothstep(0.10, 0.25, phase_1));
@@ -169,7 +189,7 @@ void fragment() {
 
 	float coast_var = smoothstep(0.18, 0.78, fn_macro);
 	float rolling_foam = max(ribbon_1, ribbon_2) * surf_zone;
-	rolling_foam *= smoothstep(0.38, 0.72, foam_lace + rolling_foam * 0.22) * mix(0.22, 1.0, coast_var);
+	rolling_foam *= smoothstep(0.46, 0.80, foam_lace + rolling_foam * 0.16) * mix(0.05, 1.0, coast_var);
 
 	float lip_band = smoothstep(0.02, 0.06, depth) * (1.0 - smoothstep(0.07, 0.14, depth));
 	float lip_foam = lip_band * smoothstep(0.55, 0.82, foam_lace) * mix(0.15, 0.75, coast_var) * 0.48;
@@ -178,7 +198,7 @@ void fragment() {
 		* smoothstep(0.66, 0.88, foam_lace)
 		* smoothstep(1.30, 1.90, depth) * far_damp * 0.16;
 
-	float foam = clamp(rolling_foam * 0.78 + lip_foam + whitecap, 0.0, 0.74);
+	float foam = clamp(rolling_foam * 0.62 + lip_foam + whitecap, 0.0, 0.74);
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 	ALBEDO = mix(water_col, foam_color, foam);

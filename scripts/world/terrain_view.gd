@@ -28,6 +28,9 @@ func _init() -> void:
 	mat.shader = load("res://shaders/terrain.gdshader")
 	water = ShaderMaterial.new()
 	water.shader = load("res://shaders/water_ocean.gdshader")
+	water.set_shader_parameter("normal_map_a", _ripples(71, 0.021, 3.4))
+	water.set_shader_parameter("normal_map_b", _ripples(172, 0.034, 2.6))
+	water.set_shader_parameter("foam_map", _foam())
 	var fn := FastNoiseLite.new()
 	fn.seed = 4091
 	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -43,6 +46,39 @@ func _init() -> void:
 	mat.set_shader_parameter("crag", ImageTexture.create_from_image(crag_tex))
 	for pair: Array in [["ground_albedo", "grass_albedo"], ["ground_normal", "grass_normal"], ["cliff_albedo", "cliff_albedo"], ["field_albedo", "valley_albedo"]]:
 		mat.set_shader_parameter(pair[0], load("res://assets/textures/%s.png" % pair[1]))
+
+
+# 잔물결 법선. 이어 붙여도 자국이 없는 잡음으로 만든다
+static func _ripples(noise_seed: int, freq: float, bump: float) -> ImageTexture:
+	var n := FastNoiseLite.new()
+	n.seed = noise_seed
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = freq
+	n.fractal_octaves = 4
+	n.fractal_gain = 0.46
+	n.domain_warp_enabled = true
+	n.domain_warp_amplitude = 16.0
+	var img: Image = n.get_seamless_image(256, 256)
+	img.convert(Image.FORMAT_RGBA8)
+	img.bump_map_to_normal_map(bump)
+	img.generate_mipmaps(true)
+	return ImageTexture.create_from_image(img)
+
+
+# 거품 무늬: 그물처럼 이어진 얇은 결
+static func _foam() -> ImageTexture:
+	var n := FastNoiseLite.new()
+	n.seed = 933
+	n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	n.frequency = 0.045
+	n.fractal_octaves = 3
+	n.domain_warp_enabled = true
+	n.domain_warp_amplitude = 22.0
+	var img: Image = n.get_seamless_image(256, 256, true)
+	img.convert(Image.FORMAT_L8)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> void:
@@ -179,10 +215,7 @@ func crag_at(x: float, z: float) -> float:
 	return lerpf(lerpf(_crag_px[z0 * 256 + x0], _crag_px[z0 * 256 + x1], tx), lerpf(_crag_px[z1 * 256 + x0], _crag_px[z1 * 256 + x1], tx), fz - float(z0)) * 2.0 - 1.0
 
 
-# 땅 높이. shaders/terrain.gdshader의 height()와 같은 식이다.
-func sample(wx: float, wz: float) -> float:
-	if node.is_empty():
-		return 0.6
+func _flat(wx: float, wz: float) -> float:
 	var cx: float = clampf(wx * 0.25 + float(w) * 0.5 - 0.5, 0.0, float(w - 1))
 	var cz: float = clampf(wz * 0.25 + float(h) * 0.5 - 0.5, 0.0, float(h - 1))
 	var x0: int = int(cx)
@@ -193,7 +226,17 @@ func sample(wx: float, wz: float) -> float:
 	var tz: float = cz - float(z0)
 	tx = tx * tx * (3.0 - 2.0 * tx)
 	tz = tz * tz * (3.0 - 2.0 * tz)
-	var y: float = lerpf(lerpf(node[z0 * w + x0], node[z0 * w + x1], tx), lerpf(node[z1 * w + x0], node[z1 * w + x1], tx), tz)
+	return lerpf(lerpf(node[z0 * w + x0], node[z0 * w + x1], tx), lerpf(node[z1 * w + x0], node[z1 * w + x1], tx), tz)
+
+
+# 땅 높이. shaders/terrain.gdshader의 height()와 같은 식이다.
+func sample(wx: float, wz: float) -> float:
+	if node.is_empty():
+		return 0.6
+	var y: float = _flat(wx, wz)
+	if y < 0.64 and sink < 0.0:
+		var off := Vector2(sin(wz * 0.71 + sin(wx * 0.37) * 1.7), sin(wx * 0.63 + sin(wz * 0.41) * 1.9)) * 1.05
+		y = minf(lerpf(y, _flat(wx + off.x, wz + off.y), 1.0 - smoothstep(0.42, 0.64, y)), 0.64)
 	var ox: float = maxf(0.0, absf(wx) - float(w) * 2.0)
 	var oz: float = maxf(0.0, absf(wz) - float(h) * 2.0)
 	if y > 1.35 or ox + oz > 0.0:
