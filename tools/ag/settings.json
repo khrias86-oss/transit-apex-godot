@@ -33,7 +33,9 @@
       "command(git rev-parse)",
       "command(git ls-files)",
       "command(git restore)",
-      "command(git switch)"
+      "command(git switch)",
+      "command(tools/ag/studio.sh)",
+      "command(tools/ag/bake.sh)"
     ],
     "deny": [
       "command(sudo)",

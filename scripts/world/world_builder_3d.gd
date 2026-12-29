@@ -355,6 +355,7 @@ func bind_engine(eng: TycoonEngine) -> void:
 
 func set_night_factor(f: float) -> void:
 	_night_factor = clampf(f, 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("night_factor", _night_factor)
 	if mat_stone_facade:
 		mat_stone_facade.emission_energy_multiplier = lerpf(0.0, 1.18, _night_factor)
 	if mat_glass_facade:

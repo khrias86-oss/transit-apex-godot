@@ -1,10 +1,10 @@
 #!/bin/bash
 # 총괄(Claude)이 Antigravity에 카드를 맡긴다. run.sh <카드ID> [모델] [추가 지시]
-# 카드: docs/plan/cards/<ID>.md, 작업 폴더: ../transit-apex-ag, 브랜치: ag-<ID>, 결과: builds/ag/<ID>.json
+# 카드: docs/plan/cards/<ID>.md, 작업 폴더: ../ag-work/<ID>, 브랜치: ag-<ID>, 결과: builds/ag/<ID>.json
 source "$(dirname "$0")/env.sh"
 # CONV=대화ID 를 주면 지난 대화를 이어 고칠 점을 전한다.
 ID="$1"; MODEL="$2"; EXTRA="$3"
-WT="$ROOT/../transit-apex-ag"; OUT="$ROOT/builds/ag"; mkdir -p "$OUT"
+WT="$ROOT/../ag-work/$ID"; OUT="$ROOT/builds/ag"; mkdir -p "$OUT" "$ROOT/../ag-work"
 cd "$ROOT" || exit 1
 [ -f "docs/plan/cards/$ID.md" ] || { echo "카드가 없다: $ID"; exit 2; }
 if [ -d "$WT" ]; then git -C "$WT" switch "ag-$ID" 2>/dev/null || git -C "$WT" switch -c "ag-$ID" "$(git rev-parse HEAD)"; else git worktree add -B "ag-$ID" "$WT" HEAD; fi || exit 3

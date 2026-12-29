@@ -12,8 +12,14 @@
 ## 지금 하는 일
 | 카드 | 담당 | 브랜치 | 상태 |
 | --- | --- | --- | --- |
+| (모형 기준은 docs/plan/MODELS.md) | | | |
 | A14 바다 다시 만들기 | Antigravity(Mac 명령줄) | ag-A14 | 1차 반려(55점). 고칠 점: cards/A14-r1.md |
-| G02 길이와 방향이 있는 승강장 | Claude | c-T02-track | 다음 |
+| M1 도로 차량(버스, 트럭, 전차) | Antigravity | ag-M1 | 시작 |
+| M2 배와 비행기 | Antigravity | ag-M2 | 시작 |
+| M3 도시 건물 | Antigravity | ag-M3 | 시작 |
+| M4 산업·항만·공항 | Antigravity | ag-M4 | 대기(M1 다음) |
+| S1 하늘과 빛 | Antigravity | ag-S1 | 시작 |
+| 철도 차량 모형, 큰 지도, 도시, 선로 | Claude | c-T02-track | 진행 |
 
 ## 최근 끝난 일
 | 카드 | 결과 |

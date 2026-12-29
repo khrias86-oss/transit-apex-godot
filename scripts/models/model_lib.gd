@@ -1,0 +1,77 @@
+class_name ModelLib
+extends RefCounted
+
+# 모형 이름 → 만드는 함수. 묶음 파일마다 static func names() -> Array 와 static func build(id: String, lod: int) -> MeshKit 을 둔다.
+# 게임은 tools/bake_models.gd가 구워 둔 assets/models/<이름>_lod<n>.res를 읽는다. 굽지 않은 것은 그 자리에서 만든다.
+
+const PROVIDERS: Array = [
+	"res://scripts/models/rail_models.gd",
+	"res://scripts/models/road_models.gd",
+	"res://scripts/models/sea_air_models.gd",
+	"res://scripts/models/building_models.gd",
+	"res://scripts/models/industry_models.gd",
+	"res://scripts/models/station_models.gd"
+]
+
+static var _mat: ShaderMaterial = null
+static var _inst_mat: ShaderMaterial = null
+static var _cache: Dictionary = {}
+static var _who: Dictionary = {}
+
+
+static func _index() -> void:
+	if not _who.is_empty():
+		return
+	for p: String in PROVIDERS:
+		if ResourceLoader.exists(p):
+			var s: GDScript = load(p)
+			for id: String in s.call("names"):
+				_who[id] = s
+
+
+static func names() -> Array:
+	_index()
+	return _who.keys()
+
+
+static func build(id: String, lod: int) -> MeshKit:
+	_index()
+	if not _who.has(id):
+		push_error("모르는 모형: " + id)
+		return MeshKit.new(lod)
+	return (_who[id] as GDScript).call("build", id, lod)
+
+
+static func mesh(id: String, lod: int) -> Mesh:
+	var key: String = "%s_lod%d" % [id, lod]
+	if not _cache.has(key):
+		var path: String = "res://assets/models/%s.res" % key
+		_cache[key] = load(path) if ResourceLoader.exists(path) else build(id, lod).commit()
+	return _cache[key]
+
+
+# 하나씩 놓는 모형용. 회사 색은 재질 값으로 준다
+static func material() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = load("res://shaders/model_pbr.gdshader")
+		_mat.set_shader_parameter("detail_noise", noise())
+	return _mat
+
+
+# MultiMesh용. 회사 색은 개체마다 custom data로 준다
+static func instanced_material() -> ShaderMaterial:
+	if _inst_mat == null:
+		_inst_mat = material().duplicate()
+		_inst_mat.set_shader_parameter("per_instance", true)
+	return _inst_mat
+
+
+static func noise() -> Texture2D:
+	var fn := FastNoiseLite.new()
+	fn.seed = 7
+	fn.frequency = 0.02
+	fn.fractal_octaves = 5
+	var img: Image = fn.get_seamless_image(256, 256)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
