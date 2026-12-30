@@ -7,6 +7,7 @@ const DIRS: Array[Vector2i] = [
 	Vector2i(0, 1),
 	Vector2i(0, -1)
 ]
+const FLANK: float = 9000.0            # 기차역 옆구리에 붙어 지나는 벌점(칸마다)
 const STREET_RUN: float = 45000.0     # 선로와 찻길이 같은 칸을 나란히 쓰는 벌점(칸마다)
 const THROAT_TURN: float = 13000.0    # 역 문 앞에서 바로 꺾는 벌점(선로 두 칸 값)
 
@@ -145,6 +146,7 @@ static func _find_segment(
 	if by_rail:
 		_mark_mouths(state["tiles"], from_pos, w, h, mouth)
 		_mark_mouths(state["tiles"], to_pos, w, h, mouth)
+	var flank: Dictionary = _flanks(state, w, h)
 	var tiles: Array = state["tiles"]
 	var looked: int = 0
 	while not heap.is_empty():
@@ -193,6 +195,8 @@ static func _find_segment(
 				for at: int in [ci, ni]:
 					if mouth.has(at) and (mouth[at][0] == "h") != (d.y == 0):
 						turn_pen += float(mouth[at][1])
+			if step_money > 0 and flank.has(ni) and ni != goal:
+				turn_pen += FLANK
 			if step_money > 0 and cur_tile[across] != "" and cur_tile["station_id"] == "":
 				# 철길과 찻길은 가로질러 건널 수만 있다. 같은 칸을 나란히 달리거나 건널목에서 꺾지 않게 한다
 				if n_tile[across] != "":
@@ -232,6 +236,21 @@ static func _walled(state: Dictionary, mode: String, at: Vector2i, start: int, c
 			seen[p.y * w + p.x] = true
 			queue.append(p)
 	return true
+
+
+# 기차역의 옆구리에 붙은 칸. 승강장을 늘리면 선로와 역 건물이 나오는 자리라 새 길은 웬만하면 비켜 간다
+static func _flanks(state: Dictionary, w: int, h: int) -> Dictionary:
+	var out: Dictionary = {}
+	for st: Dictionary in state["stations"]:
+		if st["kind"] != "rail" or String(st.get("axis", "")) == "":
+			continue
+		var side: Vector2i = Vector2i(0, 1) if st["axis"] == "h" else Vector2i(1, 0)
+		for c: Vector2i in st["cells"]:
+			for s: int in [-1, 1]:
+				var p: Vector2i = c + side * s
+				if _in_bounds(p, w, h):
+					out[p.y * w + p.x] = true
+	return out
 
 
 # 역의 양쪽 문 앞 두 칸: 칸 번호 → [역의 방향, 옆으로 꺾는 벌점]

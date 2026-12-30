@@ -525,11 +525,32 @@ func _grade_bends(ways: Dictionary, node: PackedFloat32Array, calm: PackedFloat3
 							var s: Array = sums.get_or_add(q.y * _grid_w + q.x, [0.0, 0.0])
 							s[0] += y * near
 							s[1] += near
+	_grade_yards(ways, sums)
 	for i: int in sums:
 		var t: Dictionary = engine.state["tiles"][i]
 		if t["terrain"] != "water" and t["town_id"] == "" and t["industry_id"] == "" and String(t.get("lot_town", "")) == "":
 			node[i] = float(sums[i][0]) / float(sums[i][1])
 			calm[i] = 1.0
+
+
+# 역의 선로는 한 칸보다 넓게 벌어진다. 승강장 옆과 문 앞 양옆의 빈 칸을 역 높이로 고른다(안 하면 바깥 선로가 흙에 덮인다)
+func _grade_yards(ways: Dictionary, sums: Dictionary) -> void:
+	for st: Dictionary in engine.state["stations"]:
+		if st["kind"] != "rail" or String(st.get("axis", "")) == "":
+			continue
+		var along: Vector2i = Vector2i(1, 0) if st["axis"] == "h" else Vector2i(0, 1)
+		var side := Vector2i(along.y, along.x)
+		var y: float = way_y(Vector2(st["x"], st["y"]))
+		for c: Vector2i in BuildSystem.cells_of(st):
+			for k: int in [-2, -1, 0, 1, 2]:
+				for s: int in [-1, 1]:
+					var q: Vector2i = c + along * k + side * s
+					if q.x < 0 or q.y < 0 or q.x >= _grid_w or q.y >= _grid_h or ways.has(q.y * _grid_w + q.x):
+						continue
+					var w: float = 1.0 if absi(k) < 2 else 0.4
+					var sum: Array = sums.get_or_add(q.y * _grid_w + q.x, [0.0, 0.0])
+					sum[0] += y * w
+					sum[1] += w
 
 
 func track_heights(path: Array) -> PackedFloat32Array:
