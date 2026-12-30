@@ -224,19 +224,23 @@ func _rail(root: Node3D, st: Dictionary, length: int, era: int, col: Color) -> v
 	elif not _put(root, _era_id("station", era), Vector3(bx, 0, 0), 0.0, col):
 		_put(root, "b1950_townhall_a", Vector3(bx + 0.4, 0, 0), -PI * 0.5, col)
 	if Lands.world(world.engine) != "space":
-		_forecourt(root, bx, float(length) * 2.0, era, col)
+		_forecourt(root, bx, float(length) * 2.0, era, col, Traffic.platform_count(st))
 
 
 # 역 앞과 선로 끝의 소품. 옆 칸에 다른 것이 있으면 놓지 않는다
-func _forecourt(root: Node3D, bx: float, half: float, era: int, col: Color) -> void:
+func _forecourt(root: Node3D, bx: float, half: float, era: int, col: Color, tracks: int = 2) -> void:
+	# 역 건물 반대편에서 가장 바깥 선로. 급수탑과 신호소는 그 너머에 선다
+	var rim: float = 0.0
+	for no: int in range(tracks):
+		rim = minf(rim, TrackView.slot_offset(no))
 	var front: float = bx + 2.15
 	var items: Array = [["taxi_rank_a", Vector3(front + 0.1, 0, 1.4), PI * 0.5], ["bike_rack_a", Vector3(front, 0, -1.2), PI * 0.5], ["fountain_a" if hash(root.position) % 2 == 0 else "flower_bed_a", Vector3(front + 0.35, 0, -3.0), PI * 0.5], ["clock_post_a", Vector3(front - 0.2, 0, 0.1), PI * 0.5], ["flower_bed_a", Vector3(front, 0, 3.3), PI * 0.5]]
 	if era <= 2:
 		items.append(["newsstand_a", Vector3(front, 0, 4.4), PI * 0.5])
-		items.append(["signal_box_a", Vector3(-3.1, 0, half - 1.2), PI * 0.5])
+		items.append(["signal_box_a", Vector3(minf(-3.1, rim - 1.5), 0, half - 1.2), PI * 0.5])
 	if era == 1:
-		items.append(["water_crane_a", Vector3(-2.35, 0, half - 0.2), PI * 0.5])
-		items.append(["coal_stage_a", Vector3(-3.3, 0, 1.2 - half), PI * 0.5])
+		items.append(["water_crane_a", Vector3(minf(-2.35, rim - 0.75), 0, half - 0.2), PI * 0.5])
+		items.append(["coal_stage_a", Vector3(minf(-3.3, rim - 1.5), 0, 1.2 - half), PI * 0.5])
 	for e: Array in items:
 		var at: Vector3 = root.transform * (e[1] as Vector3)
 		var g: Vector2i = world.world_to_grid(at)
