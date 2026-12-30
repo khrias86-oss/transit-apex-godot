@@ -442,11 +442,15 @@ func _apply_quality() -> void:
 
 var _shadow_near: float = 75.0
 var _shadow_now: float = 75.0
+var _fog: float = 0.0            # 날씨와 시각이 정한 안개
+var _fog_far: float = 1.0        # 멀리 물러나 내려다보면 그만큼 옅게 한다. 안 그러면 지도가 뿌옇게 바랜다
 
 
 # 멀리 물러나 내려다볼 때도 나무와 건물의 그림자가 남게 한다. 그림자가 한꺼번에 사라지면 땅이 납작하고 바래 보인다
 func set_view_distance(dist: float) -> void:
-	var want: float = maxf(_shadow_near, ceilf(dist * 1.75 / 20.0) * 20.0)
+	_fog_far = minf(1.0, 150.0 / maxf(1.0, dist))
+	environment.fog_density = _fog * _fog_far
+	var want: float = maxf(_shadow_near, minf(560.0, ceilf(dist * 1.75 / 20.0) * 20.0))
 	if want == _shadow_now:
 		return
 	_shadow_now = want
@@ -524,7 +528,8 @@ func _apply_atmosphere() -> void:
 
 	environment.fog_light_color = fog_col
 	# 지도가 600단위로 넓어져 안개를 그만큼 옅게 한다
-	environment.fog_density = 0.26 * float(s["fog_density"]) * float(w["fog_mult"])
+	_fog = 0.26 * float(s["fog_density"]) * float(w["fog_mult"])
+	environment.fog_density = _fog * _fog_far
 	environment.fog_sun_scatter = float(s["fog_scatter"]) * float(w["sun_mult"])
 
 	environment.volumetric_fog_density = float(s["vol_fog_density"]) * float(w["vol_fog_mult"])

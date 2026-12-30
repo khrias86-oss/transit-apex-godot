@@ -47,6 +47,8 @@ func _audit(id: String) -> void:
 	var overlaps: Dictionary = {}
 	var gone: Dictionary = {}
 	var frames: int = 5400
+	var shake: float = 0.0
+	var shake_n: int = 0
 	for f: int in range(frames):
 		main.camera_rig.camera.global_position = Vector3(0, 60, 0)
 		# 이야기 상자가 뜨면 게임이 쉰다. 쉰 채로 재면 '문제 0'이 나온다
@@ -64,12 +66,11 @@ func _audit(id: String) -> void:
 					var step: Vector3 = (c[0] as Vector3) - (o[0] as Vector3)
 					var turn: float = rad_to_deg((c[1] as Vector3).angle_to(o[1]))
 					var jerk: float = (step - (o[2] as Vector3)).length()
-					if OS.has_environment("JUMP") and kind[vid] == "rail" and jerk > 1.0:
-						var q: Dictionary = fv._seen[vid]
-						print("JUMP %s.%d f%d %.2f %s off %.2f s %.2f 칸 %d cross %s builds %d" % [vid, ci, f, jerk, _state(vid), float(q.get("off", 0.0)), float(q["s"]), (q["list"] as Array).size(), str(q.get("cross", "-")), main.world_builder.builds])
-					if OS.has_environment("KINK") and kind[vid] == "rail" and turn > 9.0:
-						var r: Dictionary = fv._seen[vid]
-						print("KINK %s.%d f%d %.1f도 이동 %.2f 자리 %s %s cross %s off %.2f face %s s %.2f lod" % [vid, ci, f, turn, step.length(), str(c[0]), _state(vid), str(r.get("cross", "-")), float(r.get("off", 0.0)), str(r.get("face", 0)), float(r["s"])])
+					# 고르게 달리는가: 앞 화면과 견준 걸음의 차이
+					var was: float = (o[2] as Vector3).length()
+					if ci == 0 and was > 0.05 and step.length() > 0.05 and step.length() < 3.0:
+						shake += absf(step.length() - was) / maxf(step.length(), was)
+						shake_n += 1
 					_note(worst, kind[vid] + " 한 화면 이동", step.length(), vid, ci, f)
 					_note(worst, kind[vid] + " 한 화면 꺾임", turn, vid, ci, f)
 					_note(worst, kind[vid] + " 갑작스러움", jerk, vid, ci, f)
@@ -81,10 +82,6 @@ func _audit(id: String) -> void:
 				old.erase(key)      # 화면에서 사라졌다. 몇 번 사라지는지 따로 센다
 				if key.ends_with(".0"):
 					gone[kind[key.get_slice(".", 0)]] = int(gone.get(kind[key.get_slice(".", 0)], 0)) + 1
-		if OS.has_environment("SMOOTH") and f > 300 and f < 330:
-			for vid: String in fv.poses:
-				if old.has(vid + ".0") and (old[vid + ".0"][2] as Vector3).length() > 0.05:
-					print("SMOOTH %s %s f%d %.3f" % [kind[vid], vid, f, (old[vid + ".0"][2] as Vector3).length()])
 		if f % 30 == 0:
 			var all: Array = []
 			for vid: String in fv.poses:
@@ -110,6 +107,7 @@ func _audit(id: String) -> void:
 		print("LOG %s %s" % [id, "%s: %s" % [k, (worst[k] as Array).slice(0, 4).map(func(w: Array) -> String: return "%.2f(%s.%d f%d %s)" % w)]])
 	print("LOG %s 차량 %d대 겹침 %s / 잰 횟수 %d, 사라짐 %s" % [id, kind.size(), overlaps, frames / 30, gone])
 	fv.trace = false
+	print("LOG %s 떨림 %.1f%%, 잰 걸음 %d" % [id, 100.0 * shake / maxf(1.0, float(shake_n)), shake_n])
 
 
 func _state(vid: String) -> String:

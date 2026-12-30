@@ -40,7 +40,7 @@ var lighting_mode: String = "auto"
 var sky: SkyRig
 
 const DIST_MIN: float = 6.0
-const DIST_MAX: float = 330.0
+const DIST_MAX: float = 900.0
 
 func _ready() -> void:
 	_apply_lighting_preset(lighting_mode)
@@ -233,9 +233,11 @@ var pinch_ok: Callable   # 두 손가락 자리를 주면 지도가 받아도 �
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			_forget_lost(event.index)
+			fingers.erase(event.index)
 			fingers[event.index] = event.position
-			if not pinching and fingers.size() == 2 and not driving_locked and camera != null:
-				var p: Array = fingers.values()
+			if not pinching and fingers.size() >= 2 and not driving_locked and camera != null:
+				var p: Array = fingers.values().slice(-2)
 				if not pinch_ok.is_valid() or pinch_ok.call(p[0], p[1]):
 					_begin_pinch()
 		else:
@@ -259,6 +261,23 @@ func _input(event: InputEvent) -> void:
 			_on_touch_drag(event)
 
 
+# 떼어진 소식이 오지 않은 손가락이 남으면 다음부터 두 손가락을 셋으로 세어 축소가 영영 안 된다.
+# 웹에서는 지금 화면에 실제로 닿은 손가락 수를 물어 오래된 것부터 지운다
+func _forget_lost(fresh: int) -> void:
+	if not OS.has_feature("web"):
+		return
+	var real: int = int(JavaScriptBridge.eval("window.touchesNow|0", true))
+	while real > 0 and fingers.size() > maxi(0, real - 1):
+		var old: int = fingers.keys()[0]
+		if old == fresh and fingers.size() == 1:
+			break
+		fingers.erase(old)
+		_touches.erase(old)
+	if real == 1:
+		pinching = false
+		_touches.clear()
+
+
 func _begin_pinch() -> void:
 	pinching = true
 	if _claimed:
@@ -267,7 +286,9 @@ func _begin_pinch() -> void:
 	_moved = true
 	_twist = 0.0
 	_twisting = false
-	_touches = fingers.duplicate()
+	_touches = {}
+	for k: int in fingers.keys().slice(-2):
+		_touches[k] = fingers[k]
 	_read_pinch()
 	# 먼저 닿은 손가락이 단추를 누르고 있었다면 화면 밖에서 뗀 것으로 쳐서 눌리지 않게 한다
 	UiKit.let_go(get_viewport())
@@ -376,7 +397,9 @@ func _on_touch_drag(d: InputEventScreenDrag) -> void:
 	var old_mid: Vector2 = _pinch_mid
 	_read_pinch()
 	if old_dist > 1.0:
-		_zoom_by(old_dist / maxf(1.0, _prev_pinch_dist), _pinch_mid)
+		# 오므리는 손짓은 벌리는 손짓보다 짧다. 두 번이면 지도 전체가 보이도록 조금 더 크게 받는다
+		var k: float = old_dist / maxf(1.0, _prev_pinch_dist)
+		_zoom_by(pow(k, 1.5) if k > 1.0 else k, _pinch_mid)
 	var turn: float = wrapf(_prev_pinch_angle - old_ang, -PI, PI)
 	_twist += turn
 	if not _twisting and absf(_twist) > TWIST_DEAD_ZONE:
@@ -387,7 +410,7 @@ func _on_touch_drag(d: InputEventScreenDrag) -> void:
 
 
 const NEAR: float = 9.0
-const FAR: float = 230.0           # 지도 대부분이 한눈에 들어오는 거리
+const FAR: float = 900.0           # 세로로 든 휴대폰에서도 지도 끝에서 끝까지 보이는 거리
 
 
 # at: 손가락 사이나 마우스가 있는 자리. 그 아래 땅이 제자리에 머문 채 커지고 작아진다

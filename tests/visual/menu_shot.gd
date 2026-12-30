@@ -50,8 +50,8 @@ func _walk() -> void:
 	_finger(1, b, false)
 	await process_frame
 	print("LOG 축소 %.0f → %.0f, 열린 창 '%s'" % [before, main.camera_rig._target_dist, hud.open_tab])
-	main.camera_rig._zoom_by(20.0)
-	for _i: int in range(70):
+	main.camera_rig._zoom_by(40.0)
+	for _i: int in range(110):
 		await process_frame
 	await _shot("01_far")
 	main.camera_rig._target_dist = before

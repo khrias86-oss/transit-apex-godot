@@ -121,7 +121,7 @@ void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wave_crest = clamp(h * 4.5 + 0.35, 0.0, 1.0) * shore_damp;
 	// 섬 주변 바다는 맑게 남기고 원거리 외해(185~375m)부터 서서히 안개 색으로 섞인다
-	v_horizon_fog = smoothstep(420.0, 1150.0, cam_d);
+	v_horizon_fog = smoothstep(420.0, 1150.0, cam_d) * (1.0 - smoothstep(0.35, 0.65, (CAMERA_POSITION_WORLD.y - wp.y) / max(1.0, cam_d)));
 }
 
 void fragment() {
@@ -209,7 +209,9 @@ void fragment() {
 	float alpha_body = clamp(base_alpha + foam * 0.62, 0.0, 1.0);
 	float open_ocean_mask = 1.0 - inside;
 	float horizon_fade = 1.0 - smoothstep(900.0, 1280.0, cam_dist) * open_ocean_mask;
-	ALPHA = alpha_body * horizon_fade;
+	// 지도 둘레에는 바다 밑바닥이 없다. 그대로 비치면 먼 바다에 네모난 경계가 보인다
+	vec2 past = abs(p) - map_size * 0.5;
+	ALPHA = mix(alpha_body, 1.0, smoothstep(0.0, 26.0, max(past.x, past.y))) * mix(horizon_fade, 1.0, smoothstep(0.35, 0.65, (CAMERA_POSITION_WORLD.y - v_world_pos.y) / max(1.0, cam_dist)));
 
 	ROUGHNESS = mix(0.10, 0.82, foam);
 	SPECULAR = 0.0;

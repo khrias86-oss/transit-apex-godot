@@ -91,6 +91,10 @@ p{margin:6px 0 14px;max-width:60ch}
   };
   const fail = msg => { note.textContent = msg; steps.push('실패: ' + msg); };
   addEventListener('contextmenu', e => e.preventDefault());
+  // 지금 화면에 닿은 손가락 수. 게임이 떼어진 손가락을 놓쳤는지 견주어 본다
+  for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { window.touchesNow = e.touches.length; }, { capture: true, passive: true });
+  // 사파리가 두 손가락을 저희 화면 확대로 가져가지 않게 한다
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {

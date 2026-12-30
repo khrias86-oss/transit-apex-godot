@@ -269,6 +269,11 @@ func run(m: Node) -> Array:
 	dist = rig._target_dist
 	await _pinch_from_edges(scr)
 	await _step("단추 위에서 시작한 축소", rig._target_dist > dist * 1.1 and hud.open_tab == "", "%.0f→%.0f, 열린 창 '%s'" % [dist, rig._target_dist, hud.open_tab])
+	# 두세 번 오므리면 가장 먼 거리까지 물러나야 한다
+	for _i: int in range(4):
+		await pinch(scr * Vector2(0.5, 0.5), minf(scr.x, scr.y) * 0.42, 40.0)
+	await _step("끝까지 축소", rig._target_dist >= CameraRig3D.FAR * 0.98, "%.0f까지" % rig._target_dist)
+	await _frames(60)
 	rig._zoom_by(dist / rig._target_dist)
 	await _frames(20)
 	await _step("안내 1 지도 둘러보기", hud.guide_at >= 1, "안내가 %d에 머묾" % hud.guide_at)
