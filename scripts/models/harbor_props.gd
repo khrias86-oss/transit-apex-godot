@@ -65,6 +65,11 @@ static func names() -> Array:
 		"marina_a",
 		"fishfarm_a",
 		"beach_a",
+		"breakwater_a",
+		"lighthouse_b",
+		"oilrig_a",
+		"offshore_wind_a",
+		"offshore_rotor_a",
 	]
 
 
@@ -92,6 +97,11 @@ static func build(id: String, lod: int) -> MeshKit:
 		"marina_a": _marina_a(k)
 		"fishfarm_a": _fishfarm_a(k)
 		"beach_a": _beach_a(k)
+		"breakwater_a": _breakwater_a(k)
+		"lighthouse_b": _lighthouse_b(k)
+		"oilrig_a": _oilrig_a(k)
+		"offshore_wind_a": _offshore_wind_a(k)
+		"offshore_rotor_a": _offshore_rotor_a(k)
 	return k
 
 
@@ -2882,5 +2892,676 @@ static func _parasol(k: MeshKit, base: Vector3, col_a: Color, col_b: Color, tilt
 	k.wood(WOOD_DARK)
 	k.cyl(0.055, 0.14, Vector3(0.0, h + 0.40, 0.0), "y", 6)
 	k.xf = keep
+
+
+# ==============================================================================
+# 16. breakwater_a — 테트라포드 방파제 (길이 16m × 폭 9.4m, 시설 예산 1,000~9,000)
+#     원점: 물 높이(Y = 0) 가운데, 길이 X (-8 ~ +8m), 외해 -Z, 내해 +Z
+# ==============================================================================
+static func _tetrapod(k: MeshKit, center: Vector3, rot: Vector3, scale_f: float = 1.0) -> void:
+	# 정사면체 4방향으로 뻗는 실제 테트라포드(4발 콘크리트 소파블록)
+	var dirs: Array = [
+		Vector3(0.0, 1.0, 0.0),
+		Vector3(0.9428, -0.3333, 0.0),
+		Vector3(-0.4714, -0.3333, 0.8165),
+		Vector3(-0.4714, -0.3333, -0.8165),
+	]
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis.from_euler(rot), center)
+	k.paint(CONCRETE_DRY, 0.88, 0.0, 0.52)
+	var n: int = 7 if k.lod == 0 else 4
+	for d: Vector3 in dirs:
+		_taper_tube(k, [Vector3.ZERO, d * (1.28 * scale_f)], [0.46 * scale_f, 0.28 * scale_f], n, false, true)
+	k.xf = keep
+
+
+static func _breakwater_a(k: MeshKit) -> void:
+	var L: float = 16.0
+	var deck_y: float = 2.45
+
+	# LOD 2 (<= 260 삼각형)
+	if k.lod >= 2:
+		k.paint(CONCRETE_WET, 0.90, 0.0, 0.62)
+		k.box(Vector3(L, 5.2, 5.4), Vector3(0.0, -0.15, 1.2), 0.0)
+		k.paint(CONCRETE_DRY, 0.86, 0.0, 0.45)
+		k.box(Vector3(L, 1.65, 1.4), Vector3(0.0, deck_y + 0.82, -0.8), 0.0)
+		# 외해 사석/테트라포드 경사 덩어리 (X축 길이 16m 정렬)
+		var kb2: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+		k.paint(ROCK_LIGHT, 0.94, 0.0, 0.55)
+		k.extrude([Vector2(-4.6, -2.6), Vector2(-1.4, -2.6), Vector2(-1.4, 2.1), Vector2(-3.2, 1.4)], -L * 0.5, L * 0.5, 0.4)
+		k.xf = kb2
+		# 끝단 소형 표지등
+		k.paint(RED_BUOY, 0.38, 0.06, 0.20)
+		k.cyl(0.45, 2.2, Vector3(6.8, deck_y + 2.75, -0.8), "y", 5)
+		k.glow(Color("#ff2418"), 0.90, false)
+		k.box(Vector3(0.35, 0.35, 0.35), Vector3(6.8, deck_y + 4.0, -0.8), 0.0)
+		return
+
+	# 1) 수중 사석 기초 + 콘크리트 케이슨 벽체 + 외해(-Z) 곡선 파도막이 흉벽(parapet)
+	k.paint(CONCRETE_WET, 0.90, 0.0, 0.68)
+	k.box(Vector3(L, 3.2, 5.8), Vector3(0.0, -1.4, 1.3), 0.0)
+	k.paint(CONCRETE_DRY, 0.86, 0.0, 0.44)
+	k.box(Vector3(L, 2.25, 5.2), Vector3(0.0, 1.32, 1.3), 0.0)
+	# 내해(+Z) 콘크리트 안벽 턱 + 황색 안전 띠
+	k.paint(YELLOW_SAFETY, 0.46, 0.0, 0.32)
+	k.box(Vector3(L, 0.14, 0.35), Vector3(0.0, deck_y + 0.04, 3.72), 0.0)
+	# 외해(-Z) 곡선형 파도막이 흉벽(Wave Wall) — 파도를 바깥으로 되돌리는 방파제 특유의 단면!
+	var keep_bw: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	k.paint(CONCRETE_DRY.lightened(0.04), 0.85, 0.0, 0.42)
+	k.extrude([
+		Vector2(-1.45, deck_y - 0.1), Vector2(-0.15, deck_y - 0.1),
+		Vector2(-0.15, deck_y + 1.65), Vector2(-1.25, deck_y + 1.65),
+		Vector2(-1.55, deck_y + 1.48), Vector2(-1.18, deck_y + 0.85),
+	], -L * 0.5, L * 0.5, 0.45)
+	k.xf = keep_bw
+
+	# 2) 외해(-Z) 거친 자연 사석(armor rock) 마운드 + 4발 콘크리트 테트라포드 소파블록!
+	var rock_xs: Array = [-6.0, -3.0, 0.0, 3.0, 6.0] if k.lod == 0 else [-4.8, 0.0, 4.8]
+	for ri: int in range(rock_xs.size()):
+		var rx: float = float(rock_xs[ri])
+		_rock_mound(k, Vector3(rx, -1.8, -2.5), Vector3(2.4, 3.1, 2.5), 610 + ri * 23, ROCK_DARK if ri % 2 == 0 else ROCK_LIGHT, 0.94, true, 8, 4)
+
+	# 4발 테트라포드 12개 (LOD 0) / 5개 (LOD 1) — 외해 사면에 불규칙하게 맞물려 쌓인 실제 방파제 모습!
+	var pods: Array = [
+		[Vector3(-6.8, 0.85, -2.2), Vector3(0.3, 0.5, -0.2), 0.95],
+		[Vector3(-4.6, 0.35, -3.4), Vector3(-0.4, 1.2, 0.3), 1.02],
+		[Vector3(-3.1, 1.35, -2.1), Vector3(0.5, 2.1, -0.3), 0.92],
+		[Vector3(-1.4, 0.25, -3.5), Vector3(0.2, 0.9, 0.4), 1.00],
+		[Vector3(0.2,  1.25, -2.2), Vector3(-0.3, 1.8, -0.4), 0.96],
+		[Vector3(1.8,  0.40, -3.3), Vector3(0.4, 2.6, 0.2), 1.04],
+		[Vector3(3.3,  1.30, -2.1), Vector3(-0.2, 0.4, 0.3), 0.94],
+		[Vector3(4.9,  0.30, -3.4), Vector3(0.3, 1.5, -0.2), 1.00],
+		[Vector3(6.6,  1.10, -2.2), Vector3(-0.4, 2.4, 0.2), 0.96],
+		[Vector3(-5.6, 1.45, -2.0), Vector3(0.6, 1.1, 0.4), 0.88],
+		[Vector3(-0.6, 1.65, -1.9), Vector3(-0.5, 0.3, -0.3), 0.88],
+		[Vector3(4.2,  1.58, -1.9), Vector3(0.2, 2.9, 0.5), 0.88],
+	]
+	for pi: int in range(pods.size()):
+		if k.lod == 1 and (pi % 4 != 0):
+			continue
+		_tetrapod(k, pods[pi][0], pods[pi][1], float(pods[pi][2]))
+
+	# 3) 내해 보행로 볼라드 3개, 흉벽 끝단 소형 항로 표지등(붉은 등대 기둥 + 야간 발광), 안전 난간
+	if k.lod == 0:
+		for bx: float in [-5.2, 0.0, 5.2]:
+			_bollard(k, Vector3(bx, deck_y, 3.05), 1.10)
+			# 내해 수선 고무 방현재
+			k.rubber()
+			k.cyl(0.32, 1.35, Vector3(bx, 0.85, 4.02), "y", 7)
+		_railing(k, [Vector3(-7.6, deck_y + 1.65, -0.75), Vector3(5.6, deck_y + 1.65, -0.75)], 0.95, 2.8, HULL_WHITE)
+	# 끝단 소형 적색 방파제 표지등 (X = +6.8)
+	var lx: float = 6.8
+	var ly: float = deck_y + 1.65
+	k.paint(RED_BUOY, 0.38, 0.06, 0.22)
+	k.cone(0.55, 0.42, 2.35, Vector3(lx, ly + 1.18, -0.75), "y", 10 if k.lod == 0 else 6)
+	k.paint(HULL_WHITE, 0.36, 0.04, 0.14)
+	k.cyl(0.58, 0.14, Vector3(lx, ly + 2.35, -0.75), "y", 10 if k.lod == 0 else 6)
+	k.glow(Color("#ff2418"), 0.92, false)
+	k.cyl(0.24, 0.42, Vector3(lx, ly + 2.65, -0.75), "y", 8 if k.lod == 0 else 5)
+	k.paint(RED_BUOY, 0.38, 0.06, 0.18)
+	k.cone(0.32, 0.04, 0.24, Vector3(lx, ly + 2.98, -0.75), "y", 8 if k.lod == 0 else 5)
+
+
+# ==============================================================================
+# 17. lighthouse_b — 바위섬 등대 (16×16m 안, 높이 ~25m, 시설 예산 1,000~9,000)
+#     원점: 물 높이(Y = 0) 가운데
+# ==============================================================================
+static func _lighthouse_b(k: MeshKit) -> void:
+	# LOD 2 (<= 320 삼각형)
+	if k.lod >= 2:
+		_rock_mound(k, Vector3(0.0, -2.2, 0.0), Vector3(7.6, 5.4, 7.4), 701, ROCK_DARK, 0.94, true, 7, 3)
+		k.paint(HULL_WHITE, 0.42, 0.04, 0.22)
+		k.cone(2.55, 1.55, 16.5, Vector3(-0.6, 11.2, -0.4), "y", 7)
+		k.paint(RED_BUOY, 0.40, 0.04, 0.20)
+		k.cone(2.22, 1.98, 4.2, Vector3(-0.6, 9.6, -0.4), "y", 7)
+		k.cone(1.88, 1.66, 3.8, Vector3(-0.6, 16.2, -0.4), "y", 7)
+		k.glow(Color("#fff2b8"), 1.0, false)
+		k.cyl(1.35, 2.4, Vector3(-0.6, 20.8, -0.4), "y", 6)
+		k.paint(Color("#8c2d24"), 0.42, 0.15, 0.22)
+		k.cone(1.75, 0.15, 2.1, Vector3(-0.6, 23.0, -0.4), "y", 6)
+		# 등대지기 집 단순 실루엣
+		k.paint(HULL_CREAM, 0.78, 0.0, 0.32)
+		k.box(Vector3(4.6, 2.8, 3.8), Vector3(2.8, 4.4, 1.8), 0.0)
+		k.paint(Color("#7c3328"), 0.75, 0.0, 0.35)
+		k.box(Vector3(4.9, 1.1, 4.1), Vector3(2.8, 6.2, 1.8), 0.0)
+		return
+
+	# 1) 다층 해안 바위섬 암반 (16x16m 터 안, 수중 Y=-2.8m에서 솟은 거친 암초 + 작은 돌 선착장)
+	var rocks: Array = [
+		[Vector3(0.0, -2.5, 0.0),   Vector3(6.6, 5.8, 6.5),  701, ROCK_DARK],
+		[Vector3(-2.9, -1.8, -2.4), Vector3(3.8, 4.4, 3.6),  702, ROCK_LIGHT],
+		[Vector3(3.1, -1.6, 2.0),   Vector3(4.0, 4.8, 3.9),  703, ROCK_LIGHT],
+		[Vector3(-2.4, -1.4, 3.1),  Vector3(3.5, 3.8, 3.4),  704, ROCK_DARK],
+		[Vector3(2.5, -1.8, -2.9),  Vector3(3.4, 3.6, 3.2),  705, ROCK_DARK],
+	]
+	for ri: int in range(rocks.size()):
+		if k.lod == 1 and ri >= 3:
+			continue
+		_rock_mound(k, rocks[ri][0], rocks[ri][1], int(rocks[ri][2]), rocks[ri][3], 0.94, true, 12 if k.lod == 0 else 6, 5 if k.lod == 0 else 3)
+
+	# 등대 터 평탄 석축 기단(Y = 2.8 ~ 3.4m) + 작은 돌 선착장 & 계단
+	var plat_y: float = 3.25
+	k.paint(CONCRETE_WET, 0.90, 0.0, 0.55)
+	k.cyl(5.2, 1.6, Vector3(0.4, plat_y - 0.8, 0.4), "y", 14 if k.lod == 0 else 7)
+	# 바위섬 앞(-Z) 소형 돌 접안 부두와 계단
+	k.paint(CONCRETE_DRY, 0.88, 0.0, 0.52)
+	k.box(Vector3(2.4, 2.2, 3.6), Vector3(0.8, 0.1, -5.8), 0.0)
+	if k.lod == 0:
+		for st: int in range(7):
+			var tf: float = float(st) / 6.0
+			k.box(Vector3(1.6, 0.34, 0.58), Vector3(0.8, lerpf(1.15, plat_y - 0.05, tf), lerpf(-5.0, -2.6, tf)), 0.0)
+		_bollard(k, Vector3(1.6, 1.20, -6.8), 0.75)
+
+	# 2) 흰·빨강 가로 줄무늬 원추형 등대 탑 (중심 X=-0.8, Z=-0.5, 높이 Y=3.25 ~ 19.8m)
+	var tx: float = -0.8
+	var tz: float = -0.5
+	var n_t: int = 18 if k.lod == 0 else 9
+	# 육중한 8각/원형 석조 받침대
+	k.paint(CONCRETE_WET.darkened(0.08), 0.88, 0.0, 0.50)
+	k.cone(2.95, 2.65, 1.6, Vector3(tx, plat_y + 0.8, tz), "y", n_t)
+	# 흰·빨강 5단 교차 테이퍼 등대 탑신 (rough 0.42 -> 벽돌 오인 방지, 깔끔한 회벽/도장)
+	var bands: Array = [
+		[0.0,  3.1, 2.60, 2.38, HULL_WHITE],
+		[3.1,  6.2, 2.38, 2.16, RED_BUOY],
+		[6.2,  9.5, 2.16, 1.94, HULL_WHITE],
+		[9.5, 12.6, 1.94, 1.72, RED_BUOY],
+		[12.6, 15.6, 1.72, 1.52, HULL_WHITE],
+	]
+	var t_y0: float = plat_y + 1.55
+	for bd: Array in bands:
+		var y0: float = t_y0 + float(bd[0])
+		var y1: float = t_y0 + float(bd[1])
+		k.paint(bd[4], 0.42, 0.04, 0.22)
+		k.cone(float(bd[2]), float(bd[3]), y1 - y0, Vector3(tx, (y0 + y1) * 0.5, tz), "y", n_t)
+
+	# 탑신 입체 창문 3단 (앞·옆) + 현관 아치문 (LOD 0)
+	if k.lod == 0:
+		for wi: int in range(3):
+			var wy: float = t_y0 + 3.8 + float(wi) * 4.2
+			var wr: float = lerpf(2.35, 1.75, float(wi) / 2.0)
+			var ang_w: float = float(wi) * 1.15 - 0.4
+			var wk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, ang_w), Vector3(tx, wy, tz))
+			k.paint(Color("#2a3036"), 0.42, 0.35, 0.20)
+			k.box(Vector3(0.76, 1.15, 0.28), Vector3(0.0, 0.0, -wr - 0.02), 0.0)
+			k.lit_glass()
+			k.box(Vector3(0.56, 0.92, 0.16), Vector3(0.0, 0.0, -wr - 0.08), 0.0)
+			k.xf = wk
+		# 등대 입구 현관 돌출 포치
+		k.paint(HULL_WHITE, 0.44, 0.04, 0.25)
+		k.box(Vector3(1.5, 2.3, 1.1), Vector3(tx, plat_y + 1.15, tz - 2.65), 0.0)
+		k.wood(WOOD_DARK)
+		k.box(Vector3(0.92, 1.85, 0.12), Vector3(tx, plat_y + 0.95, tz - 3.22), 0.0)
+
+	# 3) 상부 돌출 원형 전망 발코니(Gallery) + 철제 난간 + 12각 유리 랜턴실 + 프레넬 렌즈 발광 + 구리 돔!
+	var gal_y: float = t_y0 + 15.6
+	k.paint(CONCRETE_DRY, 0.85, 0.0, 0.38)
+	k.cone(1.55, 2.35, 0.65, Vector3(tx, gal_y + 0.32, tz), "y", n_t)
+	k.cyl(2.42, 0.24, Vector3(tx, gal_y + 0.76, tz), "y", n_t)
+	# 원형 발코니 안전 난간 (LOD 0)
+	if k.lod == 0:
+		var gal_pts: Array = []
+		for gi: int in range(17):
+			var ga: float = TAU * float(gi) / 16.0
+			gal_pts.append(Vector3(tx + cos(ga) * 2.28, gal_y + 0.88, tz + sin(ga) * 2.28))
+		_railing(k, gal_pts, 1.05, 0.95, Color("#242a30"))
+	# 랜턴실 하부 기단 + 유리창 + 내부 강력 발광 프레넬 렌즈 + 세로 창살
+	var lan_y: float = gal_y + 0.88
+	k.paint(RED_BUOY, 0.38, 0.06, 0.18)
+	k.cyl(1.48, 0.85, Vector3(tx, lan_y + 0.42, tz), "y", 12 if k.lod == 0 else 7)
+	# 내부 황백색 프레넬 렌즈(낮에도 빛나고 밤에 등대 본연의 강렬한 광원!)
+	k.glow(Color("#fff2b8"), 1.0, false)
+	k.cyl(1.08, 1.85, Vector3(tx, lan_y + 1.78, tz), "y", 12 if k.lod == 0 else 6)
+	# 바깥쪽 어두운 금속 프레임 기둥(12개) + 지붕 링
+	if k.lod == 0:
+		k.iron()
+		for li: int in range(12):
+			var la: float = TAU * float(li) / 12.0
+			k.cyl(0.05, 2.05, Vector3(tx + cos(la) * 1.42, lan_y + 1.82, tz + sin(la) * 1.42), "y", 4)
+		k.cyl(1.52, 0.14, Vector3(tx, lan_y + 2.86, tz), "y", 12)
+	# 붉은 구리 돔 지붕 + 통풍구 볼 + 피뢰침
+	k.paint(Color("#8c2d24"), 0.36, 0.25, 0.22)
+	k.lathe([
+		[0.0, 1.62], [0.45, 1.48], [1.15, 1.05], [1.75, 0.42], [2.05, 0.10],
+	], Vector3(tx, lan_y + 2.90, tz), "y", 14 if k.lod == 0 else 7, 0.85)
+	k.brass()
+	k.ball(0.28, Vector3(tx, lan_y + 5.15, tz), 8 if k.lod == 0 else 5)
+	k.cyl(0.045, 1.35, Vector3(tx, lan_y + 5.95, tz), "y", 5)
+
+	# 4) 바위섬 위 등대지기 돌집 (박공지붕 + 굴뚝 + 따뜻한 야간 창문)
+	var hx: float = 2.65
+	var hz: float = 1.85
+	var hw: float = 4.6
+	var hd: float = 3.8
+	var hh: float = 2.85
+	k.paint(HULL_CREAM, 0.78, 0.0, 0.34)
+	k.box(Vector3(hw, hh, hd), Vector3(hx, plat_y + hh * 0.5, hz), 0.0)
+	# 박공지붕 (붉은 기와/슬레이트)
+	var rk: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(hx, plat_y + hh, hz))
+	k.paint(Color("#7c3328"), 0.44, 0.04, 0.32)
+	k.extrude([Vector2(-hd * 0.56, 0.0), Vector2(hd * 0.56, 0.0), Vector2(0.0, 1.65)], -hw * 0.55, hw * 0.55, 0.35)
+	k.xf = rk
+	# 굴뚝
+	k.paint(Color("#6b4c3e"), 0.86, 0.0, 0.48)
+	k.box(Vector3(0.68, 2.2, 0.68), Vector3(hx + 1.5, plat_y + hh + 1.25, hz + 0.6), 0.0)
+	# 등대지기 집 창문 & 문
+	var hk: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis.IDENTITY, Vector3(hx, 0.0, hz))
+	_window_row_z(k, -1.0, -hd * 0.5, plat_y + 1.55, -1.25, 1.25, 2, 0.82, 0.92, true, Color("#4a3a2e"))
+	_window_row_x(k, 1.0, hw * 0.5, plat_y + 1.55, -0.75, 0.75, 2, 0.78, 0.92, true, Color("#4a3a2e"))
+	_window_row_z(k, 1.0, hd * 0.5, plat_y + 1.55, -1.0, 1.0, 2, 0.78, 0.92, true, Color("#4a3a2e"))
+	k.xf = hk
+
+
+# ==============================================================================
+# 18. oilrig_a — 해상 시추대 (높이 45m, 풋프린트 ~22×20m, 시설 예산 1,000~9,000)
+#     원점: 물 높이(Y = 0) 가운데, 수중 -7.0m까지 다리 연장
+# ==============================================================================
+static func _oilrig_a(k: MeshKit) -> void:
+	var deck_y: float = 12.6
+	var leg_x: float = 8.4
+	var leg_z: float = 7.4
+
+	# LOD 2 (<= 420 삼각형)
+	if k.lod >= 2:
+		k.paint(YELLOW_SAFETY, 0.42, 0.08, 0.35)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.cyl(1.35, 19.8, Vector3(sx * leg_x, 2.8, sz * leg_z), "y", 5)
+		k.paint(Color("#4c555e"), 0.46, 0.08, 0.38)
+		k.box(Vector3(21.5, 4.4, 19.5), Vector3(0.0, deck_y + 2.2, 0.0), 0.0)
+		k.paint(HULL_WHITE, 0.40, 0.04, 0.22)
+		k.box(Vector3(8.5, 6.2, 13.0), Vector3(-6.0, deck_y + 7.5, 0.0), 0.0)
+		k.lit_glass()
+		k.box(Vector3(8.7, 3.8, 10.0), Vector3(-6.0, deck_y + 7.8, 0.0), 0.0)
+		# 시추 데릭 단순 피라미드
+		k.paint(Color("#a83424"), 0.42, 0.08, 0.32)
+		k.cone(3.6, 1.1, 26.5, Vector3(2.2, deck_y + 17.6, 0.0), "y", 4)
+		# 헬기장 & 플레어 붐
+		k.paint(Color("#366248"), 0.46, 0.04, 0.24)
+		k.cyl(5.2, 0.5, Vector3(-11.8, deck_y + 11.2, -5.5), "y", 6)
+		k.iron()
+		_pipe(k, [Vector3(9.5, deck_y + 4.4, 4.5), Vector3(21.0, deck_y + 17.5, 8.5)], 0.45, 4)
+		k.glow(Color("#ff8a20"), 1.0, false)
+		k.ball(1.1, Vector3(21.5, deck_y + 18.5, 8.7), 5)
+		return
+
+	# 1) 4개의 거대한 황색 강철/콘크리트 자켓 다리 + 수면/수중 X자 튜브 브레이싱
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			# 수중 콘크리트 기초 다리(Y = -7.0 ~ +2.0) + 해상 노란 스플래시존 강관(Y = +2.0 ~ +12.6)
+			k.paint(CONCRETE_WET, 0.88, 0.0, 0.65)
+			k.cyl(1.45, 9.2, Vector3(sx * leg_x, -2.4, sz * leg_z), "y", 10 if k.lod == 0 else 6)
+			k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.36)
+			k.cyl(1.38, 10.8, Vector3(sx * leg_x, 7.2, sz * leg_z), "y", 10 if k.lod == 0 else 6)
+			if k.lod == 0:
+				k.paint(HULL_DARK, 0.44, 0.08, 0.45)
+				k.cyl(1.52, 0.65, Vector3(sx * leg_x, 1.8, sz * leg_z), "y", 10)
+	# 자켓 수평·대각 브레이싱 튜브 (4면)
+	k.paint(YELLOW_SAFETY.darkened(0.08), 0.42, 0.08, 0.38)
+	var b_ys: Array = [2.2, 7.4, 12.2]
+	for yi: int in range(b_ys.size()):
+		var by: float = float(b_ys[yi])
+		_pipe(k, [Vector3(-leg_x, by, -leg_z), Vector3(leg_x, by, -leg_z)], 0.42, 6 if k.lod == 0 else 4)
+		_pipe(k, [Vector3(-leg_x, by, leg_z), Vector3(leg_x, by, leg_z)], 0.42, 6 if k.lod == 0 else 4)
+		_pipe(k, [Vector3(-leg_x, by, -leg_z), Vector3(-leg_x, by, leg_z)], 0.42, 6 if k.lod == 0 else 4)
+		_pipe(k, [Vector3(leg_x, by, -leg_z), Vector3(leg_x, by, leg_z)], 0.42, 6 if k.lod == 0 else 4)
+		if yi < 2 and k.lod == 0:
+			var ny: float = float(b_ys[yi + 1])
+			for sz: float in [-leg_z, leg_z]:
+				_pipe(k, [Vector3(-leg_x, by, sz), Vector3(leg_x, ny, sz)], 0.32, 5)
+				_pipe(k, [Vector3(leg_x, by, sz), Vector3(-leg_x, ny, sz)], 0.32, 5)
+			for sx: float in [-leg_x, leg_x]:
+				_pipe(k, [Vector3(sx, by, -leg_z), Vector3(sx, ny, leg_z)], 0.32, 5)
+				_pipe(k, [Vector3(sx, by, leg_z), Vector3(sx, ny, -leg_z)], 0.32, 5)
+	# 중앙 시추 라이저 파이프 다발 (해저 -7m -> 플랫폼 중앙)
+	k.iron()
+	k.cyl(0.65, 20.0, Vector3(2.2, 3.0, 0.0), "y", 8 if k.lod == 0 else 5)
+	if k.lod == 0:
+		for rz: float in [-1.2, 1.2]:
+			k.cyl(0.32, 20.0, Vector3(2.2, 3.0, rz), "y", 6)
+
+	# 2) 2층 주 작업 플랫폼 (철골 트러스 + 하부 설비실 + 상부 메인 데크)
+	var top_y: float = deck_y + 4.4
+	k.paint(Color("#444d56"), 0.46, 0.08, 0.38)
+	k.box(Vector3(21.6, 0.65, 19.6), Vector3(0.0, deck_y + 0.32, 0.0), 0.0)
+	k.box(Vector3(22.2, 0.65, 20.2), Vector3(0.0, top_y - 0.32, 0.0), 0.0)
+	# 하부 설비 모듈 덩어리
+	k.paint(Color("#545e68"), 0.46, 0.08, 0.36)
+	k.box(Vector3(18.8, 3.2, 16.4), Vector3(0.0, deck_y + 2.2, 0.0), 0.0)
+	# 외곽 안전 난간 (LOD 0)
+	if k.lod == 0:
+		_rect_railing(k, 0.0, top_y, 0.0, 21.8, 19.8, 1.15, 2.8, YELLOW_SAFETY)
+		# 하부 외곽 수직 철골 기둥 14개
+		k.paint(YELLOW_SAFETY, 0.42, 0.08, 0.34)
+		for sx: float in [-10.4, -5.2, 0.0, 5.2, 10.4]:
+			for sz: float in [-9.4, 9.4]:
+				k.box(Vector3(0.45, 3.8, 0.45), Vector3(sx, deck_y + 2.2, sz), 0.0)
+
+	# 3) 좌측 다층 거주·제어동 (3층, 흰색 + 회사색 띠 + 따뜻한 야간 창문 행렬)
+	var qx: float = -6.2
+	var qy: float = top_y
+	k.paint(HULL_WHITE, 0.38, 0.04, 0.22)
+	k.box(Vector3(7.6, 7.2, 13.6), Vector3(qx, qy + 3.6, 0.6), 0.0)
+	k.livery(1, 0.36, 0.06, 0.22)
+	k.box(Vector3(7.75, 0.72, 13.75), Vector3(qx, qy + 6.65, 0.6), 0.0)
+	var qk: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis.IDENTITY, Vector3(qx, 0.0, 0.6))
+	for fl: int in range(3):
+		var fy: float = qy + 1.3 + float(fl) * 2.25
+		_window_row_x(k, -1.0, 3.80, fy, -5.2, 5.2, 6 if k.lod == 0 else 3, 1.05, 0.92, true)
+		_window_row_z(k, -1.0, -6.80, fy, -2.5, 2.5, 4 if k.lod == 0 else 2, 0.92, 0.92, true)
+		_window_row_z(k, 1.0, 6.80, fy, -2.5, 2.5, 4 if k.lod == 0 else 2, 0.92, 0.92, true)
+	k.xf = qk
+
+	# 4) 핵심 실루엣 1: 중앙 높은 4각 격자 시추 데릭 (Y = 17.0 ~ 44.6m -> 총 높이 ~45m!)
+	var dx: float = 2.4
+	var dz: float = -0.2
+	var d_y0: float = top_y
+	var d_y1: float = 43.8
+	var w0: float = 3.6
+	var w1: float = 1.05
+	# 시추 하부 작업실(드립플로어)
+	k.paint(Color("#3a424a"), 0.44, 0.08, 0.36)
+	k.box(Vector3(8.2, 3.2, 8.2), Vector3(dx, d_y0 + 1.6, dz), 0.0)
+	# 4개 경사 데릭 주 기둥 + 6단 수평/X자 격자 (붉은 산업 도장)
+	k.paint(Color("#a83424"), 0.40, 0.08, 0.30)
+	var tiers: int = 6 if k.lod == 0 else 3
+	for ci: int in range(4):
+		var sx: float = 1.0 if (ci == 0 or ci == 3) else -1.0
+		var sz: float = 1.0 if (ci == 0 or ci == 1) else -1.0
+		_pipe(k, [
+			Vector3(dx + sx * w0, d_y0 + 3.0, dz + sz * w0),
+			Vector3(dx + sx * w1, d_y1, dz + sz * w1),
+		], 0.24, 6 if k.lod == 0 else 4)
+	for ti: int in range(tiers):
+		var f0: float = float(ti) / float(tiers)
+		var f1: float = float(ti + 1) / float(tiers)
+		var ya: float = lerpf(d_y0 + 3.0, d_y1, f0)
+		var yb: float = lerpf(d_y0 + 3.0, d_y1, f1)
+		var wa: float = lerpf(w0, w1, f0)
+		var wb: float = lerpf(w0, w1, f1)
+		var ca: Array = [
+			Vector3(dx - wa, ya, dz - wa), Vector3(dx + wa, ya, dz - wa),
+			Vector3(dx + wa, ya, dz + wa), Vector3(dx - wa, ya, dz + wa),
+		]
+		var cb: Array = [
+			Vector3(dx - wb, yb, dz - wb), Vector3(dx + wb, yb, dz - wb),
+			Vector3(dx + wb, yb, dz + wb), Vector3(dx - wb, yb, dz + wb),
+		]
+		for si: int in range(4):
+			var sn: int = (si + 1) % 4
+			_pipe(k, [cb[si], cb[sn]], 0.14, 4)
+			_pipe(k, [ca[si], cb[sn]], 0.10, 4)
+			if k.lod == 0:
+				_pipe(k, [ca[sn], cb[si]], 0.10, 4)
+	# 데릭 꼭대기 크라운 블록 + 항공장애 적색 경고등 (높이 ~45.0m!)
+	k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.26)
+	k.box(Vector3(2.8, 1.1, 2.8), Vector3(dx, d_y1 + 0.55, dz), 0.0)
+	k.glow(Color("#ff2418"), 0.95, false)
+	k.ball(0.38, Vector3(dx, d_y1 + 1.45, dz), 6)
+
+	# 5) 핵심 실루엣 2: 돌출 팔각형 헬기 착륙장 (Helipad — 거주동 상부 바깥쪽, 노란 원 & H 도형 + 녹색 유도등)
+	var hx: float = -10.8
+	var hy: float = qy + 8.6
+	var hz: float = -4.2
+	# 지지 트러스 스트럿 4개
+	k.paint(YELLOW_SAFETY, 0.42, 0.08, 0.30)
+	for sz: float in [-2.6, 2.6]:
+		_pipe(k, [Vector3(-9.8, top_y + 0.5, hz + sz), Vector3(hx - 2.6, hy - 0.3, hz + sz)], 0.28, 5 if k.lod == 0 else 4)
+		_pipe(k, [Vector3(-6.2, qy + 7.1, hz + sz), Vector3(hx + 2.2, hy - 0.3, hz + sz)], 0.28, 5 if k.lod == 0 else 4)
+	# 팔각형 녹색 착륙판 + 노란 안전 테두리 + H 마크 도형
+	k.paint(Color("#2c5840"), 0.46, 0.04, 0.24)
+	k.cyl(5.2, 0.45, Vector3(hx, hy, hz), "y", 8)
+	k.paint(YELLOW_SAFETY, 0.40, 0.0, 0.14)
+	k.cyl(3.8, 0.06, Vector3(hx, hy + 0.24, hz), "y", 16 if k.lod == 0 else 8)
+	k.paint(Color("#2c5840"), 0.46, 0.04, 0.24)
+	k.cyl(3.3, 0.08, Vector3(hx, hy + 0.25, hz), "y", 16 if k.lod == 0 else 8)
+	# 노란 H 도형 (세 막대)
+	k.paint(YELLOW_SAFETY, 0.38, 0.0, 0.12)
+	k.box(Vector3(0.45, 0.09, 3.2), Vector3(hx - 1.05, hy + 0.27, hz), 0.0)
+	k.box(Vector3(0.45, 0.09, 3.2), Vector3(hx + 1.05, hy + 0.27, hz), 0.0)
+	k.box(Vector3(2.1, 0.09, 0.45), Vector3(hx, hy + 0.27, hz), 0.0)
+	# 외곽 녹색 야간 헬기장 유도등 8개
+	if k.lod == 0:
+		k.glow(Color("#24f06c"), 0.85, true)
+		for hi: int in range(8):
+			var ha: float = TAU * float(hi) / 8.0 + PI * 0.125
+			k.ball(0.18, Vector3(hx + cos(ha) * 4.85, hy + 0.36, hz + sin(ha) * 4.85), 5)
+
+	# 6) 핵심 실루엣 3: 경사 플레어 붐 (Flare Boom — 끝단에서 타오르는 주황 가스 불꽃!)
+	var fb_root := Vector3(9.6, top_y + 0.6, 5.2)
+	var fb_tip := Vector3(20.5, top_y + 13.8, 9.2)
+	k.iron()
+	_pipe(k, [fb_root + Vector3(0.0, 0.0, -0.7), fb_tip], 0.22, 5 if k.lod == 0 else 4)
+	_pipe(k, [fb_root + Vector3(0.0, 0.0, 0.7), fb_tip], 0.22, 5 if k.lod == 0 else 4)
+	_pipe(k, [fb_root + Vector3(0.0, 1.4, 0.0), fb_tip], 0.18, 5 if k.lod == 0 else 4)
+	k.cyl(0.28, 2.2, fb_tip + Vector3(0.0, 1.1, 0.0), "y", 6)
+	# 타오르는 플레어 불꽃 (안쪽 밝은 노랑 + 바깥 주황 3D 불꽃)
+	k.glow(Color("#ff7c1a"), 1.0, false)
+	k.cone(0.75, 0.08, 2.8, fb_tip + Vector3(0.35, 3.3, 0.15), "y", 8 if k.lod == 0 else 5)
+	k.glow(Color("#ffe268"), 1.0, false)
+	k.ball(0.55, fb_tip + Vector3(0.12, 2.35, 0.06), 7 if k.lod == 0 else 5)
+
+	# 7) 갑판 페데스탈 크레인 1기 + 저장 탱크 3기 + 야간 작업 투광등
+	var cx: float = 8.4
+	var cz: float = -7.0
+	k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.28)
+	k.cyl(0.95, 3.2, Vector3(cx, top_y + 1.6, cz), "y", 8 if k.lod == 0 else 5)
+	k.box(Vector3(2.4, 2.2, 2.6), Vector3(cx, top_y + 4.1, cz), 0.0)
+	_pipe(k, [Vector3(cx, top_y + 4.2, cz - 1.0), Vector3(cx + 4.5, top_y + 13.5, cz - 10.5)], 0.34, 5 if k.lod == 0 else 4)
+	if k.lod == 0:
+		# 저장 탱크 3기 + 야간 작업등 4개
+		k.paint(HULL_WHITE, 0.38, 0.06, 0.22)
+		for ti: int in range(3):
+			k.cyl(1.15, 4.4, Vector3(7.6, top_y + 2.2, -1.5 + float(ti) * 2.7), "y", 8)
+		k.glow(Color("#ffe6a8"), 0.85, true)
+		for lx: float in [-8.5, 8.5]:
+			for lz: float in [-8.5, 8.5]:
+				k.ball(0.32, Vector3(lx, top_y + 3.2, lz), 5)
+
+
+# ==============================================================================
+# 19. offshore_wind_a — 해상 풍력 발전기 기둥·나셀만 (날개는 offshore_rotor_a, 시설 예산 1,000~9,000)
+#     원점: 물 높이(Y = 0) 가운데, 허브 축 위치 = SPIN["offshore_wind_a"]["at"] = (0, 64.0, -4.35)
+# ==============================================================================
+static func _offshore_wind_a(k: MeshKit) -> void:
+	var hub_y: float = 64.0
+
+	# LOD 2 (<= 220 삼각형)
+	if k.lod >= 2:
+		k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.32)
+		k.cyl(2.85, 18.0, Vector3(0.0, 4.0, 0.0), "y", 6)
+		k.paint(HULL_WHITE, 0.28, 0.06, 0.10)
+		k.cone(2.65, 1.45, 50.0, Vector3(0.0, 38.0, 0.0), "y", 6)
+		k.box(Vector3(4.2, 4.2, 9.6), Vector3(0.0, hub_y, 0.6), 0.0)
+		k.glow(Color("#ff2418"), 0.90, false)
+		k.box(Vector3(0.55, 0.55, 0.55), Vector3(0.0, hub_y + 2.8, 3.8), 0.0)
+		return
+
+	var seg_t: int = 20 if k.lod == 0 else 10
+	# 1) 수중 모노파일 강관 (Y = -6.0 ~ 0.0) + 해상 노란색 트랜지션 피스 (Y = 0.0 ~ 13.0)
+	k.paint(Color("#484f56"), 0.50, 0.12, 0.62)
+	k.cyl(2.95, 6.2, Vector3(0.0, -3.1, 0.0), "y", seg_t)
+	k.paint(YELLOW_SAFETY, 0.38, 0.08, 0.30)
+	k.cyl(2.85, 13.0, Vector3(0.0, 6.5, 0.0), "y", seg_t)
+	# 원형 작업 플랫폼(Y = 12.2m) + 선박 접안 보트 랜딩 범퍼 튜브 2줄 + 사다리 + 안전 난간 + 황색 경고등
+	k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.26)
+	k.cyl(4.25, 0.36, Vector3(0.0, 12.2, 0.0), "y", seg_t)
+	if k.lod == 0:
+		# 원형 플랫폼 외곽 노란 안전 난간
+		var p_pts: Array = []
+		for pi: int in range(19):
+			var pa: float = TAU * float(pi) / 18.0
+			p_pts.append(Vector3(cos(pa) * 4.10, 12.38, sin(pa) * 4.10))
+		_railing(k, p_pts, 1.15, 1.45, YELLOW_SAFETY)
+		# 전면(-Z) 선박 접안용 보트 랜딩 범퍼 기둥 2개 + 접근 사다리
+		k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.32)
+		for sx: float in [-1.15, 1.15]:
+			_pipe(k, [
+				Vector3(sx, -1.5, -3.65), Vector3(sx, 12.1, -3.65),
+			], 0.22, 6)
+			for by: float in [0.5, 5.5, 10.5]:
+				_pipe(k, [Vector3(sx, by, -2.75), Vector3(sx, by, -3.65)], 0.18, 5)
+		# 사다리 발판
+		k.iron()
+		for sx: float in [-0.32, 0.32]:
+			_pipe(k, [Vector3(sx, 0.2, -3.45), Vector3(sx, 12.8, -3.45)], 0.04, 4)
+		for ri: int in range(14):
+			var ry: float = lerpf(0.8, 12.0, float(ri) / 13.0)
+			_pipe(k, [Vector3(-0.32, ry, -3.45), Vector3(0.32, ry, -3.45)], 0.025, 4)
+		# 소형 작업용 다빗 크레인 + 출입문 + 해상 황색 경고등 2개
+		k.paint(HULL_WHITE, 0.36, 0.06, 0.18)
+		k.box(Vector3(0.95, 2.0, 0.18), Vector3(0.0, 13.4, -2.72), 0.0)
+		k.paint(YELLOW_SAFETY, 0.40, 0.08, 0.24)
+		_pipe(k, [Vector3(3.3, 12.3, -1.2), Vector3(3.3, 15.8, -1.2), Vector3(4.8, 16.5, -2.4)], 0.14, 5)
+		k.glow(Color("#ffbe24"), 0.85, false)
+		for sx: float in [-4.05, 4.05]:
+			k.ball(0.24, Vector3(sx, 13.7, 0.0), 6)
+
+	# 2) 순백색 테이퍼 강철 타워 (Y = 13.0 ~ 62.6m) + 4단 볼트 플랜지 이음 링
+	k.paint(HULL_WHITE, 0.28, 0.06, 0.08)
+	k.cone(2.68, 1.48, 49.6, Vector3(0.0, 37.8, 0.0), "y", seg_t)
+	if k.lod == 0:
+		k.paint(Color("#d4d8dc"), 0.34, 0.10, 0.12)
+		for fi: int in range(4):
+			var fy: float = lerpf(21.0, 53.0, float(fi) / 3.0)
+			var fr: float = lerpf(2.68, 1.48, (fy - 13.0) / 49.6) + 0.06
+			k.cyl(fr, 0.26, Vector3(0.0, fy, 0.0), "y", seg_t)
+
+	# 3) 최상단 유선형 나셀 (중심 Y = 64.0m, 앞 -Z, 로터 결합 축 Z = -4.35m)
+	k.paint(HULL_WHITE, 0.26, 0.06, 0.08)
+	if k.lod == 1:
+		k.box(Vector3(4.3, 4.2, 9.4), Vector3(0.0, hub_y, 0.8), 0.0)
+		k.paint(Color("#d2d6dc"), 0.34, 0.12, 0.12)
+		k.cyl(1.42, 1.0, Vector3(0.0, hub_y, -4.05), "z", 8)
+		k.glow(Color("#ff2418"), 0.90, false)
+		k.ball(0.32, Vector3(0.0, hub_y + 2.6, 3.8), 5)
+	else:
+		# 둥근 유선형 나셀 동체 (Y 중심 0 단면 + ends 세로 이동 hub_y로 정확히 배치)
+		k.extrude(MeshKit.body_profile(4.5, -2.1, 2.1, 0.85, 0.65, 4), -3.8, 5.8, 0.5, [
+			[-3.8, 0.84, 0.86, hub_y], [-2.0, 1.0, 1.0, hub_y],
+			[4.5, 1.0, 1.0, hub_y], [5.8, 0.88, 0.90, hub_y],
+		])
+		# 전면 로터 결합부 주축 하우징 (Z = -4.35m에서 offshore_rotor_a와 완벽 결합!)
+		k.paint(Color("#cfd4da"), 0.34, 0.45, 0.12)
+		k.cyl(1.45, 1.15, Vector3(0.0, hub_y, -3.95), "z", 14)
+		# 회사색 측면 악센트 띠
+		k.livery(1, 0.28, 0.06, 0.08)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.10, 0.55, 7.6), Vector3(s * 2.26, hub_y, 1.2), 0.0)
+		# 상부 냉각 라디에이터 + 뒤쪽 노란 헬기 호이스트 플랫폼 + 난간 + 항공장애 적색등 2개 + 풍향계
+		k.paint(Color("#c4cad0"), 0.36, 0.30, 0.12)
+		k.box(Vector3(3.4, 0.85, 2.8), Vector3(0.0, hub_y + 2.45, 1.0), 0.0)
+		k.paint(YELLOW_SAFETY, 0.38, 0.06, 0.14)
+		k.box(Vector3(3.8, 0.18, 2.6), Vector3(0.0, hub_y + 2.20, 4.1), 0.0)
+		_rect_railing(k, 0.0, hub_y + 2.28, 4.1, 3.6, 2.4, 1.1, 1.8, YELLOW_SAFETY)
+		k.bright_steel()
+		for sx: float in [-1.4, 1.4]:
+			k.cyl(0.06, 1.4, Vector3(sx, hub_y + 3.1, 5.1), "y", 5)
+		k.glow(Color("#ff2418"), 0.95, false)
+		for sx: float in [-1.4, 1.4]:
+			k.ball(0.28, Vector3(sx, hub_y + 3.85, 5.1), 6)
+
+
+# ==============================================================================
+# 20. offshore_rotor_a — 해상 풍력 3날개 회전체 (원점 회전축 가운데, 축 Z, 반경 34m)
+#     시설 예산 1,000~9,000, SPIN["offshore_wind_a"]["at"]에 정확히 결합
+# ==============================================================================
+static func _offshore_rotor_a(k: MeshKit) -> void:
+	var blade_len: float = 34.0
+
+	# LOD 2 (<= 160 삼각형)
+	if k.lod >= 2:
+		k.paint(HULL_WHITE, 0.26, 0.04, 0.06)
+		k.cone(1.65, 0.25, 4.6, Vector3(0.0, 0.0, -1.6), "z", 6)
+		for i: int in range(3):
+			var ang: float = float(i) * (TAU / 3.0)
+			var bk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), Vector3.ZERO)
+			k.paint(HULL_WHITE, 0.26, 0.04, 0.06)
+			k.box(Vector3(1.6, blade_len * 0.85, 0.42), Vector3(0.0, blade_len * 0.46, 0.0), 0.0)
+			k.paint(RED_BUOY, 0.34, 0.04, 0.08)
+			k.box(Vector3(0.9, blade_len * 0.14, 0.34), Vector3(0.0, blade_len * 0.93, 0.0), 0.0)
+			k.xf = bk
+		return
+
+	# 1) 유선형 원추 허브 스피너(Nose Cone) + 회사색 링 띠
+	var seg_h: int = 16 if k.lod == 0 else 8
+	k.paint(HULL_WHITE, 0.24, 0.04, 0.06)
+	k.lathe([
+		[-3.95, 0.08], [-3.40, 0.82], [-2.20, 1.48],
+		[-0.60, 1.85], [0.85, 1.82], [1.15, 1.55],
+	], Vector3.ZERO, "z", seg_h, 0.85)
+	if k.lod == 0:
+		k.livery(1, 0.28, 0.06, 0.08)
+		k.cyl(1.88, 0.45, Vector3(0.0, 0.0, 0.25), "z", seg_h)
+
+	# 2) 120도 간격 3개의 대형 비틀린 에어포일 날개 (반경 34m, 끝단 붉은 항공경고 띠!)
+	# 단면: 뿌리 원통 -> 최대 익현(r=7.8m, chord=3.25m) -> 날씬한 팁(r=34m)으로 트위스트+테이퍼
+	var foil_pts: Array = [
+		Vector2(0.0, -0.35), Vector2(0.11, -0.28), Vector2(0.16, -0.10),
+		Vector2(0.15, 0.12), Vector2(0.10, 0.34), Vector2(0.05, 0.52),
+		Vector2(0.02, 0.65), Vector2(-0.02, 0.65), Vector2(-0.05, 0.50),
+		Vector2(-0.08, 0.28), Vector2(-0.10, 0.04), Vector2(-0.09, -0.18),
+		Vector2(-0.06, -0.30),
+	] if k.lod == 0 else [
+		Vector2(0.0, -0.35), Vector2(0.15, 0.0), Vector2(0.025, 0.65),
+		Vector2(-0.025, 0.65), Vector2(-0.10, 0.0),
+	]
+	var stations: Array = [
+		[1.45, 1.35, 1.00, 0.20],   # 뿌리 원통
+		[3.60, 2.25, 0.56, 0.30],
+		[6.00, 3.05, 0.32, 0.28],
+		[8.60, 3.25, 0.25, 0.23],   # 최대 코드
+		[13.0, 2.80, 0.23, 0.18],
+		[18.0, 2.30, 0.21, 0.13],
+		[23.0, 1.85, 0.20, 0.09],
+		[28.0, 1.38, 0.19, 0.06],   # 붉은 경고 띠 시작
+		[31.2, 0.96, 0.18, 0.04],
+		[34.0, 0.36, 0.18, 0.02],   # 날개 끝
+	] if k.lod == 0 else [
+		[1.45, 1.35, 0.85, 0.20],
+		[7.80, 3.20, 0.26, 0.24],
+		[28.0, 1.38, 0.19, 0.06],
+		[34.0, 0.36, 0.18, 0.02],
+	]
+	var red_idx: int = 7 if k.lod == 0 else 2
+
+	for i: int in range(3):
+		var ang: float = float(i) * (TAU / 3.0)
+		var bk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.FORWARD, ang), Vector3.ZERO)
+		# 날개 피치 베어링 칼라(뿌리 연결부)
+		if k.lod == 0:
+			k.paint(Color("#c4c9cf"), 0.34, 0.35, 0.12)
+			k.cyl(0.86, 0.55, Vector3(0.0, 1.55, 0.0), "y", 10)
+		var rings_w: Array = []
+		var rings_r: Array = []
+		for si: int in range(stations.size()):
+			var yy: float = float(stations[si][0])
+			var chord: float = float(stations[si][1])
+			var thick_f: float = float(stations[si][2])
+			var twist: float = float(stations[si][3])
+			var ct: float = cos(twist)
+			var st: float = sin(twist)
+			var ring: Array = []
+			for pt: Vector2 in foil_pts:
+				var lx: float = pt.y * chord
+				var lz: float = pt.x * chord * (thick_f / 0.24)
+				ring.append(Vector3(lx * ct - lz * st, yy, lx * st + lz * ct))
+			if si <= red_idx:
+				rings_w.append(ring)
+			if si >= red_idx:
+				rings_r.append(ring)
+		k.paint(HULL_WHITE, 0.24, 0.04, 0.06)
+		k.loft(rings_w, true, true, false, 0.9)
+		k.paint(RED_BUOY, 0.34, 0.04, 0.08)
+		k.loft(rings_r, true, false, true, 0.9)
+		k.xf = bk
+
 
 
