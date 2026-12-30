@@ -79,6 +79,7 @@ var _plan_body: VBoxContainer
 var _toast: PanelContainer
 var _toast_text: Label
 var _toast_left: float = 0.0
+var _toast_calm: bool = false
 var _toast_face: HBoxContainer
 var _modal: ColorRect
 var _modal_box: VBoxContainer
@@ -324,6 +325,10 @@ func _place_toast() -> void:
 	var free: float = _panel.position.x if _panel.visible and not _portrait else s.x
 	var under: float = _goal.position.y + _goal.size.y + 8.0 if _goal.visible else 0.0
 	var top: float = maxf(m.y + 196.0, under) if _portrait else m.y + (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))
+	# 세로 화면에서 창이 떠 있으면 창 제목을 가리지 않게 그 위로 올린다
+	for box: Control in [_panel, _plan]:
+		if _portrait and box.visible:
+			top = maxf(m.y + 146.0, box.position.y - _toast.size.y - 8.0)
 	_toast.position = Vector2((free - _toast.size.x) * 0.5, top)
 
 
@@ -441,7 +446,9 @@ func _guide_step(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_guide_step(delta)
-	if _toast_left > 0.0:
+	if _toast_left > 0.0 and _toast_calm and (_modal.visible or story.visible or paper.visible):
+		_toast.visible = false  # 급하지 않은 알림은 읽던 것을 다 읽은 뒤에 보여 준다
+	elif _toast_left > 0.0:
 		_toast_left -= delta
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
 		_toast.visible = _toast_left > 0.0
@@ -713,6 +720,7 @@ func toast(text: String, cat: String = "info") -> void:
 	_toast_text.modulate = UiKit.BAD if cat == "alert" else (UiKit.GOLD if cat == "goal" else UiKit.TEXT)
 	_toast.visible = true
 	_toast.modulate.a = 1.0
+	_toast_calm = cat == "info" and not _modal.visible
 	_toast_left = 6.5 if who != "" else (4.5 if cat in ["alert", "goal"] else 2.6)
 	_place_toast()
 

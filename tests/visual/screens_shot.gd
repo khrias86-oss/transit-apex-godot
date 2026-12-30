@@ -11,7 +11,7 @@ func _walk() -> void:
 	Career.d["medals"] = {"m01": "gold", "m02": "silver", "m03": "bronze"}
 	hud.open_title("campaign")
 	await _shot("a_campaign")
-	for p: String in ["free", "career", "badges"]:
+	for p: String in ["trials", "free", "career", "badges", "arcade", "settings"]:
 		hud.title._go(p)
 		await _shot("a_" + p)
 	main._new_game(Campaign.config_of(Campaign.find("m01")))
