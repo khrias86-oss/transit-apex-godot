@@ -39,3 +39,16 @@ func test_every_panel_has_content_once_lines_exist() -> void:
 			main.hud.open_business(page)
 			await wait_process_frames(1)
 			assert_gt(_texts(main.hud._panel_body), 1, "사업 %s 창이 채워졌다" % page)
+
+
+func test_new_game_does_not_inherit_the_weather() -> void:
+	var main: Node = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	main.use_autosave = false
+	add_child_autofree(main)
+	await wait_process_frames(2)
+	main.engine.state["weather"] = "snow"
+	main.engine.weather_changed.emit("snow")
+	assert_true(main.world_builder._weather_snow.emitting)
+	main.engine.new_game({"seed": 5, "width": 150, "height": 150, "preset": "moon", "start_era": 5, "ai_count": 0})
+	assert_false(main.world_builder._weather_snow.emitting, "달에는 눈이 오지 않는다")
+	assert_eq(String((main.get_node("SkyRig") as SkyRig).current_weather), "clear")

@@ -517,7 +517,7 @@ func _apply_atmosphere() -> void:
 
 	environment.ambient_light_color = _apply_weather_color(s["ambient_color"], desat * 0.65, mix_f(1.0, sky_dark, 0.50), tint)
 	# 달빛 아래에서도 땅과 건물의 모양이 읽혀야 한다
-	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * (lerpf(1.95, 15.0, float(s["night"])) if web else lerpf(1.45, 7.0, float(s["night"])))
+	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * (lerpf(1.95, 15.0, float(s["night"])) if web else lerpf(1.45, 11.0, float(s["night"])))
 	# 밤에는 하늘 반사 기반 주변광 비중을 낮춰 푸른 바다보다 지형이 자연스럽게 읽히게 한다.
 	environment.ambient_light_sky_contribution = lerpf(0.45, 0.05, float(s["night"]))
 
@@ -539,7 +539,7 @@ func _apply_atmosphere() -> void:
 		# PC와 iPad 렌더러는 같은 값이라도 밝은 곳이 하얗게 뜨고 색이 옅다. 웹 화면과 같은 짙기로 맞춘다
 		var day: float = 1.0 - float(s["night"])
 		# 노을은 원래 어둑하므로 낮만 누른다
-		environment.tonemap_exposure *= lerpf(1.0, 0.80, day * (1.0 - smoothstep(0.98, 1.25, float(s["exposure"]))))
+		environment.tonemap_exposure *= lerpf(1.0, 0.85, day * (1.0 - smoothstep(0.98, 1.25, float(s["exposure"])))) * lerpf(1.0, 1.18, smoothstep(0.98, 1.25, float(s["exposure"])))
 		environment.adjustment_contrast += 0.12 * day
 		environment.adjustment_saturation += 0.20 * day
 

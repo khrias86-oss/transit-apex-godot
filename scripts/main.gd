@@ -198,6 +198,11 @@ func _blow_horn() -> void:
 
 
 func _fit_sky() -> void:
+	# 새 판은 앞 판의 날씨를 물려받지 않는다
+	var now: String = String(engine.state.get("weather", "clear"))
+	($SkyRig as SkyRig).set_weather(now)
+	world_builder.set_weather(now)
+	cab_driving.set_rain_mode(now == "rain" or now == "storm")
 	($SkyRig as SkyRig).set_world(Lands.of(engine)["look"].get("sky", ""))
 	camera_rig._apply_lighting_preset(camera_rig.lighting_mode)
 
