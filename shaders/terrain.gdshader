@@ -105,6 +105,8 @@ void fragment() {
 	// 풀이 없는 땅은 밝기만 빌려 먼지로 쓴다
 	col = mix(col, vec3(0.30 + 0.9 * (dot(col, vec3(0.33)) - 0.15)) * (0.72 + 0.45 * patchy), airless);
 	col *= ground_tint;
+	// 바짝 마른 땅: 풀빛을 걷어 내고 모래색으로
+	col = mix(col, dot(col, vec3(0.35, 0.50, 0.15)) * vec3(1.30, 1.02, 0.70), smoothstep(0.8, 1.0, dryness) * (1.0 - airless) * 0.82);
 	// 마른 풀과 짙은 풀이 넓게 섞인다
 	col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1))) * vec3(1.42, 1.18, 0.62), smoothstep(0.45, 0.78, patchy) * (0.30 + dryness) * (1.0 - airless));
 	col = mix(col, col * vec3(0.62, 0.74, 0.55), use.b * 0.55);
@@ -201,7 +203,7 @@ void fragment() {
 	}
 	if (snow_cover > 0.0) {
 		float sn = snow_cover * smoothstep(0.42, 0.75, wn.y) * smoothstep(0.30, 0.62, h + (patchy - 0.4) * 0.5) * (1.0 - 0.75 * use.r);
-		col = mix(col, vec3(0.80, 0.85, 0.90) * (0.92 + 0.14 * fine), sn * (0.86 + 0.14 * fine));
+		col = mix(col, vec3(0.60, 0.655, 0.725) * (0.84 + 0.20 * fine + 0.16 * patchy), sn * (0.86 + 0.14 * fine));
 		rough = mix(rough, 0.6, sn);
 	}
 	if (grid_amount > 0.001) {
