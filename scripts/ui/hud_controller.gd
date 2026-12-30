@@ -19,6 +19,7 @@ signal drive_horn
 signal drive_exit
 signal new_game_requested(cfg: Dictionary)
 signal goal_asked(kind: String, arg: String)  # 목표 줄을 눌렀다
+signal idea_picked(mode: String, from: Vector2i, to: Vector2i)  # 추천 노선을 눌렀다
 signal link_requested(from: Vector2i, to: Vector2i)  # 두 곳을 잇는 화물 노선의 견적을 바로 띄운다
 signal minimap_jump_requested(grid_pos: Vector2)
 signal save_requested
@@ -659,7 +660,7 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 func _way_facts(q: Dictionary) -> String:
 	if not q["mode"] in ["rail", "road", "hyperloop"]:
 		return ""
-	var out: String = "  ·  %.1f km" % (float(q["steps"]) * GameData.TILE_METERS / 1000.0)
+	var out: String = "  ·  " + (tr("UI_ONE_WAY") % maxi(1, roundi(float(q["days"]))) if q.has("days") else tr("UI_N_TILES") % int(q.get("steps", (q["tiles"] as Array).size())))
 	if not (q["bridges"] as Array).is_empty():
 		out += "  ·  " + tr("UI_N_BRIDGE") % (q["bridges"] as Array).size()
 	if not (q["tunnels"] as Array).is_empty():

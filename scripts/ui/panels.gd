@@ -30,6 +30,9 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 	var mine: Array = eng.state["routes"].filter(func(r: Dictionary) -> bool: return r["owner_id"] == "player")
 	if mine.is_empty():
 		out.add_child(UiKit.label(_tr("UI_NO_LINES"), "Dim", true))
+	var ideas: Array = LineIdeas.top(eng)
+	if not ideas.is_empty() and mine.is_empty():
+		_ideas(hud, out, ideas)
 	for r: Dictionary in mine:
 		var fleet: Array = eng.state["vehicles"].filter(func(v: Dictionary) -> bool: return v["route_id"] == r["id"])
 		var net: int = int(r["last_rev"]) - int(r["last_cost"])
@@ -67,6 +70,23 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 			var oldest: Dictionary = fleet[0]
 			items.append(UiKit.button(_tr("UI_SELL_ONE") % Msg.money(OpsSystem.resale_value(eng, oldest)), _act(hud, {"type": "SELL_VEHICLE", "vehicle_id": oldest["id"]})))
 		out.add_child(UiKit.card(items))
+	if not ideas.is_empty() and not mine.is_empty():
+		_ideas(hud, out, ideas)
+
+
+# 추천 노선: 누르면 두 곳을 고른 채 견적이 뜬다
+static func _ideas(hud: HudController, out: VBoxContainer, ideas: Array) -> void:
+	out.add_child(UiKit.label(_tr("UI_IDEAS"), "Head"))
+	for f: Dictionary in ideas:
+		var go: Button = UiKit.button(_tr("UI_IDEA_SEE"), func() -> void: hud.idea_picked.emit(f["mode"], f["from"], f["to"]), "", "line")
+		var words: VBoxContainer = UiKit.col([UiKit.label("%s → %s" % [f["a"], f["b"]], "Strong", true), UiKit.label("%s  ·  %s" % [_tr("UI_EST") % Msg.money(int(f["net"])), _tr("UI_PAYBACK") % roundi(f["payback"])], "Dim", true)], 2)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var pic := TextureRect.new()
+		pic.texture = UiKit.icon(HudController.MODE_ICONS[f["mode"]])
+		pic.custom_minimum_size = Vector2(22, 22)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		out.add_child(UiKit.card([UiKit.row([pic, words, go], 10)]))
 
 
 static func _resale(eng: TycoonEngine, fleet: Array) -> int:

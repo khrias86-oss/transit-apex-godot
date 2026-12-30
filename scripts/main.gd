@@ -136,6 +136,12 @@ func _connect_signals() -> void:
 	hud.lighting_cycled.connect(func() -> void: hud.toast(tr("UI_LIGHT_" + camera_rig.cycle_lighting_mode().to_upper())))
 	hud.minimap_jump_requested.connect(func(p: Vector2) -> void: camera_rig.focus_world_pos(world_builder.grid_to_world(p.x, p.y), camera_rig.distance))
 	hud.goal_asked.connect(_show_way)
+	hud.idea_picked.connect(func(mode: String, from: Vector2i, to: Vector2i) -> void:
+		hud.close_panel()
+		_start_tool("line")
+		_set_line_mode(mode)
+		_pick_point(from)
+		_pick_point(to))
 	hud.link_requested.connect(func(from: Vector2i, to: Vector2i) -> void:
 		hud.close_panel()
 		_start_tool("line")
