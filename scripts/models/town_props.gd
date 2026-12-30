@@ -16,6 +16,7 @@ static func names() -> Array:
 		"playground_a", "tennis_a", "pool_a",
 		"atm_a", "bike_share_a", "ev_charger_a", "food_truck_a", "cafe_table_a",
 		"sculpture_a", "billboard_a", "solar_lamp_a", "delivery_bot_a", "scooter_a",
+		"person_sit_a", "person_dog_a", "person_kid_a", "worker_a",
 	]
 
 
@@ -59,6 +60,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"solar_lamp_a": _solar_lamp_a(k)
 		"delivery_bot_a": _delivery_bot_a(k)
 		"scooter_a": _scooter_a(k)
+		"person_sit_a": _person_sit_a(k)
+		"person_dog_a": _person_dog_a(k)
+		"person_kid_a": _person_kid_a(k)
+		"worker_a": _worker_a(k)
 	return k
 
 
@@ -3278,3 +3283,486 @@ static func _scooter_a(k: MeshKit) -> void:
 	k.cyl(0.028, 0.055, Vector3(0, 1.055, -0.305), "z", 8)
 	k.glow(Color("#eef6ff"), 0.88, true)
 	k.cyl(0.023, 0.018, Vector3(0, 1.055, -0.335), "z", 8)
+
+
+# ===== 인물 공통 도우미(자연스러운 타원 상체·머리·모자) =====
+
+# 타원 단면을 쌓아 올린 인체 상체 로프트. stations: [[y, z_offset, rx, rz], ...]
+static func _torso_loft(k: MeshKit, stations: Array, center_x: float = 0.0, n: int = 8) -> void:
+	var rings: Array = []
+	for st: Array in stations:
+		var ring: Array = []
+		var y: float = st[0]
+		var zc: float = st[1]
+		var rx: float = st[2]
+		var rz: float = st[3]
+		for j: int in range(n):
+			var a: float = TAU * float(j) / float(n)
+			ring.append(Vector3(center_x + cos(a) * rx, y, zc + sin(a) * rz))
+		rings.append(ring)
+	k.loft(rings, true, true, true, 1.0)
+
+
+# 목·계란형 머리·기본 헤어캡
+static func _head_and_hair(k: MeshKit, pos: Vector3, r: float, skin: Color, hair: Color, with_hair: bool = true) -> void:
+	_cloth(k, skin, 0.04)
+	k.cyl(r * 0.42, r * 0.85, pos + Vector3(0, -r * 1.15, 0.01), "y", 6)
+	k.ball(r, pos, 8, Vector3(0.90, 1.12, 0.98))
+	if with_hair:
+		_cloth(k, hair, 0.08)
+		k.ball(r * 1.05, pos + Vector3(0, r * 0.30, 0.018), 8, Vector3(0.96, 0.92, 1.04))
+
+
+# =========================================================================
+# 29. person_sit_a : 벤치에 앉은 사람(벤치 포함, 신문 읽는 자세, 1.46 x 1.38 x 0.72m)
+# =========================================================================
+static func _person_sit_a(k: MeshKit) -> void:
+	var skin := Color("#e0ae86")
+	var hair := Color("#36261d")
+	var pants := Color("#2c384a")
+	var shoe := Color("#262220")
+	var iron_dark := Color("#233229")
+	var wood_col := Color("#7d522e")
+	var px: float = -0.22
+
+	if k.lod >= 2:
+		k.wood(wood_col)
+		k.box(Vector3(1.44, 0.44, 0.46), Vector3(0, 0.22, 0.02), 0.0)
+		k.box(Vector3(1.44, 0.38, 0.08), Vector3(0, 0.68, 0.24), 0.0)
+		_cloth(k, pants)
+		k.box(Vector3(0.32, 0.44, 0.38), Vector3(px, 0.26, -0.24), 0.0)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(0.38, 0.56, 0.24), Vector3(px, 0.80, 0.04), 0.0)
+		_cloth(k, skin)
+		k.box(Vector3(0.20, 0.24, 0.20), Vector3(px, 1.24, 0.02), 0.0)
+		return
+
+	if k.lod == 1:
+		k.paint(iron_dark, 0.48, 0.55, 0.26)
+		for sx: float in [-0.62, 0.62]:
+			k.box(Vector3(0.06, 0.44, 0.46), Vector3(sx, 0.22, 0.02), 0.0)
+		k.wood(wood_col)
+		k.box(Vector3(1.46, 0.05, 0.44), Vector3(0, 0.45, 0.0), 0.0)
+		k.box(Vector3(1.46, 0.34, 0.05), Vector3(0, 0.68, 0.23), 0.0)
+		# 앉은 사람 간략
+		_cloth(k, pants)
+		for s: float in [-0.10, 0.10]:
+			_strut(k, Vector3(px + s, 0.50, 0.02), Vector3(px + s, 0.48, -0.34), 0.11, 0.11)
+			_strut(k, Vector3(px + s, 0.48, -0.34), Vector3(px + s, 0.06, -0.36), 0.095, 0.095)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(0.38, 0.56, 0.22), Vector3(px, 0.82, 0.04), 0.0)
+		_cloth(k, skin)
+		k.box(Vector3(0.20, 0.23, 0.20), Vector3(px, 1.25, 0.02), 0.0)
+		_cloth(k, Color("#efeae0"))
+		k.box(Vector3(0.34, 0.24, 0.04), Vector3(px, 0.88, -0.34), 0.0)
+		return
+
+	# === LOD 0 (500 ~ 1,500 tris) ===
+	# 1. 단독 배치 시 공중에 떠 보이지 않도록 bench_a 높이(0.45m)와 같은 콤팩트 벤치 포함
+	k.paint(iron_dark, 0.46, 0.60, 0.26)
+	for sx: float in [-0.62, 0.62]:
+		_strut(k, Vector3(sx, 0.0, -0.22), Vector3(sx, 0.44, -0.18), 0.042, 0.045)
+		_strut(k, Vector3(sx, 0.0, 0.22), Vector3(sx, 0.44, 0.16), 0.042, 0.045)
+		_strut(k, Vector3(sx, 0.42, 0.16), Vector3(sx, 0.84, 0.27), 0.038, 0.042)
+		k.box(Vector3(0.045, 0.036, 0.42), Vector3(sx, 0.61, 0.0), 0.0)
+	k.wood(wood_col)
+	for sz: float in [-0.16, -0.02, 0.12]:
+		k.box(Vector3(1.46, 0.036, 0.115), Vector3(0, 0.45, sz), 0.0)
+	for bi: int in range(2):
+		k.at(Vector3(0, 0.59 + float(bi) * 0.16, 0.20 + float(bi) * 0.045), Vector3(-0.26, 0, 0))
+		k.box(Vector3(1.46, 0.12, 0.032), Vector3.ZERO, 0.0)
+		k.home()
+	# 옆자리에 놓인 가죽 가방
+	_cloth(k, Color("#5e3620"), 0.08)
+	k.box(Vector3(0.28, 0.22, 0.16), Vector3(0.36, 0.57, 0.02), 0.0)
+	k.brass()
+	k.box(Vector3(0.05, 0.03, 0.02), Vector3(0.36, 0.59, -0.065), 0.0)
+
+	# 2. 앉은 자세 다리(골반 → 앞 무릎 90도 굽힘 → 지면 발목) + 신발 2개(y=0 접지)
+	_cloth(k, pants, 0.06)
+	k.box(Vector3(0.34, 0.13, 0.22), Vector3(px, 0.52, 0.02), 0.0)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var hip := Vector3(px + s * 0.105, 0.52, 0.02)
+		var knee := Vector3(px + s * 0.115, 0.49, -0.34)
+		var ankle := Vector3(px + s * 0.105, 0.065, -0.36 - (0.04 if idx == 0 else -0.02))
+		_cloth(k, pants, 0.06)
+		_bend_limb(k, hip, knee, ankle, 0.072, 0.058, 0.044, 6)
+		_cloth(k, shoe, 0.10)
+		k.box(Vector3(0.095, 0.062, 0.21), Vector3(ankle.x, 0.032, ankle.z - 0.045), 0.0)
+
+	# 3. 등받이에 편히 기댄 상체(livery 1) + 펼쳐 든 신문을 잡은 양팔·손
+	k.livery(1, 0.50, 0.0, 0.05)
+	_torso_loft(k, [
+		[0.54, 0.05, 0.165, 0.120],
+		[0.72, 0.08, 0.160, 0.116],
+		[0.92, 0.09, 0.192, 0.125],
+		[1.04, 0.07, 0.205, 0.112],
+		[1.11, 0.05, 0.072, 0.068],
+	], px, 8)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var sh := Vector3(px + s * 0.195, 1.01, 0.06)
+		var elb := Vector3(px + s * 0.225, 0.78, -0.06)
+		var hand := Vector3(px + s * 0.155, 0.85, -0.30)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.ball(0.052, sh, 6)
+		_bend_limb(k, sh, elb, hand, 0.046, 0.039, 0.032, 6)
+		_cloth(k, skin, 0.04)
+		k.ball(0.034, hand, 5)
+
+	# 4. 펼친 신문(글자 대신 연한 회색 줄무늬 블록) + 고개 살짝 숙인 머리
+	_cloth(k, Color("#f0ebe0"), 0.04)
+	for s: float in [-1.0, 1.0]:
+		k.at(Vector3(px + s * 0.095, 0.90, -0.34), Vector3(0.30, s * 0.28, 0))
+		k.box(Vector3(0.19, 0.26, 0.012), Vector3.ZERO, 0.0)
+		k.home()
+	_head_and_hair(k, Vector3(px, 1.24, 0.02), 0.106, skin, hair, true)
+
+
+# =========================================================================
+# 30. person_dog_a : 개와 산책하는 사람(사람·목줄·중형견, 0.92 x 1.76 x 1.48m)
+# =========================================================================
+static func _person_dog_a(k: MeshKit) -> void:
+	var skin := Color("#e0ae86")
+	var hair := Color("#462c1c")
+	var pants := Color("#2e3c52")
+	var shoe := Color("#2a2622")
+	var dog_fur := Color("#c6904c")
+	var dog_ear := Color("#8a5828")
+	var pz: float = 0.30
+	var dx: float = 0.34
+	var dz: float = -0.52
+
+	if k.lod >= 2:
+		_cloth(k, pants)
+		k.box(Vector3(0.28, 0.88, 0.22), Vector3(-0.08, 0.44, pz), 0.0)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(0.42, 0.56, 0.24), Vector3(-0.08, 1.16, pz), 0.0)
+		_cloth(k, skin)
+		k.box(Vector3(0.20, 0.24, 0.20), Vector3(-0.08, 1.60, pz), 0.0)
+		_cloth(k, dog_fur)
+		k.box(Vector3(0.22, 0.32, 0.56), Vector3(dx, 0.34, dz), 0.0)
+		k.box(Vector3(0.18, 0.18, 0.22), Vector3(dx, 0.56, dz - 0.28), 0.0)
+		return
+
+	if k.lod == 1:
+		var px: float = -0.10
+		_cloth(k, pants)
+		_strut(k, Vector3(px - 0.09, 0.88, pz), Vector3(px - 0.09, 0.05, pz - 0.16), 0.10, 0.10)
+		_strut(k, Vector3(px + 0.09, 0.88, pz), Vector3(px + 0.09, 0.05, pz + 0.16), 0.10, 0.10)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(0.40, 0.56, 0.22), Vector3(px, 1.16, pz), 0.0)
+		_strut(k, Vector3(px + 0.20, 1.38, pz), Vector3(px + 0.24, 0.96, pz - 0.24), 0.075, 0.075)
+		_strut(k, Vector3(px - 0.20, 1.38, pz), Vector3(px - 0.22, 0.94, pz + 0.14), 0.075, 0.075)
+		_cloth(k, skin)
+		k.box(Vector3(0.20, 0.23, 0.20), Vector3(px, 1.60, pz), 0.0)
+		# 목줄 + 개
+		_cloth(k, Color("#5a321c"))
+		_strut(k, Vector3(px + 0.24, 0.94, pz - 0.24), Vector3(dx, 0.48, dz - 0.18), 0.016, 0.016)
+		_cloth(k, dog_fur)
+		k.box(Vector3(0.22, 0.22, 0.54), Vector3(dx, 0.36, dz), 0.0)
+		k.box(Vector3(0.16, 0.16, 0.22), Vector3(dx, 0.54, dz - 0.28), 0.0)
+		for lx: float in [-0.07, 0.07]:
+			for lz: float in [-0.18, 0.18]:
+				k.box(Vector3(0.05, 0.28, 0.05), Vector3(dx + lx, 0.14, dz + lz), 0.0)
+		return
+
+	# === LOD 0 (500 ~ 1,500 tris) ===
+	var px: float = -0.10
+	# 1. 걷는 사람(다리 2개 + 신발 + 상체 + 오른손 목줄 잡기 + 머리)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s
+		var hip := Vector3(px + s * 0.10, 0.88, pz)
+		var knee := Vector3(px + s * 0.10, 0.48, pz + fwd * 0.10 - 0.02)
+		var ankle := Vector3(px + s * 0.10, 0.065, pz + fwd * 0.18)
+		_cloth(k, pants, 0.06)
+		_bend_limb(k, hip, knee, ankle, 0.068, 0.055, 0.043, 6)
+		_cloth(k, shoe, 0.10)
+		k.box(Vector3(0.092, 0.060, 0.20), Vector3(ankle.x, 0.032, ankle.z - 0.035), 0.0)
+	_cloth(k, pants, 0.06)
+	k.box(Vector3(0.28, 0.12, 0.16), Vector3(px, 0.89, pz), 0.0)
+
+	k.livery(1, 0.50, 0.0, 0.05)
+	_torso_loft(k, [
+		[0.86, pz, 0.160, 0.118],
+		[1.04, pz, 0.156, 0.112],
+		[1.26, pz, 0.194, 0.126],
+		[1.40, pz, 0.210, 0.112],
+		[1.47, pz, 0.070, 0.066],
+	], px, 8)
+	# 왼팔(자연스럽게 뒤로 흔듦) + 오른팔(앞으로 뻗어 목줄 잡음)
+	var hand_r := Vector3(px + 0.25, 0.96, pz - 0.28)
+	k.livery(1, 0.50, 0.0, 0.05)
+	k.ball(0.050, Vector3(px - 0.19, 1.37, pz), 6)
+	_bend_limb(k, Vector3(px - 0.19, 1.37, pz), Vector3(px - 0.23, 1.12, pz + 0.06), Vector3(px - 0.23, 0.92, pz + 0.18), 0.045, 0.038, 0.031, 6)
+	k.ball(0.050, Vector3(px + 0.19, 1.37, pz), 6)
+	_bend_limb(k, Vector3(px + 0.19, 1.37, pz), Vector3(px + 0.24, 1.12, pz - 0.10), hand_r, 0.045, 0.038, 0.031, 6)
+	_cloth(k, skin, 0.04)
+	k.ball(0.034, Vector3(px - 0.23, 0.89, pz + 0.17), 5)
+	k.ball(0.034, hand_r, 5)
+	_head_and_hair(k, Vector3(px, 1.61, pz - 0.01), 0.106, skin, hair, true)
+
+	# 2. 팽팽한 가죽 목줄(오른손 → 개 목걸이)
+	var collar_pos := Vector3(dx, 0.48, dz - 0.20)
+	_cloth(k, Color("#56301a"), 0.08)
+	_strut(k, hand_r, collar_pos, 0.014, 0.014)
+
+	# 3. 앞장서 걷는 중형견(몸통 로프트·4다리·흔드는 꼬리·빨간 목걸이·주둥이·귀)
+	_cloth(k, dog_fur, 0.06)
+	var dog_rings: Array = []
+	for ds: Array in [
+		[dz + 0.24, 0.36, 0.085, 0.095],
+		[dz + 0.06, 0.37, 0.095, 0.105],
+		[dz - 0.14, 0.39, 0.112, 0.125],
+		[dz - 0.24, 0.44, 0.075, 0.085],
+	]:
+		var ring: Array = []
+		for j: int in range(7):
+			var a: float = TAU * float(j) / 7.0
+			ring.append(Vector3(dx + cos(a) * float(ds[2]), float(ds[1]) + sin(a) * float(ds[3]), float(ds[0])))
+		dog_rings.append(ring)
+	k.loft(dog_rings, true, true, true, 1.0)
+	# 4개 걷는 다리(지면 접지)
+	var leg_specs: Array = [
+		[Vector3(dx - 0.075, 0.32, dz - 0.16), Vector3(dx - 0.075, 0.03, dz - 0.24)],
+		[Vector3(dx + 0.075, 0.32, dz - 0.16), Vector3(dx + 0.075, 0.03, dz - 0.09)],
+		[Vector3(dx - 0.075, 0.32, dz + 0.18), Vector3(dx - 0.075, 0.03, dz + 0.12)],
+		[Vector3(dx + 0.075, 0.32, dz + 0.18), Vector3(dx + 0.075, 0.03, dz + 0.26)],
+	]
+	for lg: Array in leg_specs:
+		_limb(k, lg[0], lg[1], 0.032, 0.022, 5)
+		k.box(Vector3(0.048, 0.036, 0.068), Vector3((lg[1] as Vector3).x, 0.018, (lg[1] as Vector3).z - 0.015), 0.0)
+	# 치켜든 꼬리
+	_limb(k, Vector3(dx, 0.42, dz + 0.23), Vector3(dx, 0.60, dz + 0.36), 0.026, 0.016, 5)
+	# 빨간 목걸이 + 목 + 머리 + 주둥이 + 검은 코 + 처진 귀
+	_enamel(k, Color("#b8241e"), 0.42, 0.06)
+	k.cyl(0.078, 0.045, collar_pos, "y", 7)
+	_cloth(k, dog_fur, 0.06)
+	k.ball(0.092, Vector3(dx, 0.57, dz - 0.26), 7, Vector3(0.95, 0.95, 1.15))
+	k.box(Vector3(0.085, 0.070, 0.12), Vector3(dx, 0.54, dz - 0.38), 0.0)
+	k.paint(Color("#151618"), 0.35, 0.0, 0.04)
+	k.ball(0.022, Vector3(dx, 0.56, dz - 0.44), 5)
+	_cloth(k, dog_ear, 0.08)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.036, 0.11, 0.065), Vector3(dx + s * 0.088, 0.54, dz - 0.24), 0.0)
+
+
+# =========================================================================
+# 31. person_kid_a : 책가방·모자·바람개비를 든 활발한 어린이 (0.52 x 1.38 x 0.52m)
+# =========================================================================
+static func _person_kid_a(k: MeshKit) -> void:
+	var skin := Color("#e6b692")
+	var hair := Color("#3a261a")
+	var pants := Color("#2e4f78")
+	var shoe := Color("#eceae2")
+	var cap_col := Color("#c63226")
+	var h: float = 1.24
+	var sc: float = h / 1.75
+
+	if k.lod >= 2:
+		_cloth(k, pants)
+		k.box(Vector3(0.24, 0.58, 0.18), Vector3(0, 0.29, 0), 0.0)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(0.32, 0.42, 0.20), Vector3(0, 0.78, 0), 0.0)
+		_cloth(k, skin)
+		k.box(Vector3(0.18, 0.21, 0.18), Vector3(0, 1.12, 0), 0.0)
+		_enamel(k, cap_col, 0.48, 0.06)
+		k.box(Vector3(0.19, 0.08, 0.24), Vector3(0, 1.22, -0.02), 0.0)
+		return
+
+	if k.lod == 1:
+		_cloth(k, pants)
+		_strut(k, Vector3(-0.075, 0.62, 0), Vector3(-0.075, 0.05, -0.15), 0.08, 0.08)
+		_strut(k, Vector3(0.075, 0.62, 0), Vector3(0.075, 0.08, 0.16), 0.08, 0.08)
+		k.livery(1, 0.50, 0.0, 0.05)
+		k.box(Vector3(0.31, 0.42, 0.19), Vector3(0, 0.80, 0), 0.0)
+		_strut(k, Vector3(0.16, 0.96, 0), Vector3(0.22, 1.14, -0.18), 0.06, 0.06)
+		_strut(k, Vector3(-0.16, 0.96, 0), Vector3(-0.20, 0.72, 0.14), 0.06, 0.06)
+		_cloth(k, skin)
+		k.box(Vector3(0.18, 0.21, 0.18), Vector3(0, 1.12, 0), 0.0)
+		_enamel(k, cap_col, 0.48, 0.06)
+		k.box(Vector3(0.19, 0.08, 0.24), Vector3(0, 1.22, -0.03), 0.0)
+		_cloth(k, Color("#3a6394"))
+		k.box(Vector3(0.22, 0.26, 0.11), Vector3(0, 0.82, 0.13), 0.0)
+		return
+
+	# === LOD 0 (500 ~ 1,500 tris) ===
+	# 1. 신나게 뛰어가는 다리 + 운동화
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var hip := Vector3(s * 0.08, 0.62, 0.0)
+		var knee := Vector3(s * 0.08, 0.35, -0.12 if idx == 0 else 0.06)
+		var ankle := Vector3(s * 0.08, 0.055 if idx == 0 else 0.11, -0.19 if idx == 0 else 0.20)
+		_cloth(k, pants, 0.06)
+		_bend_limb(k, hip, knee, ankle, 0.056, 0.044, 0.034, 6)
+		_cloth(k, shoe, 0.06)
+		k.box(Vector3(0.075, 0.052, 0.16), Vector3(ankle.x, ankle.y - 0.025, ankle.z - 0.025), 0.0)
+	_cloth(k, pants, 0.06)
+	k.box(Vector3(0.22, 0.10, 0.13), Vector3(0, 0.63, 0), 0.0)
+
+	# 2. 어린이 상체(livery 1 후드 재킷) + 양팔(오른손은 바람개비를 높이 들어 올림)
+	k.livery(1, 0.50, 0.0, 0.05)
+	_torso_loft(k, [
+		[0.60, 0.0, 0.126, 0.095],
+		[0.74, 0.0, 0.124, 0.092],
+		[0.89, 0.0, 0.150, 0.102],
+		[0.98, 0.0, 0.158, 0.092],
+		[1.04, 0.0, 0.056, 0.054],
+	], 0.0, 8)
+	# 왼팔(뒤로 흔듦) + 오른팔(위로 들어 바람개비 막대 쥠)
+	var hand_r := Vector3(0.22, 1.06, -0.22)
+	k.livery(1, 0.50, 0.0, 0.05)
+	k.ball(0.042, Vector3(-0.155, 0.96, 0.0), 6)
+	_bend_limb(k, Vector3(-0.155, 0.96, 0.0), Vector3(-0.19, 0.80, 0.08), Vector3(-0.20, 0.68, 0.18), 0.036, 0.031, 0.025, 6)
+	k.ball(0.042, Vector3(0.155, 0.96, 0.0), 6)
+	_bend_limb(k, Vector3(0.155, 0.96, 0.0), Vector3(0.21, 0.90, -0.09), hand_r, 0.036, 0.031, 0.025, 6)
+	_cloth(k, skin, 0.04)
+	k.ball(0.028, Vector3(-0.20, 0.66, 0.19), 5)
+	k.ball(0.028, hand_r, 5)
+
+	# 3. 머리 + 챙 달린 빨간 야구모자 + 책가방
+	_head_and_hair(k, Vector3(0, 1.13, -0.005), 0.102, skin, hair, true)
+	_enamel(k, cap_col, 0.48, 0.06)
+	k.ball(0.106, Vector3(0, 1.175, 0.005), 8, Vector3(0.96, 0.72, 1.02))
+	k.box(Vector3(0.16, 0.024, 0.12), Vector3(0, 1.175, -0.115), 0.0)
+	# 등 뒤 학교 배낭
+	_cloth(k, Color("#3a6394"), 0.06)
+	k.box(Vector3(0.22, 0.27, 0.12), Vector3(0, 0.84, 0.14), 0.0)
+	_cloth(k, Color("#e0aa2c"), 0.06)
+	k.box(Vector3(0.17, 0.09, 0.032), Vector3(0, 0.78, 0.205), 0.0)
+	for sx: float in [-0.085, 0.085]:
+		_cloth(k, Color("#243d5c"), 0.06)
+		k.box(Vector3(0.026, 0.22, 0.022), Vector3(sx, 0.87, -0.085), 0.0)
+
+	# 4. 오른손에 든 알록달록 4날개 바람개비(어린이 시그니처 소품)
+	k.wood(Color("#a88454"))
+	k.cyl(0.009, 0.34, hand_r + Vector3(0, 0.15, -0.02), "y", 5)
+	var pw_c := hand_r + Vector3(0, 0.30, -0.035)
+	var pw_cols: Array = [Color("#d43228"), Color("#e8b824"), Color("#2c78b4"), Color("#3e9c4a")]
+	for wi: int in range(4):
+		var a: float = float(wi) * PI * 0.5 + 0.35
+		_enamel(k, pw_cols[wi], 0.42, 0.04)
+		k.at(pw_c + Vector3(cos(a) * 0.055, sin(a) * 0.055, 0), Vector3(0, 0, a))
+		k.box(Vector3(0.095, 0.048, 0.012), Vector3.ZERO, 0.0)
+		k.home()
+	_enamel(k, Color("#f2eee4"), 0.36, 0.02)
+	k.ball(0.018, pw_c + Vector3(0, 0, -0.01), 5)
+
+
+# =========================================================================
+# 32. worker_a : 안전모·형광조끼·안전콘 옆의 작업자 (0.94 x 1.86 x 0.62m)
+# =========================================================================
+static func _worker_a(k: MeshKit) -> void:
+	var skin := Color("#d8a47a")
+	var hair := Color("#231c18")
+	var work_pants := Color("#2c3442")
+	var shirt_navy := Color("#223044")
+	var vest_orange := Color("#e05e14")
+	var stripe_silver := Color("#dce2e6")
+	var helmet_yellow := Color("#e2b216")
+	var boot_col := Color("#422b18")
+	var px: float = -0.14
+	var cx: float = 0.42
+	var cz: float = -0.14
+
+	if k.lod >= 2:
+		_cloth(k, work_pants)
+		k.box(Vector3(0.32, 0.90, 0.22), Vector3(px, 0.45, 0), 0.0)
+		_enamel(k, vest_orange, 0.46, 0.08)
+		k.box(Vector3(0.46, 0.56, 0.26), Vector3(px, 1.18, 0), 0.0)
+		_enamel(k, helmet_yellow, 0.32, 0.06)
+		k.box(Vector3(0.24, 0.26, 0.26), Vector3(px, 1.66, 0), 0.0)
+		_enamel(k, vest_orange, 0.40, 0.08)
+		k.cone(0.16, 0.03, 0.56, Vector3(cx, 0.28, cz), "y", 5)
+		return
+
+	if k.lod == 1:
+		_cloth(k, work_pants)
+		k.box(Vector3(0.13, 0.88, 0.14), Vector3(px - 0.10, 0.44, 0.0), 0.0)
+		k.box(Vector3(0.13, 0.88, 0.14), Vector3(px + 0.10, 0.44, -0.04), 0.0)
+		_enamel(k, vest_orange, 0.46, 0.08)
+		k.box(Vector3(0.44, 0.56, 0.24), Vector3(px, 1.18, 0.0), 0.0)
+		_cloth(k, shirt_navy)
+		_strut(k, Vector3(px - 0.22, 1.40, 0), Vector3(px - 0.16, 1.06, -0.22), 0.08, 0.08)
+		_strut(k, Vector3(px + 0.22, 1.40, 0), Vector3(px + 0.24, 0.94, -0.02), 0.08, 0.08)
+		_cloth(k, skin)
+		k.box(Vector3(0.20, 0.22, 0.20), Vector3(px, 1.62, 0), 0.0)
+		_enamel(k, helmet_yellow, 0.30, 0.06)
+		k.ball(0.135, Vector3(px, 1.72, 0), 6)
+		# 안전콘
+		_enamel(k, vest_orange, 0.38, 0.08)
+		k.box(Vector3(0.32, 0.05, 0.32), Vector3(cx, 0.025, cz), 0.0)
+		k.cone(0.13, 0.03, 0.54, Vector3(cx, 0.32, cz), "y", 6)
+		return
+
+	# === LOD 0 (500 ~ 1,500 tris) ===
+	# 1. 든든하게 버티고 선 두 다리 + 작업용 가죽 안전화
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var hip := Vector3(px + s * 0.115, 0.92, 0.0)
+		var knee := Vector3(px + s * 0.125, 0.49, -0.04 if idx == 0 else 0.01)
+		var ankle := Vector3(px + s * 0.135, 0.075, -0.05 if idx == 0 else 0.04)
+		_cloth(k, work_pants, 0.08)
+		_bend_limb(k, hip, knee, ankle, 0.075, 0.062, 0.050, 6)
+		_cloth(k, boot_col, 0.12)
+		k.box(Vector3(0.105, 0.076, 0.23), Vector3(ankle.x, 0.038, ankle.z - 0.04), 0.0)
+	_cloth(k, work_pants, 0.08)
+	k.box(Vector3(0.32, 0.14, 0.18), Vector3(px, 0.93, 0), 0.0)
+	# 공구 벨트 + 파우치
+	_cloth(k, Color("#3a281a"), 0.10)
+	k.box(Vector3(0.36, 0.065, 0.23), Vector3(px, 0.98, 0), 0.0)
+	k.box(Vector3(0.08, 0.12, 0.10), Vector3(px + 0.20, 0.94, 0.02), 0.0)
+
+	# 2. 고시인성 주황 형광 안전조끼 + 은색 반사 띠(앞·뒤 H형) + 남색 작업복 팔
+	_enamel(k, vest_orange, 0.46, 0.08)
+	_torso_loft(k, [
+		[0.98, 0.0, 0.178, 0.128],
+		[1.16, 0.0, 0.184, 0.130],
+		[1.34, 0.0, 0.214, 0.138],
+		[1.46, 0.0, 0.228, 0.122],
+		[1.52, 0.0, 0.076, 0.070],
+	], px, 8)
+	# 은색 반사 안전 띠(허리 둘레 2줄 + 어깨 세로줄 — 조끼 윤곽에 밀착)
+	_enamel(k, stripe_silver, 0.24, 0.02)
+	k.box(Vector3(0.35, 0.042, 0.258), Vector3(px, 1.09, 0), 0.0)
+	k.box(Vector3(0.37, 0.042, 0.264), Vector3(px, 1.24, 0), 0.0)
+	for sx: float in [-0.105, 0.105]:
+		k.box(Vector3(0.040, 0.26, 0.262), Vector3(px + sx, 1.34, 0), 0.0)
+
+	# 왼팔(클립보드 들고 점검) + 오른팔(허리 옆 자연스럽게)
+	var hand_l := Vector3(px - 0.14, 1.14, -0.25)
+	var hand_r := Vector3(px + 0.26, 0.96, -0.05)
+	_cloth(k, shirt_navy, 0.08)
+	k.ball(0.056, Vector3(px - 0.22, 1.43, 0), 6)
+	_bend_limb(k, Vector3(px - 0.22, 1.43, 0), Vector3(px - 0.26, 1.18, -0.07), hand_l, 0.050, 0.042, 0.034, 6)
+	k.ball(0.056, Vector3(px + 0.22, 1.43, 0), 6)
+	_bend_limb(k, Vector3(px + 0.22, 1.43, 0), Vector3(px + 0.28, 1.18, 0.02), hand_r, 0.050, 0.042, 0.034, 6)
+	_cloth(k, skin, 0.04)
+	k.ball(0.036, hand_l, 5)
+	k.ball(0.036, hand_r, 5)
+	# 왼손에 든 점검 클립보드 + 흰 도면 종이
+	k.wood(Color("#7a5432"))
+	k.at(hand_l + Vector3(0.04, 0.04, -0.05), Vector3(0.55, 0.20, 0))
+	k.box(Vector3(0.24, 0.30, 0.018), Vector3.ZERO, 0.0)
+	_cloth(k, Color("#f2efe6"), 0.02)
+	k.box(Vector3(0.20, 0.24, 0.010), Vector3(0, -0.01, -0.012), 0.0)
+	k.home()
+
+	# 3. 머리 + 밝은 노란색 챙 달린 안전모(중앙 보강 리브 포함)
+	_head_and_hair(k, Vector3(px, 1.66, -0.005), 0.108, skin, hair, false)
+	_enamel(k, helmet_yellow, 0.26, 0.05)
+	k.ball(0.132, Vector3(px, 1.73, 0.0), 10, Vector3(1.02, 0.86, 1.10))
+	k.cyl(0.145, 0.026, Vector3(px, 1.70, -0.025), "y", 10)
+	k.box(Vector3(0.036, 0.048, 0.22), Vector3(px, 1.835, 0.0), 0.0)
+
+	# 4. 발치 옆 주황·흰색 줄무늬 도로 안전콘(작업자 직관성 극대화)
+	k.rubber()
+	k.box(Vector3(0.32, 0.045, 0.32), Vector3(cx, 0.0225, cz), 0.0)
+	_enamel(k, vest_orange, 0.36, 0.08)
+	k.lathe([[0.045, 0.13], [0.22, 0.095]], Vector3(cx, 0, cz), "y", 10, 0.8)
+	_enamel(k, Color("#f2f2ee"), 0.30, 0.04)
+	k.lathe([[0.22, 0.095], [0.36, 0.068]], Vector3(cx, 0, cz), "y", 10, 0.8)
+	_enamel(k, vest_orange, 0.36, 0.08)
+	k.lathe([[0.36, 0.068], [0.58, 0.026]], Vector3(cx, 0, cz), "y", 10, 0.8)
