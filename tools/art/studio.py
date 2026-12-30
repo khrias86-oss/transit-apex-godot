@@ -295,7 +295,9 @@ def rocks(prefix, count, material, seed=0, rough=.35, flat=.7, sub=2):
                 nn = nrm / np.linalg.norm(nrm); e = p @ nn
                 if e > d: p = p - nn * (e - d) * .92
             v.co = p * s * (1 + r.normal() * rough * .12)
-        me = bpy.data.meshes.new(f'{prefix}{i}'); bm.to_mesh(me); bm.free(); me.materials.append(material); out.append(bpy.data.objects.new(f'{prefix}{i}', me))
+        me = bpy.data.meshes.new(f'{prefix}{i}'); bm.to_mesh(me); bm.free(); me.materials.append(material)
+        if sub > 3: me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
+        out.append(bpy.data.objects.new(f'{prefix}{i}', me))
     return out
 
 
@@ -454,6 +456,8 @@ def render(out, w, h, samples=64, exposure=0., look='AgX - Medium High Contrast'
     s = bpy.context.scene; s.render.resolution_x = w; s.render.resolution_y = h; s.cycles.samples = samples; s.view_settings.exposure = exposure
     try: s.view_settings.look = look
     except TypeError: pass
+    import sys; cr = next((a[7:] for a in sys.argv if a.startswith('--crop=')), None)      # 한 부분만 다시 그린다: 왼,오른,아래,위(0~1)
+    if cr: s.render.use_border = True; s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = map(float, cr.split(','))
     s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_depth = '16'; s.render.filepath = out; bpy.ops.render.render(write_still=True)
 
 
