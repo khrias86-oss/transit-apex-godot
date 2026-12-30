@@ -177,12 +177,17 @@ func run(m: Node) -> Array:
 	await press(tr("UI_BEGIN"))
 	await _frames(40)
 	await _step("임무 시작", not hud.title.visible and hud.story.visible)
+	# 도시가 없는 땅을 눌렀어도 잡아낸다
+	var leaks: Array = []
+	var spy: Callable = func(p: Vector2i) -> void: leaks.append(p)
+	rig.tile_clicked.connect(spy)
 	for _i: int in range(30):
 		if not hud.story.visible:
 			break
 		await tap(scr * Vector2(0.5, 0.86))
 		await _frames(4)
-	await _step("대화 넘기기", not hud.story.visible and not hud._plan.visible, "지도까지 눌림")
+	rig.tile_clicked.disconnect(spy)
+	await _step("대화 넘기기", not hud.story.visible and leaks.is_empty() and not hud._plan.visible, "지도까지 눌림")
 	hud.hide_plan()
 	await _frames(4)
 

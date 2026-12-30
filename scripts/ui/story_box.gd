@@ -9,6 +9,7 @@ var _at: int = 0
 var _panel: PanelContainer
 var _text: Label
 var _shown: float = 0.0
+var _held: bool = false
 
 
 func _ready() -> void:
@@ -16,7 +17,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
+			return
+		# 닿을 때 닫으면 같은 손가락이 이어서 뒤의 지도를 누른다. 떼면 넘어간다
+		var ours: bool = _held
+		_held = e.pressed
+		if ours and not e.pressed:
 			advance())
 
 

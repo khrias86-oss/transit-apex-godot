@@ -67,3 +67,19 @@ func test_two_fingers_still_zoom() -> void:
 	var before: float = rig._target_dist
 	_swipe(rig, 1, Vector2(400, 300), Vector2(100, 0))
 	assert_lt(rig._target_dist, before)
+
+
+# 대화를 닫은 손가락이 뒤의 지도까지 누르던 문제: 손을 뗄 때 닫혀야 한다
+func test_a_talk_closes_when_the_finger_lifts() -> void:
+	var box := StoryBox.new()
+	add_child_autofree(box)
+	box.play([[Cast.PEOPLE.keys()[0], {"ko": "가", "en": "a"}]])
+	box._shown = 1.0
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.pressed = true
+	box.gui_input.emit(m)
+	assert_true(box.visible, "닿기만 해서는 닫히지 않는다")
+	m.pressed = false
+	box.gui_input.emit(m)
+	assert_false(box.visible, "떼면 닫힌다")
