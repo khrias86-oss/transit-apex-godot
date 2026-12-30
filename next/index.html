@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>트랜스포트 타이쿤</title>
+<meta name="description" content="1950년 증기기관차 한 대로 시작해 달 기지까지 잇는 3D 운송 경영 게임. 설치 없이 브라우저에서 바로 합니다.">
+<meta property="og:title" content="트랜스포트 타이쿤">
+<meta property="og:description" content="1950년 증기기관차 한 대에서 달 기지까지. 도시와 공장을 잇는 3D 운송 경영 게임.">
+<meta property="og:image" content="poster.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="A 3D transport tycoon game that runs in the browser on a phone or computer. The player links towns and industries with rail, road, sea and air lines, watches trains run, manages loans and shares, and can drive a train from the cab. Korean and English. Similar in genre to classic transport business simulations.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1826;color:#eef4fb;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:0;touch-action:none}
+#boot{position:fixed;inset:0;background:#0d1826 url(poster.jpg) center/cover;display:flex;align-items:flex-end}
+#boot>div{width:100%;padding:72px 24px 28px;background:linear-gradient(transparent,#0d1826e6 45%)}
+h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05}
+p{margin:6px 0 14px;max-width:60ch}
+#bar{height:8px;border-radius:4px;background:#ffffff33;overflow:hidden;max-width:520px}
+#bar i{display:block;height:100%;width:0;background:#ffc53d}
+#note{font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="boot"><div>
+<h1>트랜스포트 타이쿤</h1>
+<p>1950년 증기기관차 한 대에서 시작해, 달까지 이으세요.</p>
+<div id="bar"><i></i></div>
+<div id="note" role="status">받는 중</div>
+<div style="font-size:12px;opacity:.65;margin-top:4px">개인이 만든 게임이며 Atari의 Transport Tycoon과 관련이 없습니다.</div>
+</div></div>
+<script src="index.js?v=3236450566"></script>
+<script>
+{
+  // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin','game1.bin'], 'application/octet-stream', 33577120]};
+  const total = 39902908;
+  const canvas = document.getElementById('canvas');
+  const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
+  let got = 0;
+  // 휴대폰과 태블릿은 메모리가 적다: 화면을 덜 촘촘하게 그리고 정밀 모형을 받지 않는다. 지난번에 켜다 꺼졌으면 한 단계 더 낮춘다
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+  // 어디까지 갔는지 적어 둔다. 갑자기 꺼지면 다음에 켤 때 그 자리를 알 수 있다
+  const T0 = Date.now(), steps = [];
+  let past = null, stage = '';
+  try { past = JSON.parse(localStorage.getItem('lsm-run')); } catch (e) {}
+  const crashed = !!(past && past.alive && Date.now() - past.at < 864e5);
+  const keep = alive => { try { localStorage.setItem('lsm-run', JSON.stringify({alive, stage, sec: Math.round((Date.now() - T0) / 1000), at: Date.now(), last: crashed ? past.stage + ' ' + past.sec + '초' : ''})); } catch (e) {} };
+  const mark = s => { stage = s; steps.push(s + ' ' + ((Date.now() - T0) / 1000).toFixed(1) + '초'); keep(true); };
+  mark('받기');
+  setInterval(() => { if (document.visibilityState === 'visible') keep(true); }, 3000);
+  addEventListener('pagehide', () => keep(false));
+  document.addEventListener('visibilitychange', () => keep(document.visibilityState === 'visible'));
+  // 꺼진 적이 있으면 일주일 동안은 덜 촘촘하게 그린다
+  let low7 = crashed;
+  try { if (crashed) localStorage.setItem('lsm-low', Date.now()); low7 = Date.now() - Number(localStorage.getItem('lsm-low') || 0) < 6048e5; } catch (e) {}
+  // 시험할 때 주소에 dpr=2.5를 붙이면 진짜 휴대폰만큼 촘촘하게 그린다
+  const want = Number(new URLSearchParams(location.search).get('dpr')) || 0;
+  const cap = want || (low7 ? 1.25 : (touch ? 2.5 : 2)), real = window.devicePixelRatio || 1;
+  if (real > cap || want) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => cap});
+  const HD = !touch && !crashed;
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, init) => {
+    const key = Object.keys(FILES).find(k => String(url && url.url || url).split('?')[0].endsWith(k));
+    if (!key) return realFetch(url, init);
+    const [names, type, size] = FILES[key];
+    const parts = await Promise.all(names.map(async n => {
+      const r = await realFetch(n + '?v=3236450566');
+      if (!r.ok) throw new Error(n + ' ' + r.status);
+      return r.body.getReader();
+    }));
+    let at = 0;
+    const joined = new ReadableStream({async pull(c) {
+      while (at < parts.length) {
+        const {done, value} = await parts[at].read();
+        if (!done) { c.enqueue(value); return; }
+        at++;
+      }
+      c.close();
+    }});
+    const count = new TransformStream({transform(chunk, c) {
+      got += chunk.byteLength;
+      bar.style.width = Math.min(100, got / total * 100) + '%';
+      note.textContent = got < total ? `받는 중 ${(got / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)}MB` : '세계를 만드는 중';
+      c.enqueue(chunk);
+    }});
+    return new Response(joined.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type, 'Content-Length': size}});
+  };
+  const fail = msg => { note.textContent = msg; steps.push('실패: ' + msg); };
+  addEventListener('contextmenu', e => e.preventDefault());
+  if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
+  else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
+  else {
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 33577120, 'index.wasm': 39514754}});
+    const ready = () => { boot.remove(); mark('첫 화면'); };
+    const hd = async () => {
+      if (!HD) return;
+      try { const r = await realFetch('hd.bin?v=3236450566'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
+    };
+    engine.init('index').then(() => mark('엔진')).then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
+  }
+  // 주소 끝에 ?check를 붙이면 시험판이 뜬다. 이 화면을 찍어 보내면 기기 상태를 알 수 있다
+  window.lsmStage = s => mark(s);
+  const soak = location.search.includes('soak');
+  if (soak || location.search.includes('check')) {
+    const box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;left:8px;top:8px;margin:0;padding:8px 10px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,monospace;z-index:9;border-radius:6px;white-space:pre-wrap;max-width:90vw;cursor:pointer';
+    document.body.append(box);
+    // 누르면 한 줄로 접힌다
+    let small = false;
+    box.addEventListener('pointerdown', e => { small = !small; e.preventDefault(); e.stopPropagation(); });
+    let n = 0, t = performance.now(), low = 999;
+    const tick = () => { n++; requestAnimationFrame(tick); };
+    tick();
+    const lost = [];
+    canvas.addEventListener('webglcontextlost', () => lost.push('그래픽 끊김'));
+    addEventListener('error', e => lost.push(String(e.message).slice(0, 80)));
+    setInterval(() => {
+      const now = performance.now(), fps = Math.round(n * 1000 / (now - t));
+      n = 0; t = now;
+      if (!document.getElementById('boot') && steps.length > 2) low = Math.min(low, fps);
+      box.textContent = ['판 3236450566', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
+      if (small && !soak) { box.textContent = fps + '장'; box.style.opacity = .6; box.style.left = 'auto'; box.style.right = '4px'; box.style.padding = '2px 6px'; } else { box.style.opacity = 1; box.style.left = '8px'; box.style.right = 'auto'; box.style.padding = '8px 10px'; }
+    }, 1000);
+  }
+}
+</script>
+</body>
+</html>
