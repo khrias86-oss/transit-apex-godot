@@ -110,7 +110,7 @@ func focus_pair(a: Vector3, b: Vector3) -> void:
 	var goal_yaw: float = atan2(-d.z, d.x) + (PI * 0.5 if tall else 0.0)
 	_target_yaw += wrapf(goal_yaw - _target_yaw + PI * 0.5, 0.0, PI) - PI * 0.5
 	# 위쪽 막대와 아래쪽 계획 창을 뺀 자리에 두 곳이 모두 들어올 때까지 물러나고 옆으로 옮긴다
-	var safe := Rect2(0.10, 182.0 / view.y, 0.80, 1.0 - 424.0 / view.y) if tall else Rect2(0.10, 0.20, 0.72, 0.46)
+	var safe := Rect2(0.10, 182.0 / view.y, 0.80, 1.0 - 424.0 / view.y) if tall else (Rect2(0.13, 0.38, 0.68, 0.26) if view.y >= 480.0 else Rect2(0.10, 0.20, 0.72, 0.36))
 	if safe.size.y < 0.2:
 		safe = Rect2(0.10, 0.2, 0.80, 0.34)
 	var goal: Vector3 = (a + b) * 0.5

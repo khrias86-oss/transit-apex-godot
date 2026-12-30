@@ -156,7 +156,14 @@ func tap_map(p: Vector2i) -> bool:
 			return true
 		var want: Vector2 = scr.get_center() + Vector2(0, -20)
 		var move: Vector2 = (want - at).limit_length(minf(scr.size.x, scr.size.y) * 0.32)
-		await drag(want - move * 0.5, want + move * 0.5)
+		var from: Vector2 = want - move * 0.5
+		# 사람은 창 위에서 끌기를 시작하지 않는다. 빈 땅을 찾아 잡는다
+		for lift: float in [0.0, 0.12, 0.24, -0.12, -0.24]:
+			var q: Vector2 = from + Vector2(0, -scr.size.y * lift)
+			if scr.grow(-16.0).has_point(q) and not main.hud.blocks(q):
+				from = q
+				break
+		await drag(from, from + move)
 		await _frames(25)
 	return false
 
@@ -209,7 +216,8 @@ func run(m: Node) -> Array:
 	await _step("노선 창", hud.open_tab == "lines")
 	await press(tr("UI_NEW_LINE"))
 	await _step("안내 2 새 노선", hud.guide_at >= 2 and main.tool == "line", main.tool)
-	await _frames(50)
+	# 카메라가 다 움직일 때까지 기다린다. 화면이 빠른 기기에서는 쉰 장이 0.4초밖에 안 된다
+	await get_tree().create_timer(1.6).timeout
 	await _step("핀이 가리키는 두 도시", hud.labels.picks.size() == 2)
 	for q: Vector2 in hud.labels.picks:
 		var at: Vector2 = _on_screen(Vector2i(q))

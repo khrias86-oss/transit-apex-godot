@@ -393,8 +393,7 @@ func _wires(route: Dictionary, lp: LanePath, root: Node3D) -> void:
 	var kinds: PackedByteArray = route["kinds"]
 	var poles: Array = []
 	var gates: Array = []
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lines: Dictionary = {}         # 구역마다 한 조각. 하나로 두면 긴 노선의 한가운데에서만 보인다
 	var none := func(_k: int) -> int: return 0
 	for travel: int in [1, -1]:
 		var prev := Vector3.INF
@@ -404,6 +403,11 @@ func _wires(route: Dictionary, lp: LanePath, root: Node3D) -> void:
 			if prev != Vector3.INF:
 				var f: Vector3 = (p - prev).normalized()
 				var r: Vector3 = f.cross(Vector3.UP).normalized() * 0.006
+				var cell := Vector2i(floori(p.x / ModelPlacer.PIECE), floori(p.z / ModelPlacer.PIECE))
+				if not lines.has(cell):
+					lines[cell] = SurfaceTool.new()
+					(lines[cell] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+				var st: SurfaceTool = lines[cell]
 				_quad(st, prev - r, prev + r, p + r, p - r, Vector3.UP, Color.WHITE, Color.WHITE)
 				_quad(st, prev - Vector3(0, 0.006, 0), prev + Vector3(0, 0.006, 0), p + Vector3(0, 0.006, 0), p - Vector3(0, 0.006, 0), f.cross(Vector3.UP), Color.WHITE, Color.WHITE)
 			prev = p
@@ -420,12 +424,13 @@ func _wires(route: Dictionary, lp: LanePath, root: Node3D) -> void:
 		f.y = 0.0
 		var b := Basis.looking_at(f.normalized(), Vector3.UP).scaled(Vector3.ONE * 0.25)
 		(gates if kinds[i] == Traffic.DOUBLE else poles).append(Transform3D(b, lp.at(s)))
-	var wire := MeshInstance3D.new()
-	wire.mesh = st.commit()
-	wire.material_override = _wire_mat
-	wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wire.visibility_range_end = 120.0
-	root.add_child(wire)
+	for st: SurfaceTool in lines.values():
+		var wire := MeshInstance3D.new()
+		wire.mesh = st.commit()
+		wire.material_override = _wire_mat
+		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wire.visibility_range_end = 120.0
+		root.add_child(wire)
 	for pair: Array in [["catenary_mast", poles], ["catenary_portal", gates]]:
 		ModelPlacer.place(root, pair[0], pair[1], [], 160.0)
 

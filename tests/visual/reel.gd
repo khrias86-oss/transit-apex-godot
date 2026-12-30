@@ -366,13 +366,38 @@ func _s_land() -> void:
 							near = gap
 							at = Vector2i(x, y)
 	print("LOG 풍차 %s 철길까지 %.1f" % [at, near])
-	_cam(main.world_builder.grid_to_world(at.x, at.y) + Vector3(0, 1.5, 0), 2.4, 0.26, 24.0)
+	_cam(main.world_builder.grid_to_world(at.x, at.y) + Vector3(0, 1.8, 0), 5.2, 0.22, 17.0)
 	for _i: int in range(120):
 		await process_frame
-	_say("풍차가 돌고, 들에는 소와 양이, 바닷가에는 갈매기가 있습니다")
+	_say("풍차가 도는 들판")
 	await _open_curtain()
-	await _drift(6.5, 0.6, 0.7)
+	await _drift(3.6, 0.35, 0.85)
 	await _shut()
+	_cam(_herd_spot() + Vector3(0, 0.4, 0), 5.4, 0.30, 9.0)
+	for _i: int in range(60):
+		await process_frame
+	_say("풀밭에는 소와 양, 바닷가에는 갈매기가 있습니다")
+	await _open_curtain()
+	await _drift(3.8, 0.5, 0.75)
+	await _shut()
+
+
+# 가축이 가장 많이 모인 자리
+func _herd_spot() -> Vector3:
+	var all: Array = []
+	for m: Node in main.world_builder.wildlife._pasture.find_children("*", "MultiMeshInstance3D", true, false):
+		var mm: MultiMesh = (m as MultiMeshInstance3D).multimesh
+		for i: int in range(mm.instance_count):
+			all.append(((m as MultiMeshInstance3D).transform * mm.get_instance_transform(i)).origin)
+	var best := Vector3.ZERO
+	var top: int = 0
+	for p: Vector3 in all:
+		var n: int = all.filter(func(q: Vector3) -> bool: return p.distance_to(q) < 2.4).size()
+		if n > top:
+			top = n
+			best = p
+	print("LOG 가축 %d마리 가운데 %d마리 모인 곳 %s" % [all.size(), top, best])
+	return best
 
 
 func _s_street() -> void:
