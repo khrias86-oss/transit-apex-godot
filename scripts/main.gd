@@ -161,6 +161,13 @@ func _connect_signals() -> void:
 		hud.refresh())
 	hud.mute_toggled.connect(func(m: bool) -> void: audio_mgr.muted = m)
 	hud.levels_changed.connect(audio_mgr.set_levels)
+	hud.song_asked.connect(func(what: String) -> void:
+		audio_mgr.ask_song(what)
+		hud._again())
+	audio_mgr.song_changed.connect(func(id: String) -> void:
+		hud.song_now = id
+		if hud.info_page == "music" and hud.open_tab == "world":
+			hud.refresh_panel())
 	hud.command_done.connect(func(res: Dictionary) -> void:
 		audio_mgr.play("ui_click" if res["ok"] else "error")
 		_buzz(12 if res["ok"] else 30)

@@ -25,6 +25,7 @@ signal minimap_jump_requested(grid_pos: Vector2)
 signal save_requested
 signal load_requested
 signal mute_toggled(is_muted: bool)
+signal song_asked(what: String)            # next, prev, mode 또는 곡 이름
 signal option_changed(key: String)
 signal saves_out
 signal saves_in
@@ -42,6 +43,7 @@ var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
 var plan_opts: Dictionary = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced", "platforms": 0, "loops": -1}
 var biz_page: String = ""
+var song_now: String = ""
 var info_page: String = ""           # 자료실에서 보고 있는 장
 var world_page: String = "news"
 var info_pick: String = ""

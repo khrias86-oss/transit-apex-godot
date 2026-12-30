@@ -570,3 +570,28 @@ UI_WHO_VOLK,하늘길을 노리는 젊은 대표. 빠르고 과감합니다.,"A 
 UI_WHO_ROE,회사를 사고파는 투자가. 약한 곳을 놓치지 않습니다.,An investor who buys and sells companies and never misses a weakness.
 UI_WHO_ORA,수많은 열차의 시간표를 한꺼번에 읽는 관제 인공지능입니다.,The dispatch AI that reads every timetable at once.
 UI_WHO_LETTER,"길을 놓는 일은 사람을 잇는 일이라고 적혀 있습니다.","It says that laying a line is joining people."
+UI_INFO_MUSIC,음악 고르기,Music
+UI_MUSIC_NOW,지금 나오는 곡,Now playing
+UI_MUSIC_REST,잠시 쉬는 중,A short pause
+UI_MUSIC_MUTED,소리가 꺼져 있습니다,Sound is off
+UI_MUSIC_UNMUTE,음악 켜기,Turn music on
+UI_MUSIC_MODE,틀어 둘 방식,What to play
+UI_MUSIC_JAZZ,재즈 섞기,Jazz mix
+UI_MUSIC_ERA,시대에 맞게,By era
+UI_MUSIC_ONE,한 곡만,One song
+UI_MUSIC_MODE_JAZZ,재즈 열 곡을 섞어 이어서 틉니다.,Plays the ten jazz tunes in a shuffle.
+UI_MUSIC_MODE_ERA,게임 속 시대와 장소에 맞는 곡을 틉니다.,Follows the era and place in the game.
+UI_MUSIC_MODE_ONE,고른 곡을 되풀이합니다.,Repeats the song you picked.
+UI_MUSIC_ONE_NOW,되풀이: %s,On repeat: %s
+UI_MUSIC_G_JAZZ,재즈,Jazz
+UI_MUSIC_G_ERA,시대의 노래,Songs of the eras
+UI_SONG_SAX_BALLAD,느린 색소폰,Slow sax
+UI_SONG_FAST_SWING,빠른 스윙,Fast swing
+UI_SONG_TRUMPET_BALLAD,약음기 트럼펫,Muted trumpet
+UI_SONG_BOSSA_VIBES,보사노바,Bossa nova
+UI_SONG_BLUES,피아노 블루스,Piano blues
+UI_SONG_WALTZ_VIBES,비브라폰 왈츠,Vibraphone waltz
+UI_SONG_COOL,쿨 재즈,Cool jazz
+UI_SONG_LOFI,느긋한 건반,Mellow keys
+UI_SONG_BOSSA_SAX,색소폰 보사노바,Sax bossa
+UI_SONG_WALTZ_PIANO,피아노 왈츠,Piano waltz

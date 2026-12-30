@@ -18,6 +18,12 @@ cp "$RAW"/index.js "$RAW"/index.audio*.js "$OUT/"
 grep -q 'getAudioBuffer(){return this._duplicateAudioBuffer()}' "$OUT/index.js" || { echo "소리 복사 자리를 찾지 못함"; exit 1; }
 sed -i.bak 's/getAudioBuffer(){return this._duplicateAudioBuffer()}/getAudioBuffer(){return this._audioBuffer}/' "$OUT/index.js" && rm -f "$OUT/index.js.bak"
 cp "$HERE/tools/web/poster.jpg" "$OUT/"
+# 음악은 게임 데이터에 넣지 않고 따로 둔다. 모든 브라우저가 트는 mp3로 바꾼다
+mkdir -p "$OUT/music"
+for f in "$HERE"/assets/audio/jazz_*.ogg "$HERE"/assets/audio/music_*.ogg; do
+	m="$OUT/music/$(basename "$f" .ogg).mp3"
+	[ "$m" -nt "$f" ] || ffmpeg -y -v error -i "$f" -c:a libmp3lame -b:a 112k "$m"
+done
 W=$(wc -c < "$RAW/index.wasm" | tr -d ' '); P=$(wc -c < "$RAW/index.pck" | tr -d ' ')
 G=$(cd "$OUT" && ls game*.bin | sed "s/.*/'&'/" | paste -sd, -)
 T=$(cat "$OUT/engine.bin" "$OUT"/game*.bin | wc -c | tr -d ' ')

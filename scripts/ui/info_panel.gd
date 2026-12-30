@@ -3,7 +3,7 @@ extends RefCounted
 
 # 자료실: 산업, 운임, 회사, 도시, 세계관, 연혁, 사업 현황. 보기만 하는 화면이다.
 
-const PAGES: Array = [["industry", "plant"], ["fare", "line"], ["firms", "company"], ["towns", "map"], ["history", "paper"], ["status", "goal"], ["lore", "world"]]
+const PAGES: Array = [["industry", "plant"], ["fare", "line"], ["firms", "company"], ["towns", "map"], ["history", "paper"], ["status", "goal"], ["lore", "world"], ["music", "sound"]]
 const MODE_COLOR: Dictionary = {"rail": Color("#ffc53d"), "road": Color("#ff8a5c"), "sea": Color("#58b4ff"), "air": Color("#c79bff"), "hyperloop": Color("#5fe0c4")}
 const HAUL: int = 40              # 운임을 견주는 거리(칸)
 const LOT: int = 10               # 운임을 견주는 양
@@ -22,6 +22,7 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 		"history": _history(hud, out)
 		"status": _status(hud, out)
 		"lore": _lore(hud, out)
+		"music": MusicPanel.fill(hud, out)
 		_: _front(hud, out)
 
 

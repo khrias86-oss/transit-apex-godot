@@ -25,6 +25,10 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 		var name_l: Label = UiKit.label("%s  %d%%" % [_tr("UI_VOL_" + k.to_upper()), roundi(float(lv.get(k, 0.8)) * 100.0)], "")
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		out.add_child(UiKit.row([name_l, UiKit.button("", func() -> void: hud.step_level(k, -0.1), "", "minus"), UiKit.button("", func() -> void: hud.step_level(k, 0.1), "", "plus")]))
+	out.add_child(UiKit.rule())
+	out.add_child(UiKit.label(_tr("UI_INFO_MUSIC"), "Title"))
+	MusicPanel.fill(hud, out)
+	out.add_child(UiKit.rule())
 	if OS.has_feature("web"):
 		out.add_child(UiKit.label(_tr("UI_S_MOVE"), "Head"))
 		out.add_child(UiKit.label(_tr("UI_S_MOVE_B"), "Dim", true))

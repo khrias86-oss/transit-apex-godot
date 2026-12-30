@@ -93,6 +93,31 @@ p{margin:6px 0 14px;max-width:60ch}
   addEventListener('contextmenu', e => e.preventDefault());
   // 지금 화면에 닿은 손가락 수. 게임이 떼어진 손가락을 놓쳤는지 견주어 본다
   for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { window.touchesNow = e.touches.length; }, { capture: true, passive: true });
+  // 음악은 브라우저 재생기로 튼다. 옆면 무음 스위치에 막히지 않고, 곡은 틀 때 하나씩 받는다
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  const el = new Audio(); el.preload = 'auto'; el.playsInline = true;
+  let want = false, level = 0.7, ctx = null, gain = null;
+  // 아이폰은 재생기의 크기 조절을 받지 않는다. 그때는 소리 회로를 거쳐 줄인다
+  el.volume = 0.5; const fixed = el.volume !== 0.5;
+  const loud = () => { if (gain) gain.gain.value = level; else el.volume = fixed ? 1 : level; };
+  const start = () => { if (want && level > 0 && document.visibilityState === 'visible') { if (ctx) ctx.resume(); el.play().catch(() => {}); } else el.pause(); };
+  window.ttMusic = {
+    ended: false,
+    play(id, v) { this.ended = false; level = v; want = true; el.src = 'music/' + id + '.mp3?v=1'; loud(); start(); },
+    stop() { want = false; el.pause(); },
+    volume(v) { const was = level; level = v; loud(); if ((was > 0) !== (v > 0)) start(); },
+    now() { return {src: el.src.split('/').pop(), paused: el.paused, at: el.currentTime, level, ctx: ctx ? ctx.state : '', error: el.error ? el.error.code : 0}; }
+  };
+  el.addEventListener('ended', () => { want = false; window.ttMusic.ended = true; });
+  el.addEventListener('error', () => { if (want) { want = false; window.ttMusic.ended = true; } });
+  document.addEventListener('visibilitychange', start);
+  // 브라우저는 손을 대기 전에는 소리를 내지 않는다. 닿을 때마다 아직 멈춰 있으면 튼다
+  for (const t of ['touchend', 'pointerup', 'keydown']) addEventListener(t, () => {
+    if (fixed && !ctx && navigator.audioSession) {
+      try { ctx = new AudioContext(); gain = ctx.createGain(); ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination); loud(); } catch (e) { ctx = gain = null; }
+    }
+    if (want && el.paused || ctx && ctx.state !== 'running') start();
+  }, { capture: true, passive: true });
   // 사파리가 두 손가락을 저희 화면 확대로 가져가지 않게 한다
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');

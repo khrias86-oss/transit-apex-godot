@@ -12,6 +12,8 @@ const NEAR: float = 46.0       # 차량 소리가 들리는 거리
 const VOICES: int = 5
 const REST: float = 38.0       # 곡과 곡 사이의 쉼(초)
 
+signal song_changed(id: String)
+
 var muted: bool = false:
 	set(v):
 		muted = v
@@ -26,6 +28,12 @@ var fleet: FleetView
 var _shots: Array[AudioStreamPlayer] = []
 var _music: AudioStreamPlayer
 var _song: String = ""
+var _jazz: Array = []
+var _turn: int = 0
+var _fade: float = 1.0
+var _on_title: bool = false
+var _web: JavaScriptObject = null
+var _loud_sent: float = -1.0
 var _rest: float = 0.0
 var _amb: Dictionary = {}
 var _want: Dictionary = {}
@@ -50,8 +58,10 @@ func _ready() -> void:
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	_music.playback_type = AudioServer.PLAYBACK_TYPE_STREAM   # 웹에서 노래 전체를 풀어 두지 않고 흘려 듣는다
-	_music.finished.connect(func() -> void: _rest = REST; _song = "")
+	_music.finished.connect(_over)
 	add_child(_music)
+	if OS.has_feature("web"):
+		_web = JavaScriptBridge.get_interface("ttMusic")
 	for _i: int in range(VOICES):
 		var v := AudioStreamPlayer3D.new()
 		v.bus = "World"
@@ -102,24 +112,96 @@ func play(sfx: String, vol_db: float = -7.0, pitch: float = 1.0) -> void:
 
 
 # ===== 음악 =====
+# 웹에서는 음악만 브라우저의 소리 재생기로 튼다. 아이폰의 무음 스위치에 막히지 않고, 노래를 게임 용량에 넣지 않고 틀 때 받는다
+func _wanted(title: bool) -> String:
+	match String(Options.read("music_mode")):
+		"one":
+			return String(Options.read("music_song"))
+		"era":
+			return "music_title" if title else ("music_space" if Lands.world(engine) == "space" else String(MUSIC[clampi(int(engine.state["era"]), 1, 5)]))
+	if _jazz.is_empty():
+		_jazz = Songs.jazz()
+		var first: String = _jazz.pop_front()
+		_jazz.shuffle()
+		_jazz.push_front(first)      # 첫 곡은 조용한 색소폰 곡
+	return _jazz[_turn % _jazz.size()]
+
+
+# 앞뒤로 넘기거나 곡을 고른다
+func ask_song(what: String) -> void:
+	if what == "next" or what == "prev":
+		var by: int = 1 if what == "next" else -1
+		if Options.read("music_mode") == "jazz":
+			_turn = posmod(_turn + by, maxi(1, _jazz.size()))
+		else:
+			var ids: Array = Songs.LIST.map(func(x: Array) -> String: return x[0])
+			Options.write("music_song", ids[posmod(ids.find(_song) + by, ids.size())])
+			Options.write("music_mode", "one")
+	elif what != "mode":
+		Options.write("music_song", what)
+		Options.write("music_mode", "one")
+	elif Options.read("music_mode") == "one" and _song != "":
+		Options.write("music_song", _song)
+	_rest = 0.0
+	if _song != "" and _song != _wanted(_on_title):
+		_end_song()
+
+
+func _end_song() -> void:
+	if _web != null:
+		_web.stop()
+	else:
+		_music.stop()
+	_song = ""
+
+
+func _over() -> void:
+	if _song == "":
+		return
+	_song = ""
+	var mode: String = String(Options.read("music_mode"))
+	_rest = 4.0 if mode == "jazz" else (1.0 if mode == "one" else REST)
+	if mode == "jazz":
+		_turn += 1
+	song_changed.emit("")
+
+
 func _music_step(delta: float, title: bool) -> void:
-	var want: String = "music_title" if title else ("music_space" if Lands.world(engine) == "space" else String(MUSIC[clampi(int(engine.state["era"]), 1, 5)]))
+	_on_title = title
+	var want: String = _wanted(title)
+	if _web != null and _song != "" and bool(_web.ended):
+		_over()
+		return
 	if _song != "" and _song != want:
 		# 시대나 화면이 바뀌면 천천히 줄이고 갈아탄다
-		_music.volume_db -= delta * 14.0
-		if _music.volume_db < -40.0:
-			_music.stop()
-			_song = ""
-			_rest = 0.5
+		_fade -= delta * 0.6
+		if _fade <= 0.0:
+			_end_song()
+			_rest = 0.3
 	elif _song == "":
 		_rest -= delta
 		if _rest <= 0.0:
 			_song = want
-			_music.stream = _load(want, title)
-			_music.volume_db = -9.0
-			_music.play()
-	elif _music.volume_db < -9.0:
-		_music.volume_db = minf(-9.0, _music.volume_db + delta * 14.0)
+			_fade = 1.0
+			if _web != null:
+				_web.play(want, _loud())
+				_loud_sent = _loud()
+			else:
+				_music.stream = _load(want, false)
+				_music.volume_db = -5.0
+				_music.play()
+			song_changed.emit(want)
+	else:
+		_fade = minf(1.0, _fade + delta * 0.6)
+	if _web == null:
+		_music.volume_db = linear_to_db(maxf(0.001, _fade)) - 5.0
+	elif absf(_loud() - _loud_sent) > 0.02 or (_loud() == 0.0 and _loud_sent != 0.0):
+		_loud_sent = _loud()
+		_web.volume(_loud_sent)
+
+
+func _loud() -> float:
+	return 0.0 if muted else clampf(float(levels["music"]) * _fade, 0.0, 1.0)
 
 
 # ===== 주변 소리 =====

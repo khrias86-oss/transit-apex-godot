@@ -6,7 +6,7 @@ extends RefCounted
 
 const FRESH: Dictionary = {"lang": "", "quality": -1, "size": 0, "safe": false, "saver": false, "buzz": true, "still": false, "mute": false,
 	# 지도 이름표. 공장: 0 숨김, 1 이름만, 2 이름과 생산물, 3 필요한 것까지. 도시와 역: 0 숨김, 1 이름만, 2 인구·대기까지
-	"tag_plant": 2, "tag_town": 2, "tag_station": 2}
+	"music_mode": "jazz", "music_song": "jazz_dawn_platform", "tag_plant": 2, "tag_town": 2, "tag_station": 2}
 const SIZES: Array = [1.0, 1.15, 1.3]
 
 
