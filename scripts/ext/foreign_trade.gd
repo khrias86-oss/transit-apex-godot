@@ -102,7 +102,7 @@ static func nearest_source(eng: TycoonEngine, cargo: String) -> Array:
 		if not (ind["produces"] as Array).has(cargo):
 			continue
 		for g: Dictionary in gates(eng):
-			var d: float = Vector2(ind["x"], ind["y"]).distance_to(Vector2(g["x"], g["y"])) + (0.0 if SupplySystem.is_supplied(ind) else 60.0)
+			var d: float = Vector2(ind["x"], ind["y"]).distance_to(Vector2(g["x"], g["y"])) + (0.0 if GoalHint._runs(ind) else 60.0)
 			if d < near:
 				near = d
 				best = [ind, g]

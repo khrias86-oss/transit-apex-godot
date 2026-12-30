@@ -135,6 +135,7 @@ func _connect_signals() -> void:
 		hud.refresh())
 	hud.lighting_cycled.connect(func() -> void: hud.toast(tr("UI_LIGHT_" + camera_rig.cycle_lighting_mode().to_upper())))
 	hud.minimap_jump_requested.connect(func(p: Vector2) -> void: camera_rig.focus_world_pos(world_builder.grid_to_world(p.x, p.y), camera_rig.distance))
+	hud.goal_asked.connect(_show_way)
 	hud.link_requested.connect(func(from: Vector2i, to: Vector2i) -> void:
 		hud.close_panel()
 		_start_tool("line")
@@ -367,6 +368,29 @@ func _point_first_pair() -> void:
 	var a: Vector2i = good[0]["a"]
 	var b: Vector2i = good[0]["b"]
 	hud.labels.picks = [Vector2(a), Vector2(b)]
+	camera_rig.focus_pair(world_builder.grid_to_world(a.x, a.y), world_builder.grid_to_world(b.x, b.y))
+
+
+# 목표 줄을 누르면: 이어야 할 두 곳에 핀을 꽂고 노선 도구를 켠다. 창에서 할 일은 그 창을 연다
+func _show_way(kind: String, arg: String) -> void:
+	var tab: String = {"trade_done": "biz", "side": "biz", "chain": "biz", "rnd": "biz", "public": "company", "takeover": "company", "double": "lines", "electric": "lines"}.get(kind, "")
+	if tab != "":
+		if hud.open_tab != tab:
+			hud.toggle_panel(tab)
+		if kind == "trade_done":
+			hud.open_business("trade")
+		return
+	var way: Dictionary = GoalHint.of(engine, kind, arg)
+	if way.is_empty():
+		return
+	hud.close_panel()
+	_start_tool("line")
+	_set_line_mode(way["mode"])
+	var a: Vector2i = way["from"]
+	var b: Vector2i = way["to"]
+	hud.labels.picks = [Vector2(a), Vector2(b)]
+	if String(way["from_name"]) != "":
+		hud.show_hint(tr("UI_WAY_HINT") % [Names.cargo(way["cargo"]), way["from_name"], way["to_name"]])
 	camera_rig.focus_pair(world_builder.grid_to_world(a.x, a.y), world_builder.grid_to_world(b.x, b.y))
 
 

@@ -109,10 +109,40 @@ func focus_pair(a: Vector3, b: Vector3) -> void:
 	# 세로 화면에서는 두 지점을 위아래로 놓는다
 	var goal_yaw: float = atan2(-d.z, d.x) + (PI * 0.5 if tall else 0.0)
 	_target_yaw += wrapf(goal_yaw - _target_yaw + PI * 0.5, 0.0, PI) - PI * 0.5
-	var half: float = tan(deg_to_rad(camera.fov) * 0.5)
-	var dist: float = d.length() * 0.82 / (2.0 * half * 0.42) if tall else d.length() / (2.0 * half * view.x / view.y * 0.46)
-	focus_world_pos((a + b) * 0.5 + Vector3(sin(_target_yaw), 0.0, cos(_target_yaw)) * dist * (0.19 if tall else 0.10), maxf(dist, 38.0))
-	_target_pitch = clampf(lerpf(0.52, 0.92, (_target_dist - 14.0) / 80.0), 0.42, 1.0)
+	# 위쪽 막대와 아래쪽 계획 창을 뺀 자리에 두 곳이 모두 들어올 때까지 물러나고 옆으로 옮긴다
+	var safe := Rect2(0.10, 182.0 / view.y, 0.80, 1.0 - 424.0 / view.y) if tall else Rect2(0.10, 0.20, 0.72, 0.46)
+	if safe.size.y < 0.2:
+		safe = Rect2(0.10, 0.2, 0.80, 0.34)
+	var goal: Vector3 = (a + b) * 0.5
+	var dist: float = maxf(34.0, d.length() * 0.7)
+	var side := Vector3(cos(_target_yaw), 0.0, -sin(_target_yaw))
+	var back := Vector3(sin(_target_yaw), 0.0, cos(_target_yaw))
+	for _i: int in range(80):
+		var lean: float = _lean(dist)
+		var pa: Vector2 = _shown_at(a, goal, dist, lean, view)
+		var pb: Vector2 = _shown_at(b, goal, dist, lean, view)
+		var box: Rect2 = Rect2(pa, Vector2.ZERO).expand(pb)
+		if box.size.x > safe.size.x or box.size.y > safe.size.y:
+			dist = minf(dist * 1.05, 260.0)
+		var off: Vector2 = (box.get_center() - safe.get_center()).clampf(-0.2, 0.2)
+		if off.length() < 0.01 and box.size.x <= safe.size.x and box.size.y <= safe.size.y:
+			break
+		var span: float = 2.0 * dist * tan(deg_to_rad(camera.fov) * 0.5)
+		goal += (side * off.x * view.x / view.y + back * off.y) * span * 0.6
+	focus_world_pos(goal, dist)
+	_target_pitch = _lean(_target_dist)
+
+
+func _lean(dist: float) -> float:
+	return clampf(lerpf(0.52, 0.92, (dist - 14.0) / 80.0), 0.42, 1.0)
+
+
+# 그 자리에서 보았을 때 점이 화면의 어디에 놓이는지(0~1)
+func _shown_at(p: Vector3, goal: Vector3, dist: float, lean: float, view: Vector2) -> Vector2:
+	var eye: Vector3 = goal + Vector3(sin(_target_yaw) * cos(lean), sin(lean), cos(_target_yaw) * cos(lean)) * dist
+	var q: Vector3 = Transform3D(Basis.IDENTITY, eye).looking_at(goal, Vector3.UP).affine_inverse() * p
+	var half: float = tan(deg_to_rad(camera.fov) * 0.5) * maxf(0.1, -q.z)
+	return Vector2(0.5 + 0.5 * q.x / (half * view.x / view.y), 0.5 - 0.5 * q.y / half)
 
 
 func _process(delta: float) -> void:

@@ -18,6 +18,7 @@ signal drive_control(throttle: float, brake: float)
 signal drive_horn
 signal drive_exit
 signal new_game_requested(cfg: Dictionary)
+signal goal_asked(kind: String, arg: String)  # 목표 줄을 눌렀다
 signal link_requested(from: Vector2i, to: Vector2i)  # 두 곳을 잇는 화물 노선의 견적을 바로 띄운다
 signal minimap_jump_requested(grid_pos: Vector2)
 signal save_requested
@@ -777,7 +778,17 @@ func _draw_mission(m: Dictionary) -> void:
 	for g: Dictionary in states:
 		var l: Label = UiKit.label(("✓  " if g["done"] else "") + goal_text(g["kind"], int(g["target"]), g["arg"]), "Strong", true)
 		l.modulate = UiKit.GOOD if g["done"] else UiKit.TEXT
-		_goal_list.add_child(l)
+		if g["done"]:
+			_goal_list.add_child(l)
+		else:
+			# 누르면 어디에서 어디로 이으면 되는지 보여 준다
+			l.free()
+			var ask: Button = UiKit.button(goal_text(g["kind"], int(g["target"]), g["arg"]) + "  ›", func() -> void: goal_asked.emit(g["kind"], g["arg"]), "Ghost")
+			ask.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ask.custom_minimum_size.y = 36
+			ask.add_theme_color_override("font_color", UiKit.TEXT)
+			_goal_list.add_child(ask)
 		if not g["done"]:
 			var bar := ProgressBar.new()
 			bar.show_percentage = false

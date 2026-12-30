@@ -76,7 +76,7 @@ static func _trade(hud: HudController, out: VBoxContainer) -> void:
 			var ind: Dictionary = pair[0]
 			var gate: Dictionary = pair[1]
 			rows.append(UiKit.stat(_t("UI_TRADE_FROM"), Names.industry(ind)))
-			if not SupplySystem.is_supplied(ind):
+			if not GoalHint._runs(ind):
 				rows.append(UiKit.label(_t("UI_TRADE_IDLE") % ", ".join((ind["accepts"] as Array).map(func(c: String) -> String: return Names.cargo(c))), "Dim", true))
 			rows.append(UiKit.button(_t("UI_TRADE_LINK"), func() -> void: hud.link_requested.emit(Vector2i(ind["x"], ind["y"]), Vector2i(gate["x"], gate["y"])), "", "line"))
 		out.add_child(UiKit.card(rows))
