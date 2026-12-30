@@ -141,6 +141,8 @@ func _process(delta: float) -> void:
 	pitch = lerpf(pitch, _target_pitch, k)
 	distance = lerpf(distance, _target_dist, k)
 	target_pos = target_pos.lerp(_target_goal, k)
+	if sky != null:
+		sky.set_view_distance(distance)
 
 	var horiz: float = cos(pitch) * distance
 	var vert: float = sin(pitch) * distance

@@ -33,10 +33,10 @@ static func default_level() -> int:
 static func apply(main: Node3D, level: int) -> void:
 	var vp: Viewport = main.get_viewport()
 	(main.get_node("SkyRig") as SkyRig).set_quality(level)
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
+	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	var pixels: float = float(main.get_window().size.x * main.get_window().size.y)
-	# 3D만 낮은 해상도로 그린다. 낮음 약 90만, 보통 약 220만 화소
+	# 3D만 낮은 해상도로 그린다. 낮음 약 110만, 보통 약 220만 화소
 	vp.scaling_3d_scale = clampf(sqrt([1100000.0, 2200000.0, 1.0e9][level] / maxf(1.0, pixels)), 0.55, 1.0)
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][level], true)
+	RenderingServer.directional_shadow_atlas_set_size(2048 if level < 2 else 4096, true)
 	(main.get_node("WorldBuilder3D") as WorldBuilder3D).set_detail(level)

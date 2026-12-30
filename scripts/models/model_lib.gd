@@ -37,21 +37,43 @@ const PROVIDERS: Array = [
 	"res://scripts/models/regional_models.gd",
 ]
 
+const INDEX: String = "res://assets/models/index.res"
+
 static var _mat: ShaderMaterial = null
 static var _inst_mat: ShaderMaterial = null
 static var _ghost: ShaderMaterial = null
 static var _cache: Dictionary = {}
-static var _who: Dictionary = {}
+static var _who: Dictionary = {}    # 모형 이름 → 설계 코드 자리
+static var _spots: Dictionary = {}  # 구워 둔 연기·회전 자리
 
 
+# 설계 코드 서른 묶음을 모두 읽으면 휴대폰에서 몇 초가 걸린다. 배포판은 구울 때 적어 둔 이름표만 읽고, 설계 코드는 쓸 때 연다
 static func _index() -> void:
 	if not _who.is_empty():
 		return
+	if (OS.has_feature("template") or OS.get_cmdline_user_args().has("--baked-index")) and ResourceLoader.exists(INDEX):
+		var book: Resource = load(INDEX)
+		_who = book.get_meta("who")
+		_spots = book.get_meta("anchors")
+		return
 	for p: String in PROVIDERS:
 		if ResourceLoader.exists(p):
-			var s: GDScript = load(p)
-			for id: String in s.call("names"):
-				_who[id] = s
+			for id: String in (load(p) as GDScript).call("names"):
+				_who[id] = p
+
+
+# 굽는 도구가 부른다
+static func write_index() -> void:
+	_index()
+	var spots: Dictionary = {}
+	for id: String in _who:
+		var a: Dictionary = anchors(id)
+		if not a.is_empty():
+			spots[id] = a
+	var book := Resource.new()
+	book.set_meta("who", _who)
+	book.set_meta("anchors", spots)
+	ResourceSaver.save(book, INDEX)
 
 
 static func names() -> Array:
@@ -62,8 +84,12 @@ static func names() -> Array:
 # 연기 나는 자리와 도는 부품 자리(모형 좌표, 미터)
 static func anchors(id: String) -> Dictionary:
 	_index()
-	var s: GDScript = _who.get(id, null)
-	return s.call("anchors", id) if s != null and s.has_method("anchors") else {}
+	if not _spots.is_empty():
+		return _spots.get(id, {})
+	if not _who.has(id):
+		return {}
+	var s: GDScript = load(_who[id])
+	return s.call("anchors", id) if s.has_method("anchors") else {}
 
 
 static func build(id: String, lod: int) -> MeshKit:
@@ -71,7 +97,7 @@ static func build(id: String, lod: int) -> MeshKit:
 	if not _who.has(id):
 		push_error("모르는 모형: " + id)
 		return MeshKit.new(lod)
-	return (_who[id] as GDScript).call("build", id, lod)
+	return (load(_who[id]) as GDScript).call("build", id, lod)
 
 
 static func mesh(id: String, lod: int) -> Mesh:

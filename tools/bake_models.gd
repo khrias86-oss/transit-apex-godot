@@ -13,5 +13,6 @@ func _initialize() -> void:
 			ResourceSaver.save(k.commit(), "res://assets/models/%s_lod%d.res" % [id, lod], ResourceSaver.FLAG_COMPRESS)
 		total += 1
 		print("%s %s" % [id, tris])
+	ModelLib.write_index()
 	print("모형 %d개" % total)
 	quit()

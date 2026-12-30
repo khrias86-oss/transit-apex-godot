@@ -435,6 +435,22 @@ func _apply_quality() -> void:
 	for l: DirectionalLight3D in [sun_light, moon_light]:
 		l.directional_shadow_mode = shadow_mode
 		l.directional_shadow_max_distance = shadow_dist
+	_shadow_near = shadow_dist
+	_shadow_now = shadow_dist
+
+
+var _shadow_near: float = 75.0
+var _shadow_now: float = 75.0
+
+
+# 멀리 물러나 내려다볼 때도 나무와 건물의 그림자가 남게 한다. 그림자가 한꺼번에 사라지면 땅이 납작하고 바래 보인다
+func set_view_distance(dist: float) -> void:
+	var want: float = maxf(_shadow_near, ceilf(dist * 1.75 / 20.0) * 20.0)
+	if want == _shadow_now:
+		return
+	_shadow_now = want
+	for l: DirectionalLight3D in [sun_light, moon_light]:
+		l.directional_shadow_max_distance = want
 
 
 func _apply_atmosphere() -> void:

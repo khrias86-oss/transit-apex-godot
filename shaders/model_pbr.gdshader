@@ -216,7 +216,9 @@ void fragment() {
 	vec3 nv = NORMAL + (tu * -bump.x + tv * -bump.y) * 0.5 * relief;
 	NORMAL = normalize(nv);
 	// 새하얀 지붕이 한낮에 하얗게 타지 않게 아주 밝은 면만 눌러 준다
-	base *= 1.0 - 0.30 * smoothstep(0.45, 0.95, max(base.r, max(base.g, base.b)));
+	base *= 1.0 - (flat_top ? 0.42 : 0.30) * smoothstep(0.45, 0.95, max(base.r, max(base.g, base.b)));
+	// 발밑의 콘크리트 바닥은 흙먼지가 앉아 건물 벽보다 어둡다
+	if (flat_top && stuff == 2 && local_pos.y < 1.0) base *= vec3(0.70, 0.69, 0.66);
 	ALBEDO = base;
 	float cap = 0.0;
 	if (snow > 0.0) {

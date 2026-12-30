@@ -35,12 +35,27 @@ var _speed_before_drive: int = 1
 var _guide_from := Vector3.ZERO
 
 
+# 웹에서 켜지는 데 걸린 시간을 나눠 적는다(?check 화면에 나온다)
+func _boot_mark(what: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.lsmStage&&lsmStage(%s)" % JSON.stringify(what), true)
+
+
 func _ready() -> void:
+	_boot_mark("시작")
 	if FileAccess.file_exists("/hd.pck"):
 		ProjectSettings.load_resource_pack("/hd.pck")
 	Quality.apply_scale(get_window())
 	get_window().size_changed.connect(func() -> void: Quality.apply_scale(get_window()))
+	var soak: bool = Soak.wanted()
+	use_autosave = use_autosave and not soak and not OS.get_cmdline_user_args().has("--fresh")
+	var warm_first: bool = WarmUp.wanted() and (use_autosave or OS.get_cmdline_user_args().has("--warm"))
 	engine = TycoonEngine.new({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE})
+	# 이어 할 판이 있으면 땅을 그리기 전에 읽는다. 나중에 읽으면 세상을 두 번 만든다
+	var had_save: bool = false
+	if use_autosave and not warm_first and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
+		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
+	_boot_mark("세계")
 	world_builder.bind_engine(engine)
 	vehicle_manager.bind(engine, world_builder)
 	world_builder.streets.fleet = vehicle_manager
@@ -51,8 +66,6 @@ func _ready() -> void:
 	hud.labels.camera = camera_rig.camera
 	hud.bind_engine(engine)
 	_connect_signals()
-	var soak: bool = Soak.wanted()
-	use_autosave = use_autosave and not soak and not OS.get_cmdline_user_args().has("--fresh")
 	if not use_autosave:
 		Career.path = "user://career_test.save"
 		Career.d = Career.FRESH.duplicate(true)
@@ -72,7 +85,7 @@ func _ready() -> void:
 		SaveBundle.web_save())
 	hud.saves_in.connect(func() -> void: SaveBundle.web_load(_saves_loaded))
 	hud.restyle()
-	if WarmUp.wanted() and (use_autosave or OS.get_cmdline_user_args().has("--warm")):
+	if warm_first:
 		var warm := WarmUp.new()
 		add_child(warm)
 		warming = true
@@ -81,8 +94,7 @@ func _ready() -> void:
 		get_tree().paused = false
 		engine.new_game({"seed": 202604, "start_era": 1, "ai_count": 2, "width": MAP_SIDE, "height": MAP_SIDE, "company_name": tr("UI_COMPANY_NAME")})
 		warm.queue_free()
-	var had_save: bool = false
-	if use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
+	if warm_first and use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
 	_focus_start()
 	if use_autosave or soak:

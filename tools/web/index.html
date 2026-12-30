@@ -54,7 +54,10 @@ p{margin:6px 0 14px;max-width:60ch}
   setInterval(() => { if (document.visibilityState === 'visible') keep(true); }, 3000);
   addEventListener('pagehide', () => keep(false));
   document.addEventListener('visibilitychange', () => keep(document.visibilityState === 'visible'));
-  const cap = crashed ? 1 : (touch ? 1.5 : 2), real = window.devicePixelRatio || 1;
+  // 꺼진 적이 있으면 일주일 동안은 덜 촘촘하게 그린다
+  let low7 = crashed;
+  try { if (crashed) localStorage.setItem('lsm-low', Date.now()); low7 = Date.now() - Number(localStorage.getItem('lsm-low') || 0) < 6048e5; } catch (e) {}
+  const cap = low7 ? 1.25 : (touch ? 2.5 : 2), real = window.devicePixelRatio || 1;
   if (real > cap) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => cap});
   const HD = !touch && !crashed;
   const realFetch = window.fetch.bind(window);
@@ -102,8 +105,11 @@ p{margin:6px 0 14px;max-width:60ch}
   const soak = location.search.includes('soak');
   if (soak || location.search.includes('check')) {
     const box = document.createElement('pre');
-    box.style.cssText = 'position:fixed;left:8px;top:8px;margin:0;padding:8px 10px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,monospace;z-index:9;pointer-events:none;border-radius:6px;white-space:pre-wrap;max-width:90vw';
+    box.style.cssText = 'position:fixed;left:8px;top:8px;margin:0;padding:8px 10px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,monospace;z-index:9;border-radius:6px;white-space:pre-wrap;max-width:90vw;cursor:pointer';
     document.body.append(box);
+    // 누르면 한 줄로 접힌다
+    let small = false;
+    box.addEventListener('pointerdown', e => { small = !small; e.preventDefault(); e.stopPropagation(); });
     let n = 0, t = performance.now(), low = 999;
     const tick = () => { n++; requestAnimationFrame(tick); };
     tick();
@@ -115,6 +121,7 @@ p{margin:6px 0 14px;max-width:60ch}
       n = 0; t = now;
       if (!document.getElementById('boot') && steps.length > 2) low = Math.min(low, fps);
       box.textContent = ['판 __VER__', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
+      if (small && !soak) { box.textContent = fps + '장'; box.style.opacity = .6; box.style.left = 'auto'; box.style.right = '4px'; box.style.padding = '2px 6px'; } else { box.style.opacity = 1; box.style.left = '8px'; box.style.right = 'auto'; box.style.padding = '8px 10px'; }
     }, 1000);
   }
 }
