@@ -287,6 +287,21 @@ func run(m: Node) -> Array:
 		await _step("목록 끌기", hud._panel_scroll.scroll_vertical > 10 and hud.open_tab == "lines" and main.tool == "", str(hud._panel_scroll.scroll_vertical))
 		hud.to_top()
 		await _frames(4)
+	# 갈래 단추를 손가락으로 하나씩 눌러 정말 바뀌는지 본다
+	for t: Array in [["company", "co_page", ["money", "rivals", "report"]], ["build", "build_page", ["stop", "plant", "fix", "way"]]]:
+		if hud.open_tab != "":
+			hud.close_panel()
+			await _frames(4)
+		await press("메뉴", hud._rail_btns[t[0]])
+		for id: String in t[2]:
+			var tab: Button = hud._panel_body.find_child("Tab_" + id, true, false)
+			await press("갈래 " + id, tab)
+			await _frames(4)
+			var now: Button = hud._panel_body.find_child("Tab_" + id, true, false)
+			await _step("갈래 %s" % id, hud.get(t[1]) == id and now != null and now.theme_type_variation == "TabOn")
+	hud.close_panel()
+	await _frames(4)
+	await press("노선", hud._rail_btns["lines"])
 	await press(tr("UI_NEW_LINE"))
 	await _step("안내 2 새 노선", hud.guide_at >= 2 and main.tool == "line", main.tool)
 	# 카메라가 다 움직일 때까지 기다린다. 화면이 빠른 기기에서는 쉰 장이 0.4초밖에 안 된다

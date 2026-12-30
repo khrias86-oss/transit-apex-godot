@@ -179,7 +179,9 @@ func bind_engine(eng: TycoonEngine) -> void:
 	labels.covered = covered
 	_minimap.bind_engine(eng)
 	eng.news_posted.connect(func(n: Dictionary) -> void: toast(Msg.text(n["code"], n["args"]), n["cat"]))
-	eng.month_passed.connect(refresh_panel)
+	eng.month_passed.connect(func() -> void:
+		if not _panel_scroll.held():   # 달이 바뀌었다고 누르고 있는 단추를 없애지 않는다
+			refresh_panel())
 	eng.game_ended.connect(func(_i: Dictionary) -> void: show_game_over())
 	eng.revenue_popup.connect(labels.add_popup)
 	refresh()
@@ -627,7 +629,8 @@ var _keep_at: int = 0
 
 
 func refresh_panel() -> void:
-	if open_tab == "" or _panel_scroll.held():
+	# 손가락을 떼는 순간 단추가 눌리는데, 그때 목록은 아직 손가락이 닿아 있다고 안다. 여기서 막으면 갈래를 눌러도 바뀌지 않는다
+	if open_tab == "":
 		return
 	_panel_title.text = tr("UI_TAB_" + open_tab.to_upper()) if open_tab != "biz" or biz_page == "" else tr("UI_BIZ_" + biz_page.to_upper())
 	_panel_back.visible = open_tab == "biz" and biz_page != ""
