@@ -481,3 +481,4 @@ UI_RENEW_BACK,다니는 %d대 모두 이 차로 바꾸기 (%s 돌려받음),Swap
 UI_RENEW_NOTE,헌 차 값을 뺀 차액만 냅니다. 새 열차가 더 길면 다음 역에 닿을 때 바뀝니다.,You pay only the difference after trade-in. If the new train is longer it swaps at its next stop.
 UI_MIXED,이 노선에는 서로 다른 차량이 섞여 다닙니다.,Different vehicles are running on this line.
 UI_MIXED_FIX,한 종류로 맞추기,Make them all the same
+UI_BUY_MORE,한 대 더 넣기 %s,Add one more %s

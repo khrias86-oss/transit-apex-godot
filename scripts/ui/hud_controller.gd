@@ -1141,7 +1141,7 @@ func open_garage(pick: Dictionary) -> void:
 				_modal.visible = false
 				command({"type": "LINE_RENEW", "route_id": pick["route_id"], "spec_id": spec["id"], "cars": cars}), "Primary", "undo"))
 			items.append(UiKit.label(tr("UI_RENEW_NOTE"), "Dim", true))
-	var label: String = tr("UI_BUY_FOR") % Msg.money(int(GameData.consist(spec, cars)["cost"])) if pick.has("route_id") else tr("UI_CHOOSE")
+	var label: String = tr("UI_BUY_MORE") % Msg.money(int(GameData.consist(spec, cars)["cost"])) if pick.has("route_id") else tr("UI_CHOOSE")
 	items.append(UiKit.row([UiKit.button(label, func() -> void:
 		_modal.visible = false
 		if pick.has("route_id"):
