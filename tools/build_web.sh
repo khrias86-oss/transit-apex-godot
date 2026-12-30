@@ -17,7 +17,7 @@ cp "$RAW"/index.js "$RAW"/index.audio*.js "$OUT/"
 # 엔진은 소리를 틀 때마다 소리 전체를 복사한다. 같은 것을 나눠 쓰게 고친다(여러 곳에서 동시에 틀어도 된다)
 grep -q 'getAudioBuffer(){return this._duplicateAudioBuffer()}' "$OUT/index.js" || { echo "소리 복사 자리를 찾지 못함"; exit 1; }
 sed -i.bak 's/getAudioBuffer(){return this._duplicateAudioBuffer()}/getAudioBuffer(){return this._audioBuffer}/' "$OUT/index.js" && rm -f "$OUT/index.js.bak"
-cp "$HERE/tools/web/poster.jpg" "$OUT/"
+cp "$HERE"/assets/intro/*.jpg "$HERE"/assets/intro/logo.png "$OUT/"
 # 음악은 게임 데이터에 넣지 않고 따로 둔다. 모든 브라우저가 트는 mp3로 바꾼다
 mkdir -p "$OUT/music"
 for f in "$HERE"/assets/audio/jazz_*.ogg "$HERE"/assets/audio/music_*.ogg; do

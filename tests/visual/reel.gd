@@ -207,7 +207,7 @@ func _s_open() -> void:
 	_cam(_town_at(0), 0.4, 0.42, 120.0)
 	for _i: int in range(60):
 		await process_frame
-	_title.text = "트랜스포트 타이쿤"
+	_title.text = "Trans Empire"
 	_sub.text = "개발 중 플레이 영상 · 2026년 12월 30일"
 	await _open_curtain()
 	await _drift(6.5, 0.5, 0.6)
@@ -583,7 +583,7 @@ func _s_end() -> void:
 	_cam(_town_at(0), 1.2, 0.5, 90.0)
 	for _i: int in range(60):
 		await process_frame
-	_title.text = "트랜스포트 타이쿤"
+	_title.text = "Trans Empire"
 	_sub.text = "khrias86-oss.github.io/transit-apex-godot"
 	await _open_curtain()
 	await _drift(5.0, 0.35, 0.85)

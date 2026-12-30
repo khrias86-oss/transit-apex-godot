@@ -99,6 +99,8 @@ func _ready() -> void:
 	_focus_start()
 	if use_autosave or soak:
 		hud.title.open(had_save)
+		if IntroView.wanted():
+			hud._root.add_child(IntroView.new())
 	if soak:
 		var lab := Soak.new()
 		add_child(lab)

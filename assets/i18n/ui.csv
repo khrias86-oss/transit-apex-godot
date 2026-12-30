@@ -350,7 +350,8 @@ UI_RAIL_TUNNEL,철도 터널,Rail tunnel
 UI_ROAD_TUNNEL,도로 터널,Road tunnel
 UI_FAST_ROAD,고속도로,Highway
 UI_FAST_RAIL,고속선로,High-speed
-UI_GAME_NAME,트랜스포트 타이쿤,Transport Tycoon
+UI_GAME_NAME,Trans Empire,Trans Empire
+UI_TAP_START,눌러서 시작,Tap to start
 UI_BIZ_LAB,연구소,Research lab
 UI_BIZ_STAFF,임원,Executives
 UI_BIZ_RUN,회사의 힘,Company

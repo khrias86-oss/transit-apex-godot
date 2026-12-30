@@ -9,7 +9,7 @@ def page(sec,title,body,src='',cls=''):
     P.append(f'<section class="p {cls}"><h2>{title}</h2>{body}{f"<div class=src>{src}</div>" if src else ""}{rail(sec)}<b class="no">{n}</b></section>')
 def im(f,a,st=''): return f'<img src="{f}" alt="{a}" style="{st}">'
 def cap(t,d): return f'<h3>{t}</h3><p>{d}</p>'
-P.append(f'''<section class="p cover">{im("cover.jpg","1950년대 기차역")}<div class="ct"><h1>트랜스포트 타이쿤</h1><p>1950년 기차 한 대로 시작해 달 기지까지 잇는<br>3D 운송 경영 게임</p><small>투자자 소개 자료 · 2026년 12월 29일 · 게임 이름은 가칭</small></div></section>''')
+P.append(f'''<section class="p cover">{im("cover.jpg","1950년대 기차역")}<div class="ct"><h1>Trans Empire</h1><p>1950년 기차 한 대로 시작해 달 기지까지 잇는<br>3D 운송 경영 게임</p><small>투자자 소개 자료 · 2026년 12월 29일 · 게임 이름은 가칭</small></div></section>''')
 page('컨셉','한 장 요약',f'''<div class="two" style="grid-template-columns:1.05fr 1fr;gap:56px">
 <div class="sum">
 <div>{cap("무엇인가","도시와 공장을 기차, 버스, 트럭, 배, 비행기로 잇고 회사를 키우는 경영 게임입니다. 1950년에서 시작해 2060년 우주까지 갑니다.")}</div>
@@ -35,7 +35,7 @@ page('콘텐츠','쉬어 가는 재미와 모으는 재미가 다시 돌아오�
 bars=[('Cities: Skylines','도시 경영 · 2015',1200,'1,200만 장'),('Planet Zoo','동물원 경영 · 2019',550,'550만 장 이상'),('Transport Fever 2','운송 경영 · 2019',200,'200만 장 이상'),('Transport Fever 3','운송 경영 · 2026.9',44,'약 39~49만 장(추정)')]
 page('시장','경영 시뮬레이션은 크게 터지지 않아도 오래 팔립니다',f'''<div class="two" style="grid-template-columns:1.25fr 1fr;gap:56px"><div class="bars"><h3>대표 경영 게임의 누적 판매량</h3>{"".join(f'<div class="b"><div><b>{n}</b><small>{d}</small></div><span><i style="width:{v/1200*100*.66:.1f}%"></i><em>{t}</em></span></div>' for n,d,v,t in bars)}<p class="note">Transport Fever 3은 출시 석 달째이고, 외부 분석 업체 두 곳의 스팀 판매 추정치입니다. 나머지는 개발사나 유통사 발표입니다.</p></div>
 <div class="stack"><div><b class="big">2,169억 달러</b><p>2026년 세계 게임 시장. 휴대폰 1,221억, PC 474억, 콘솔 473억 달러입니다.</p></div><div><b class="big">약 90%</b><p>영국 Frontier의 2026 회계연도 매출 가운데 경영 시뮬레이션의 비중입니다. 전체 매출은 1억 480만 파운드로 16% 늘었습니다.</p></div><div><b class="big">45%</b><p>Planet Zoo 누적 매출 1억 5,600만 파운드 가운데 추가 콘텐츠가 차지한 몫입니다. 한 번 산 사람이 계속 삽니다.</p></div></div></div>''','출처: Paradox 보도자료(2022.6) · Frontier FY26 실적(ACCESS Newswire·RNS, 2026.6)과 실적 발표 자료 요약(Game Industry Library) · Directors Talk(2026) · GamesBeat(2026.2) · Gamalytic, Raijin 추정(2026.12) · Newzoo 2026년 11월 전망(GamesIndustry.biz 연간 결산 인용 보도)')
-page('시장','양으로 겨루지 않고, 다가가기 쉬움과 이야기로 겨룹니다',f'''<table><tr><th></th><th>트랜스포트 타이쿤</th><th>Transport Fever 3</th></tr>
+page('시장','양으로 겨루지 않고, 다가가기 쉬움과 이야기로 겨룹니다',f'''<table><tr><th></th><th>Trans Empire</th><th>Transport Fever 3</th></tr>
 <tr><td>즐기는 곳</td><td><b>웹(휴대폰, PC)에서 바로 실행</b><br>아이패드, 맥, PC 설치판 준비 중</td><td>PC, 맥, 리눅스, PS5, Xbox Series</td></tr>
 <tr><td>탈것</td><td>27종</td><td><b>300종 이상</b></td></tr><tr><td>산업, 화물</td><td>31종, 32종</td><td><b>35종, 40종</b></td></tr>
 <tr><td>이야기 임무</td><td><b>20편</b></td><td>8편</td></tr><tr><td>무대</td><td><b>지구 여섯 곳과 달, 화성</b></td><td>지구</td></tr><tr><td>가격</td><td>미정</td><td>49.99달러</td></tr></table>
@@ -63,7 +63,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;font-size:22px;p
 .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:26px}.flow>div{border-top:4px solid #152238;padding-top:26px;position:relative}.flow>div>b{position:absolute;top:-21px;left:0;width:38px;height:38px;border-radius:50%;background:#ffc53d;border:4px solid #152238;text-align:center;line-height:30px;font-size:18px}
 .tag{font-size:28px;margin-bottom:10px}ul{padding-left:24px}li{margin-bottom:6px}.phone{text-align:center}.phone img{border:8px solid #152238;border-radius:28px;height:530px;object-fit:cover;object-position:top}.phone small{display:block;margin-top:10px}
 .road{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.road>div{background:#f0f3f7;border-radius:8px;padding:22px 26px}.road b{font-size:28px}.road p{margin:6px 0 10px}.road em{font-style:normal;font-size:19px;color:#12487f}'''
-open('pitch.html','w',encoding='utf8').write(f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>트랜스포트 타이쿤 투자자 소개 자료</title><style>{CSS}</style><body>{"".join(P)}</body></html>')
+open('pitch.html','w',encoding='utf8').write(f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>Trans Empire 투자자 소개 자료</title><style>{CSS}</style><body>{"".join(P)}</body></html>')
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome'); g=b.new_page(viewport={'width':1600,'height':900}); g.goto('file:///home/claude/pitch/pitch.html'); g.wait_for_load_state('networkidle')

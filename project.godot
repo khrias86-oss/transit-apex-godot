@@ -5,10 +5,10 @@ config_version=5
 
 [application]
 
-config/name="Transport Tycoon"
+config/name="Trans Empire"
 config/version="0.9.0"
 config/name_localized={
-"ko": "트랜스포트 타이쿤"
+"ko": "Trans Empire"
 }
 config/use_custom_user_dir=true
 config/custom_user_dir_name="last-stop-moon"

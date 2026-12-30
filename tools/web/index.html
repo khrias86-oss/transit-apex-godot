@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>트랜스포트 타이쿤</title>
+<title>Trans Empire</title>
 <meta name="description" content="1950년 증기기관차 한 대로 시작해 달 기지까지 잇는 3D 운송 경영 게임. 설치 없이 브라우저에서 바로 합니다.">
-<meta property="og:title" content="트랜스포트 타이쿤">
+<meta property="og:title" content="Trans Empire">
 <meta property="og:description" content="1950년 증기기관차 한 대에서 달 기지까지. 도시와 공장을 잇는 3D 운송 경영 게임.">
 <meta property="og:image" content="poster.jpg">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,10 +14,16 @@
 :root{color-scheme:dark}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d1826;color:#eef4fb;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:0;touch-action:none}
-#boot{position:fixed;inset:0;background:#0d1826 url(poster.jpg) center/cover;display:flex;align-items:flex-end}
-#boot>div{width:100%;padding:72px 24px 28px;background:linear-gradient(transparent,#0d1826e6 45%)}
-h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05}
-p{margin:6px 0 14px;max-width:60ch}
+#boot{position:fixed;inset:0;z-index:5;background:#120c2c url(poster.jpg) 38% center/cover;display:flex;flex-direction:column;justify-content:space-between;transition:opacity .7s}
+#logo{width:min(78vw,560px,95vh);margin:max(18px,env(safe-area-inset-top)) auto 0;display:block}
+#boot>div{padding:90px max(24px,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#120c2ce6 55%)}
+@media (min-aspect-ratio:1/1){#boot>div{padding-top:34px;background:linear-gradient(transparent,#120c2ccc 80%)}#logo{width:min(40vw,560px);margin-left:max(24px,env(safe-area-inset-left))}}
+@media (max-aspect-ratio:1/1){#boot{background-image:url(poster_tall.jpg);background-position:center}}
+#boot.go #bar{display:none}
+#boot.go #note{font-size:22px;font-weight:700;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){#boot.go #note{animation:none}}
+p{margin:6px 0 14px;max-width:60ch;word-break:keep-all;text-wrap:balance;text-shadow:0 1px 6px #000a}
 #bar{height:8px;border-radius:4px;background:#ffffff33;overflow:hidden;max-width:520px}
 #bar i{display:block;height:100%;width:0;background:#ffc53d}
 #note{font-size:14px;margin-top:8px}
@@ -25,12 +31,10 @@ p{margin:6px 0 14px;max-width:60ch}
 </head>
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="boot"><div>
-<h1>트랜스포트 타이쿤</h1>
+<div id="boot"><img id="logo" src="logo.png" alt="Trans Empire"><div>
 <p>1950년 증기기관차 한 대에서 시작해, 달까지 이으세요.</p>
 <div id="bar"><i></i></div>
 <div id="note" role="status">받는 중</div>
-<div style="font-size:12px;opacity:.65;margin-top:4px">개인이 만든 게임이며 Atari의 Transport Tycoon과 관련이 없습니다.</div>
 </div></div>
 <script src="index.js?v=__VER__"></script>
 <script>
@@ -126,7 +130,16 @@ p{margin:6px 0 14px;max-width:60ch}
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {
     const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': __PCK__, 'index.wasm': __WASM__}});
-    const ready = () => { boot.remove(); mark('첫 화면'); };
+    // 다 켜지면 첫 화면을 누를 때까지 그림을 보여 준다. 그때 음악도 튼다. 자동 시험은 바로 넘어간다
+    const ready = () => {
+      mark('첫 화면');
+      const leave = () => { boot.style.opacity = 0; boot.style.pointerEvents = 'none'; setTimeout(() => boot.remove(), 750); };
+      if (location.search.includes('soak')) { boot.remove(); return; }
+      note.textContent = navigator.language.startsWith('ko') ? '눌러서 시작' : 'Tap to start';
+      boot.classList.add('go');
+      boot.addEventListener('click', leave, { once: true });
+      addEventListener('keydown', leave, { once: true });
+    };
     const hd = async () => {
       if (!HD) return;
       try { const r = await realFetch('hd.bin?v=__VER__'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
