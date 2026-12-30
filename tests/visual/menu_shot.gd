@@ -124,7 +124,7 @@ func _walk() -> void:
 	await _settle("09_info")
 	hud._sheet = 0.86
 	hud.layout()
-	for p: String in ["industry", "fare", "firms", "towns", "history", "status", "lore"]:
+	for p: String in ["industry", "fare", "firms", "towns", "history", "status", "lore", "music"]:
 		hud.info_page = p
 		hud.info_firm = ""
 		hud.refresh_panel()

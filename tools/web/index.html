@@ -95,6 +95,7 @@ p{margin:6px 0 14px;max-width:60ch}
   for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { window.touchesNow = e.touches.length; }, { capture: true, passive: true });
   // 음악은 브라우저 재생기로 튼다. 옆면 무음 스위치에 막히지 않고, 곡은 틀 때 하나씩 받는다
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  {
   const el = new Audio(); el.preload = 'auto'; el.playsInline = true;
   let want = false, level = 0.7, ctx = null, gain = null;
   // 아이폰은 재생기의 크기 조절을 받지 않는다. 그때는 소리 회로를 거쳐 줄인다
@@ -118,6 +119,7 @@ p{margin:6px 0 14px;max-width:60ch}
     }
     if (want && el.paused || ctx && ctx.state !== 'running') start();
   }, { capture: true, passive: true });
+  }
   // 사파리가 두 손가락을 저희 화면 확대로 가져가지 않게 한다
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');

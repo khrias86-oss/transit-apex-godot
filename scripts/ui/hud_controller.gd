@@ -592,6 +592,8 @@ func _process(delta: float) -> void:
 		_toast_left -= delta
 		_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
 		_toast.visible = _toast_left > 0.0
+		if _toast.visible:
+			_place_toast()      # 알림이 떠 있는 동안 창이 열리면 그 위로 비켜난다
 
 
 # ===== 패널 =====

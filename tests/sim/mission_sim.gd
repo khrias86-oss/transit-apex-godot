@@ -15,6 +15,10 @@ func _initialize() -> void:
 			only = a.trim_prefix("--only=").split(",")
 		elif a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+		elif a.begins_with("--chain="):
+			_chain(a.trim_prefix("--chain=").split(","))
+			quit()
+			return
 	for id: String in only:
 		if Trials.number(id) > 0:
 			_play(Campaign.find(id), limit)
@@ -54,6 +58,36 @@ func _play(m: Dictionary, limit: float) -> void:
 		if r["owner_id"] == "player":
 			modes[r["mode"]] = int(modes.get(r["mode"], 0)) + 1
 	print("SIM %s %-7s %2d개월 (금 %d 은 %d) | %s | 노선 %s 순자산 %s 월 %s 최저현금 %s 부업비 %d%% %s %.0fs" % [m["id"], eng.state["mission"]["medal"], Ext.month_no(eng), int(m["gold"]), int(m["silver"]), ", ".join(parts), modes, Msg.money(eng.get_valuation(me)), Msg.money(int(me["report"].get("net", 0))), Msg.money(low), roundi(100.0 * float(side) / maxf(1.0, float(core))), "파산" if not (eng.state["game_over"] as Dictionary).is_empty() else "", (Time.get_ticks_msec() - t0) / 1000.0])
+
+
+# 한 회사로 여러 편을 이어서 한다. 높인 과제를 끝낼 수 있는지 본다
+func _chain(ids: PackedStringArray) -> void:
+	var eng := TycoonEngine.new(Campaign.config_of(Campaign.find(ids[0])).merged({"width": 150, "height": 150}))
+	for i: int in range(ids.size()):
+		var how: String = "처음"
+		if i > 0:
+			var next: Dictionary = Campaign.find(ids[i])
+			if Carry.can(eng, next):
+				eng.dispatch({"type": "NEXT_MISSION", "mission": ids[i]})
+				how = "이어서"
+			else:
+				eng = TycoonEngine.new(Campaign.config_of(next).merged({"width": 150, "height": 150}))
+				how = "새 판"
+		_tried.clear()
+		var m: Dictionary = MissionSystem.current(eng)
+		var t0: int = Time.get_ticks_msec()
+		for _month: int in range(int(float(m["silver"]) * 1.6)):
+			_think(eng, eng.get_player(), m)
+			for _t: int in range(300):
+				eng.step_tick()
+			if eng.state["mission"]["medal"] != "" or not (eng.state["game_over"] as Dictionary).is_empty():
+				break
+		var parts: Array = range((m["goals"] as Array).size()).map(func(k: int) -> String:
+			var g: Dictionary = MissionSystem.goal_state(eng, m, k)
+			return "%s%s %d/%d" % [g["kind"], ":" + g["arg"] if g["arg"] != "" else "", int(g["now"]), int(g["target"])])
+		print("SIM 잇기 %02d %s %s %s %d개월 (금 %d 은 %d) | %s | 순자산 %s %.0fs" % [i, ids[i], how, eng.state["mission"]["medal"], MissionSystem.months(eng), int(m["gold"]), int(m["silver"]), ", ".join(parts), Msg.money(eng.get_valuation(eng.get_player())), (Time.get_ticks_msec() - t0) / 1000.0])
+		if eng.state["mission"]["medal"] == "":
+			eng.state["mission"]["medal"] = "bronze"
 
 
 func _left(eng: TycoonEngine, m: Dictionary) -> Array:

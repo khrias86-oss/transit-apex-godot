@@ -29,4 +29,8 @@ G=$(cd "$OUT" && ls game*.bin | sed "s/.*/'&'/" | paste -sd, -)
 T=$(cat "$OUT/engine.bin" "$OUT"/game*.bin | wc -c | tr -d ' ')
 V=$(cat "$OUT"/index.js "$OUT/engine.bin" "$OUT"/game*.bin "$HERE/tools/web/index.html" | cksum | cut -d' ' -f1)
 sed -e "s/__VER__/$V/g" -e "s/__WASM__/$W/g" -e "s/__PCK__/$P/g" -e "s/__TOTAL__/$T/g" -e "s/'__GAME__'/$G/g" "$HERE/tools/web/index.html" > "$OUT/index.html"
+# 쪽지 코드에 틀린 곳이 있으면 게임이 켜지지 않는다. 내보내기 전에 본다
+if command -v node > /dev/null; then
+	python3 -c "import re,sys; print(re.findall(r'<script>(.*?)</script>', open(sys.argv[1], encoding='utf8').read(), re.S)[-1])" "$OUT/index.html" > "$RAW/page.js" && node --check "$RAW/page.js" || exit 1
+fi
 echo "완료: $OUT 판 $V (내려받는 크기 $((T / 1048576))MB)"

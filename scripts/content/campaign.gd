@@ -46,7 +46,7 @@ const MISSIONS: Array = [
 		"mid": [["yoon", {"ko": "등대지기가 우리 배에 손을 흔듭니다.", "en": "The lighthouse keeper waves at our ship."}]],
 		"done": [["crane", {"ko": "바다까지 나왔군. 이제 자네 이름을 외워야겠어.", "en": "So you have reached the sea. I suppose I should learn your name."}]]},
 	# ===== 2막 =====
-	{"id": "m05", "chapter": 2, "era": 1, "map": "highland", "seed": 47, "cash": 1500000, "rivals": 1, "gold": 38, "silver": 56, "xp": 170,
+	{"id": "m05", "chapter": 2, "era": 1, "map": "highland", "seed": 47, "cash": 1500000, "rivals": 1, "gold": 40, "silver": 64, "xp": 170,
 		"title": {"ko": "산을 넘는 법", "en": "How to Cross a Mountain"},
 		"brief": {"ko": "가파른 비탈은 무거운 열차를 세운다. 터널과 완만한 길로 산맥을 넘는다.", "en": "Steep grades stop heavy trains. Cross the range with tunnels and gentle lines."},
 		"goals": [["tunnels", 6], ["freight", 1500], ["net_month", 60000]],

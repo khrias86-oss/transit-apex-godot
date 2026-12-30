@@ -256,3 +256,5 @@
 | assets/textures/veh_rivet_iron_albedo.png | 질감(PNG) | 출처 기록 없음(생성 도구인지 코드로 그린 것인지 확인 못함) | 알 수 없음 | git 기록은 추가 커밋뿐: 29e3994 khrias86-oss 2026-12-28 | 확인 필요 |
 | assets/textures/veh_rivet_iron_normal.png | 질감(PNG) | 출처 기록 없음(생성 도구인지 코드로 그린 것인지 확인 못함) | 알 수 없음 | git 기록은 추가 커밋뿐: 29e3994 khrias86-oss 2026-12-28 | 확인 필요 |
 | assets/textures/veh_rivet_iron_roughness.png | 질감(PNG) | 출처 기록 없음(생성 도구인지 코드로 그린 것인지 확인 못함) | 알 수 없음 | git 기록은 추가 커밋뿐: 29e3994 khrias86-oss 2026-12-28 | 확인 필요 |
+
+| assets/audio/jazz_*.ogg (10곡) | 음악 | tools/audio/make_jazz.py가 지음. 악기 소리는 VCSL, VSCO 2 CE (github.com/sgossner) | 곡: 직접 만듦, 악기 녹음: CC0 1.0 | 두 저장소의 LICENSE가 CC0 1.0 | 사용 가능 |
