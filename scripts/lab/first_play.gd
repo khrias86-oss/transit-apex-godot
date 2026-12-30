@@ -263,6 +263,9 @@ func run(m: Node) -> Array:
 	await _frames(40)
 	await _step("두 손가락으로 축소", rig.distance > dist * 1.15, "%.0f→%.0f" % [dist, rig.distance])
 	# 사람은 손가락을 넓게 벌리고 시작한다. 그 자리에 단추가 있어도 지도가 받아야 한다
+	# 이미 가장 멀리 물러나 있으면 더 물러날 수 없다. 먼저 당겨 놓는다
+	rig._zoom_by(80.0 / rig._target_dist)
+	await _frames(20)
 	dist = rig._target_dist
 	await _pinch_from_edges(scr)
 	await _step("단추 위에서 시작한 축소", rig._target_dist > dist * 1.1 and hud.open_tab == "", "%.0f→%.0f, 열린 창 '%s'" % [dist, rig._target_dist, hud.open_tab])
