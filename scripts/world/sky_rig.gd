@@ -535,6 +535,13 @@ func _apply_atmosphere() -> void:
 	environment.glow_hdr_threshold = float(s["glow_threshold"])
 	environment.adjustment_contrast = 1.08 if current_weather == "storm" else 1.04
 	environment.adjustment_saturation = lerpf(1.05, 0.92, desat * 0.55)
+	if not web:
+		# PC와 iPad 렌더러는 같은 값이라도 밝은 곳이 하얗게 뜨고 색이 옅다. 웹 화면과 같은 짙기로 맞춘다
+		var day: float = 1.0 - float(s["night"])
+		# 노을은 원래 어둑하므로 낮만 누른다
+		environment.tonemap_exposure *= lerpf(1.0, 0.80, day * (1.0 - smoothstep(0.98, 1.25, float(s["exposure"]))))
+		environment.adjustment_contrast += 0.12 * day
+		environment.adjustment_saturation += 0.20 * day
 
 	# ----- 5. 하늘 셰이더 유니폼 갱신 -----
 	sky_material.set_shader_parameter("sun_dir", _sun_dir)
