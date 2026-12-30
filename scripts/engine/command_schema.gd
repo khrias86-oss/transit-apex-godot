@@ -41,9 +41,13 @@ const RULES: Dictionary = {
 		"spec_id": ["str", false, []],
 		"count": ["int", false, [0, 8]],
 		"cars": ["int", false, [0, 12]],
-		"way": ["str", false, ["balanced", "direct"]]
+		"way": ["str", false, ["balanced", "direct"]],
+		"platforms": ["int", false, [0, 6]],
+		"loops": ["int", false, [-1, 6]]
 	},
 	"DELETE_ROUTE": {"route_id": ["str", true, []]},
+	"NEXT_MISSION": {"mission": ["str", true, []]},
+	"ADD_LOOP": {"route_id": ["str", true, []]},
 	"DOUBLE_LINE": {"route_id": ["str", true, []]},
 	"SET_WAIT_FULL": {"route_id": ["str", true, []], "on": ["bool", true, []]},
 	"BUY_VEHICLE": {"route_id": ["str", true, []], "spec_id": ["str", true, []], "cars": ["int", false, [0, 12]]},

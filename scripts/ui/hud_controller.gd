@@ -40,7 +40,7 @@ var perf_on: bool = false
 var quality: int = 1
 var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
-var plan_opts: Dictionary = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
+var plan_opts: Dictionary = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced", "platforms": 0, "loops": -1}
 var biz_page: String = ""
 var title: TitleScreen
 var story: StoryBox
@@ -806,6 +806,11 @@ func show_line_quote(q: Dictionary, title: String) -> void:
 	tools.append(UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus"))
 	_plan_body.add_child(row1)
 	_add_mode_row()
+	if q["mode"] in ["rail", "hyperloop"]:
+		var steps: Array = [_stepper(tr("UI_N_PLATFORM") % int(q["platforms"]), int(q["platforms"]) > Balance.PLATFORMS_START, int(q["platforms"]) < Balance.PLATFORMS_MAX, func(by: int) -> void: _plan_set("platforms", int(q["platforms"]) + by))]
+		if q["mode"] == "rail" and not bool(q["double"]):
+			steps.append(_stepper(tr("UI_N_LOOP") % int(q["loops"]), int(q["loops"]) > 0, int(q["loops"]) < 6, func(by: int) -> void: _plan_set("loops", int(q["loops"]) + by)))
+		_plan_body.add_child(UiKit.row(steps, 10))
 	if _portrait:
 		# 좁은 화면: 차량 이름이 보이게 두 줄로 나눈다
 		var cut: int = tools.size() - 3
@@ -837,6 +842,19 @@ func show_track_quote(q: Dictionary, title: String) -> void:
 	ok.disabled = not q["valid"] or int(engine.get_player()["cash"]) < int(q.get("total_cost", 0))
 	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Strong", true), UiKit.label(info, "Dim", true)], 2), UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit()), ok]))
 	_open_plan()
+
+
+# 이름과 빼기·더하기
+func _stepper(text: String, less: bool, more: bool, act: Callable) -> HBoxContainer:
+	var l: Label = UiKit.label(text, "Strong")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var a: Button = UiKit.button("", act.bind(-1), "", "minus")
+	var b: Button = UiKit.button("", act.bind(1), "", "plus")
+	a.disabled = not less
+	b.disabled = not more
+	var box: HBoxContainer = UiKit.row([l, a, b], 4)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return box
 
 
 func _plan_set(key: String, value: Variant) -> void:
@@ -874,7 +892,7 @@ func hide_plan() -> void:
 	_plan_deep = false
 	_rail_box.visible = not title.visible and not _drive.visible
 	_map_btn.visible = true
-	plan_opts = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced"}
+	plan_opts = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced", "platforms": 0, "loops": -1}
 	refresh()
 
 
@@ -1020,11 +1038,16 @@ func show_result(info: Dictionary, gain: Dictionary) -> void:
 			open_title("trials"), "Primary"))
 	elif i + 1 < book.size() and (not m.has("part") or int(m["part"]) < 4):
 		var nx: Dictionary = book[i + 1]
+		if Carry.can(engine, nx):
+			buttons.append(UiKit.button("%s: %s" % [tr("UI_CARRY"), Cast.t(nx["title"])], func() -> void:
+				_modal.visible = false
+				title.carry_requested.emit(nx["id"]), "Primary", "play"))
+			buttons.append(UiKit.label(tr("UI_CARRY_B"), "Dim", true))
 		buttons.append(UiKit.button("%s: %s" % [tr("UI_NEXT_MISSION"), Cast.t(nx["title"])], func() -> void:
 			_modal.visible = false
 			title.picked = nx["id"]
 			title.chapter = int(nx["chapter"])
-			open_title("campaign"), "Primary"))
+			open_title("campaign"), "" if Carry.can(engine, nx) else "Primary"))
 	buttons.append(UiKit.button(tr("UI_KEEP_PLAYING"), func() -> void: _modal.visible = false))
 	_open_modal(Cast.t(m["title"]), "", buttons, 380.0)
 

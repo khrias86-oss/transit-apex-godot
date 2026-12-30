@@ -5,6 +5,7 @@ extends Control
 
 signal play_requested(cfg: Dictionary)
 signal resumed
+signal carry_requested(mission: String)     # 지금 회사로 다음 편을 잇는다
 
 const ERAS: Dictionary = {1: 1950, 2: 1975, 3: 2000, 4: 2020, 5: 2035}
 const AI_LEVELS: Array = ["passive", "balanced", "aggressive", "cutthroat"]
@@ -230,7 +231,20 @@ func _mission(m: Dictionary, wide: bool) -> Control:
 			c["perks"] = _perks_ok()
 			play_requested.emit(c), "Primary", "play")
 		go.custom_minimum_size.x = 140
-		items.append(UiKit.row([gold, go]))
+		if can_resume and Carry.can(hud.engine, m):
+			# 하던 회사로 잇는 것이 기본이고, 새 판은 고르면 된다
+			var next: Array = Carry.raised(hud.engine, m)
+			items.append(UiKit.label(tr("UI_CARRY_GOALS"), "Head"))
+			for g: Array in next:
+				items.append(UiKit.label("·  " + hud.goal_text(g[0], int(g[1]), String(g[2]) if g.size() > 2 else ""), "Strong", true))
+			items.append(gold)
+			go.text = tr("UI_FRESH")
+			go.icon = null
+			go.theme_type_variation = ""
+			go.custom_minimum_size.x = 96
+			items.append(UiKit.row([UiKit.button(tr("UI_CARRY"), func() -> void: carry_requested.emit(m["id"]), "Primary", "play", true), go]))
+		else:
+			items.append(UiKit.row([gold, go]))
 	var card: PanelContainer = UiKit.card(items)
 	card.modulate.a = 1.0 if open_now else 0.5
 	if open_now and not wide:

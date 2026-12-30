@@ -9,6 +9,7 @@ const MAX_AUTO_VEHICLES: int = 4
 
 
 # opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성),
+#       platforms(역마다 승강장 수, 0이면 기본), loops(교행지 수, -1이면 열차 수에 맞춰 알아서),
 #       only("pax"면 승객 차량만, "freight"면 화물 차량만),
 #       way("balanced" 싸게 돌아서, "direct" 다리와 터널로 곧게)
 static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionary:
@@ -70,10 +71,36 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		var usable: Array = flows.filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
 		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable)
 		# 5년 동안 남는 돈이 가장 많은 차량을 고른다
+		_add_extras(eng, cid, q, int(opts.get("platforms", 0)), int(opts.get("loops", 0)))
 		q["worth"] = int(q["net"]) * 60 - int(q["vehicle_cost"])
 		if pick.is_empty() or int(q["worth"]) > int(pick["worth"]):
 			pick = q
 	return pick
+
+
+# 승강장과 교행지 값을 견적에 더한다
+static func _add_extras(eng: TycoonEngine, cid: String, q: Dictionary, platforms: int, loops: int) -> void:
+	q["platforms"] = Balance.PLATFORMS_START
+	q["loops"] = 0
+	q["loop_tiles"] = []
+	var extra: int = 0
+	if q["mode"] in ["rail", "hyperloop"]:
+		var want: int = clampi(platforms if platforms > 0 else Balance.PLATFORMS_START, Balance.PLATFORMS_START, Balance.PLATFORMS_MAX)
+		q["platforms"] = want
+		for key: String in ["site_a", "site_b"]:
+			var sid: String = q[key]["station_id"]
+			var have: int = Balance.PLATFORMS_START if sid == "" else Traffic.platform_count(eng._find_station(sid))
+			extra += maxi(0, want - have) * int(GameData.COSTS["platform"])
+	if q["mode"] == "rail" and not bool(q["double"]) and loops != 0:
+		var n: int = loops if loops > 0 else maxi(0, int(q["count"]) - 1)
+		var spots: Array = BuildSystem.loop_spots(eng, (q["tiles"] as Array).filter(func(p: Vector2i) -> bool: return not (q["site_a"]["cells"] as Array).has(p) and not (q["site_b"]["cells"] as Array).has(p)), n, int(q["train_tiles"]))
+		q["loops"] = spots.size()
+		for s: Array in spots:
+			(q["loop_tiles"] as Array).append_array(s)
+		extra += int(float((q["loop_tiles"] as Array).size() * int(GameData.COSTS["rail_double"])) * Perks.mult(eng, cid, "build"))
+	q["extra_cost"] = extra
+	q["total_cost"] = int(q["total_cost"]) + extra
+	q["payback"] = (float(q["total_cost"]) / float(q["net"])) if int(q["net"]) > 0 else -1.0
 
 
 # 보기 어색한 선로에 매기는 벌점: 시내 찻길을 따라 달리는 칸, 승강장 문 바로 앞에서 꺾는 곳
@@ -486,6 +513,16 @@ static func cmd_build_line(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 		var laid: Dictionary = BuildSystem.lay_tiles(eng, comp, q["mode"], q["tiles"], q["double"], int(q["track_cost"]), q["fast"], q["tunnels"])
 		record["tiles"] = laid["tiles"]
 		record["cost"] += int(q["track_cost"])
+	for p: Vector2i in q["loop_tiles"]:
+		eng.tile_at(p)["rail_level"] = 2
+	for sid: String in ids:
+		var st: Dictionary = eng._find_station(sid)
+		if q["mode"] in ["rail", "hyperloop"] and Traffic.platform_count(st) < int(q["platforms"]):
+			st["cost"] = int(st["cost"]) + (int(q["platforms"]) - Traffic.platform_count(st)) * int(GameData.COSTS["platform"])
+			st["platforms"] = int(q["platforms"])
+	comp["cash"] -= int(q["extra_cost"])
+	comp["monthly_exp"] += int(q["extra_cost"])
+	record["cost"] += int(q["extra_cost"])
 	eng.structures_changed.emit()
 	eng.notify_infra_changed(comp["id"])
 

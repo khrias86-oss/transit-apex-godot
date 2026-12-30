@@ -1,0 +1,115 @@
+class_name Carry
+extends RefCounted
+
+# 한 임무를 마친 회사로 다음 임무를 잇는다. 노선, 차량, 돈, 도시가 그대로 남고, 과제는 지금 회사의 힘에 맞춰 더 높아진다.
+#  - 쌓이는 과제(수송량, 무역 등)는 다음 임무를 시작한 때부터 새로 센다.
+#  - 그때그때의 과제(한 달 순이익, 노선 수 등)는 지금보다 더 높은 값을 준다.
+
+const SUMS: Array = ["delivered", "freight", "cargo", "mode", "trade_done", "survive", "stock_profit", "goods_profit"]
+const GROW: Dictionary = {"net_month": 1.35, "worth": 1.5, "fleet": 1.35, "trains": 1.3, "double": 1.3, "city": 1.15, "tunnels": 1.25, "bridges": 1.25, "track": 1.3, "highway": 1.3, "fastrail": 1.3, "hsr": 1.3, "electric": 1.3, "stations": 1.3, "bank_deposits": 1.5}
+const STEP: Dictionary = {"lines": 2, "towns": 2, "airports": 2, "supplied": 2, "takeover": 1, "chain": 1, "plants": 1, "rnd": 1, "techs": 2, "staff": 1}
+
+
+# 이 세상에서 그대로 이어 갈 수 있는가. 달이나 화성으로 떠나는 편처럼 세상이 다르면 새로 시작한다
+static func can(eng: TycoonEngine, m: Dictionary) -> bool:
+	if m.is_empty() or eng.state.is_empty() or not (eng.state["game_over"] as Dictionary).is_empty():
+		return false
+	if Trials.number(String(m["id"])) > 0 or String(Lands.LIST[m["map"]]["world"]) != Lands.world(eng):
+		return false
+	var now: Dictionary = eng.state.get("mission", {})
+	if not now.is_empty() and now["medal"] == "":
+		return false
+	if int(m["era"]) < int(eng.state["era"]):
+		return false
+	for g: Array in m["goals"]:
+		if g[0] == "mode" and g[2] in ["sea", "air"] and (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == "player" and s["kind"] == ("port" if g[2] == "sea" else "airport")).size() < 2 and AiSystem.rank_pairs(eng, "player", g[2]).is_empty():
+			return false
+	return true
+
+
+static func cmd_next(eng: TycoonEngine, comp: Dictionary, id: String) -> Dictionary:
+	var m: Dictionary = Campaign.find(id)
+	if comp["id"] != "player" or not can(eng, m):
+		return Msg.fail("ERR_CANT_CARRY")
+	var goals: Array = raised(eng, m)
+	if int(m["era"]) > int(eng.state["era"]):
+		eng.state["year"] = maxi(int(eng.state["year"]), int(GameData.ERAS[int(m["era"])]["start_year"]))
+		for e: int in range(int(eng.state["era"]) + 1, int(m["era"]) + 1):
+			CalendarSystem.advance_to_era(eng, e)
+	# 필요한 짐을 내는 공장이 이 땅에 없으면 하나 들어선다
+	for g: Array in goals:
+		if g[0] == "cargo":
+			_ensure_source(eng, String(g[2]))
+	var base: Array = goals.map(func(g: Array) -> int: return GoalSystem.measure(eng, g[0], _arg(g)) if SUMS.has(g[0]) else 0)
+	eng.state["mission"] = {"id": id, "done": [], "medal": "", "months": 0, "from": Ext.month_no(eng), "goals": goals, "base": base}
+	# 새 과제에 쓰라고 투자금을 조금 보탠다. 번 돈은 그대로 남는다
+	comp["cash"] += int(float(m["cash"]) * 0.3)
+	MissionSystem.apply_rules(eng, m)
+	eng.state["undo_stack"] = []
+	eng.structures_changed.emit()
+	return Msg.ok("MSG_CARRIED", ["@" + String(comp["name"])], {"mission": id})
+
+
+static func _arg(g: Array) -> String:
+	return String(g[2]) if g.size() > 2 else ""
+
+
+# 지금 회사에 맞춰 높인 과제
+static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
+	var months: float = maxf(6.0, float(Ext.month_no(eng)))
+	var out: Array = []
+	for g: Array in m["goals"]:
+		var kind: String = g[0]
+		var arg: String = _arg(g)
+		var now: int = GoalSystem.measure(eng, kind, arg)
+		var want: int = int(g[1])
+		if kind == "survive" or kind == "public" or kind == "side" or kind == "all_modes" or kind == "era":
+			if kind != "survive" and now >= want:
+				# 이미 이룬 일은 다시 시키지 않는다. 회사를 더 키우는 과제로 바꾼다
+				kind = "worth" if not m["goals"].any(func(x: Array) -> bool: return x[0] == "worth") else "net_month"
+				arg = ""
+				now = GoalSystem.measure(eng, kind)
+				want = 300000 if kind == "worth" else 30000
+		if SUMS.has(kind):
+			# 지금까지의 속도로 금메달 기한 동안 나를 양보다 더 많이
+			var pace: float = float(now) / months * float(m["gold"])
+			want = maxi(ceili(float(want) * 1.25), roundi(pace * 1.1)) if kind != "survive" else want
+		elif STEP.has(kind):
+			var top: int = 99
+			if kind == "towns":
+				top = (eng.state["towns"] as Array).size()
+			elif kind == "takeover":
+				top = now + (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool: return not c["is_human"] and c["acquired_by"] == "").size()
+			var next: int = maxi(want, now + int(STEP[kind])) if now >= want else want
+			if next > top:
+				kind = "net_month"
+				arg = ""
+				want = maxi(30000, int(float(GoalSystem.measure(eng, kind)) * 1.35))
+			else:
+				want = next
+		else:
+			want = maxi(want, ceili(float(now) * float(GROW.get(kind, 1.3))))
+		if out.any(func(x: Array) -> bool: return x[0] == kind and _arg(x) == arg):
+			continue
+		out.append([kind, _round(want)] + ([arg] if arg != "" else []))
+	return out
+
+
+# 보기 좋은 수로 올린다
+static func _round(n: int) -> int:
+	if n < 60:
+		return n
+	var unit: int = int(pow(10.0, floorf(log(float(n)) / log(10.0)) - 1.0))
+	return ceili(float(n) / float(unit)) * unit
+
+
+static func _ensure_source(eng: TycoonEngine, cargo: String) -> void:
+	for ind: Dictionary in eng.state["industries"]:
+		if (ind["produces"] as Array).has(cargo):
+			return
+	for kind: String in GameData.INDUSTRIES:
+		var def: Dictionary = GameData.INDUSTRIES[kind]
+		if (def["produces"] as Array).has(cargo) and int(def["era"]) <= int(eng.state["era"]) and String(def.get("world", "earth")) == Lands.world(eng):
+			for _i: int in range(2):
+				WorldGen.try_place_industry(eng, kind)
+			return

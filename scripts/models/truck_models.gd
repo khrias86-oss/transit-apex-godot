@@ -6,7 +6,7 @@ extends RefCounted
 
 const _P := preload("res://scripts/models/road_models_3.gd")
 const CABS: Array = ["50", "75", "00"]
-const BODIES: Array = ["coal", "ore", "stone", "tank", "logs", "steel", "stock", "bulk", "box", "reefer", "container", "cars"]
+const BODIES: Array = ["coal", "ore", "stone", "tank", "logs", "steel", "stock", "bulk", "box", "reefer", "container", "cars", "low"]
 
 
 static func names() -> Array:
@@ -28,9 +28,9 @@ static func build(id: String, lod: int) -> MeshKit:
 	var z1: float = bed[1]
 	var y: float = bed[2]
 	match p[2]:
-		"coal": _dump(k, z0, z1, y, Color("#17181b"))
-		"ore": _dump(k, z0, z1, y, Color("#74391f"))
-		"stone": _dump(k, z0, z1, y, Color("#969187"))
+		"coal": _dump(k, z0, z1, y)
+		"ore": _dump(k, z0, z1, y)
+		"stone": _dump(k, z0, z1, y)
 		"tank": _tank(k, z0, z1, y, p[1])
 		"logs": _logs(k, z0, z1, y)
 		"steel": _steel(k, z0, z1, y)
@@ -40,6 +40,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"reefer": _box(k, z0, z1, y, true)
 		"container": _container(k, z0, z1, y)
 		"cars": _cars(k, z0, z1, y)
+		"low":
+			_floor(k, z0, z1, y, true)
+			_fence(k, z0, z1, y, 0.62, 3, 0.96)
 	for s: float in [-1.0, 1.0]:
 		RoadModels.taillight(k, Vector3(s * 0.94, y - 0.16, z1 + 0.04), 0.2, 0.14, p[1] == "50")
 	return k
@@ -73,8 +76,8 @@ static func _floor(k: MeshKit, z0: float, z1: float, y: float, wooden: bool) -> 
 		k.box(Vector3(2.3, 0.05, z1 - z0 - 0.1), Vector3(0, y + 0.03, (z0 + z1) * 0.5), 0.0)
 
 
-# 덤프: 갈비뼈가 있는 철제 적재함에 수북한 짐
-static func _dump(k: MeshKit, z0: float, z1: float, y: float, load_col: Color) -> void:
+# 덤프: 갈비뼈가 있는 철제 적재함. 짐은 LoadModels가 따로 얹는다
+static func _dump(k: MeshKit, z0: float, z1: float, y: float) -> void:
 	var h: float = 1.18
 	var zc: float = (z0 + z1) * 0.5
 	var len: float = z1 - z0
@@ -99,26 +102,6 @@ static func _dump(k: MeshKit, z0: float, z1: float, y: float, load_col: Color) -
 		k.steel()
 		k.cyl(0.05, 2.62, Vector3(0, y + 0.14 + h, z1 + 0.03), "x", 10)
 		k.cyl(0.09, 1.0, Vector3(0, y + 0.5, z0 - 0.14), "y", 12)
-	# 짐: 가운데가 높은 더미와 흩어진 덩어리
-	k.paint(load_col, 0.95, 0.0, 0.3)
-	var top: float = y + h - 0.12
-	var steps: int = 9 if k.lod == 0 else 5
-	var rings: Array = []
-	for i: int in range(steps + 1):
-		var t: float = float(i) / float(steps)
-		var hump: float = pow(sin(clampf(t, 0.03, 0.97) * PI), 0.45) * (0.42 + 0.07 * sin(t * 17.0))
-		var z: float = lerpf(z0 + 0.06, z1 - 0.08, t)
-		rings.append([Vector3(-1.16, top - 0.3, z), Vector3(-1.16, top, z), Vector3(-0.62, top + hump * 0.72, z), Vector3(0.05, top + hump, z), Vector3(0.66, top + hump * 0.66, z), Vector3(1.16, top, z), Vector3(1.16, top - 0.3, z)])
-	k.loft(rings, true, true, true, 0.4)
-	if k.lod < 2:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
-		for _i: int in range(46 if k.lod == 0 else 14):
-			var t: float = rng.randf_range(0.1, 0.9)
-			var x: float = rng.randf_range(-0.95, 0.95)
-			k.paint(load_col * rng.randf_range(0.8, 1.25), 0.95, 0.0, 0.2)
-			var r: float = rng.randf_range(0.07, 0.17)
-			k.box(Vector3(r * 1.6, r * 1.2, r * 1.4), Vector3(x, top + (1.0 - absf(x) * 0.8) * 0.42 * pow(sin(t * PI), 0.45), lerpf(z0, z1, t)), r * 0.3)
 
 
 # 탱크로리: 타원 탱크, 점검 통로, 호스함
@@ -185,70 +168,38 @@ static func _bunk(k: MeshKit, z0: float, z1: float, y: float, n: int, h: float) 
 static func _logs(k: MeshKit, z0: float, z1: float, y: float) -> void:
 	_floor(k, z0, z1, y, false)
 	_bunk(k, z0, z1, y, 2 if z1 - z0 < 5.0 else 3, 1.55)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	var r: float = 0.19
-	var rows: Array = [6, 5, 6, 5] if k.lod < 2 else [3, 3]
-	if k.lod >= 2:
-		r = 0.36
-	for j: int in range(rows.size()):
-		for i: int in range(rows[j]):
-			var x: float = (float(i) - float(rows[j] - 1) * 0.5) * r * 2.0
-			var rr: float = r * rng.randf_range(0.86, 1.0)
-			var off: float = rng.randf_range(-0.12, 0.12)
-			var at := Vector3(x, y + 0.2 + r + float(j) * r * 1.74, (z0 + z1) * 0.5 + off)
-			k.wood(Color("#5a3d26") * rng.randf_range(0.85, 1.2))
-			k.cyl(rr, z1 - z0 + 0.1, at, "z", 14 if k.lod == 0 else 7)
-			if k.lod < 2:
-				k.wood(Color("#cfa673"))
-				for e: float in [-1.0, 1.0]:
-					k.cyl(rr * 0.88, 0.02, at + Vector3(0, 0, e * ((z1 - z0 + 0.1) * 0.5 + 0.006)), "z", 12 if k.lod == 0 else 7)
 
 
 static func _steel(k: MeshKit, z0: float, z1: float, y: float) -> void:
 	_floor(k, z0, z1, y, true)
 	k.iron()
 	k.box(Vector3(2.4, 1.2, 0.08), Vector3(0, y + 0.62, z0 + 0.05), 0.01)
-	# 강판 두루마리: 가운데가 빈 고리
-	var n: int = 2 if z1 - z0 < 5.0 else 4
-	for i: int in range(n):
-		var z: float = lerpf(z0 + 1.0, z1 - 0.95, float(i) / float(maxi(1, n - 1)))
-		k.wood(Color("#8a6a45"))
-		for d: float in [-0.52, 0.52]:
-			k.box(Vector3(1.6, 0.16, 0.16), Vector3(0, y + 0.13, z + d), 0.02)
-		k.paint(Color("#a4aab0"), 0.24, 0.95, 0.2)
-		k.lathe([[-0.72, 0.28], [-0.72, 0.70], [-0.70, 0.72], [0.70, 0.72], [0.72, 0.70], [0.72, 0.28], [-0.72, 0.28]], Vector3(0, y + 0.92, z), "x", 32 if k.lod == 0 else 14, 0.6, false)
-		if k.lod == 0:
-			k.paint(Color("#2a2c2f"), 0.6, 0.3)
-			for x: float in [-0.36, 0.36]:
-				k.lathe([[-0.03, 0.722], [-0.03, 0.732], [0.03, 0.732], [0.03, 0.722]], Vector3(x, y + 0.92, z), "x", 32, 0.6, false)
 
 
 # 가축차: 널빤지 사이로 틈이 보이는 옆벽
 static func _stock(k: MeshKit, z0: float, z1: float, y: float) -> void:
 	_floor(k, z0, z1, y, true)
 	var zc: float = (z0 + z1) * 0.5
-	var h: float = 2.2
-	if k.lod >= 2:
-		k.wood(Color("#8b6b48"))
-		k.box(Vector3(2.4, h, z1 - z0), Vector3(0, y + h * 0.5, zc), 0.0)
-		return
-	k.paint(Color("#1a1613"), 0.95)
-	k.box(Vector3(2.16, h - 0.25, z1 - z0 - 0.2), Vector3(0, y + h * 0.5, zc), 0.0)
-	for i: int in range(9):
-		k.wood(Color("#94724c") * (0.9 + 0.05 * float(i % 4)))
-		var yy: float = y + 0.18 + float(i) * 0.235
+	_fence(k, z0, z1, y, 1.5, 6, 0.6)
+
+
+# 짐칸을 두른 널판. 틈이 있으면 울타리가 된다
+static func _fence(k: MeshKit, z0: float, z1: float, y: float, h: float, rows: int, thick: float) -> void:
+	var zc: float = (z0 + z1) * 0.5
+	for r: int in range(rows if k.lod < 2 else 1):
+		k.wood(Color("#94724c") * (0.9 + 0.05 * float(r % 4)))
+		var yy: float = y + 0.05 + h * ((float(r) + 0.5) / float(rows) if k.lod < 2 else 0.5)
+		var t: float = h / float(rows) * thick if k.lod < 2 else h
 		for s: float in [-1.0, 1.0]:
-			k.box(Vector3(0.045, 0.15, z1 - z0), Vector3(s * 1.17, yy, zc), 0.008)
+			k.box(Vector3(0.05, t, z1 - z0), Vector3(s * 1.17, yy, zc), 0.0)
 		for z: float in [z0, z1]:
-			k.box(Vector3(2.36, 0.15, 0.045), Vector3(0, yy, z), 0.008)
+			k.box(Vector3(2.36, t, 0.05), Vector3(0, yy, z), 0.0)
 	k.livery(1, 0.5, 0.2, 0.5)
 	var n: int = 5 if z1 - z0 < 5.0 else 7
-	for i: int in range(n):
-		var z: float = lerpf(z0 + 0.03, z1 - 0.03, float(i) / float(n - 1))
-		for s: float in [-1.0, 1.0]:
-			k.box(Vector3(0.07, h, 0.08), Vector3(s * 1.21, y + h * 0.5, z), 0.01)
-	k.box(Vector3(2.5, 0.09, z1 - z0 + 0.08), Vector3(0, y + h + 0.04, zc), 0.03)
+	for s: float in [-1.0, 1.0]:
+		for i: int in range(n if k.lod < 2 else 2):
+			k.box(Vector3(0.07, h + 0.06, 0.08), Vector3(s * 1.21, y + h * 0.5 + 0.04, lerpf(z0 + 0.03, z1 - 0.03, float(i) / float((n if k.lod < 2 else 2) - 1))), 0.0)
+		k.box(Vector3(0.08, 0.07, z1 - z0), Vector3(s * 1.2, y + h + 0.06, zc), 0.0)
 
 
 # 시멘트·곡물: 아래로 모이는 깔때기 셋이 달린 압력 탱크
@@ -322,7 +273,6 @@ static func _container(k: MeshKit, z0: float, z1: float, y: float) -> void:
 		for s: float in [-1.0, 1.0]:
 			for z: float in [z0 + 0.2, z1 - 0.2]:
 				k.box(Vector3(0.18, 0.1, 0.18), Vector3(s * 1.1, y + 0.05, z), 0.01)
-	RailCars.container(k, Vector3(0, y + 0.1, (z0 + z1) * 0.5), minf(6.06, z1 - z0 - 0.1), Color("#2f6f8f"))
 
 
 # 자동차 운반차: 두 층 선반
@@ -339,11 +289,6 @@ static func _cars(k: MeshKit, z0: float, z1: float, y: float) -> void:
 	k.iron()
 	for s: float in [-0.72, 0.72]:
 		k.box(Vector3(0.5, 0.06, z1 - z0), Vector3(s, y + 1.86, (z0 + z1) * 0.5), 0.01)
-	var tones: Array = [Color("#a83232"), Color("#e6e8ea"), Color("#2c4c7c"), Color("#3a3d40")]
-	var n: int = 1 if z1 - z0 < 5.0 else 2
-	for j: int in range(2):
-		for i: int in range(n):
-			RailCars.small_car(k, Vector3(0, y + 0.06 + float(j) * 1.84, (z0 + z1) * 0.5 if n == 1 else lerpf(z0 + 2.15, z1 - 1.75, float(i))), tones[j * 2 + i])
 
 
 # 화물 터미널: 트럭이 뒤를 대는 높은 상하차장. 길이 14m(Z), 도로 쪽이 -X

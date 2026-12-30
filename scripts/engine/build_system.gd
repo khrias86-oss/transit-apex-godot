@@ -64,6 +64,87 @@ static func quote_double(eng: TycoonEngine, route: Dictionary) -> Dictionary:
 	return {"tiles": tiles, "cost": int(float(tiles.size() * int(GameData.COSTS["rail_double"])) * Perks.mult(eng, route["owner_id"], "build"))}
 
 
+# ===== 교행지: 외길 가운데 두 열차가 비켜 갈 수 있게 놓는 짧은 복선 =====
+const LOOP_GAP: int = 3          # 교행지끼리, 또 역과 떨어져야 하는 칸 수
+
+
+# 길 위에 교행지 n곳을 고르게 놓을 칸들. room: 열차가 차지하는 칸. 놓을 자리가 모자라면 되는 만큼만 돌려준다
+static func loop_spots(eng: TycoonEngine, tiles: Array, n: int, room: int) -> Array:
+	var long: int = room + 2
+	# 외길만 이어지는 구간을 찾는다
+	var runs: Array = []
+	var from: int = -1
+	for i: int in range(tiles.size() + 1):
+		var free: bool = false
+		if i < tiles.size():
+			var t: Dictionary = eng.tile_at(Vector2i(tiles[i]))
+			free = t["station_id"] == "" and not t.has("plan") and int(t["rail_level"]) < 2
+		if free and from < 0:
+			from = i
+		elif not free and from >= 0:
+			runs.append([from, i - from])
+			from = -1
+	var out: Array = []
+	# 가장 긴 구간부터 하나씩 나누어 맡긴다
+	var share: Array = runs.map(func(_r: Array) -> int: return 0)
+	for _k: int in range(n):
+		var best: int = -1
+		var gap: float = 0.0
+		for i: int in range(runs.size()):
+			var left: float = float(int(runs[i][1]) - (int(share[i]) + 1) * long) / float(int(share[i]) + 2)
+			if left >= float(LOOP_GAP) and left > gap:
+				gap = left
+				best = i
+		if best < 0:
+			break
+		share[best] = int(share[best]) + 1
+	for i: int in range(runs.size()):
+		var k: int = share[i]
+		if k == 0:
+			continue
+		var space: float = float(int(runs[i][1]) - k * long) / float(k + 1)
+		for j: int in range(k):
+			var at: int = int(runs[i][0]) + roundi(space * float(j + 1)) + long * j
+			var one: Array = []
+			for q: int in range(long):
+				one.append(Vector2i(tiles[at + q]))
+			out.append(one)
+	return out
+
+
+# 이미 있는 노선에 교행지 한 곳을 더하는 값
+static func quote_loop(eng: TycoonEngine, route: Dictionary) -> Dictionary:
+	if route["mode"] != "rail" or route["status"] != "ok":
+		return {"tiles": [], "cost": 0}
+	var room: int = 3
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["route_id"] == route["id"]:
+			room = maxi(room, int(v["len"]))
+	var spots: Array = loop_spots(eng, route["path"], 1, room)
+	if spots.is_empty():
+		return {"tiles": [], "cost": 0}
+	return {"tiles": spots[0], "cost": int(float((spots[0] as Array).size() * int(GameData.COSTS["rail_double"])) * Perks.mult(eng, route["owner_id"], "build"))}
+
+
+static func cmd_add_loop(eng: TycoonEngine, comp: Dictionary, route_id: String) -> Dictionary:
+	var route: Dictionary = eng._find_route(route_id)
+	if route.is_empty() or route["owner_id"] != comp["id"]:
+		return Msg.fail("ERR_ROUTE_GONE")
+	var q: Dictionary = quote_loop(eng, route)
+	if (q["tiles"] as Array).is_empty():
+		return Msg.fail("ERR_NO_LOOP")
+	if int(comp["cash"]) < int(q["cost"]):
+		return Msg.fail("ERR_NEED_CASH", [Msg.money(int(q["cost"]))])
+	for p: Vector2i in q["tiles"]:
+		eng.tile_at(p)["rail_level"] = 2
+	comp["cash"] -= int(q["cost"])
+	comp["monthly_exp"] += int(q["cost"])
+	if comp["is_human"]:
+		eng.sfx_requested.emit("build_rail")
+	eng.notify_infra_changed(comp["id"])
+	return Msg.ok("MSG_LOOP_ADDED", [Msg.money(int(q["cost"]))], {"cost": int(q["cost"]), "tiles": q["tiles"]})
+
+
 # 달리는 노선을 통째로 복선으로 바꾼다. 열차는 멈추지 않는다
 static func cmd_double_line(eng: TycoonEngine, comp: Dictionary, route_id: String) -> Dictionary:
 	var route: Dictionary = eng._find_route(route_id)

@@ -59,6 +59,14 @@ func _setup(spec_id: String) -> void:
 		mi.position.z = z + float(part[1]) * 0.5
 		z += float(part[1])
 		_turn.add_child(mi)
+		# 빈 짐칸만 보이지 않게 대표 짐을 얹는다
+		var show: String = {"low": "goods", "coal": "coal", "stone": "stone", "container": "containers"}.get(id.get_slice("_", 2), "") if id.begins_with("truck_") else ""
+		for bed: Array in (FleetView._beds(id) if show != "" else []):
+			var cargo := MeshInstance3D.new()
+			cargo.mesh = ModelLib.mesh("load_%s_%s" % [bed[0], show], 0)
+			cargo.material_override = mat
+			cargo.position = bed[1]
+			mi.add_child(cargo)
 	_span = maxf(total, 9.0)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()

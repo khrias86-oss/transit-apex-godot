@@ -495,3 +495,11 @@ UI_TAG_POP,인구까지,Population
 UI_TAG_WAIT,대기까지,Waiting
 UI_TAG_IN,필요,Needs
 UI_TAG_OUT,생산,Makes
+UI_N_PLATFORM,승강장 %d개,%d platforms
+UI_N_LOOP,교행지 %d곳,%d passing loops
+UI_ADD_LOOP,교행지 한 곳 놓기 (%s),Add a passing loop (%s)
+UI_ADD_LOOP_B,외길이 가장 긴 곳 가운데에 두 열차가 비켜 갈 수 있는 짧은 복선을 놓습니다. 달리던 열차는 멈추지 않습니다.,Lays a short double track in the middle of the longest single stretch so two trains can pass. Trains keep running.
+UI_CARRY,이 회사로 이어서,Continue this company
+UI_CARRY_B,노선과 돈은 그대로 두고 더 높은 과제에 도전합니다.,Keep your lines and money and take on harder goals.
+UI_CARRY_GOALS,이어서 하면 받는 과제,Goals if you continue
+UI_FRESH,새 판,Fresh start

@@ -15,6 +15,7 @@ static func names() -> Array:
 		"ship_1950_cargo",
 		"ship_1975_bulk",
 		"ship_1975_container",
+		"ship_1975_stack",
 		"ship_2000_container",
 		"ship_2035_h2",
 		"ferry_1950",
@@ -32,6 +33,7 @@ static func build(id: String, lod: int) -> MeshKit:
 		"ship_1950_cargo": return ship_1950_cargo(lod)
 		"ship_1975_bulk": return ship_1975_bulk(lod)
 		"ship_1975_container": return ship_1975_container(lod)
+		"ship_1975_stack": return ship_1975_stack(lod)
 		"ship_2000_container": return ship_2000_container(lod)
 		"ship_2035_h2": return PART2.ship_2035_h2(lod)
 		"ferry_1950": return PART2.ferry_1950(lod)
@@ -1056,6 +1058,37 @@ static func ship_1975_container(lod: int) -> MeshKit:
 	_modern_bridge_tower(k, fb + 0.45, 54.0, 20.4, 14.2, 6, 28.8, true, 6.8)
 
 	if lod >= 2:
+		return k
+
+	var bays: Array = BAYS_1975
+	for idx: int in range(bays.size()):
+		var b: Array = bays[idx]
+		var bz: float = float(b[0])
+		var cols: int = int(b[1])
+		var u_b: float = clampf((bz + L * 0.5) / L, 0.08, 0.92)
+		var by: float = _hull_sheer_y(u_b, fb, bow_sh, stn_sh) + 0.35
+		k.paint(Color("#363d45"), 0.65, 0.25, 0.55)
+		k.box(Vector3(float(cols) * 2.6 + 0.6, 0.85, 12.6), Vector3(0.0, by + 0.42, bz), 0.0)
+		if lod == 0 and idx < 8:
+			k.paint(Color("#d8d6ce"), 0.55, 0.35, 0.40)
+			k.box(Vector3(float(cols) * 2.5, 0.28, 0.85), Vector3(0.0, by + 4.2, bz + 6.85), 0.0)
+			for sx: float in [-float(cols) * 1.15, 0.0, float(cols) * 1.15]:
+				k.box(Vector3(0.24, 4.0, 0.24), Vector3(sx, by + 2.2, bz + 6.85), 0.0)
+	return k
+
+
+const BAYS_1975: Array = [
+		[-70.5, 4, 3], [-56.8, 6, 4], [-43.1, 8, 4], [-29.4, 9, 5],
+		[-15.7, 9, 5], [-2.0, 9, 5], [11.7, 9, 5], [25.4, 9, 5], [39.1, 9, 4],
+		[73.5, 8, 4], [87.2, 7, 3],
+]
+
+
+# 배에 실은 컨테이너만. 짐을 내리면 배는 빈 갑판으로 다닌다
+static func ship_1975_stack(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var fb: float = 9.0
+	if lod >= 2:
 		# 먼 거리(LOD 2): 적재 블록 3덩어리로 실루엣 유지 + 삼각형 450 이하
 		k.paint(Color("#24527a"), 0.55, 0.2, 0.35)
 		k.box(Vector3(16.0, 9.5, 34.0), Vector3(0.0, fb + 6.0, -56.0), 0.0)
@@ -1065,26 +1098,10 @@ static func ship_1975_container(lod: int) -> MeshKit:
 		k.box(Vector3(19.5, 9.8, 28.0), Vector3(0.0, fb + 5.8, 80.0), 0.0)
 		return k
 
-	var bays: Array = [
-		[-70.5, 4, 3], [-56.8, 6, 4], [-43.1, 8, 4], [-29.4, 9, 5],
-		[-15.7, 9, 5], [-2.0, 9, 5], [11.7, 9, 5], [25.4, 9, 5], [39.1, 9, 4],
-		[73.5, 8, 4], [87.2, 7, 3],
-	]
-	for idx: int in range(bays.size()):
-		var b: Array = bays[idx]
-		var bz: float = float(b[0])
-		var cols: int = int(b[1])
-		var tiers: int = int(b[2])
-		var u_b: float = clampf((bz + L * 0.5) / L, 0.08, 0.92)
-		var by: float = _hull_sheer_y(u_b, fb, bow_sh, stn_sh) + 0.35
-		k.paint(Color("#363d45"), 0.65, 0.25, 0.55)
-		k.box(Vector3(float(cols) * 2.6 + 0.6, 0.85, 12.6), Vector3(0.0, by + 0.42, bz), 0.0)
-		_container_bay(k, bz, by + 0.85, cols, tiers, idx + 3)
-		if lod == 0 and idx < 8:
-			k.paint(Color("#d8d6ce"), 0.55, 0.35, 0.40)
-			k.box(Vector3(float(cols) * 2.5, 0.28, 0.85), Vector3(0.0, by + 4.2, bz + 6.85), 0.0)
-			for sx: float in [-float(cols) * 1.15, 0.0, float(cols) * 1.15]:
-				k.box(Vector3(0.24, 4.0, 0.24), Vector3(sx, by + 2.2, bz + 6.85), 0.0)
+	for idx: int in range(BAYS_1975.size()):
+		var b: Array = BAYS_1975[idx]
+		var u_b: float = clampf((float(b[0]) + 100.0) / 200.0, 0.08, 0.92)
+		_container_bay(k, float(b[0]), _hull_sheer_y(u_b, fb, 2.8, 0.6) + 1.2, int(b[1]), int(b[2]), idx + 3)
 	return k
 
 

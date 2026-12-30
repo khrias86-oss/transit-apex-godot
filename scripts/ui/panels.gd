@@ -115,6 +115,9 @@ static func _line_tools(hud: HudController, r: Dictionary, fleet: Array, wait_pc
 		var price: String = Msg.money(int(twin["cost"]))
 		var jammed: bool = int(r["last_waits"]) >= 75 * fleet.size()
 		items.append(UiKit.button(_tr("UI_DOUBLE_LINE") % price, func() -> void: hud.ask(_tr("UI_DOUBLE_LINE") % price, _tr("UI_DOUBLE_LINE_B") % (twin["tiles"] as Array).size(), {"type": "DOUBLE_LINE", "route_id": rid}, "Primary"), "Primary" if jammed else "", "track"))
+	var loop: Dictionary = BuildSystem.quote_loop(eng, r)
+	if not (loop["tiles"] as Array).is_empty() and fleet.size() > 1:
+		items.append(UiKit.button(_tr("UI_ADD_LOOP") % Msg.money(int(loop["cost"])), func() -> void: hud.ask(_tr("UI_ADD_LOOP") % Msg.money(int(loop["cost"])), _tr("UI_ADD_LOOP_B"), {"type": "ADD_LOOP", "route_id": rid}, "Primary"), "", "track"))
 	if fleet.any(func(v: Dictionary) -> bool: return v["state"] in ["waiting", "moving"]) and r["mode"] in ["rail", "hyperloop", "road"]:
 		items.append(UiKit.button(_tr("UI_LINE_HOME"), func() -> void: hud.ask(_tr("UI_LINE_HOME"), _tr("UI_LINE_HOME_B"), {"type": "LINE_HOME", "route_id": rid}, "Primary"), "", "station"))
 	items.append(UiKit.switch(_tr("UI_WAIT_FULL"), r["wait_full"], _act(hud, {"type": "SET_WAIT_FULL", "route_id": rid, "on": not r["wait_full"]})))

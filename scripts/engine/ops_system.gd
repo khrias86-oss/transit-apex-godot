@@ -320,6 +320,8 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 		v["direction"] = -1
 	var moved: int = 0 if st.is_empty() else _unload(eng, v, route, st)
 	Renew.apply(v)
+	if not st.is_empty():
+		_load(eng, v, route, st, stop_no)      # 내린 다음 바로 싣기 시작한다. 떠날 때 그동안 더 온 짐을 채운다
 	v["timer"] = int(float(Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK) * _overhang(v, st) * Perks.mult(eng, v["owner_id"], "load"))
 	if not st.is_empty():
 		st["last_visit"] = int(eng.state["tick"])
@@ -421,6 +423,9 @@ static func _finish_loading(eng: TycoonEngine, v: Dictionary, route: Dictionary)
 	var st: Dictionary = eng._find_station(route["station_ids"][stop_no])
 	if not st.is_empty():
 		_load(eng, v, route, st, stop_no)
+		for b: Dictionary in v["loads"]:
+			if b["from"] == st["id"]:
+				b["tick"] = int(eng.state["tick"])      # 걸린 날은 떠날 때부터 센다
 		if route["wait_full"] and not (st["supplies"] as Array).is_empty() \
 				and load_total(v) < int(float(v["capacity"]) * Balance.WAIT_FULL_RATIO) \
 				and int(v["waited"]) < Balance.WAIT_FULL_LIMIT:
@@ -469,7 +474,12 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 			if part <= 0:
 				continue
 			left -= part
-			v["loads"].append(_make_load(eng, st, dests[i], cargo_id, part))
+			var fresh: Dictionary = _make_load(eng, st, dests[i], cargo_id, part)
+			var same: Array = (v["loads"] as Array).filter(func(b: Dictionary) -> bool: return b["cargo"] == cargo_id and b["from"] == fresh["from"] and b["to"] == fresh["to"])
+			if same.is_empty():
+				v["loads"].append(fresh)
+			else:
+				same[0]["qty"] = int(same[0]["qty"]) + part
 		st["waiting"][cargo_id] = float(st["waiting"][cargo_id]) - float(take)
 		st["taken"] = float(st.get("taken", 0.0)) + float(take)
 		room -= take

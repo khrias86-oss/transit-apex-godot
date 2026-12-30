@@ -653,19 +653,10 @@ static func _flat(k: MeshKit) -> void:
 	_bogies(k, 16.0)
 	k.paint(GREY, 0.5, 0.5, 0.4)
 	k.box(Vector3(2.7, 0.4, 15.8), Vector3(0, 1.05, 0), 0.05)
-	k.paint(WHITE, 0.42, 0.2, 0.2)
-	can(k, Vector3(0, 2.7, 0), 1.45, 9.0, "z", 24)
 	k.livery(1, 0.42, 0.1, 0.2)
-	k.cyl(1.49, 0.4, Vector3(0, 2.7, -2.6), "z", 24)
-	k.cyl(1.49, 0.4, Vector3(0, 2.7, 2.6), "z", 24)
-	if k.lod >= 2:
-		return
-	k.paint(ORANGE, 0.5, 0.2, 0.3)
-	for z: float in [-3.4, 0.0, 3.4]:
-		k.box(Vector3(2.5, 0.5, 0.35), Vector3(0, 1.4, z), 0.03)
-	k.lit_glass()
 	for s: float in [-1.0, 1.0]:
-		k.cyl(0.34, 0.12, Vector3(s * 1.42, 2.95, 0), "x", 14)
+		k.box(Vector3(0.08, 0.5, 15.8), Vector3(s * 1.36, 1.45, 0), 0.0)
+		k.box(Vector3(2.7, 0.5, 0.08), Vector3(0, 1.45, s * 7.86), 0.0)
 
 
 static func _rover(k: MeshKit) -> void:

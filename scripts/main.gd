@@ -117,6 +117,7 @@ func _connect_signals() -> void:
 	engine.mission_step.connect(func(info: Dictionary) -> void: _talk(info["talk"]))
 	engine.mission_done.connect(_mission_done)
 	hud.title.play_requested.connect(_new_game)
+	hud.title.carry_requested.connect(_carry_on)
 	hud.title.resumed.connect(func() -> void: hud.refresh())
 	camera_rig.tile_clicked.connect(_on_tile)
 	camera_rig.drag_claim = _claim_drag
@@ -229,6 +230,19 @@ func _new_game(cfg: Dictionary) -> void:
 	_advice_month = 0
 	if not m.is_empty():
 		_talk(m["talk"])
+	_save_in = 1.0 if use_autosave else 0.0
+
+
+# 지금 회사로 다음 이야기를 잇는다
+func _carry_on(id: String) -> void:
+	_cancel_tool()
+	hud.title.close()
+	if not hud.command({"type": "NEXT_MISSION", "mission": id})["ok"]:
+		return
+	hud._goal_sig = ""
+	hud._goal_open = true
+	hud.refresh()
+	_talk(MissionSystem.current(engine)["talk"])
 	_save_in = 1.0 if use_autosave else 0.0
 
 
@@ -420,7 +434,7 @@ func _set_line_mode(mode: String) -> void:
 		return
 	_mode = "road" if mode == "truck" else mode  # 트럭은 도로를 쓰되 화물 차량만 고른다
 	hud.line_mode = mode
-	hud.plan_opts.merge({"spec_id": "", "cars": 0, "count": 0}, true)
+	hud.plan_opts.merge({"spec_id": "", "cars": 0, "count": 0, "platforms": 0, "loops": -1}, true)
 	_via.clear()
 	audio_mgr.play("ui_click")
 	if _to.x >= 0:
@@ -539,7 +553,7 @@ func _refresh_plan() -> void:
 		return
 	var pins: Array = [_from] + _via + [_to]
 	if tool == "line":
-		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "fast": hud.plan_opts["fast"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"], "way": hud.plan_opts["way"], "only": {"truck": "freight", "road": "pax"}.get(hud.line_mode, "")})
+		_quote = LinePlanner.quote(engine, "player", {"mode": _mode, "from": _from, "to": _to, "via": _via, "double": hud.plan_opts["double"], "fast": hud.plan_opts["fast"], "spec_id": hud.plan_opts["spec_id"], "count": hud.plan_opts["count"], "cars": hud.plan_opts["cars"], "way": hud.plan_opts["way"], "platforms": hud.plan_opts["platforms"], "loops": hud.plan_opts["loops"], "only": {"truck": "freight", "road": "pax"}.get(hud.line_mode, "")})
 		hud.show_line_quote(_quote, "%s → %s" % [_place_name(_from), _place_name(_to)])
 	else:
 		_quote = BuildSystem.quote_path(engine, "player", _mode, pins, "direct" if tool.ends_with("_tunnel") else "balanced", tool.ends_with("rail2"), tool.ends_with("_fast"))
@@ -557,7 +571,7 @@ func _confirm_plan() -> void:
 		return
 	var cmd: Dictionary
 	if tool == "line":
-		cmd = {"type": "BUILD_LINE", "mode": _mode, "from": _from, "to": _to, "via": _via.duplicate(), "double": _quote["double"], "fast": _quote["fast"], "spec_id": _quote["spec_id"], "count": _quote["count"], "cars": _quote["cars"], "way": hud.plan_opts["way"]}
+		cmd = {"type": "BUILD_LINE", "mode": _mode, "from": _from, "to": _to, "via": _via.duplicate(), "double": _quote["double"], "fast": _quote["fast"], "spec_id": _quote["spec_id"], "count": _quote["count"], "cars": _quote["cars"], "way": hud.plan_opts["way"], "platforms": _quote["platforms"], "loops": _quote["loops"]}
 	else:
 		cmd = {"type": "BUILD_PATH", "mode": _mode, "waypoints": [_from] + _via + [_to], "double": tool.ends_with("rail2"), "fast": tool.ends_with("_fast"), "strategy": "direct" if tool.ends_with("_tunnel") else "balanced"}
 	var ends: Array = [world_builder.grid_to_world(_from.x, _from.y), world_builder.grid_to_world(_to.x, _to.y)]

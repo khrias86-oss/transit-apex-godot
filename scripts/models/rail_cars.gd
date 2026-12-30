@@ -539,7 +539,7 @@ static func tank_wagon(lod: int, body: Color) -> MeshKit:
 	return k
 
 
-# 평판차 + 짐. what: timber, steel, container, machine, empty, cars
+# 빈 평판차. 짐은 LoadModels가 따로 얹는다. what: timber, steel, container, machine, cars, low, stock
 static func flat_wagon(lod: int, what: String) -> MeshKit:
 	var k := MeshKit.new(lod)
 	var hl: float = 7.0
@@ -550,65 +550,42 @@ static func flat_wagon(lod: int, what: String) -> MeshKit:
 			k.box(Vector3(2.66, 0.06, 0.28), Vector3(0, 1.24, -6.75 + 0.30 * float(i)), 0.012)
 	else:
 		k.box(Vector3(2.66, 0.06, 13.8), Vector3(0, 1.24, 0), 0.0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
+	k.iron()
 	match what:
 		"timber":
-			k.iron()
 			for s: float in [-1.0, 1.0]:
 				for z: float in [-5.6, -2.8, 0.0, 2.8, 5.6]:
 					k.box(Vector3(0.09, 1.75, 0.09), Vector3(s * 1.30, 2.12, z), 0.01)
-			for part: float in [-3.4, 3.4]:
-				for row: int in range(5):
-					for c: int in range(6 - row % 2):
-						var r: float = rng.randf_range(0.17, 0.215)
-						var x: float = -1.02 + 0.41 * float(c) + (0.2 if row % 2 == 1 else 0.0)
-						var y: float = 1.48 + 0.35 * float(row)
-						var ln: float = rng.randf_range(6.0, 6.5)
-						k.paint(Color("#5b4432").lerp(Color("#7a6048"), rng.randf()), 0.9, 0.0, 0.3)
-						k.lathe([[-ln * 0.5, r], [ln * 0.5, r * 0.9]], Vector3(x, y, part + rng.randf_range(-0.1, 0.1)), "z", 11, 0.6, false)
-						k.paint(Color("#caa373").lerp(Color("#d9bb8d"), rng.randf()), 0.85)
-						for d: float in [-1.0, 1.0]:
-							k.cyl(r * 0.93, 0.02, Vector3(x, y, part + d * ln * 0.49), "z", 11)
 		"steel":
-			for i: int in range(5):
-				var z: float = -5.2 + 2.6 * float(i)
-				k.wood()
-				k.box(Vector3(2.2, 0.16, 0.18), Vector3(0, 1.35, z - 0.55), 0.01)
-				k.box(Vector3(2.2, 0.16, 0.18), Vector3(0, 1.35, z + 0.55), 0.01)
-				k.paint(Color("#8b939b"), 0.28, 0.95, 0.15)
-				k.lathe([[-0.85, 0.36], [-0.85, 0.80], [0.85, 0.80], [0.85, 0.36]], Vector3(0, 2.14, z), "x", 34, 0.5, false)
-				k.paint(Color("#2a2d30"), 0.6, 0.6)
-				k.lathe([[-0.85, 0.36], [0.85, 0.36]], Vector3(0, 2.14, z), "x", 24, 0.5, false, true)
-				if lod == 0:
-					k.paint(Color("#c8ccd0"), 0.35, 0.9)
-					for r: float in [0.45, 0.55, 0.66, 0.74]:
-						for d: float in [-1.0, 1.0]:
-							k.lathe([[d * 0.852, r - 0.008], [d * 0.856, r], [d * 0.852, r + 0.008]], Vector3(0, 2.14, z), "x", 28, 1.2, false)
-					k.paint(Color("#3c4046"), 0.4, 0.8)
-					k.lathe([[-0.06, 0.806], [0.06, 0.806]], Vector3(0, 2.14, z), "x", 34)
+			for s: float in [-1.0, 1.0]:
+				for z: float in [-6.2, -3.7, -1.25, 1.25, 3.7, 6.2]:
+					k.box(Vector3(0.1, 0.55, 0.1), Vector3(s * 1.28, 1.5, z), 0.01)
 		"container":
-			container(k, Vector3(0, 1.28, -3.35), 6.06, Color("#a63a2b"))
-			container(k, Vector3(0, 1.28, 3.35), 6.06, Color("#2d5f8a"))
-		"machine":
-			for z: float in [-3.6, 3.2]:
-				k.wood(Color("#b08a5a"))
-				k.box(Vector3(2.1, 0.16, 4.6), Vector3(0, 1.36, z), 0.01)
-				k.paint(Color("#3f6b52"), 0.4, 0.2, 0.3)
-				k.box(Vector3(1.6, 1.1, 2.6), Vector3(0, 2.0, z), 0.08)
-				k.cyl(0.62, 1.2, Vector3(0, 2.3, z - 1.4), "z", 24, 0.04)
-				k.steel()
-				k.cyl(0.16, 0.9, Vector3(0, 2.3, z - 2.2), "z", 14)
-				k.cyl(0.55, 0.16, Vector3(0.9, 2.2, z + 0.6), "x", 22, 0.02)
+			for s: float in [-1.0, 1.0]:
+				for z: float in [-6.2, -0.2, 0.2, 6.2]:
+					k.box(Vector3(0.18, 0.12, 0.18), Vector3(s * 1.16, 1.3, z), 0.01)
 		"cars":
-			k.iron()
 			for s: float in [-1.0, 1.0]:
 				for z: float in [-6.4, -2.2, 2.2, 6.4]:
 					k.box(Vector3(0.09, 1.9, 0.12), Vector3(s * 1.30, 2.15, z), 0.01)
 			k.box(Vector3(2.66, 0.08, 13.4), Vector3(0, 2.98, 0), 0.01)
-			for lv: Array in [[1.27, 3], [3.02, 3]]:
-				for i: int in range(int(lv[1])):
-					small_car(k, Vector3(0, lv[0], -4.5 + 4.5 * float(i)), [Color("#a8352b"), Color("#2c6e8f"), Color("#d8d3c4"), Color("#3d7a4e"), Color("#c98f2b"), Color("#474c55")][(i + int(float(lv[0]))) % 6])
+		"low", "stock":
+			# 낮은 널판 벽을 두른 무개차. 가축차는 틈이 있는 높은 울타리
+			var h: float = 0.72 if what == "low" else 1.5
+			var rows: int = 4 if what == "low" else 6
+			for r: int in range(rows if lod < 2 else 1):
+				k.wood(Color("#7d5f40") * (0.92 + 0.05 * float(r % 3)))
+				var y: float = 1.27 + h * ((float(r) + 0.5) / float(rows) if lod < 2 else 0.5)
+				var t: float = (h / float(rows) * (0.96 if what == "low" else 0.6)) if lod < 2 else h
+				for s: float in [-1.0, 1.0]:
+					k.box(Vector3(0.05, t, 13.6), Vector3(s * 1.3, y, 0), 0.0)
+					k.box(Vector3(2.6, t, 0.05), Vector3(0, y, s * 6.8), 0.0)
+			k.paint(Color("#7b3f2c") if what == "low" else Color("#5a6b47"), 0.55, 0.2, 0.5)
+			for s: float in [-1.0, 1.0]:
+				for i: int in range(8 if lod < 2 else 2):
+					var z: float = lerpf(-6.8, 6.8, float(i) / (7.0 if lod < 2 else 1.0))
+					k.box(Vector3(0.09, h + 0.08, 0.1), Vector3(s * 1.36, 1.27 + h * 0.5, z), 0.0)
+				k.box(Vector3(0.09, 0.08, 13.7), Vector3(s * 1.33, 1.3 + h, 0), 0.0)
 	return k
 
 
@@ -657,7 +634,7 @@ static func small_car(k: MeshKit, p: Vector3, color: Color) -> void:
 static func names() -> Array:
 	return ["diesel_loco", "electric_loco", "hsr_head", "hsr_car", "coach_1950", "coach_1975", "mail_van",
 		"wagon_coal", "wagon_ore", "wagon_grain", "wagon_stone", "wagon_box", "wagon_reefer", "wagon_stock", "wagon_tank",
-		"wagon_timber", "wagon_steel", "wagon_container", "wagon_machine", "wagon_cars"]
+		"wagon_timber", "wagon_steel", "wagon_container", "wagon_machine", "wagon_cars", "wagon_low"]
 
 
 static func build(id: String, lod: int) -> MeshKit:
@@ -669,13 +646,14 @@ static func build(id: String, lod: int) -> MeshKit:
 		"coach_1950": return coach(lod, 0)
 		"coach_1975": return coach(lod, 1)
 		"mail_van": return coach(lod, 2)
-		"wagon_coal": return hopper(lod, Color("#3a3d42"), Color("#141519"))
-		"wagon_ore": return hopper(lod, Color("#6b3a2a"), Color("#6e3320"), 0.34)
-		"wagon_grain": return hopper(lod, Color("#a89a78"), Color.WHITE, 0.0, true)
-		"wagon_stone": return hopper(lod, Color("#4e5a52"), Color("#8f8b80"), 0.32)
+		"wagon_coal": return hopper(lod, Color("#3a3d42"), Color.WHITE, 0.0)
+		"wagon_ore": return hopper(lod, Color("#6b3a2a"), Color.WHITE, 0.0)
+		"wagon_grain": return hopper(lod, Color("#a89a78"), Color.WHITE, 0.0)
+		"wagon_stone": return hopper(lod, Color("#4e5a52"), Color.WHITE, 0.0)
 		"wagon_box": return box_wagon(lod, Color("#7b3f2c"))
 		"wagon_reefer": return box_wagon(lod, Color("#dfe3e4"), true)
-		"wagon_stock": return box_wagon(lod, Color("#7d6646"))
+		"wagon_stock": return flat_wagon(lod, "stock")
+		"wagon_low": return flat_wagon(lod, "low")
 		"wagon_tank": return tank_wagon(lod, Color("#23262a"))
 		"wagon_timber": return flat_wagon(lod, "timber")
 		"wagon_steel": return flat_wagon(lod, "steel")

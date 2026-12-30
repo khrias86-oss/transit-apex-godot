@@ -705,3 +705,7 @@ NEWS_BACKING,마주 선 열차 중 %d호가 뒤 역으로 물러납니다,No. %d
 MSG_LINE_RENEWED,차량 %d대를 %s(으)로 바꿉니다,%d vehicles are being swapped for %s
 ERR_ALL_SAME,이미 모두 이 차량입니다,They are all this vehicle already
 ERR_CANT_HAUL,지금 싣고 있는 %s을(를) 나를 수 없는 차량입니다,This vehicle cannot haul the %s on board
+MSG_LOOP_ADDED,교행지를 놓았습니다 (%s),A passing loop was added (%s)
+ERR_NO_LOOP,교행지를 놓을 만큼 긴 외길이 없습니다,No single stretch is long enough for a loop
+MSG_CARRIED,%s의 다음 이야기가 시작됩니다,The next chapter of %s begins
+ERR_CANT_CARRY,지금 회사로는 이을 수 없는 이야기입니다,This story cannot continue from the current company

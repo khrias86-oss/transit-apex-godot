@@ -11,23 +11,20 @@ const STRIDE: int = 20                 # 변환 12 + 색 4 + 개체 값 4
 
 # 화물 → 화차
 const WAGON_OF: Dictionary = {
-	"coal": "wagon_coal", "iron": "wagon_ore", "timber": "wagon_timber", "steel": "wagon_steel", "goods": "wagon_box",
-	"crude_oil": "wagon_tank", "fuel": "wagon_tank", "containers": "wagon_container", "silicon": "wagon_stone",
-	"semiconductors": "wagon_container", "pharma": "wagon_reefer", "ecommerce": "wagon_container", "lithium": "wagon_ore",
-	"batteries": "wagon_container", "evs": "wagon_cars", "hydrogen": "wagon_tank", "grain": "wagon_grain", "livestock": "wagon_stock",
-	"stone": "wagon_stone", "food": "wagon_reefer", "cement": "wagon_grain", "machinery": "wagon_machine", "mail": "mail_van"
+	"coal": "wagon_coal", "iron": "wagon_ore", "timber": "wagon_timber", "steel": "wagon_steel", "grain": "wagon_grain", "stone": "wagon_stone", "lithium": "wagon_ore",
+	"crude_oil": "wagon_tank", "fuel": "wagon_tank", "hydrogen": "wagon_tank", "containers": "wagon_container", "evs": "wagon_cars", "machinery": "wagon_machine",
+	"livestock": "wagon_stock", "mail": "mail_van"
 }
-# 화물 → 트럭 적재함
+# 화물 → 트럭 적재함. 여기 없는 짐은 낮은 널판을 두른 짐칸에 싣는다
 const BODY_OF: Dictionary = {
-	"coal": "coal", "iron": "ore", "lithium": "stone", "silicon": "stone", "stone": "stone", "regolith": "stone", "ice": "stone",
-	"grain": "bulk", "cement": "bulk", "crude_oil": "tank", "fuel": "tank", "hydrogen": "tank", "oxygen": "tank",
-	"timber": "logs", "steel": "steel", "livestock": "stock", "food": "reefer", "pharma": "reefer", "containers": "container",
-	"evs": "cars", "batteries": "container", "semiconductors": "container"
+	"coal": "coal", "iron": "ore", "lithium": "stone", "stone": "stone", "regolith": "stone", "ice": "stone", "grain": "stone",
+	"crude_oil": "tank", "fuel": "tank", "hydrogen": "tank", "oxygen": "tank", "helium3": "tank",
+	"timber": "logs", "steel": "steel", "livestock": "stock", "containers": "container", "evs": "cars"
 }
 # 트럭 → [운전석 시대, 빈 차일 때 적재함, 길이]
 const TRUCKS: Dictionary = {
-	"road_truck_1": ["50", "box", 8.0], "road_dump_1": ["50", "coal", 8.0], "road_semi_2": ["75", "box", 10.4], "road_tank_2": ["75", "tank", 10.4],
-	"road_cold_3": ["00", "reefer", 10.5], "road_dump_3": ["00", "stone", 10.5], "road_ev_4": ["00", "container", 10.5]
+	"road_truck_1": ["50", "low", 8.0], "road_dump_1": ["50", "coal", 8.0], "road_semi_2": ["75", "low", 10.4], "road_tank_2": ["75", "tank", 10.4],
+	"road_cold_3": ["00", "low", 10.5], "road_dump_3": ["00", "stone", 10.5], "road_ev_4": ["00", "container", 10.5]
 }
 # 차량 → [모형, 길이(m)] 목록. 화물열차의 뒤쪽은 _consist에서 화물에 맞춰 붙인다
 const LOOKS: Dictionary = {
@@ -174,7 +171,7 @@ func _consist(v: Dictionary) -> Array:
 		# 트럭은 이 노선에서 마지막으로 실은 짐에 맞는 적재함을 단다
 		var body: String = _seen.get(v["id"], {}).get("body", TRUCKS[v["spec_id"]][1])
 		for b: Dictionary in v["loads"]:
-			body = BODY_OF.get(b["cargo"], "box")
+			body = BODY_OF.get(b["cargo"], "low")
 		if _seen.has(v["id"]):
 			_seen[v["id"]]["body"] = body
 		return [["truck_%s_%s" % [TRUCKS[v["spec_id"]][0], body], TRUCKS[v["spec_id"]][2]]]
@@ -237,7 +234,7 @@ func _kind_of(cargo: String, spec: Dictionary) -> String:
 		return _space_wagon(cargo)
 	if cargo == "passengers":
 		return "coach_1950" if int(engine.state["era"]) < 2 else "coach_1975"
-	return String(WAGON_OF.get(cargo, "wagon_box"))
+	return String(WAGON_OF.get(cargo, "wagon_low"))
 
 
 # 아직 아무것도 싣지 않은 열차가 이 노선에서 실을 짐. 역에서 기다리는 짐 가운데 가장 많은 것
@@ -304,7 +301,116 @@ func _coach(kind: String, k: int, count: int, salt: int) -> String:
 static func _space_wagon(cargo: String) -> String:
 	if GameData.LIQUID.has(cargo):
 		return "space_tank"
-	return "space_flat" if cargo in ["habitat", "machinery", "steel", "regolith", "ice"] else "space_car"
+	return "space_flat" if cargo in ["habitat", "machinery", "steel", "regolith", "ice", "food"] else "space_car"
+
+
+# ===== 짐 =====
+# 짐칸마다 [짐 모형 자리, 크기]. 자리는 차체 좌표(m)
+static func _beds(id: String) -> Array:
+	if id.begins_with("wagon_") or id == "space_flat" or id == "space_tank":
+		return [["l", Vector3(0, 1.24 if id == "wagon_tank" else 1.27, 0), Vector3(1.16, 1.0, 1.0) if id == "space_tank" else Vector3.ONE]]
+	if id.begins_with("truck_"):
+		var old: bool = id.begins_with("truck_50")
+		var y: float = 1.06 if old else 1.14
+		y += -0.12 if id.ends_with("tank") else (0.17 if id.ends_with("coal") or id.ends_with("ore") or id.ends_with("stone") else 0.06)
+		return [["s" if old else "m", Vector3(0, y, 1.58 if old else 1.52), Vector3.ONE]]
+	if id == "ship_1950_cargo":
+		# 갑판 화물창 뚜껑 네 곳에 쌓는다
+		return [-27.2, -15.6, 15.6, 26.8].map(func(z: float) -> Array: return ["s", Vector3(0, 5.75, z), Vector3(3.0, 1.9, 1.85)])
+	return []
+
+
+static func _any_load(rec: Dictionary) -> bool:
+	return (rec.get("piles", []) as Array).any(func(p: Array) -> bool: return p[0] != "" and float(p[1]) > 0.01)
+
+
+static func _same_cars(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return a[i][0] == b[i][0])
+
+
+# 실은 짐을 짐칸에 나눈다. 반만 실었으면 짐칸도 반만 찬다. [화물, 찬 정도]
+func _cargo_plan(v: Dictionary, list: Array) -> Array:
+	var out: Array = list.map(func(_c: Array) -> Array: return ["", 0.0])
+	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+	var sum: Dictionary = {}
+	for b: Dictionary in v["loads"]:
+		sum[b["cargo"]] = int(sum.get(b["cargo"], 0)) + int(b["qty"])
+	if list.size() == 1:
+		var most: String = ""
+		var all: int = 0
+		for c: String in sum:
+			all += int(sum[c])
+			if most == "" or int(sum[c]) > int(sum[most]):
+				most = c
+		if most != "":
+			out[0] = [most, clampf(float(all) / maxf(1.0, float(v.get("capacity", all))), 0.35, 1.0)]
+		return out
+	for kind: String in list.map(func(c: Array) -> String: return c[0]):
+		if _beds(kind).is_empty() or out[range(list.size()).filter(func(i: int) -> bool: return list[i][0] == kind)[0]][0] != "":
+			continue
+		var seats: Array = range(list.size()).filter(func(i: int) -> bool: return list[i][0] == kind)
+		var here: Array = sum.keys().filter(func(c: String) -> bool: return _kind_of(c, spec) == kind or (kind == "wagon_log_a" and c == "timber"))
+		here.sort_custom(func(x: String, y: String) -> bool: return int(sum[x]) > int(sum[y]) if int(sum[x]) != int(sum[y]) else x < y)
+		var room: float = maxf(1.0, float(v.get("capacity", 1)) / float(maxi(1, int(v.get("cars", seats.size())))))
+		var at: int = 0
+		for ci: int in range(here.size()):
+			var left: float = float(sum[here[ci]])
+			while left > 0.5 and at < seats.size() - (here.size() - 1 - ci):
+				out[seats[at]] = [here[ci], clampf(left / room, 0.35, 1.0)]
+				left -= room
+				at += 1
+	return out
+
+
+# 서 있는 동안 한 칸씩 내리고 한 칸씩 싣는다
+func _work_loads(rec: Dictionary, delta: float, leaving: bool) -> void:
+	var goal: Array = rec.get("cargo", [])
+	var piles: Array = rec.get("piles", [])
+	var n: int = (rec["list"] as Array).size()
+	if piles.size() != n:
+		piles = range(n).map(func(i: int) -> Array: return piles[i] if i < piles.size() else ["", 0.0])
+	var speed: float = float(engine.state["speed"])
+	var work: float = delta * maxf(1.0, speed) * float(n) / (0.35 if leaving else 0.8)
+	if speed <= 0.0 and not rec["piles"].is_empty():
+		return
+	# 앞 칸부터: 내릴 것을 다 내린 다음 싣는다
+	for i: int in range(n):
+		var to: String = goal[i][0] if i < goal.size() else ""
+		if piles[i][0] != "" and (piles[i][0] != to or float(piles[i][1]) > float(goal[i][1]) + 0.01) and work > 0.0:
+			var cut: float = minf(work, float(piles[i][1]) - (float(goal[i][1]) if piles[i][0] == to else 0.0))
+			work -= cut
+			piles[i] = [piles[i][0], float(piles[i][1]) - cut]
+			if float(piles[i][1]) <= 0.01:
+				piles[i] = ["", 0.0]
+	for i: int in range(mini(n, goal.size())):
+		if work <= 0.0:
+			break
+		if goal[i][0] != "" and (piles[i][0] == "" or piles[i][0] == goal[i][0]) and float(piles[i][1]) < float(goal[i][1]):
+			var put: float = minf(work, float(goal[i][1]) - float(piles[i][1]))
+			work -= put
+			piles[i] = [goal[i][0], float(piles[i][1]) + put]
+	rec["piles"] = piles
+
+
+# 쏟는 짐은 바닥에서 차오르고, 상자와 통나무는 위에서 내려앉는다
+func _draw_load(id: String, pile: Array, t: Transform3D, col: Color, far: float, seen: float) -> void:
+	var full: float = pile[1]
+	if id == "ship_1975_container":
+		_add("ship_1975_stack", t.scaled_local(Vector3(1.0, clampf(full, 0.05, 1.0), 1.0)) if full < 0.3 else t, col, 0.5, far, seen)
+		return
+	var pour: bool = LoadModels.HEAPS.has(pile[0])
+	for bed: Array in _beds(id):
+		var size: Vector3 = bed[2]
+		var at: Vector3 = bed[1]
+		var show: float = seen
+		if pour:
+			size.y *= lerpf(0.35, 1.0, full)
+			at.y -= (1.0 - smoothstep(0.0, 0.3, full)) * 0.6
+		else:
+			var set_down: float = smoothstep(0.0, 0.34, full)
+			at.y += (1.0 - set_down) * 2.4
+			show = minf(seen, set_down)
+		_add("load_%s_%s" % [bed[0], pile[0]], t * Transform3D(Basis.from_scale(size), at), col, 0.5, far, show)
 
 
 # ===== 매 프레임 =====
@@ -396,8 +502,16 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		rec["sig"] = -1
 		rec["list"] = []
 	if rec["sig"] != sig and (at_stop or (rec["list"] as Array).is_empty()):
-		rec["sig"] = sig
-		rec["list"] = _consist(v)
+		var next_list: Array = _consist(v)
+		if (rec["list"] as Array).is_empty() or _same_cars(rec["list"], next_list) or not _any_load(rec):
+			rec["sig"] = sig
+			rec["list"] = next_list
+			rec["cargo"] = _cargo_plan(v, next_list)
+			if not rec.has("piles"):
+				rec["piles"] = (rec["cargo"] as Array).duplicate(true)
+		else:
+			rec["cargo"] = []      # 다른 짐칸으로 바꾸기 전에 먼저 다 내린다
+	_work_loads(rec, delta, v["state"] != "loading")
 	# 엔진은 0.1초마다 움직이므로 화면은 그 사이를 부드럽게 잇는다
 	var before: float = rec["s"]
 	# 남은 거리를 화면마다 조금씩 줄이면 0.1초마다 빨라졌다 느려졌다 떨린다. 엔진이 한 번 움직일 때 빠르기를 정하고 그동안 고르게 간다
@@ -564,6 +678,9 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, seen)
+		var piles: Array = rec.get("piles", [])
+		if ci < piles.size() and piles[ci][0] != "" and float(piles[ci][1]) > 0.01:
+			_draw_load(car[0], piles[ci], Transform3D(b, at), col, far, seen)
 		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
 			lamp_list.append([far, at + fwd * len * 0.55 + Vector3(0, 0.45, 0), fwd + Vector3(0, -0.12, 0)])
 		if ci == 0 and far < 210.0 and delta > 0.0:

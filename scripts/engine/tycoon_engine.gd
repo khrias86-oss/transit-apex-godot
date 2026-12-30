@@ -217,6 +217,10 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return RouteSystem.cmd_create_route(self, comp, cmd)
 		"DELETE_ROUTE":
 			return RouteSystem.cmd_delete_route(self, comp, cmd["route_id"])
+		"NEXT_MISSION":
+			return Carry.cmd_next(self, comp, cmd["mission"])
+		"ADD_LOOP":
+			return BuildSystem.cmd_add_loop(self, comp, cmd["route_id"])
 		"DOUBLE_LINE":
 			return BuildSystem.cmd_double_line(self, comp, cmd["route_id"])
 		"SET_WAIT_FULL":
