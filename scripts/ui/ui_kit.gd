@@ -105,9 +105,20 @@ static func icon(name: String) -> Texture2D:
 	return _icons[name]
 
 
+# 한국어 줄바꿈은 글자마다 끊긴다("줍니/다"). 한글 사이에 보이지 않는 이음표를 넣어 띄어쓴 자리에서만 넘어가게 한다
+static func keep(text: String) -> String:
+	var out := PackedStringArray()
+	for i: int in range(text.length()):
+		out.append(text[i])
+		var c: int = text.unicode_at(i)
+		if c >= 0xAC00 and c <= 0xD7A3 and i + 1 < text.length() and not text[i + 1] in [" ", "\n"]:
+			out.append(char(0x2060))
+	return "".join(out)
+
+
 static func label(text: String, variation: String = "", wrap: bool = false) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = keep(text) if wrap else text
 	l.theme_type_variation = variation
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:

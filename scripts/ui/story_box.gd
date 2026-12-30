@@ -86,7 +86,7 @@ func _show() -> void:
 
 func _process(delta: float) -> void:
 	if visible and _text != null and _shown < 1.0:
-		_shown = minf(1.0, _shown + delta * 34.0 / maxf(8.0, float(_text.text.length())))
+		_shown = minf(1.0, _shown + delta * 34.0 / maxf(8.0, float(_text.text.replace(char(0x2060), "").length())))
 		_text.visible_ratio = _shown
 
 

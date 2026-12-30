@@ -390,7 +390,7 @@ func refresh() -> void:
 	if not on_mission and not g.is_empty():
 		var now: int = GoalSystem.progress(engine, g)
 		var money: bool = g["kind"] in ["net_month", "worth"]
-		_goal_text.text = tr("GOAL_" + String(g["id"]).to_upper())
+		_goal_text.text = UiKit.keep(tr("GOAL_" + String(g["id"]).to_upper()))
 		_goal_head.text = "%s  %s / %s" % [tr("UI_GOAL"), Msg.money(now) if money else str(now), Msg.money(int(g["target"])) if money else str(int(g["target"]))]
 		_goal_bar.max_value = float(g["target"])
 		_goal_bar.value = float(now)
@@ -726,7 +726,7 @@ func toast(text: String, cat: String = "info") -> void:
 	if who != "":
 		_toast_face.add_child(Portrait.make(who, 52.0))
 		text = "%s\n%s" % [Cast.t(Cast.PEOPLE[who]["name"]), text]
-	_toast_text.text = text
+	_toast_text.text = UiKit.keep(text)
 	_toast_text.modulate = UiKit.BAD if cat == "alert" else (UiKit.GOLD if cat == "goal" else UiKit.TEXT)
 	_toast.visible = true
 	_toast.modulate.a = 1.0
