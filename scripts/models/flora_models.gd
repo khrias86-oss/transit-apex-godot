@@ -86,21 +86,21 @@ const BAMBOO_WALL := Color("#78613d")
 const ALPINE_DARK := Color("#0e251c")
 const ALPINE_MID := Color("#17382a")
 const ALPINE_LIT := Color("#244f3b")
-const GRANITE_A := Color("#585a5e")
-const GRANITE_B := Color("#3e4044")
-const GRANITE_C := Color("#727478")
-const MOSS_MTN_DARK := Color("#1e3d18")
-const MOSS_MTN_LIT := Color("#325924")
-const WATERFALL_BLUE := Color("#2f7e9e")
-const WATERFALL_FOAM := Color("#d8eaf2")
+const GRANITE_A := Color("#3d4045")
+const GRANITE_B := Color("#2a2c30")
+const GRANITE_C := Color("#505359")
+const MOSS_MTN_DARK := Color("#193414")
+const MOSS_MTN_LIT := Color("#294c1d")
+const WATERFALL_BLUE := Color("#246e8c")
+const WATERFALL_FOAM := Color("#d2e6f0")
 const CHALET_WOOD := Color("#7a502c")
 const CHALET_DARK := Color("#472e1a")
-const CHALET_PLASTER := Color("#cfc7b8")
-const CHALET_ROOF := Color("#383d45")
-const SHRINE_STONE_A := Color("#66686b")
-const SHRINE_STONE_B := Color("#4d4f52")
-const SHRINE_WOOD := Color("#6e3622")
-const SHRINE_ROOF := Color("#2e353d")
+const CHALET_PLASTER := Color("#c7bfb0")
+const CHALET_ROOF := Color("#323740")
+const SHRINE_STONE_A := Color("#4d5054")
+const SHRINE_STONE_B := Color("#383a3e")
+const SHRINE_WOOD := Color("#6b321e")
+const SHRINE_ROOF := Color("#2a3138")
 
 # 봄가을
 const CHERRY_BARK := Color("#3d2723")
@@ -2853,10 +2853,10 @@ static func _waterfall_a(k: MeshKit) -> void:
 	# 폭포 중간(y=5.1m) 물이 부딪혀 갈라지는 암반 선반 턱
 	k.paint(GRANITE_C, 0.94, 0.0, 0.14)
 	_rock_chunk(k, Vector3(0.12, 4.75, 0.35), Vector3(2.25, 0.92, 1.35), 5, 10, 2323, 0.24, 0.10, 0.36, Vector3.ZERO, -99.0)
-	# 좌우 전방 계곡 암봉 부벽(깊은 협곡 프레임 형성)
+	# 좌우 전방 계곡 암봉 부벽(깊은 협곡 프레임 형성, 뾰족한 암봉 꼭대기로 밋밋한 원판 방지)
 	k.paint(GRANITE_C, 0.94, 0.0, 0.14)
-	_strata_rock(k, Vector3(-4.65, 0.0, -0.55), 2.05, 1.85, 6.45, 6, 10, 2324, 2.1, 0.46)
-	_strata_rock(k, Vector3(4.55, 0.0, -0.65), 1.95, 1.75, 5.85, 6, 10, 2325, 0.8, 0.46)
+	_strata_rock(k, Vector3(-4.65, 0.0, -0.55), 2.10, 1.88, 6.65, 6, 10, 2324, 2.1, 0.24)
+	_strata_rock(k, Vector3(4.55, 0.0, -0.65), 1.98, 1.78, 6.05, 6, 10, 2325, 0.8, 0.24)
 	# 2) 상단 계곡 물길 + 상단 주 폭포(10.6m→5.0m) + 하단 두 갈래 폭포(5.2m→0.2m) + 하얀 포말 줄기
 	k.paint(WATERFALL_BLUE, 0.16, 0.0, 0.0)
 	_water_ribbon(k, [
@@ -2914,12 +2914,12 @@ static func _waterfall_a(k: MeshKit) -> void:
 	]:
 		k.paint(pr[2], 0.94, 0.0, 0.14)
 		_rock_chunk(k, pr[0], pr[1], 4, 8, int(pr[3]), 0.22, 0.06, 0.40)
-	# 5) 절벽 꼭대기·선반의 푸른 이끼 덮개와 산악 관목 4개
+	# 5) 절벽 꼭대기·측면 선반의 자연스러운 이끼 뭉치와 고산 관목
 	for ms: Array in [
-		[Vector3(-3.05, 11.95, 1.35), Vector3(1.75, 0.48, 1.55), MOSS_MTN_LIT, 2350],
-		[Vector3(3.05, 11.35, 1.25), Vector3(1.65, 0.45, 1.48), MOSS_MTN_LIT, 2351],
-		[Vector3(-4.55, 6.25, -0.55), Vector3(1.25, 0.42, 1.15), MOSS_MTN_DARK, 2352],
-		[Vector3(4.45, 5.65, -0.65), Vector3(1.18, 0.38, 1.08), MOSS_MTN_LIT, 2353],
+		[Vector3(-3.05, 11.95, 1.35), Vector3(1.55, 0.45, 1.35), MOSS_MTN_LIT, 2350],
+		[Vector3(3.05, 11.35, 1.25), Vector3(1.48, 0.42, 1.28), MOSS_MTN_LIT, 2351],
+		[Vector3(-4.45, 4.85, -0.85), Vector3(0.95, 0.36, 0.88), MOSS_MTN_DARK, 2352],
+		[Vector3(4.35, 4.35, -0.92), Vector3(0.88, 0.34, 0.82), MOSS_MTN_LIT, 2353],
 	]:
 		k.paint(ms[2], 0.88, 0.0, 0.06)
 		_blob(k, ms[0], ms[1], 3, 7, 0.22, int(ms[3]), 1.15, Vector3.ZERO, 0.45)
@@ -3066,10 +3066,15 @@ static func _chalet_a(k: MeshKit) -> void:
 	_recessed_win(k, Vector3(-1.55, 4.02, 3.80), 1.15, 1.02, "back", CHALET_DARK, 0.20, true)
 	_recessed_win(k, Vector3(1.55, 4.02, 3.80), 1.15, 1.02, "back", CHALET_DARK, 0.20, true)
 	_recessed_win(k, Vector3(0.0, 6.22, 3.85), 1.08, 0.92, "back", CHALET_DARK, 0.20, true)
-	# 측면 장작 보관대(-X 벽면)
+	# 측면 장작 보관대(-X 벽면, 바닥까지 내려오는 나무 받침 틀 포함)
+	k.paint(CHALET_DARK, 0.82, 0.0, 0.22)
+	k.box(Vector3(0.68, 0.08, 1.22), Vector3(-4.08, 0.42, 0.22), 0.0)
+	k.box(Vector3(0.08, 0.98, 0.08), Vector3(-4.36, 0.49, -0.34), 0.0)
+	k.box(Vector3(0.08, 0.98, 0.08), Vector3(-4.36, 0.49, 0.78), 0.0)
+	k.box(Vector3(0.72, 0.06, 1.26), Vector3(-4.08, 0.98, 0.22), 0.0)
 	k.paint(LOG_CUT, 0.82, 0.0, 0.14)
 	for fi: int in range(8):
-		k.cyl(0.11, 0.65, Vector3(-4.08, 0.56 + float(fi / 4) * 0.23, -0.15 + float(fi % 4) * 0.25), "x", 5)
+		k.cyl(0.11, 0.62, Vector3(-4.08, 0.56 + float(fi / 4) * 0.22, -0.15 + float(fi % 4) * 0.25), "x", 5)
 	# 1층 현관 & 2층 발코니 따뜻한 야간 등불
 	_lantern(k, Vector3(-0.92, 2.25, -3.32), 1.05)
 	_lantern(k, Vector3(0.92, 2.25, -3.32), 1.05)
@@ -3206,12 +3211,31 @@ static func _shrine_a(k: MeshKit) -> void:
 	k.brass()
 	k.lathe([[0.0, 0.12], [0.10, 0.20], [0.22, 0.18], [0.26, 0.22]], Vector3(sh_x, 1.58, 0.92), "y", 8, 0.6)
 	_lantern(k, Vector3(sh_x, 3.05, -1.62), 1.05)
-	# 처마 밑 방사형 서까래 띠 + 우아하게 휘어 올라간 기와 지붕 + 용마루·치미 장식
+	# 처마 밑 방사형 서까래(전통 처마 밀도 보강) + 우아하게 휘어 올라간 기와 지붕 + 용마루·치미 장식
 	k.paint(CHALET_WOOD, 0.80, 0.0, 0.18)
 	k.box(Vector3(3.95, 0.16, 4.45), Vector3(sh_x, 3.66, 0.0), 0.0)
-	_curved_shrine_roof(k, Vector3(sh_x, 3.62, 0.0), 4.95, 5.45, 2.55, 7)
-	# 용마루 기와 & 양끝 살짝 들린 장식
+	for rf: int in range(7):
+		var rz: float = lerpf(-2.05, 2.05, float(rf) / 6.0)
+		k.cyl(0.055, 4.55, Vector3(sh_x, 3.62, rz), "x", 5)
+	for rf2: int in range(6):
+		var rx: float = lerpf(-1.75, 1.75, float(rf2) / 5.0)
+		k.cyl(0.055, 5.05, Vector3(sh_x + rx, 3.62, 0.0), "z", 5)
+	_curved_shrine_roof(k, Vector3(sh_x, 3.62, 0.0), 4.95, 5.45, 2.55, 8)
+	# 기와 골 능선 장식(네 귀퉁이 추녀마루: 지붕 오목 곡선 식을 그대로 따라 틈 없이 밀착!)
 	k.paint(SHRINE_ROOF, 0.82, 0.0, 0.12)
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			var r_pts: Array = []
+			var r_rads: Array = []
+			for ri: int in range(6):
+				var t: float = float(ri) / 5.0
+				var hw: float = 2.475 * lerpf(1.0, 0.18, pow(t, 0.72))
+				var hd: float = 2.725 * lerpf(1.0, 0.06, pow(t, 0.78))
+				var yc: float = 3.62 + 2.55 * pow(t, 1.38) + (1.0 - t) * (1.0 - t) * 0.34 + 0.03
+				r_pts.append(Vector3(sh_x + cx * hw, yc, cz * hd))
+				r_rads.append(lerpf(0.065, 0.085, t))
+			_taper_tube(k, r_pts, r_rads, 4, 0.0, 0.0, 2465, true, true)
+	# 용마루 기와 & 양끝 살짝 들린 장식
 	k.box(Vector3(1.18, 0.26, 0.34), Vector3(sh_x, 6.26, 0.0), 0.0)
 	for rx: float in [-0.62, 0.62]:
 		k.box(Vector3(0.18, 0.42, 0.28), Vector3(sh_x + rx, 6.42, 0.0), 0.0)
@@ -3261,16 +3285,17 @@ static func _shrine_a(k: MeshKit) -> void:
 	k.cone(0.58, 0.12, 0.38, Vector3.ZERO, "y", 4)
 	k.home()
 	k.ball(0.10, Vector3(lx, 2.86, lz), 6)
-	# 5) 기단 모서리 이끼 낀 자연석 3개
+	# 5) 기단 모서리 이끼 낀 자연석 4개 + 작은 고산 관목
 	for mr: Array in [
 		[Vector3(3.45, 0.26, -2.95), Vector3(0.75, 0.56, 0.68), 2480],
 		[Vector3(-3.55, 0.24, 2.85), Vector3(0.78, 0.54, 0.66), 2481],
 		[Vector3(3.55, 0.24, 2.95), Vector3(0.68, 0.48, 0.62), 2482],
+		[Vector3(-3.55, 0.22, -2.85), Vector3(0.64, 0.44, 0.58), 2483],
 	]:
 		k.paint(GRANITE_B, 0.94, 0.0, 0.18)
-		_rock_chunk(k, mr[0], mr[1], 4, 7, int(mr[2]), 0.24, 0.0, 0.38)
+		_rock_chunk(k, mr[0], mr[1], 4, 8, int(mr[2]), 0.24, 0.0, 0.38)
 		k.paint(MOSS_MTN_LIT, 0.88, 0.0, 0.06)
-		_blob(k, (mr[0] as Vector3) + Vector3(0, 0.45, 0), Vector3(0.42, 0.14, 0.38), 2, 5, 0.16, int(mr[2]) + 5, 1.1, Vector3.ZERO, 0.45)
+		_blob(k, (mr[0] as Vector3) + Vector3(0, 0.42, 0), Vector3(0.42, 0.14, 0.38), 3, 6, 0.16, int(mr[2]) + 5, 1.1, Vector3.ZERO, 0.45)
 
 
 
