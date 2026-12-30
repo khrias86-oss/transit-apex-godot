@@ -60,6 +60,7 @@ func _ready() -> void:
 	vehicle_manager.bind(engine, world_builder)
 	world_builder.streets.fleet = vehicle_manager
 	camera_rig.sky = $SkyRig
+	add_child(Lens.new())
 	camera_rig.set_world(world_builder)
 	audio_mgr.bind(engine, world_builder, camera_rig, vehicle_manager)
 	hud.labels.world = world_builder

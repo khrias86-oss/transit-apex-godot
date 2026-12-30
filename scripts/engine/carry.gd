@@ -6,7 +6,7 @@ extends RefCounted
 #  - 그때그때의 과제(한 달 순이익, 노선 수 등)는 지금보다 더 높은 값을 준다.
 
 const SUMS: Array = ["delivered", "freight", "cargo", "mode", "trade_done", "survive", "stock_profit", "goods_profit"]
-const GROW: Dictionary = {"net_month": 1.35, "worth": 1.5, "fleet": 1.35, "trains": 1.3, "double": 1.3, "city": 1.15, "tunnels": 1.25, "bridges": 1.25, "track": 1.3, "highway": 1.3, "fastrail": 1.3, "hsr": 1.3, "electric": 1.3, "stations": 1.3, "bank_deposits": 1.5}
+const GROW: Dictionary = {"net_month": 1.3, "worth": 1.5, "fleet": 1.35, "trains": 1.2, "double": 1.12, "city": 1.15, "tunnels": 1.25, "bridges": 1.25, "track": 1.3, "highway": 1.3, "fastrail": 1.3, "hsr": 1.3, "electric": 1.15, "stations": 1.3, "bank_deposits": 1.5}
 const STEP: Dictionary = {"lines": 2, "towns": 2, "airports": 2, "supplied": 2, "takeover": 1, "chain": 1, "plants": 1, "rnd": 1, "techs": 2, "staff": 1}
 
 
@@ -73,7 +73,7 @@ static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 		if SUMS.has(kind):
 			# 지금까지의 속도로 금메달 기한 동안 나를 양보다 더 많이
 			var pace: float = float(now) / months * float(m["gold"])
-			want = maxi(ceili(float(want) * 1.25), roundi(pace * 1.1)) if kind != "survive" else want
+			want = maxi(ceili(float(want) * 1.25), roundi(pace * 0.95)) if kind != "survive" else want
 		elif STEP.has(kind):
 			var top: int = 99
 			if kind == "towns":

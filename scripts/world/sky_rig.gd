@@ -368,6 +368,7 @@ func _ensure_nodes() -> void:
 	environment.adjustment_brightness = 1.00
 	environment.adjustment_contrast = 1.04
 	environment.adjustment_saturation = 1.05
+	environment.adjustment_color_correction = _film()
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -392,6 +393,26 @@ func _ensure_nodes() -> void:
 	moon_light.directional_shadow_fade_start = 0.80
 	moon_light.visible = false
 	add_child(moon_light)
+
+
+# 필름 색: 그늘은 푸르게, 밝은 곳은 따뜻하게, 가운데는 조금 또렷하게. 이미 켜 둔 색 보정에 표 하나를 더하는 것이라 값이 거의 들지 않는다
+static func _film() -> GradientTexture1D:
+	var g := Gradient.new()
+	var at := PackedFloat32Array()
+	var tone := PackedColorArray()
+	for i: int in range(17):
+		var x: float = float(i) / 16.0
+		var y: float = lerpf(x, x * x * (3.0 - 2.0 * x), 0.20)
+		var low: float = (1.0 - x) * (1.0 - x) * x * 4.0
+		var high: float = x * x * (1.0 - x) * 4.0
+		at.append(x)
+		tone.append(Color(clampf(y - 0.020 * low + 0.022 * high, 0.0, 1.0), clampf(y - 0.002 * low + 0.006 * high, 0.0, 1.0), clampf(y + 0.026 * low - 0.026 * high, 0.0, 1.0)))
+	g.offsets = at
+	g.colors = tone
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	t.width = 256
+	return t
 
 
 func _apply_quality() -> void:
@@ -559,6 +580,9 @@ func _apply_atmosphere() -> void:
 	# 지도가 600단위로 넓어져 안개를 그만큼 옅게 한다
 	_fog = 0.26 * float(s["fog_density"]) * float(w["fog_mult"])
 	environment.fog_density = _fog * _fog_far
+	# 새벽과 저녁에는 물가와 골짜기에 낮은 안개가 깔린다
+	environment.fog_height = 1.4
+	environment.fog_height_density = 0.035 * clampf(float(s["fog_scatter"]) * 2.2 - 0.45, 0.0, 1.0) * float(w["fog_mult"])
 	environment.fog_sun_scatter = float(s["fog_scatter"]) * float(w["sun_mult"])
 
 	environment.volumetric_fog_density = float(s["vol_fog_density"]) * float(w["vol_fog_mult"])

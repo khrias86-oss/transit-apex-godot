@@ -161,7 +161,7 @@ func _menu(s: Vector2) -> VBoxContainer:
 			close()
 			resumed.emit(), "Primary", "play"))
 	var tabs: Array = []
-	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"], ["settings", "wrench"]]:
+	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["settings", "wrench"]]:
 		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "TabOn" if page == t[0] else "Tab", t[1], s.y > s.x)
 		if s.x > s.y:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT

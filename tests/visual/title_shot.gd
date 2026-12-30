@@ -17,7 +17,7 @@ func _walk() -> void:
 	for m: Array in [["m01", "gold"], ["m02", "silver"], ["m03", "bronze"]]:
 		Career.d["medals"][m[0]] = m[1]
 	main.hud.story.visible = false
-	for p: String in ["campaign", "trials", "free", "career", "badges", "album", "arcade", "settings"]:
+	for p: String in ["campaign", "trials", "free", "career", "badges", "album", "settings"]:
 		main.hud.open_title(p)
 		for _i: int in range(12):
 			await process_frame
