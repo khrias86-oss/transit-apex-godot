@@ -107,6 +107,7 @@ func _ready() -> void:
 	_plan_body = UiKit.col([], 8)
 	_plan.add_child(_plan_body)
 	_plan.visible = false
+	_plan.minimum_size_changed.connect(func() -> void: _seat_plan.call_deferred())
 	_root.add_child(_plan)
 	_toast = PanelContainer.new()
 	_toast.z_index = 20   # 시작 화면 위에도 보이게
@@ -687,10 +688,16 @@ func _open_plan() -> void:
 	_map_btn.visible = not _portrait
 	_plan.reset_size()
 	layout()
-	var s: Vector2 = get_viewport().get_visible_rect().size
-	await get_tree().process_frame
-	_plan.size.y = 0.0  # 줄바꿈 글자의 높이는 폭이 정해진 다음에야 맞다
-	_plan.position.y = s.y - _margins().w - _plan.size.y - (70.0 if _portrait else 0.0)
+	_seat_plan.call_deferred()
+
+
+# 계획 창을 아래에 앉힌다. 줄바꿈 글자의 높이는 폭이 정해진 다음에야 맞으므로, 내용의 높이가 바뀔 때마다 다시 앉힌다.
+# 한 번만 맞추면 때에 따라 키가 큰 채로 남아 지도의 도시를 가린다
+func _seat_plan() -> void:
+	if not _plan.visible:
+		return
+	_plan.size.y = 0.0
+	_plan.position.y = get_viewport().get_visible_rect().size.y - _margins().w - _plan.size.y - (70.0 if _portrait else 0.0)
 
 
 func hide_plan() -> void:

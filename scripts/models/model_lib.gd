@@ -32,6 +32,7 @@ const PROVIDERS: Array = [
 	"res://scripts/models/future_models.gd",
 	"res://scripts/models/space_models_2.gd",
 	"res://scripts/models/space_models_3.gd",
+	"res://scripts/models/line_models.gd",
 	"res://scripts/models/harbor_props.gd",
 	"res://scripts/models/town_props.gd",
 	"res://scripts/models/regional_models.gd",

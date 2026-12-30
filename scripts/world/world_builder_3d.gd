@@ -837,6 +837,14 @@ func _occupied(x: int, y: int) -> bool:
 	return t["rail_owner"] != "" or t["road_owner"] != "" or t["station_id"] != "" or t["town_id"] != "" or t["industry_id"] != ""
 
 
+# 건물이나 공장 터인가. 선로가 크게 돌 때 비켜 간다
+func built_on(p: Vector2i) -> bool:
+	if not on_map(Vector2(p)):
+		return false
+	var t: Dictionary = engine.state["tiles"][p.y * _grid_w + p.x]
+	return (t["town_id"] != "" or t["industry_id"] != "") and t["rail_owner"] == ""
+
+
 func _build_nature_multimeshes() -> void:
 	if _mesh_oak == null:
 		_mesh_oak = _make_leafy_crown([[Vector3(0, 1.62, 0), 0.82, 10], [Vector3(0.52, 1.22, 0.14), 0.56, 6], [Vector3(-0.40, 1.26, 0.40), 0.56, 6], [Vector3(-0.14, 1.20, -0.52), 0.58, 6]], 1.12, 5)

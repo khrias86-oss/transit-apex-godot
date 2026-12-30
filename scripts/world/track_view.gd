@@ -185,7 +185,7 @@ func lane_of(route: Dictionary) -> LanePath:
 	var keep := PackedByteArray()
 	for p: Vector2 in path:
 		keep.append(1 if world.engine.tile_at(Vector2i(p))["station_id"] != "" else 0)
-	var lp: LanePath = LanePath.build(path, world.track_heights(path), world.grid_flat, BEND, keep, lead)
+	var lp: LanePath = LanePath.build(path, world.track_heights(path), world.grid_flat, BEND, keep, lead, world.built_on)
 	lanes[route["id"]] = lp
 	return lp
 

@@ -17,8 +17,8 @@ var mids: Dictionary = {}   # 멈추는 칸 → 승강장 가운데까지의 거
 var lead: int = 0        # 앞에 덧댄 칸 수
 
 
-# cells: Vector2 목록, world: (gx, gy) → 바닥 좌표(y는 heights를 쓴다), keep: 휘면 안 되는 칸(역)
-static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rmax: float, keep: PackedByteArray = PackedByteArray(), lead_cells: int = 0) -> LanePath:
+# cells: Vector2 목록, world: (gx, gy) → 바닥 좌표(y는 heights를 쓴다), keep: 휘면 안 되는 칸(역), solid: (칸) → 건물이 서 있어 지날 수 없는지
+static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rmax: float, keep: PackedByteArray = PackedByteArray(), lead_cells: int = 0, solid: Callable = Callable()) -> LanePath:
 	var lp := LanePath.new()
 	lp.lead = lead_cells
 	var n: int = cells.size()
@@ -41,6 +41,11 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 			for q: int in range(1, ceili(t) + 1):
 				if (c - q >= 0 and keep[c - q] == 1) or (c + q < n and keep[c + q] == 1):
 					t = minf(t, float(q) - 0.5)
+		if solid.is_valid():
+			var din: Vector2 = cells[c] - cells[c - 1]
+			var dout: Vector2 = cells[c + 1] - cells[c]
+			while t > 1.0 and _arc_hits(cells[c], din, dout, t, solid):
+				t -= 0.5
 		turn.append(maxf(0.45, t))
 	# 잘게 나눠 좌표를 얻는다
 	var flat := PackedVector2Array()
@@ -69,7 +74,20 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 			g = (cells[i] as Vector2).lerp(cells[i + 1], m - float(i))
 		flat.append(g)
 	if rmax > 1.0 and corners.size() > 1:
-		flat = _ease(flat, keep, n)
+		var bent: PackedVector2Array = _ease(flat.duplicate(), keep, n)
+		if solid.is_valid():
+			# 펴다가 건물 터를 밟는 구간은 펴지 않는다
+			var hold: PackedByteArray = keep.duplicate()
+			hold.resize(n)
+			var hit: bool = false
+			for q: int in range(bent.size()):
+				if q % 2 == 0 and _on_solid(bent[q], solid):
+					hit = true
+					for i: int in range(maxi(0, q / FINE - 1), mini(n, q / FINE + 3)):
+						hold[i] = 1
+			if hit:
+				bent = _ease(flat, hold, n)
+		flat = bent
 	for q: int in range(flat.size()):
 		var g: Vector2 = flat[q]
 		var p: Vector3 = origin + ex * g.x + ez * g.y
@@ -91,6 +109,23 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 		var span: float = acc[j + 1] - acc[j]
 		lp.pos.append(raw[j].lerp(raw[j + 1], (s - acc[j]) / span if span > 0.0001 else 0.0))
 	return lp
+
+
+static func _arc_hits(c: Vector2, din: Vector2, dout: Vector2, t: float, solid: Callable) -> bool:
+	var o: Vector2 = c - din * t + dout * t
+	for q: int in range(17):
+		var a: float = float(q) / 16.0 * PI * 0.5
+		if _on_solid(o - dout * t * cos(a) + din * t * sin(a), solid):
+			return true
+	return false
+
+
+# 선로 폭의 절반(약 2m)까지 본다
+static func _on_solid(p: Vector2, solid: Callable) -> bool:
+	for d: Vector2 in [Vector2(0.14, 0.14), Vector2(-0.14, 0.14), Vector2(0.14, -0.14), Vector2(-0.14, -0.14)]:
+		if solid.call(Vector2i((p + d).round())):
+			return true
+	return false
 
 
 # 계단처럼 잘게 꺾이는 선로를 비스듬한 곧은 선으로 편다. 곧은 곳은 그대로이고, 역과 양 끝은 건드리지 않는다

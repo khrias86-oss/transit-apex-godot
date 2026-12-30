@@ -8,6 +8,10 @@ func _walk() -> void:
 	main.use_autosave = false
 	for _i: int in range(60):
 		await process_frame
+	while main.warming:  # --warm이면 앱을 처음 켰을 때처럼 그래픽 준비를 먼저 한다
+		await process_frame
+	for _i: int in range(20):
+		await process_frame
 	main.hud.title.open(false)
 	var f := FirstPlay.new()
 	main.add_child(f)
