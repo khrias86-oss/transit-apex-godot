@@ -6,6 +6,9 @@ extends Node3D
 var world: WorldBuilder3D
 var _sig: int = 0
 var _root: Node3D
+var _curvy: Dictionary = {}
+var _curvy_v: int = -1
+var _crook: Dictionary = {}
 
 
 func setup(wb: WorldBuilder3D) -> void:
@@ -108,6 +111,55 @@ func _bridge(t: Dictionary, lots: Dictionary) -> void:
 
 # 선로가 휘거나 역으로 벌어지는 자리인가. 곧은 트러스를 놓으면 선로가 옆면을 뚫는다
 func curvy(p: Vector2i) -> bool:
+	if _curvy_v != world.shape_version:
+		_curvy_v = world.shape_version
+		_curvy.clear()
+		_crook.clear()
+	if not _curvy.has(p):
+		_curvy[p] = _crooked(p) or _short(p)
+	return _curvy[p]
+
+
+func _crooked(p: Vector2i) -> bool:
+	if not _crook.has(p):
+		_crook[p] = _bends(p) or _strays(p)
+	return _crook[p]
+
+
+# 곧은 물길이 세 칸이 안 되면 트러스를 놓지 않는다. 굽은 다리 사이에 한 칸만 끼면 열차 옆구리가 스친다
+func _short(p: Vector2i) -> bool:
+	var d: Vector2i = Vector2i(1, 0) if _links(world.engine.tile_at(p), "rail_owner") in [1, 2, 3] else Vector2i(0, 1)
+	var n: int = 1
+	for s: int in [-1, 1]:
+		for k: int in range(1, 3):
+			var q: Vector2i = p + d * s * k
+			if not world.on_map(Vector2(q)) or world.engine.tile_at(q)["terrain"] != "water" or world.engine.tile_at(q)["rail_owner"] == "" or _crooked(q):
+				break
+			n += 1
+	return n < 3
+
+
+# 실제 선로가 칸의 가운데 줄에서 0.8m 넘게 비켜 지나는가. 굽이를 부드럽게 펴느라 몇 칸 떨어진 곳까지 휘기도 한다
+func _strays(p: Vector2i) -> bool:
+	var id: int = p.y * world._grid_w + p.x
+	var c: Vector3 = world.tile_center(p.x, p.y)
+	var flat: bool = _links(world.engine.tile_at(p), "rail_owner") in [1, 2, 3]
+	for r: Dictionary in world.engine.state["routes"]:
+		if r["mode"] != "rail" or not r.has("tile_ids"):
+			continue
+		var i: int = (r["tile_ids"] as PackedInt32Array).find(id)
+		if i < 0:
+			continue
+		var lp: LanePath = world.tracks.lane_of(r)
+		var mid: float = lp.dist_at(float(i))
+		for k: float in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+			var off: Vector3 = lp.at(clampf(mid + k, 0.0, lp.length)) - c
+			if absf(off.z if flat else off.x) > 0.12:
+				return true
+	return false
+
+
+func _bends(p: Vector2i) -> bool:
 	var mask: int = _links(world.engine.tile_at(p), "rail_owner")
 	var d: Vector2i = Vector2i(1, 0) if mask in [1, 2, 3] else (Vector2i(0, 1) if mask in [4, 8, 12] else Vector2i.ZERO)
 	if d == Vector2i.ZERO:

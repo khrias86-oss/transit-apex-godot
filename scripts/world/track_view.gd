@@ -426,6 +426,16 @@ func _commit(root: Node3D, lot: Dictionary) -> void:
 	root.add_child(node)
 
 
+func _track_near(p: Vector3) -> bool:
+	var c := Vector3i((p * 6.0).round())
+	for x: int in range(-3, 4):
+		for z: int in range(-3, 4):
+			if _owner.has(Vector3i(c.x + x, 0, c.z + z)):
+				return true
+	var g: Vector2i = world.world_to_grid(p)
+	return world.on_map(Vector2(g)) and world.engine.tile_at(g)["road_owner"] != ""
+
+
 # 전차선. 1975년부터 기둥과 전선이 선다.
 func _wires(route: Dictionary, lp: LanePath, root: Node3D) -> void:
 	if int(world.engine.state["era"]) < 2 or String(route["id"]).begins_with("loose"):
@@ -463,7 +473,14 @@ func _wires(route: Dictionary, lp: LanePath, root: Node3D) -> void:
 		var f: Vector3 = lp.ahead(s)
 		f.y = 0.0
 		var b := Basis.looking_at(f.normalized(), Vector3.UP).scaled(Vector3.ONE * 0.25)
-		(gates if kinds[i] == Traffic.DOUBLE else poles).append(Transform3D(b, lp.at(s)))
+		if kinds[i] == Traffic.DOUBLE:
+			gates.append(Transform3D(b, lp.at(s)))
+			continue
+		# 기둥은 오른쪽에 세우고, 그 자리에 다른 선로가 지나면 왼쪽에, 거기도 막히면 세우지 않는다
+		for side: float in [1.0, -1.0]:
+			if not _track_near(lp.at(s) + lp.right(s) * side * 0.725):
+				poles.append(Transform3D(b if side > 0.0 else b.rotated(Vector3.UP, PI), lp.at(s)))
+				break
 	for st: SurfaceTool in lines.values():
 		var wire := MeshInstance3D.new()
 		wire.mesh = st.commit()

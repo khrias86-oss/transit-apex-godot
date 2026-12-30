@@ -409,7 +409,8 @@ func _shape_ways() -> bool:
 			y = BRIDGE_Y
 		elif t["tunnel"] != "" or t["terrain"] == "mountain":
 			y = 1.2 if t["terrain"] != "mountain" else 2.0
-		ways[i] = [y, y, GRADE if t["rail_owner"] != "" else ROAD_GRADE, t["terrain"] == "water", String(t.get("lot_town", "")) != ""]
+		var both: bool = t["rail_owner"] != "" and t["road_owner"] != "" and t["station_id"] == ""   # 건널목 앞뒤는 거의 평평하다
+		ways[i] = [y, y, 0.04 if both else (GRADE if t["rail_owner"] != "" else ROAD_GRADE), t["terrain"] == "water", String(t.get("lot_town", "")) != ""]
 	# 이웃을 서로 끌어당겨 한도를 맞춘다
 	var ids: Array = ways.keys()
 	var links: Array = []
@@ -445,6 +446,11 @@ func _shape_ways() -> bool:
 		for c: Vector2i in cells:
 			if ways.has(c.y * _grid_w + c.x):
 				ways[c.y * _grid_w + c.x][0] = sum / float(cells.size())
+	# 크게 도는 선로가 건널목 옆 칸에서 길과 만나면, 그 칸의 길도 건널목 높이에 맞춘다(안 하면 선로가 길 밑으로 들어간다)
+	Crossings.scan(engine)
+	for near: int in engine.crossing_near:
+		if ways.has(near) and ways.has(engine.crossing_near[near]):
+			ways[near][0] = ways[engine.crossing_near[near]][0]
 	var changed: bool = false
 	var node: PackedFloat32Array = terrain.base.duplicate()
 	_way_y.clear()

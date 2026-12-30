@@ -124,6 +124,9 @@ func _build(root: Node3D, tiles: Array) -> void:
 			var far_half: float = (half + _half(nt)) * 0.5
 			var near_p: Vector3 = c + d * half
 			_ramp(st, near_p, far, half, far_half, ways != 2 or not (straight_h or straight_v), city and ways > 2)
+		# 건널목과 선로가 비켜 지나는 칸에는 가로등도 가로수도 세우지 않는다
+		if t["rail_owner"] != "" or world.engine.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"])):
+			continue
 		if city and ways <= 2 and (straight_h or straight_v):
 			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
 			for k: float in [-1.0, 1.0]:

@@ -8,17 +8,23 @@ const PATIENCE: int = 240    # 이만큼(틱) 기다렸는데 열차가 다가�
 const GIVE_UP: int = 900     # 열차가 건널목 위에 아주 서 버렸을 때. 길이 영영 막히지 않게 한다
 
 
+# 길이 바뀌었으면 건널목 자리를 다시 찾는다
+static func scan(eng: TycoonEngine) -> void:
+	if eng.crossing_version == eng.infra_version:
+		return
+	eng.crossing_version = eng.infra_version
+	eng.crossings.clear()
+	var tiles: Array = eng.state["tiles"]
+	for i: int in range(tiles.size()):
+		var t: Dictionary = tiles[i]
+		if t["rail_owner"] != "" and t["road_owner"] != "" and t["station_id"] == "":
+			eng.crossings[i] = true
+	_mark_wide(eng)
+
+
 # 지금 닫힌 건널목을 다시 센다(칸 번호 → true). 저장하지 않는다
 static func update(eng: TycoonEngine) -> void:
-	if eng.crossing_version != eng.infra_version:
-		eng.crossing_version = eng.infra_version
-		eng.crossings.clear()
-		var tiles: Array = eng.state["tiles"]
-		for i: int in range(tiles.size()):
-			var t: Dictionary = tiles[i]
-			if t["rail_owner"] != "" and t["road_owner"] != "" and t["station_id"] == "":
-				eng.crossings[i] = true
-		_mark_wide(eng)
+	scan(eng)
 	eng.shut.clear()
 	if eng.crossings.is_empty():
 		return
