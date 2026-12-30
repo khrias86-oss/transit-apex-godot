@@ -1130,7 +1130,7 @@ func _plant_chunk(key: Vector2i) -> void:
 	_multi(root, _mesh_trunk, mat_bark, trunks, false, 70.0)
 	_multi(root, _mesh_grass, mat_grass_tuft, grass, false, [30.0, 46.0, 70.0][_detail])
 	# 바위는 그 땅의 바위산과 같은 색이다
-	_mat_rock.albedo_color = {"moon": Color("#8c8c8c"), "mars": Color("#c4673c"), "desert": Color("#b0714c")}.get(engine.state["config"].get("preset", ""), Color("#8a837a"))
+	_mat_rock.albedo_color = {"moon": Color("#8c8c8c"), "mars": Color("#94593d"), "desert": Color("#b0714c")}.get(engine.state["config"].get("preset", ""), Color("#8a837a"))
 	_multi(root, _mesh_rock, _mat_rock, rock, true, 0.0)
 
 

@@ -12,7 +12,7 @@ const DUST := Color("#8f8b84")
 const PAD := Color("#74716b")
 const SOLAR := Color("#152c60")
 const ORANGE := Color("#d06a2c")
-const RED_ROCK := Color("#a9583a")
+const RED_ROCK := Color("#8a5238")
 
 
 static func names() -> Array:
