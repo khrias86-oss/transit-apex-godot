@@ -52,7 +52,7 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 		var rid: String = r["id"]
 		var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]), Lands.world(eng))
 		items.append(UiKit.row([
-			UiKit.button(_tr("UI_ADD_VEHICLE") if hud.get_viewport_rect().size.x > 900.0 else _tr("UI_ADD_SHORT"), func() -> void: hud.open_garage({"mode": r["mode"], "spec_id": fleet[0]["spec_id"] if not fleet.is_empty() else specs[-1]["id"], "cars": int(fleet[0].get("cars", 0)) if not fleet.is_empty() else 0, "route_id": rid}), "", "plus", true),
+			UiKit.button(_tr("UI_ADD_VEHICLE") if hud.get_viewport().get_visible_rect().size.x > 900.0 else _tr("UI_ADD_SHORT"), func() -> void: hud.open_garage({"mode": r["mode"], "spec_id": fleet[0]["spec_id"] if not fleet.is_empty() else specs[-1]["id"], "cars": int(fleet[0].get("cars", 0)) if not fleet.is_empty() else 0, "route_id": rid}), "", "plus", true),
 			UiKit.button("", func() -> void: hud.focus_line(rid), "", "map"),
 			UiKit.button("", func() -> void: hud.start_drive(rid), "", "drive"),
 			UiKit.button("", func() -> void: hud.ask(_tr("UI_CLOSE_LINE"), _tr("UI_CLOSE_LINE_B") % Msg.money(_resale(eng, fleet)), {"type": "DELETE_ROUTE", "route_id": rid}), "Danger", "bulldoze")
