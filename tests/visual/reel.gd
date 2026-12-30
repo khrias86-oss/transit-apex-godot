@@ -52,7 +52,7 @@ func _play() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			want = a.trim_prefix("--only=").split(",")
-	for scene: String in ["open", "first", "double", "steam", "street", "land", "desert", "arctic", "delta", "sea", "air", "tunnel", "city", "future", "biz", "cab", "moon", "mars", "end"]:
+	for scene: String in ["open", "first", "double", "steam", "street", "land", "desert", "arctic", "delta", "sea", "air", "ride", "tunnel", "city", "future", "biz", "cab", "moon", "mars", "end"]:
 		if want.is_empty() or want.has(scene):
 			print("SCENE %s %d" % [scene, Engine.get_process_frames()])
 			await call("_s_" + scene)
@@ -588,3 +588,24 @@ func _s_end() -> void:
 	await _open_curtain()
 	await _drift(5.0, 0.35, 0.85)
 	await _shut()
+
+
+# 함께 타기: 트럭, 배, 비행기, 기차에 차례로 탄다
+func _s_ride() -> void:
+	await _new({"seed": 31, "preset": "archipelago", "start_era": 3}, {"sea": 3, "air": 3, "rail": 3, "road": 3}, "day", 700, 4)
+	for step: Array in [["road", 0, "함께 타기: 버스와 트럭"], ["sea", 0, "배"], ["air", 0, "비행기"], ["air", 2, "창가 자리로 바꿔 봅니다"], ["rail", 1, "기차 앞자리"]]:
+		var v: Dictionary = _ride(step[0])
+		if v.is_empty():
+			continue
+		main._start_ride(v["id"])
+		main.hud.visible = false
+		main.ride.view = step[1]
+		for _i: int in range(20):
+			await process_frame
+		_say(step[2])
+		await _open_curtain()
+		await _wait(3.6)
+		await _shut()
+	_say("")
+	main._stop_ride()
+	_ui(false)
