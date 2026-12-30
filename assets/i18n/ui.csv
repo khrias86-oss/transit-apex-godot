@@ -432,6 +432,8 @@ UI_S_GFX,그래픽,Graphics
 UI_S_SAVER,배터리 아끼기,Battery saver
 UI_S_SAVER_B,움직임을 1초에 30번으로 줄여 열과 배터리를 아낍니다.,Caps motion at 30 frames a second to save heat and battery.
 UI_S_SAFE,색 구분 돕기,Colour-safe signals
+UI_S_STILL,흔들림 줄이기,Reduce motion
+UI_S_STILL_B,운전석 떨림을 없애고 먼 곳으로는 미끄러지지 않고 바로 옮깁니다. 어지러우면 켜세요.,Stops cab shake and jumps to far places instead of gliding. Try it if you feel dizzy.
 UI_S_SAFE_B,좋음과 나쁨을 초록·빨강 대신 파랑·주황으로 보여 줍니다.,Shows good and bad in blue and orange instead of green and red.
 UI_S_BUZZ,진동,Vibration
 UI_S_BUZZ_B,누르거나 목표를 이루면 손끝에 알려 줍니다.,Gives a light tap when you press or reach a goal.

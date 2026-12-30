@@ -169,6 +169,8 @@ func _process(delta: float) -> void:
 
 	# Smooth 120Hz exponential damping
 	var k: float = clampf(delta * 10.5, 0.0, 1.0)
+	if bool(Options.read("still")) and target_pos.distance_to(_target_goal) > 14.0:
+		k = 1.0   # 흔들림 줄이기: 먼 곳으로는 미끄러지지 않고 바로 옮긴다
 	yaw = lerpf(yaw, _target_yaw, k)
 	pitch = lerpf(pitch, _target_pitch, k)
 	distance = lerpf(distance, _target_dist, k)

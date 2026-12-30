@@ -60,3 +60,19 @@ func test_every_setting_has_words_in_both_languages() -> void:
 				var key: String = "UI_S_%s%s" % [k, tail]
 				assert_ne(TranslationServer.translate(key), StringName(key))
 	TranslationServer.set_locale(was)
+
+
+# 흔들림 줄이기를 켜면 먼 곳으로 한 번에 옮겨 간다. 끄면 미끄러지듯 간다
+func test_still_jumps_to_far_places() -> void:
+	var keep: Variant = Options.read("still")
+	for still: bool in [false, true]:
+		(Career.d.get_or_add("options", {}) as Dictionary)["still"] = still
+		var rig: CameraRig3D = load("res://scripts/world/camera_rig_3d.gd").new()
+		add_child_autofree(rig)
+		rig.set_process(false)
+		rig.camera = Camera3D.new()
+		rig.add_child(rig.camera)
+		rig._target_goal = rig.target_pos + Vector3(60, 0, 0)
+		rig._process(0.016)
+		assert_eq(rig.target_pos.distance_to(rig._target_goal) < 0.01, still)
+	(Career.d["options"] as Dictionary)["still"] = keep

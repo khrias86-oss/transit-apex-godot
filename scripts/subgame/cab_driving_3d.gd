@@ -495,7 +495,9 @@ func _process(delta: float) -> void:
 		look = eye + (eye - Vector3(0.0, 1.20, 0.0) - back).normalized() * 5.0 - Vector3(0.0, 0.48, 0.0)
 	eye += _side
 	look += _side
-	eye.y += sin(_elapsed * 26.0) * 0.004 * clampf(_kmh / 100.0, 0.0, 1.0)
+	var still: bool = bool(Options.read("still"))
+	if not still:
+		eye.y += sin(_elapsed * 26.0) * 0.004 * clampf(_kmh / 100.0, 0.0, 1.0)
 	var want := Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP)
 	_camera.global_transform = _camera.global_transform.interpolate_with(want, clampf(delta * 7.0, 0.0, 1.0)) if _camera.global_position.distance_to(eye) < 6.0 else want
 	var kmh: float = _kmh
@@ -521,7 +523,7 @@ func _process(delta: float) -> void:
 		_led_brake_mat.albedo_color = Color("#ef4444") if _brake > 0.05 else Color("#334155")
 		_led_brake_mat.emission_energy_multiplier = 3.2 if _brake > 0.05 else 0.15
 	if _led_warn_mat:
-		var pulse: float = 1.0 if sin(_elapsed * 14.0) > 0.0 else 0.2
+		var pulse: float = 1.0 if still or sin(_elapsed * 14.0) > 0.0 else 0.2
 		if is_over:
 			_led_warn_mat.emission = Color("#ef4444")
 			_led_warn_mat.emission_energy_multiplier = 3.4 * pulse

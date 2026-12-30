@@ -10,6 +10,7 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 	_pick(out, "UI_S_GFX", [[0, _tr("UI_Q_0")], [1, _tr("UI_Q_1")], [2, _tr("UI_Q_2")]], hud.quality, func(v: Variant) -> void: hud.set_option("quality", v))
 	_flag(hud, out, "saver")
 	_flag(hud, out, "safe")
+	_flag(hud, out, "still")
 	if OS.has_feature("mobile"):
 		_flag(hud, out, "buzz")
 	out.add_child(UiKit.label(_tr("UI_VOLUME"), "Head"))

@@ -4,7 +4,7 @@ extends RefCounted
 # 사람이 고른 화면·소리·조작 설정. 경력 기록에 함께 남아 다음에 켜도 그대로다.
 # 게임 규칙에는 손대지 않는다.
 
-const FRESH: Dictionary = {"lang": "", "quality": -1, "size": 0, "safe": false, "saver": false, "buzz": true, "mute": false}
+const FRESH: Dictionary = {"lang": "", "quality": -1, "size": 0, "safe": false, "saver": false, "buzz": true, "still": false, "mute": false}
 const SIZES: Array = [1.0, 1.15, 1.3]
 
 
