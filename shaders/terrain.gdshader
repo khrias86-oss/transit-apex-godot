@@ -174,10 +174,12 @@ void fragment() {
 	// 도시 땅: 다져진 흙과 포장
 	col = mix(col, vec3(0.34, 0.335, 0.32) * (0.82 + 0.3 * fine), smoothstep(0.35, 0.75, use.r) * 0.9);
 
-	float shore = h + (fine - 0.5) * 0.22;
+	// 물가: 풀이 모래로 들쭉날쭉 파고들고, 모래에는 잔자갈과 물결 자국이 있다
+	float pebble = texture(ground_albedo, wpos.xz * 0.93).g;
+	float shore = h + (fine - 0.5) * 0.30 + (texture(crag, wpos.xz / 4.6).r - 0.5) * 0.24;
 	float wet = (1.0 - smoothstep(0.02, 0.20, shore)) * (1.0 - airless);
-	float sand = (1.0 - smoothstep(0.20, 0.50, shore)) * (1.0 - airless);
-	col = mix(col, sand_color * (0.78 + 0.36 * fine), sand);
+	float sand = (1.0 - smoothstep(0.24, 0.40, shore)) * (1.0 - airless);
+	col = mix(col, sand_color * mix(vec3(0.62, 0.60, 0.56), vec3(0.80, 0.77, 0.71), fine) * (0.72 + 1.5 * pebble), sand);
 	col = mix(col, sand_color * 0.42, wet * 0.8);
 
 	float slope = 1.0 - clamp(wn.y, 0.0, 1.0);

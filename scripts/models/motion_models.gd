@@ -2329,23 +2329,23 @@ static func _balloon_a(k: MeshKit) -> void:
 		[22.05, 0.14],
 	]
 
-	# LOD 2: <= 120 삼각형 (7각 물방울 주머니 + 상자 바구니)
+	# LOD 2: 하늘에 홀로 떠 있어 윤곽이 잘 보인다. 멀리서도 둥글고 띠 색이 남게 한다
 	if k.lod >= 2:
-		var p2: Array = [[3.65, 1.65], [7.60, 5.10], [14.50, 8.00], [19.40, 5.60], [22.05, 0.15]]
-		_hide(k, BALLOON_RED, 0.06, 0.52)
-		k.lathe(p2, Vector3.ZERO, "y", 7, 1.2, true)
+		for band: Array in [[BALLOON_TEAL, [[3.65, 1.62], [6.10, 3.92], [9.80, 6.65]]], [BALLOON_GOLD, [[9.80, 6.65], [14.50, 8.055], [18.40, 6.55]]], [BALLOON_RED, [[18.40, 6.55], [20.60, 4.05], [22.05, 0.15]]]]:
+			_hide(k, band[0], 0.06, 0.52)
+			k.lathe(band[1], Vector3.ZERO, "y", 40, 1.2, false)
 		k.paint(WICKER_COL, 0.86, 0.0, 0.36)
 		k.box(Vector3(2.15, 1.35, 1.85), Vector3(0.0, 0.68, 0.0), 0.0)
 		return
 
-	# LOD 1: <= 25% of LOD 0 (~360 삼각형: 12각 다색 띠 주머니 + 케이블 4줄 + 바구니)
+	# LOD 1: <= 25% of LOD 0 (~450 삼각형: 24각 다색 띠 주머니 + 케이블 4줄 + 바구니)
 	if k.lod == 1:
 		var p1: Array = [[3.65, 1.62], [5.80, 3.60], [9.80, 6.65], [14.50, 8.00], [18.40, 6.55], [20.90, 3.45], [22.05, 0.14]]
 		var r1: Array = []
 		for pr: Array in p1:
 			var ring: Array = []
-			for j: int in range(12):
-				var a: float = TAU * float(j) / 12.0
+			for j: int in range(24):
+				var a: float = TAU * float(j) / 24.0
 				ring.append(Vector3(cos(a) * float(pr[1]), float(pr[0]), sin(a) * float(pr[1])))
 			r1.append(ring)
 		_loft_spans(k, r1, [
