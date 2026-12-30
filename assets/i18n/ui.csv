@@ -483,3 +483,15 @@ UI_MIXED,이 노선에는 서로 다른 차량이 섞여 다닙니다.,Different
 UI_MIXED_FIX,한 종류로 맞추기,Make them all the same
 UI_BUY_MORE,한 대 더 넣기 %s,Add one more %s
 UI_ALBUM_HAVE,모은 카드,Cards found
+UI_S_TAGS,지도 이름표,Map labels
+UI_S_TAG_PLANT,공장,Industries
+UI_S_TAG_TOWN,도시,Towns
+UI_S_TAG_STATION,내 역,My stations
+UI_TAG_OFF,숨김,Hide
+UI_TAG_NAME,이름만,Name
+UI_TAG_MAKES,생산물,Output
+UI_TAG_ALL,필요·생산,In and out
+UI_TAG_POP,인구까지,Population
+UI_TAG_WAIT,대기까지,Waiting
+UI_TAG_IN,필요,Needs
+UI_TAG_OUT,생산,Makes

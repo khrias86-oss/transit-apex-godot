@@ -44,21 +44,25 @@ func _draw() -> void:
 		return
 	var taken: Array[Rect2] = covered.call() if covered.is_valid() else [] as Array[Rect2]
 	var dist: float = camera.global_position.y
-	for t: Dictionary in engine.state["towns"]:
-		var sub: String = "%s%d" % [tr("UI_POP"), int(t["population"])]
+	var town_tag: int = int(Options.read("tag_town"))
+	var stop_tag: int = int(Options.read("tag_station"))
+	for t: Dictionary in engine.state["towns"] if town_tag > 0 else []:
+		var sub: String = "%s%d" % [tr("UI_POP"), int(t["population"])] if town_tag > 1 else ""
 		if dist < 9.0:
 			continue  # 거리 높이에서는 이름표가 건물을 가린다
-		_tag(taken, _screen(Vector2(t["x"], t["y"]), 8.5), Names.t(t["name"]), sub, UiKit.TEXT, true)
-	for s: Dictionary in engine.state["stations"]:
+		_tag(taken, _screen(Vector2(t["x"], t["y"]), 8.5), Names.t(t["name"]), [[sub, UiKit.DIM]], UiKit.TEXT, true)
+	for s: Dictionary in engine.state["stations"] if stop_tag > 0 else []:
 		if s["owner_id"] != "player":
 			continue
 		var n: int = 0
 		for c: String in s["waiting"]:
 			n += int(s["waiting"][c])
-		_tag(taken, _screen(Vector2(s["x"], s["y"]), 3.2), Names.station(s), "%s %d" % [tr("UI_WAITING"), n], UiKit.SKY, false)
-	if dist < 70.0:
+		_tag(taken, _screen(Vector2(s["x"], s["y"]), 3.2), Names.station(s), [["%s %d" % [tr("UI_WAITING"), n] if stop_tag > 1 else "", UiKit.DIM]], UiKit.SKY, false)
+	# 멀어지면 이름만 남기고, 지도 전체를 볼 때는 도시만 남긴다
+	var plant_tag: int = int(Options.read("tag_plant"))
+	if plant_tag > 0 and dist < 420.0:
 		for i: Dictionary in engine.state["industries"]:
-			_tag(taken, _screen(Vector2(i["x"], i["y"]), 4.2), Names.industry(i), "", UiKit.GOLD if int(i["owner_shares"].get("player", 0)) > 0 else UiKit.DIM, false)
+			_tag(taken, _screen(Vector2(i["x"], i["y"]), 7.0), Names.industry(i), _plant_lines(i, plant_tag) if dist < 170.0 else [], UiKit.GOLD if int(i["owner_shares"].get("player", 0)) > 0 else UiKit.TEXT, false)
 	_draw_picks()
 	for p: Dictionary in _popups:
 		var a: float = float(p["age"])
@@ -89,15 +93,37 @@ func _draw_picks() -> void:
 		draw_string(_bold, head + Vector2(-w * 0.5, 6), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, c)
 
 
-func _tag(taken: Array[Rect2], at: Vector2, title: String, sub: String, color: Color, big: bool) -> void:
+# 공장 이름 아래에 붙는 줄: 필요한 것은 주황, 만드는 것은 초록
+func _plant_lines(ind: Dictionary, mode: int) -> Array:
+	var out: Array = []
+	if mode >= 3 and not (ind["accepts"] as Array).is_empty():
+		out.append(["%s %s" % [tr("UI_TAG_IN"), _cargo_list(ind["accepts"])], Color("#ffb87a")])
+	if mode >= 2 and not (ind["produces"] as Array).is_empty():
+		out.append(["%s %s" % [tr("UI_TAG_OUT"), _cargo_list(ind["produces"])], Color("#8fe3b8")])
+	return out
+
+
+# 지금 시대에 나오는 것만, 셋까지 적고 나머지는 개수로
+func _cargo_list(ids: Array) -> String:
+	var now: Array = ids.filter(func(c: String) -> bool: return int(GameData.CARGOS[c].get("era", 1)) <= int(engine.state["era"]))
+	if now.is_empty():
+		now = ids
+	var text: String = ", ".join(now.slice(0, 3).map(func(c: String) -> String: return Names.cargo(c)))
+	return text if now.size() <= 3 else text + " +%d" % (now.size() - 3)
+
+
+func _tag(taken: Array[Rect2], at: Vector2, title: String, lines: Array, color: Color, big: bool) -> void:
 	if at.x < -40 or at.y < -20 or at.x > size.x + 40 or at.y > size.y + 20:
 		return
 	var fs: int = 14 if big else 13
-	var f: Font = _bold if big else _font
+	var f: Font = _bold
 	var w1: float = f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w2: float = _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x if sub != "" else 0.0
+	var subs: Array = lines.filter(func(l: Array) -> bool: return l[0] != "")
+	var w2: float = 0.0
+	for l: Array in subs:
+		w2 = maxf(w2, _font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
 	var w: float = maxf(w1, w2) + 14.0
-	var h: float = (fs + 8.0) + (15.0 if sub != "" else 0.0)
+	var h: float = (fs + 8.0) + 15.0 * float(subs.size())
 	var r := Rect2(at.x - w * 0.5, at.y - h, w, h)
 	for o: Rect2 in taken:
 		if o.intersects(r):
@@ -105,5 +131,6 @@ func _tag(taken: Array[Rect2], at: Vector2, title: String, sub: String, color: C
 	taken.append(r)
 	draw_style_box(UiKit.box(Color(UiKit.INK, 0.74), 7, 0), r)
 	draw_string(f, Vector2(at.x - w1 * 0.5, r.position.y + fs + 2.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
-	if sub != "":
-		draw_string(_font, Vector2(at.x - w2 * 0.5, r.position.y + fs + 15.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.DIM)
+	for k: int in range(subs.size()):
+		var wide: float = _font.get_string_size(subs[k][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(_font, Vector2(at.x - wide * 0.5, r.position.y + fs + 15.0 * float(k + 1)), subs[k][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, subs[k][1])
