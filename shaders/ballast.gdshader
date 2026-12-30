@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D noise : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform vec3 stone_a : source_color = vec3(0.47, 0.44, 0.40);
 uniform vec3 stone_b : source_color = vec3(0.30, 0.275, 0.25);
+uniform float rust = 1.0;             // 공기가 없으면 녹도 없다
 
 varying vec3 wp;
 varying vec3 wn;
@@ -56,7 +57,7 @@ void fragment() {
 		rough = 0.85;
 	}
 	// 레일에서 떨어진 녹
-	col = mix(col, vec3(0.26, 0.17, 0.11), COLOR.r * (0.35 + 0.3 * broad));
+	col = mix(col, vec3(0.26, 0.17, 0.11), COLOR.r * rust * (0.35 + 0.3 * broad));
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = 0.2;

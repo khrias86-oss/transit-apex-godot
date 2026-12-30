@@ -16,7 +16,7 @@ const LIST: Dictionary = {
 	"moon": {"water": -9.0, "hill": 0.24, "mtn": 0.46, "rivers": 0, "forest": 9.0, "world": "space",
 		"look": {"airless": 1.0, "trees": 0.0, "dry": 0.0, "ground": Vector3(1.02, 1.0, 0.97), "sand": Color("#8a8a88"), "rock": Vector3(0.62, 0.62, 0.64), "snow": 99.0, "crops": false, "sky": "moon"}, "rule": {"craters": 90, "gravity": 0.17}},
 	"mars": {"water": -9.0, "hill": 0.22, "mtn": 0.44, "rivers": 0, "forest": 9.0, "world": "space",
-		"look": {"airless": 0.8, "trees": 0.0, "dry": 1.0, "ground": Vector3(1.55, 0.78, 0.50), "sand": Color("#b0673f"), "rock": Vector3(1.25, 0.66, 0.44), "snow": 99.0, "crops": false, "sky": "mars"}, "rule": {"craters": 40, "gravity": 0.38, "dust": true}}
+		"look": {"airless": 0.8, "trees": 0.0, "dry": 1.0, "ground": Vector3(1.18, 0.74, 0.52), "sand": Color("#a56f4c"), "rock": Vector3(1.02, 0.67, 0.50), "snow": 99.0, "crops": false, "sky": "mars"}, "rule": {"craters": 40, "gravity": 0.38, "dust": true}}
 }
 
 

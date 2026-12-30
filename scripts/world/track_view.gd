@@ -19,6 +19,8 @@ var _skipped: Dictionary = {}     # 구간 열쇠 → {노선 id}
 var _seen_keys: Dictionary = {}   # 노선 id → 지나는 구간 열쇠(빠진 곳을 찾는 데 쓴다)
 var _ballast: ShaderMaterial
 var _sleeper: Mesh
+var _wood: Mesh
+var _alloy: Mesh
 var _wire_mat: StandardMaterial3D
 
 
@@ -33,18 +35,30 @@ func setup(wb: WorldBuilder3D) -> void:
 	_ballast = ShaderMaterial.new()
 	_ballast.shader = load("res://shaders/ballast.gdshader")
 	_ballast.set_shader_parameter("noise", ModelLib.noise())
-	var k := MeshKit.new(1)
-	k.paint(Color("#5d4a38"), 0.9, 0.0, 0.6).box(Vector3(2.6, 0.2, 0.26), Vector3(0, 0.0, 0), 0.02)
-	for s: float in [-0.72, 0.72]:
-		k.iron().box(Vector3(0.34, 0.05, 0.2), Vector3(s, 0.115, 0), 0.0)
-	_sleeper = k.commit()
+	_wood = _tie(Color("#5d4a38"), 0.9)
+	_alloy = _tie(Color("#8d949c"), 0.55)
+	_sleeper = _wood
 	_wire_mat = StandardMaterial3D.new()
 	_wire_mat.albedo_color = Color("#3a4a44")
 	_wire_mat.metallic = 0.8
 	_wire_mat.roughness = 0.4
 
 
+# 침목 하나. 지구에서는 나무, 달과 화성에서는 회색 합성재(나무를 실어 나를 까닭이 없다)
+static func _tie(c: Color, rough: float) -> Mesh:
+	var k := MeshKit.new(1)
+	k.paint(c, rough, 0.0, 0.6).box(Vector3(2.6, 0.2, 0.26), Vector3(0, 0.0, 0), 0.02)
+	for s: float in [-0.72, 0.72]:
+		k.iron().box(Vector3(0.34, 0.05, 0.2), Vector3(s, 0.115, 0), 0.0)
+	return k.commit()
+
+
 func clear() -> void:
+	var land: String = "" if world == null or world.engine == null else String(world.engine.state["config"].get("preset", ""))
+	_sleeper = _alloy if land in ["moon", "mars"] else _wood
+	_ballast.set_shader_parameter("rust", 0.0 if land in ["moon", "mars"] else 1.0)
+	_ballast.set_shader_parameter("stone_a", {"moon": Color("#77787c"), "mars": Color("#8f6248")}.get(land, Color(0.47, 0.44, 0.40)))
+	_ballast.set_shader_parameter("stone_b", {"moon": Color("#4b4c50"), "mars": Color("#5e3d2c")}.get(land, Color(0.30, 0.275, 0.25)))
 	for c: Node in get_children():
 		c.queue_free()
 	lanes.clear(); _sig.clear(); _nodes.clear(); _owner.clear(); _skipped.clear(); _seen_keys.clear()
