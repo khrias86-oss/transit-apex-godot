@@ -258,5 +258,5 @@
 | assets/textures/veh_rivet_iron_roughness.png | 질감(PNG) | 출처 기록 없음(생성 도구인지 코드로 그린 것인지 확인 못함) | 알 수 없음 | git 기록은 추가 커밋뿐: 29e3994 khrias86-oss 2026-12-28 | 확인 필요 |
 
 | assets/audio/jazz_*.ogg (10곡) | 음악 | tools/audio/make_jazz.py가 지음. 악기 소리는 VCSL, VSCO 2 CE (github.com/sgossner) | 곡: 직접 만듦, 악기 녹음: CC0 1.0 | 두 저장소의 LICENSE가 CC0 1.0 | 사용 가능 |
-| assets/intro/*.jpg | 첫 화면 그림 | 게임 모형을 tests/visual/poster_shot.gd로 찍고 하늘은 tools/art/sky.py로 그림 | 직접 만듦 | 저장소 안의 코드로 다시 만들 수 있음 | 사용 가능 |
+| assets/intro/*.jpg | 첫 화면 그림 | 게임 모형을 tools/art/export_models.gd로 꺼내 tools/art/scene_*.py(블렌더 Cycles)로 그림. 지구는 tools/art/sky.py | 직접 만듦 | 저장소 안의 코드로 다시 만들 수 있음 | 사용 가능 |
 | assets/intro/logo.png | 로고 | 글자꼴 Cinzel (google/fonts, The Cinzel Project Authors), 꾸밈은 직접 | SIL OFL 1.1 | fonts.google.com/specimen/Cinzel, ofl/cinzel/OFL.txt | 사용 가능 |
