@@ -33,6 +33,7 @@ var _drag_via: int = -1
 var _quote: Dictionary = {}
 var _speed_before_drive: int = 1
 var _guide_from := Vector3.ZERO
+var cloud := Cloud.new()
 
 
 # 웹에서 켜지는 데 걸린 시간을 나눠 적는다(?check 화면에 나온다)
@@ -98,10 +99,16 @@ func _ready() -> void:
 	if warm_first and use_autosave and FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		had_save = bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
 	_focus_start()
+	add_child(cloud)
+	hud.cloud = cloud
+	if use_autosave:
+		cloud.setup(self)
+		cloud.changed.connect(hud.title.account_changed)
 	if use_autosave or soak:
 		hud.title.open(had_save)
 		if IntroView.wanted():
 			hud._root.add_child(IntroView.new())
+		cloud.check()
 	if soak:
 		var lab := Soak.new()
 		add_child(lab)
@@ -205,6 +212,21 @@ func _option(key: String) -> void:
 		Quality.apply_scale(get_window())
 	elif key == "quality":
 		Quality.apply(self, hud.quality)
+
+
+func save_now() -> void:
+	_autosave()
+
+
+# 아이디로 받아 온 저장을 펼친다
+func reload_saves() -> void:
+	audio_mgr.set_levels(Career.d.get("audio", {}))
+	Options.apply_global()
+	if FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
+		engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)
+	_focus_start()
+	hud.restyle()
+	hud.open_title()
 
 
 func _saves_loaded(ok: bool) -> void:
@@ -320,12 +342,17 @@ func _autosave() -> void:
 		if use_autosave:
 			Career.save_file()
 			engine.save_to_file(TycoonEngine.AUTOSAVE_PATH)
+			if not cloud._busy:
+				cloud.nudge()
 
 
 func _notification(what: int) -> void:
 	# 앱이 뒤로 가거나 닫힐 때 진행을 잃지 않게 저장한다
 	if engine != null and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		_autosave()
+		cloud.nudge(true)
+	elif engine != null and what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		cloud.returned()
 
 
 # 첫 화면은 추천 노선의 두 도시가 함께 보이게 잡는다

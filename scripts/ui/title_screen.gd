@@ -126,6 +126,7 @@ func show_page() -> void:
 		"album": _album(body, s)
 		"arcade": _arcade(body)
 		"settings": _settings(body)
+		"account": _account(body)
 
 
 func _menu(s: Vector2) -> VBoxContainer:
@@ -161,7 +162,7 @@ func _menu(s: Vector2) -> VBoxContainer:
 			close()
 			resumed.emit(), "Primary", "play"))
 	var tabs: Array = []
-	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["settings", "wrench"]]:
+	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["account", "world"], ["settings", "wrench"]]:
 		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "TabOn" if page == t[0] else "Tab", t[1], s.y > s.x)
 		if s.x > s.y:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -502,6 +503,32 @@ func _arcade(body: VBoxContainer) -> void:
 		var record: Label = UiKit.label("%s  %d" % [tr("UI_AR_BEST"), best], "Dim")
 		record.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_child(UiKit.card([UiKit.row([head, stars]), UiKit.label(Cast.t(g["text"]), "Dim", true), UiKit.row([record, b])]))
+
+
+# 다른 기기에서 이어 하기
+func _account(body: VBoxContainer) -> void:
+	var c: Cloud = hud.cloud
+	body.add_child(UiKit.label(tr("UI_T_ACCOUNT"), "Title"))
+	if not c.signed_in():
+		body.add_child(UiKit.label(tr("CL_INTRO"), "", true))
+		body.add_child(UiKit.row([UiKit.button(tr("CL_SIGNUP"), func() -> void: c.open_form("signup"), "Primary", "", true), UiKit.button(tr("CL_LOGIN"), func() -> void: c.open_form("login"), "", "", true)]))
+		body.add_child(UiKit.label(tr("CL_PRIVACY"), "Dim", true))
+		return
+	var when: String = tr("CL_NEVER") if c.synced_at == 0 else Time.get_time_string_from_unix_time(c.synced_at + int(Time.get_time_zone_from_system()["bias"]) * 60).left(5)
+	body.add_child(UiKit.card([UiKit.stat(tr("CL_ID"), String(c.acct["id"])), UiKit.stat(tr("CL_STATE"), tr("CL_S_" + c.status.to_upper()), UiKit.BAD if c.status in ["offline", "ask"] else UiKit.GOOD), UiKit.stat(tr("CL_LAST"), when)]))
+	body.add_child(UiKit.button(tr("CL_SYNC"), func() -> void:
+		if c.status == "ask":
+			c.status = "ok"
+		c.check(), "Primary"))
+	body.add_child(UiKit.label(tr("CL_HOW"), "Dim", true))
+	body.add_child(UiKit.button(tr("CL_LOGOUT"), func() -> void: c.sign_out()))
+	body.add_child(UiKit.label(tr("CL_PRIVACY"), "Dim", true))
+	body.add_child(UiKit.button(tr("CL_ERASE"), func() -> void: c.open_form("erase"), "Danger"))
+
+
+func account_changed() -> void:
+	if visible and page == "account":
+		redraw()
 
 
 func _settings(body: VBoxContainer) -> void:

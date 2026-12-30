@@ -673,3 +673,50 @@ UI_INTRO_1,"1950년, 증기기관차 한 대로 시작합니다",1950. It starts
 UI_INTRO_2,땅과 바다와 하늘을 하나로 잇고,"Link land, sea and sky"
 UI_INTRO_3,고속열차가 달리는 대도시로 키워서,Grow cities where bullet trains run
 UI_INTRO_4,마침내 달까지 갑니다,Then take it all the way to the Moon
+UI_T_ACCOUNT,이어 하기,Account
+CL_INTRO,아이디를 만들면 휴대폰과 태블릿과 컴퓨터에서 같은 회사를 이어서 할 수 있습니다. 아이디가 없어도 이 기기에서는 그대로 할 수 있습니다.,"Make an ID to carry on with the same company on your phone, tablet and computer. You can also play on this device without one."
+CL_SIGNUP,새 아이디 만들기,Create ID
+CL_LOGIN,로그인,Log in
+CL_LOGOUT,로그아웃,Log out
+CL_ERASE,아이디와 서버 저장 지우기,Delete ID and online saves
+CL_ERASE_B,서버에 있는 아이디와 저장이 모두 지워지고 되돌릴 수 없습니다. 이 기기의 저장은 남습니다. 비밀번호를 적어 주세요.,"Your ID and online saves will be deleted for good. Saves on this device stay. Enter your password."
+CL_ERASED,아이디를 지웠습니다,ID deleted
+CL_ID,아이디,ID
+CL_PW,비밀번호,Password
+CL_PW2,비밀번호 한 번 더,Password again
+CL_RULE,아이디는 한글·영문·숫자 2~20자. 비밀번호는 8자 이상이며 다른 곳에서 쓰지 않는 것으로 정해 주세요. 이메일을 받지 않아 비밀번호를 잊으면 찾아 드릴 수 없습니다.,"ID: 2 to 20 letters or digits. Password: at least 8 characters, not one you use elsewhere. We do not ask for email, so a lost password cannot be recovered."
+CL_LOGIN_B,다른 기기에서 만든 아이디를 적어 주세요.,Enter the ID you made on your other device.
+CL_WAIT,잠시만 기다려 주세요…,One moment…
+CL_HELLO,%s 님으로 이어 합니다,Playing as %s
+CL_PRIVACY,서버에는 아이디와 알아볼 수 없게 바꾼 비밀번호와 게임 저장과 기기 종류만 남습니다.,"The server keeps only your ID, a scrambled password, your game saves and the kind of device."
+CL_HOW,한 달이 지나거나 게임을 나갈 때 스스로 올라갑니다. 기기를 바꾸기 전에 위의 시각을 보거나 지금 맞추기를 누르면 확실합니다.,"Saves go up as months pass and when you leave. Before switching devices, check the time or press Sync now."
+CL_STATE,상태,Status
+CL_LAST,마지막으로 맞춘 시각,Last synced
+CL_NEVER,아직 없음,Not yet
+CL_SYNC,지금 맞추기,Sync now
+CL_S_OK,연결됨,Connected
+CL_S_BUSY,맞추는 중,Syncing
+CL_S_OFFLINE,연결 안 됨 · 이 기기에는 저장됨,Offline · saved on this device
+CL_S_ASK,어느 쪽을 이을지 골라 주세요,Choose which game to keep
+CL_S_OFF,로그아웃됨,Logged out
+CL_PULLED,다른 기기에서 하던 게임을 이어 왔습니다,Picked up the game from your other device
+CL_ASK,어느 게임을 이을까요?,Which game do you want?
+CL_ASK_B,고른 쪽으로 두 기기가 같아집니다.,Both devices will use the one you choose.
+CL_THERE,서버: %s에서 %s,Online: %s · %s
+CL_HERE,이 기기,This device
+CL_NOTE,%s · %s · Lv.%d · %s · %.1f시간,%s · %s · Lv.%d · %s · %.1f h
+CL_TAKE,서버의 게임 잇기,Use the online game
+CL_KEEP,이 기기의 게임 잇기,Use this device's game
+CL_AGO_M,%d분 전,%d min ago
+CL_AGO_H,%d시간 전,%d h ago
+CL_AGO_D,%d일 전,%d days ago
+CL_E_AGAIN,비밀번호 두 개가 다릅니다.,The passwords do not match.
+CL_E_ID,아이디는 한글·영문·숫자 2~20자로 정해 주세요.,Use 2 to 20 letters or digits for the ID.
+CL_E_PW,비밀번호는 8자 이상으로 정해 주세요.,Use at least 8 characters for the password.
+CL_E_TAKEN,이미 있는 아이디입니다. 다른 이름을 골라 주세요.,That ID is taken. Try another.
+CL_E_WRONG,아이디나 비밀번호가 맞지 않습니다.,Wrong ID or password.
+CL_E_LOCKED,여러 번 틀려서 15분 동안 잠겼습니다. 잠시 뒤에 다시 해 주세요.,Too many tries. Please wait 15 minutes.
+CL_E_BUSY,지금은 처리할 수 없습니다. 잠시 뒤에 다시 해 주세요.,Not available right now. Try again shortly.
+CL_E_OFFLINE,서버에 닿지 못했습니다. 인터넷 연결을 확인해 주세요.,Could not reach the server. Check your connection.
+CL_E_TOKEN,로그인이 풀렸습니다. 다시 로그인해 주세요.,You were logged out. Please log in again.
+CL_E_BAD,받아 온 저장을 읽지 못했습니다. 이 기기의 게임은 그대로입니다.,The online save could not be read. Your game here is unchanged.

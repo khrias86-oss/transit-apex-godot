@@ -37,6 +37,8 @@ signal line_focus_requested(route_id: String)
 signal command_done(res: Dictionary)
 signal title_opened
 
+var cloud: Cloud
+
 var engine: TycoonEngine
 var labels: MapLabels
 var is_muted: bool = false
@@ -1008,6 +1010,13 @@ func ask(title: String, body: String, cmd: Dictionary, look: String = "Danger") 
 	_open_modal(title, body, [UiKit.button(title, func() -> void:
 		_modal.visible = false
 		command(cmd), look), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
+
+
+# 고를 것마다 [글, 할 일, 모양]
+func choose(title: String, body: String, picks: Array) -> void:
+	_open_modal(title, body, picks.map(func(p: Array) -> Button: return UiKit.button(p[0], func() -> void:
+		_modal.visible = false
+		(p[1] as Callable).call(), p[2])))
 
 
 # 목표 한 줄을 사람 말로
