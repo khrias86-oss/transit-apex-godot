@@ -408,7 +408,8 @@ func _apply_quality() -> void:
 	environment.ssr_fade_in = 0.12
 	environment.ssr_fade_out = 1.8
 	environment.ssr_depth_tolerance = 0.20
-	environment.sdfgi_enabled = use_pc_fx
+	# 간접광(SDFGI)은 넓은 지도에서 하늘색을 그늘에 그대로 퍼 올려 그림자가 새파래진다. 무겁기만 해서 쓰지 않는다
+	environment.sdfgi_enabled = false
 	environment.sdfgi_use_occlusion = use_pc_fx
 	environment.sdfgi_cascades = 4
 	environment.sdfgi_max_distance = 128.0
@@ -539,7 +540,7 @@ func _apply_atmosphere() -> void:
 		# PC와 iPad 렌더러는 같은 값이라도 밝은 곳이 하얗게 뜨고 색이 옅다. 웹 화면과 같은 짙기로 맞춘다
 		var day: float = 1.0 - float(s["night"])
 		# 노을은 원래 어둑하므로 낮만 누른다
-		environment.tonemap_exposure *= lerpf(1.0, lerpf(0.88, 0.70, clampf(float(w["sun_mult"]), 0.0, 1.0)), day * (1.0 - smoothstep(0.98, 1.25, float(s["exposure"])))) * lerpf(1.0, 1.18, smoothstep(0.98, 1.25, float(s["exposure"])))
+		environment.tonemap_exposure *= lerpf(1.0, lerpf(0.88, 0.80, clampf(float(w["sun_mult"]), 0.0, 1.0)), day * (1.0 - smoothstep(0.98, 1.25, float(s["exposure"])))) * lerpf(1.0, 1.18, smoothstep(0.98, 1.25, float(s["exposure"])))
 		environment.adjustment_contrast += 0.12 * day
 		environment.adjustment_saturation += 0.12 * day
 		# 간접광까지 더해져 그늘이 새파래지므로 주변빛의 푸른기를 덜어 낸다
