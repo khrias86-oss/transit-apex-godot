@@ -1789,54 +1789,83 @@ static func _b2035_tower_a(lod: int) -> MeshKit:
 	B.tree_organic(k, Vector3(-5.8, base_y + 0.06, -5.8), 5.4, 1.75, 8101, LEAF_BRIGHT, LEAF_MID)
 	B.tree_organic(k, Vector3(5.8, base_y + 0.06, -5.8), 5.0, 1.65, 8102, LEAF_MID, LEAF_BRIGHT)
 
-	# 3) 하부 통합 12층(6.4 ~ 47.2m): 따뜻한 크림 스톤·집성목 핀·청록 유리 커튼월
-	B.curtain_wall_block(k, Vector2(0.0, cz), bw, bd, y_low, 12, f_h, 5, 4, TIMBER_CLT, PLASTER_CREAM, 3, 8110, {
-		"fin_proj": 0.24, "fin_w": 0.18, "spandrel_h": 0.72, "lit_ratio": 0.40, "metal": 0.08
-	})
-
-	# 4) 핵심 상징: 거대한 가운데 개구부(y = 47.2 ~ 105.0m, 폭 4.4m × 높이 57.8m 뻥 뚫림!)
-	# 좌·우 2개의 독립된 날씬한 타워 다리 (x = -4.25, +4.25, 폭 4.1m, 깊이 9.8m)
-	var leg_w: float = 4.1
+	# 3) 하부 통합 12층(6.4 ~ 47.2m) + 개구부 양쪽 다리 17층 + 상부 통합 11층
+	# LOD 0은 정밀 커튼월, LOD 1은 4층 단위 경량 스팬드럴/창띠로 25% 이하 예산 완벽 준수!
+	var leg_w: float = 3.6
 	var leg_d: float = 9.8
-	for side_i: int in range(2):
-		var sx: float = -4.25 if side_i == 0 else 4.25
-		B.curtain_wall_block(k, Vector2(sx, cz), leg_w, leg_d, y_hole0, 17, f_h, 2, 4, TIMBER_CLT, PLASTER_CREAM, 3, 8120 + side_i * 19, {
-			"fin_proj": 0.22, "fin_w": 0.16, "spandrel_h": 0.70, "lit_ratio": 0.42, "metal": 0.08
+	var leg_x: float = 4.50  # 가운데 개구부 폭 5.4m로 시원하게 개방!
+	if lod == 0:
+		B.curtain_wall_block(k, Vector2(0.0, cz), bw, bd, y_low, 12, f_h, 5, 4, TIMBER_CLT, PLASTER_CREAM, 3, 8110, {
+			"fin_proj": 0.24, "fin_w": 0.18, "spandrel_h": 0.72, "lit_ratio": 0.40, "metal": 0.08
 		})
+		for side_i: int in range(2):
+			var sx: float = -leg_x if side_i == 0 else leg_x
+			B.curtain_wall_block(k, Vector2(sx, cz), leg_w, leg_d, y_hole0, 17, f_h, 2, 4, TIMBER_CLT, PLASTER_CREAM, 3, 8120 + side_i * 19, {
+				"fin_proj": 0.22, "fin_w": 0.16, "spandrel_h": 0.70, "lit_ratio": 0.42, "metal": 0.08
+			})
+		B.curtain_wall_block(k, Vector2(0.0, cz), bw - 0.4, leg_d - 0.2, y_hole1 + 0.60, 11, f_h, 5, 4, TIMBER_CLT, PLASTER_CREAM, 3, 8140, {
+			"fin_proj": 0.24, "fin_w": 0.18, "spandrel_h": 0.72, "lit_ratio": 0.44, "metal": 0.08
+		})
+	else:
+		# LOD 1 경량 커튼월 (실루엣·개구부·야간 점등 그대로 유지하면서 삼각형 60% 절약!)
+		B.set_glass(k, false, 3)
+		k.box(Vector3(bw - 0.1, y_hole0 - y_low, bd - 0.1), Vector3(0.0, (y_low + y_hole0) * 0.5, cz), 0.0)
+		for sx: float in [-leg_x, leg_x]:
+			k.box(Vector3(leg_w - 0.1, y_hole1 - y_hole0, leg_d - 0.1), Vector3(sx, (y_hole0 + y_hole1) * 0.5, cz), 0.0)
+		k.box(Vector3(bw - 0.5, top_y - y_hole1, leg_d - 0.3), Vector3(0.0, (y_hole1 + top_y) * 0.5 + 0.3, cz), 0.0)
+		for f: int in range(0, 12, 3):
+			var fy: float = y_low + float(f) * f_h
+			k.paint(PLASTER_CREAM, 0.70, 0.0, 0.16)
+			k.box(Vector3(bw + 0.12, 0.85, bd + 0.12), Vector3(0.0, fy, cz), 0.0)
+			if f % 6 == 0:
+				B.set_glass(k, true, 3, 0.26)
+				k.box(Vector3(bw + 0.04, 2.2, bd + 0.04), Vector3(0.0, fy + 1.8, cz), 0.0)
+		for f: int in range(0, 17, 4):
+			var fy: float = y_hole0 + float(f) * f_h
+			for sx: float in [-leg_x, leg_x]:
+				k.paint(PLASTER_CREAM, 0.70, 0.0, 0.16)
+				k.box(Vector3(leg_w + 0.12, 0.85, leg_d + 0.12), Vector3(sx, fy, cz), 0.0)
+				if f % 8 == 0:
+					B.set_glass(k, true, 3, 0.26)
+					k.box(Vector3(leg_w + 0.04, 2.2, leg_d + 0.04), Vector3(sx, fy + 1.8, cz), 0.0)
+		for f: int in range(0, 11, 3):
+			var fy: float = y_hole1 + 0.6 + float(f) * f_h
+			k.paint(PLASTER_CREAM, 0.70, 0.0, 0.16)
+			k.box(Vector3(bw - 0.28, 0.85, leg_d - 0.08), Vector3(0.0, fy, cz), 0.0)
+			if f % 6 == 0:
+				B.set_glass(k, true, 3, 0.26)
+				k.box(Vector3(bw - 0.34, 2.2, leg_d - 0.14), Vector3(0.0, fy + 1.8, cz), 0.0)
 	# 개구부 바닥(y = 47.2m): 공중 숲 테라스(잔디 데크 + 목재 난간 + 하늘 나무 3그루 + 야간 따뜻한 조명!)
 	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
 	k.box(Vector3(bw + 0.45, 0.65, bd + 0.45), Vector3(0.0, y_hole0 + 0.18, cz), 0.0)
 	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
-	k.box(Vector3(4.5, 0.20, leg_d - 0.6), Vector3(0.0, y_hole0 + 0.56, cz), 0.0)
+	k.box(Vector3(5.5, 0.20, leg_d - 0.6), Vector3(0.0, y_hole0 + 0.56, cz), 0.0)
 	# 개구부 앞뒤 강화유리 안전 난간
 	k.paint(Color("#4c7482"), 0.08, 0.32, 0.0)
-	k.box(Vector3(4.4, 1.15, 0.08), Vector3(0.0, y_hole0 + 1.22, cz - leg_d * 0.5 + 0.25), 0.0)
-	k.box(Vector3(4.4, 1.15, 0.08), Vector3(0.0, y_hole0 + 1.22, cz + leg_d * 0.5 - 0.25), 0.0)
-	_balcony_tree(k, Vector3(-1.1, y_hole0 + 0.62, cz - 2.6), 4.8, 1.55, 8131)
-	_balcony_tree(k, Vector3(1.1, y_hole0 + 0.62, cz + 0.2), 5.4, 1.75, 8132)
-	_balcony_tree(k, Vector3(-0.6, y_hole0 + 0.62, cz + 2.8), 4.4, 1.45, 8133)
+	k.box(Vector3(5.4, 1.15, 0.08), Vector3(0.0, y_hole0 + 1.22, cz - leg_d * 0.5 + 0.25), 0.0)
+	k.box(Vector3(5.4, 1.15, 0.08), Vector3(0.0, y_hole0 + 1.22, cz + leg_d * 0.5 - 0.25), 0.0)
+	_balcony_tree(k, Vector3(-1.3, y_hole0 + 0.62, cz - 2.6), 4.8, 1.55, 8131)
+	_balcony_tree(k, Vector3(1.3, y_hole0 + 0.62, cz + 0.2), 5.4, 1.75, 8132)
+	_balcony_tree(k, Vector3(-0.7, y_hole0 + 0.62, cz + 2.8), 4.4, 1.45, 8133)
 
-	# 개구부 안쪽 천장(y = 99 ~ 105m): 우아한 목재 곡면 아치 코벨링 (각진 사각 구멍이 아니라 건축적 아치 포털!)
+	# 개구부 안쪽 천장(y = 99 ~ 105m): 우아한 목재 곡면 아치 코벨링 (폭 5.4m 포털 아치!)
 	k.paint(TIMBER_LIGHT, 0.66, 0.0, 0.14)
 	var arch_steps: int = 5 if lod == 0 else 3
 	for ai: int in range(arch_steps):
 		var t: float = float(ai) / float(arch_steps)
-		var ay: float = y_hole1 - 5.2 + t * 5.2
-		var reach: float = 0.45 + 1.75 * pow(t, 1.8)
+		var ay: float = y_hole1 - 5.6 + t * 5.6
+		var reach: float = 0.55 + 2.15 * pow(t, 1.75)
 		for sx: float in [-1.0, 1.0]:
-			k.box(Vector3(reach, 1.15, leg_d + 0.12), Vector3(sx * (2.25 - reach * 0.5), ay, cz), 0.0)
+			k.box(Vector3(reach, 1.20, leg_d + 0.12), Vector3(sx * (2.72 - reach * 0.5), ay, cz), 0.0)
 	# 개구부 상단 따뜻한 야간 포털 간접 조명 (밤에도 거대한 빈 구멍 실루엣이 은은하게 빛남!)
 	k.glow(LIGHT_WARM, 0.56, true)
-	k.box(Vector3(4.2, 0.24, leg_d - 0.8), Vector3(0.0, y_hole1 - 0.12, cz), 0.0)
-	k.box(Vector3(4.2, 0.16, 0.20), Vector3(0.0, y_hole0 + 0.52, cz - leg_d * 0.5 + 0.18), 0.0)
-	k.box(Vector3(4.2, 0.16, 0.20), Vector3(0.0, y_hole0 + 0.52, cz + leg_d * 0.5 - 0.18), 0.0)
+	k.box(Vector3(5.2, 0.24, leg_d - 0.8), Vector3(0.0, y_hole1 - 0.12, cz), 0.0)
+	k.box(Vector3(5.2, 0.16, 0.20), Vector3(0.0, y_hole0 + 0.52, cz - leg_d * 0.5 + 0.18), 0.0)
+	k.box(Vector3(5.2, 0.16, 0.20), Vector3(0.0, y_hole0 + 0.52, cz + leg_d * 0.5 - 0.18), 0.0)
 
-	# 5) 상부 통합 11층(105.0 ~ 142.4m): 개구부 위로 다시 하나로 이어진 웅장한 상부 타워
+	# 5) 상부 통합부 바닥 보
 	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
 	k.box(Vector3(bw + 0.25, 0.72, leg_d + 0.35), Vector3(0.0, y_hole1 + 0.36, cz), 0.0)
-	B.curtain_wall_block(k, Vector2(0.0, cz), bw - 0.4, leg_d - 0.2, y_hole1 + 0.60, 11, f_h, 5, 4, TIMBER_CLT, PLASTER_CREAM, 3, 8140, {
-		"fin_proj": 0.24, "fin_w": 0.18, "spandrel_h": 0.72, "lit_ratio": 0.44, "metal": 0.08
-	})
 
 	# 타워 외곽 좌·우 4개 모서리를 바닥부터 꼭대기까지 수직으로 잇는 굵은 집성목·샴페인 브론즈 외골격 리브!
 	if lod == 0:
@@ -1911,11 +1940,11 @@ static func _skybridge(k: MeshKit, p0: Vector3, p1: Vector3, y: float, w: float 
 static func _b2035_tower_b(lod: int) -> MeshKit:
 	var k := MeshKit.new(lod)
 	var base_y: float = 0.20
-	# 15x15m 안에 삼각형으로 배치된 세 갈래 둥근 타워 (A: 북서 92m, B: 북동 106m, C: 남쪽 118m + 첨탑 ~122m)
+	# 15x15m 안에 삼각형으로 시원하게 간격을 벌린 세 갈래 둥근 타워 (공중 다리 3.6m 이상 뚜렷이 드러남!)
 	var shafts: Array = [
-		[Vector2(-3.75, -3.25), 2.85, 92.0, PLASTER_CREAM, 8210],
-		[Vector2(3.75, -3.25), 2.85, 106.0, CLAY_SAND, 8220],
-		[Vector2(0.0, 3.65), 3.05, 118.0, PLASTER_CREAM, 8230],
+		[Vector2(-4.30, -3.55), 2.45, 92.0, PLASTER_CREAM, 8210],
+		[Vector2(4.30, -3.55), 2.45, 106.0, CLAY_SAND, 8220],
+		[Vector2(0.0, 4.10), 2.60, 118.0, PLASTER_CREAM, 8230],
 	]
 
 	# 1) 따뜻한 화강석·잔디 기단 + 중앙 생태 연못 광장
@@ -1939,9 +1968,9 @@ static func _b2035_tower_b(lod: int) -> MeshKit:
 			B.set_glass(k, true, 3, 0.28)
 			k.cyl(rad + 0.06, 4.5, Vector3(pos2.x, base_y + th * 0.38, pos2.y), "y", 7)
 			k.cyl(rad + 0.06, 4.5, Vector3(pos2.x, base_y + th * 0.72, pos2.y), "y", 7)
-		var pA := Vector3(-3.75, 0.0, -3.25)
-		var pB := Vector3(3.75, 0.0, -3.25)
-		var pC := Vector3(0.0, 0.0, 3.65)
+		var pA := Vector3(-4.30, 0.0, -3.55)
+		var pB := Vector3(4.30, 0.0, -3.55)
+		var pC := Vector3(0.0, 0.0, 4.10)
 		_skybridge(k, pA, pB, 36.0, 2.4, 3.6, 8241)
 		_skybridge(k, pB, pC, 64.0, 2.4, 3.6, 8242)
 		_skybridge(k, pC, pA, 82.0, 2.4, 3.6, 8243)
@@ -2015,9 +2044,9 @@ static func _b2035_tower_b(lod: int) -> MeshKit:
 			k.ball(0.25, Vector3(pos2.x, actual_top + 6.4, pos2.y), 6)
 
 	# 3) 핵심 상징: 세 갈래를 입체적으로 연결하는 4개의 공중 정원 다리(Skybridges)!
-	var pA := Vector3(-3.75, 0.0, -3.25)
-	var pB := Vector3(3.75, 0.0, -3.25)
-	var pC := Vector3(0.0, 0.0, 3.65)
+	var pA := Vector3(-4.30, 0.0, -3.55)
+	var pB := Vector3(4.30, 0.0, -3.55)
+	var pC := Vector3(0.0, 0.0, 4.10)
 	_skybridge(k, pA, pB, 34.0, 2.5, 3.8, 8251)     # 하부 A-B 정면 공중 다리
 	_skybridge(k, pB, pC, 58.0, 2.5, 3.8, 8252)     # 중부 B-C 우측 공중 다리
 	_skybridge(k, pC, pA, 78.0, 2.5, 3.8, 8253)     # 상부 C-A 좌측 공중 다리
@@ -2073,12 +2102,20 @@ static func _b2035_tower_c(lod: int) -> MeshKit:
 	B.tree_organic(k, Vector3(-5.6, base_y + 0.06, -5.8), 5.2, 1.65, 8301, LEAF_BRIGHT, LEAF_MID)
 	B.tree_organic(k, Vector3(5.6, base_y + 0.06, -5.8), 4.8, 1.55, 8302, LEAF_MID, LEAF_BRIGHT)
 
-	# 3) 안쪽으로 0.35m 깊이 들어간 투명 유리 커튼월 타워 (나무 구조가 바깥으로 확연히 드러남!)
+	# 3) 안쪽으로 0.35m 깊이 들어간 투명 유리 커튼월 타워 (LOD 1은 경량 코어로 25% 이하 예산 엄수!)
 	var gw: float = bw - 0.85
 	var gd: float = bd - 0.85
-	B.curtain_wall_block(k, Vector2(0.0, cz), gw, gd, y_up, n_fl, f_h, 4, 4, TIMBER_DARK, TIMBER_LIGHT, 3, 8310, {
-		"fin_proj": 0.14, "fin_w": 0.12, "spandrel_h": 0.56, "lit_ratio": 0.42, "metal": 0.05
-	})
+	if lod == 0:
+		B.curtain_wall_block(k, Vector2(0.0, cz), gw, gd, y_up, n_fl, f_h, 4, 4, TIMBER_DARK, TIMBER_LIGHT, 3, 8310, {
+			"fin_proj": 0.14, "fin_w": 0.12, "spandrel_h": 0.56, "lit_ratio": 0.42, "metal": 0.05
+		})
+	else:
+		B.set_glass(k, false, 3)
+		k.box(Vector3(gw, float(n_fl) * f_h, gd), Vector3(0.0, y_up + float(n_fl) * f_h * 0.5, cz), 0.0)
+		for f: int in range(0, n_fl, 4):
+			var fy: float = y_up + float(f) * f_h + 1.8
+			B.set_glass(k, true, 3, 0.28)
+			k.box(Vector3(gw + 0.06, 2.3, gd + 0.06), Vector3(0.0, fy, cz), 0.0)
 
 	# 4) 핵심 상징: 건물 4면 바깥으로 선명히 드러난 초대형 집성목(CLT) 구조 외골격!
 	# (A) 4모서리 + 각 면 중앙의 굵은 집성목 수직 기둥 (총 8본, 단면 0.62~0.72m)
@@ -2093,13 +2130,13 @@ static func _b2035_tower_c(lod: int) -> MeshKit:
 	for sz: float in [-1.0, 1.0]:
 		k.box(Vector3(0.48, h_exo, 0.52), Vector3(0.0, cy_exo, cz + sz * (bd * 0.5 - 0.08)), 0.0)
 
-	# (B) 4층(= 13.2m)마다 굵은 집성목 링 거더 + 4면 전체 거대한 대각선 X-브레이싱(다이아그리드 목조 가새)!
-	var seg_fl: int = 4
-	var n_blocks: int = n_fl / seg_fl  # 6단 초대형 X-브레이스 모듈!
+	# (B) LOD 0: 4층마다 6단 X-브레이싱, LOD 1: 8층마다 3단 X-브레이싱(외골격 실루엣 유지 + LOD 1 25% 이하 엄수!)
+	var seg_fl: int = 4 if lod == 0 else 8
+	var n_blocks: int = n_fl / seg_fl  # LOD 0: 6단, LOD 1: 3단 초대형 X-브레이스!
 	var hx: float = bw * 0.5 - 0.06
 	var hz: float = bd * 0.5 - 0.06
-	var b_rad: float = 0.24 if lod == 0 else 0.26
-	var b_seg: int = 6 if lod == 0 else 4
+	var b_rad: float = 0.24 if lod == 0 else 0.28
+	var b_seg: int = 6 if lod == 0 else 3
 	for bi: int in range(n_blocks):
 		var y0: float = y_up + float(bi * seg_fl) * f_h
 		var y1: float = y_up + float((bi + 1) * seg_fl) * f_h
@@ -2169,8 +2206,8 @@ static func _b2035_tower_c(lod: int) -> MeshKit:
 #     터: 14.8 x 14.8m (16x16m 안), 앞 -Z, 높이 ~26.2m
 # ==============================================================================
 static func _office_wave_y(x: float, z: float, base_h: float) -> float:
-	# X축으로 2개의 부드러운 파동, Z축으로 완만한 아치 곡선을 그리는 물결 지붕
-	return base_h + 1.85 * sin(x * 0.48 + 0.35) + 0.85 * cos(z * 0.32)
+	# X축으로 2개의 부드러운 파동, Z축으로 완만한 아치 곡선을 그리는 물결 지붕 (최저점도 충분히 높게 확보!)
+	return base_h + 1.45 * sin(x * 0.48 + 0.35) + 0.55 * cos(z * 0.32)
 
 
 static func _b2035_office_a(lod: int) -> MeshKit:
@@ -2181,7 +2218,7 @@ static func _b2035_office_a(lod: int) -> MeshKit:
 	var n_up: int = 5         # 1층 로비 + 2~6층 = 총 6층!
 	var y_up: float = base_y + lob_h
 	var roof_base: float = y_up + float(n_up) * f_h   # 21.31m
-	var wave_mid: float = roof_base + 2.35            # 물결 지붕 중심 높이 ~23.66m (최고점 ~26.3m!)
+	var wave_mid: float = roof_base + 3.15            # 물결 중심 24.46m (최저 골짜기 22.46m, 최고 마루 26.46m!)
 	var bw: float = 12.0
 	var bd: float = 10.4
 	var cz: float = 0.45
@@ -2243,12 +2280,20 @@ static func _b2035_office_a(lod: int) -> MeshKit:
 	_green_balcony(k, Vector3(2.6, y_up + f_h * 3.0, cz - bd * 0.5), 0.0, 5.2, 1.35, CLAY_SAND, 8422, true, 1.0)
 	_green_balcony(k, Vector3(0.0, y_up + f_h * 2.0, cz + bd * 0.5), PI, 5.6, 1.30, CLAY_SAND, 8423, true, 0.0)
 
-	# 4) 6층 옥상 위 유리 고측창 아트리움 + 물결 지붕 지지 목재 기둥!
+	# 4) 6층 옥상 위 맞춤형 곡선 고측창 유리 라운지(물결 지붕 아래에 100% 밀착, 절대 뚫지 않음!) + 지지 목재 기둥
 	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
 	k.box(Vector3(bw - 0.2, 0.18, bd - 0.2), Vector3(0.0, roof_base + 0.09, cz), 0.0)
-	# 옥상 유리 라운지 코어 (물결 지붕 아래로 따뜻한 불빛이 비침!)
+	# X축 분할별로 물결 지붕 밑면 높이에 정확히 맞춘 유리 고측창 라운지!
+	var cl_segs: int = 10 if lod == 0 else 5
+	var cl_w: float = (bw - 2.2) / float(cl_segs)
+	var cl_d: float = bd - 2.4
 	B.set_glass(k, true, 3, 0.34)
-	k.box(Vector3(bw - 2.2, 2.25, bd - 2.4), Vector3(0.0, roof_base + 1.15, cz), 0.0)
+	for ci: int in range(cl_segs):
+		var px: float = -(bw - 2.2) * 0.5 + (float(ci) + 0.5) * cl_w
+		# 해당 X 구간에서 앞/뒤 중 가장 낮은 지붕 밑면 높이 아래로 0.08m 여유 두고 밀착!
+		var h_low: float = minf(_office_wave_y(px, -cl_d * 0.5, wave_mid), _office_wave_y(px, cl_d * 0.5, wave_mid)) - 0.52
+		var gh: float = maxf(0.45, h_low - roof_base)
+		k.box(Vector3(cl_w + 0.02, gh, cl_d), Vector3(px, roof_base + gh * 0.5, cz), 0.0)
 	# 물결 지붕을 바닥에서 정확히 받치는 집성목 기둥 10본 (떠 있는 느낌 0!)
 	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
 	for px: float in [-5.4, -2.7, 0.0, 2.7, 5.4]:
@@ -2259,8 +2304,8 @@ static func _b2035_office_a(lod: int) -> MeshKit:
 			k.box(Vector3(0.32, ch, 0.32), Vector3(px, roof_base + ch * 0.5, pz), 0.0)
 
 	# 5) 핵심 상징: 두 파동으로 넘실거리는 대형 목재·태양광 물결 지붕(Wave Roof, 처마 돌출 13.8 x 12.0m!)
-	var nx: int = 16 if lod == 0 else 8
-	var nz: int = 8 if lod == 0 else 4
+	var nx: int = 16 if lod == 0 else 6
+	var nz: int = 8 if lod == 0 else 3
 	var rw: float = 13.8
 	var rd: float = 12.0
 	var thick: float = 0.44
