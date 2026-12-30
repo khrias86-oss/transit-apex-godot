@@ -15,6 +15,9 @@ func _walk() -> void:
 		eng.new_game({"seed": 77, "preset": v[1], "width": 150, "height": 150, "start_era": 1, "ai_count": 0})
 		for _i: int in range(20):
 			eng.step_tick()
+		eng.state["weather"] = "clear"
+		eng.state["weather_until"] = 99999999
+		eng.weather_changed.emit("clear")
 		main.camera_rig.lighting_mode = v[4]
 		main.camera_rig._apply_lighting_preset(v[4])
 		var rig: Node = main.camera_rig
