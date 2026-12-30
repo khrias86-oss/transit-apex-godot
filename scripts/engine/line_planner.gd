@@ -204,6 +204,19 @@ static func resolve_target(eng: TycoonEngine, cid: String, kind: String, tile: V
 	return best
 
 
+# 역 양옆에서 길이나 건물이 붙은 칸 수. 승강장을 늘리면 선로가 옆 칸까지 나가므로 비어 있는 자리를 고른다
+static func _cramped(eng: TycoonEngine, cells: Array, axis: String) -> int:
+	var side: Vector2i = Vector2i(0, 1) if axis == "h" else Vector2i(1, 0)
+	var n: int = 0
+	for c: Vector2i in cells:
+		for s: int in [-1, 1]:
+			var p: Vector2i = c + side * s
+			if BuildSystem._on_map(eng, p):
+				var t: Dictionary = eng.tile_at(p)
+				n += 1 if t["road_owner"] != "" or t["rail_owner"] != "" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or t["terrain"] == "water" else 0
+	return n
+
+
 # 역 후보. 쓸 수 있는 우리 역이 이미 있으면 그것을 쓰고, 없으면 도시를 많이 덮고 상대 쪽에 가까운 자리를 본다.
 static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Dictionary, toward: Vector2i, length: int) -> Array:
 	var center: Vector2i = target["pos"]
@@ -276,7 +289,7 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 			if cover <= 0.0:
 				continue
 			var site: Dictionary = _new_site(kind, s[1], length, axes[i], cover, eng)
-			site["score"] = float(s[0]) - cover * 22.0 + float(i) * 2.0
+			site["score"] = float(s[0]) - cover * 22.0 + float(i) * 2.0 + (float(_cramped(eng, cells, axes[i])) * 1.5 if kind == "rail" and cells.size() > 1 else 0.0)
 			out.append(site)
 			break
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] < y["score"] if x["score"] != y["score"] else x["pos"] < y["pos"])

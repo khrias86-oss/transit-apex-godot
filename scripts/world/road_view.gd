@@ -51,7 +51,7 @@ func refresh() -> void:
 	for key: Vector2i in blocks:
 		var parts: Array = []
 		for t: Dictionary in blocks[key]:
-			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false)])
+			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false), snappedf(world.road_y(t), 0.01), _flanks(t), eng.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"]))])
 		var sig: int = hash([parts, eng.state["era"]])
 		if _sig.get(key, 0) == sig:
 			continue
@@ -62,6 +62,17 @@ func refresh() -> void:
 		add_child(root)
 		_nodes[key] = root
 		_build(root, blocks[key])
+
+
+# 기차역 옆구리에 닿은 쪽: 1 오른쪽, 2 왼쪽, 4 아래, 8 위
+func _flanks(t: Dictionary) -> int:
+	var m: int = 0
+	for i: int in range(4):
+		var d: Vector2i = SmartPathfinder.DIRS[i]
+		var q: Vector2i = Vector2i(t["x"], t["y"]) + d
+		if world.on_map(Vector2(q)) and String(world.engine.tile_at(q).get("st_axis", "")) == ("v" if d.x != 0 else "h"):
+			m |= 1 << i
+	return m
 
 
 # 이어진 이웃: 1 오른쪽, 2 왼쪽, 4 아래, 8 위
@@ -97,7 +108,18 @@ func _build(root: Node3D, tiles: Array) -> void:
 		for i: int in range(4):
 			ways += (mask >> i) & 1
 		if city:
-			_flat(st, c + Vector3(0, -0.01, 0), Vector3(2, 0, 0), Vector3(0, 0, 2), Color(1, 0, 0), 8.0)
+			# 기차역 옆구리에 닿은 쪽은 보도를 물린다. 셋째 선로가 이 칸까지 나온다
+			var lo := Vector2(-2, -2)
+			var hi := Vector2(2, 2)
+			var flank: int = _flanks(t)
+			for i: int in range(4):
+				if (flank >> i) & 1:
+					var d3: Vector2i = SmartPathfinder.DIRS[i]
+					if d3.x + d3.y > 0:
+						hi = Vector2(1.05 if d3.x > 0 else hi.x, 1.05 if d3.y > 0 else hi.y)
+					else:
+						lo = Vector2(-1.05 if d3.x < 0 else lo.x, -1.05 if d3.y < 0 else lo.y)
+			_flat(st, c + Vector3((lo.x + hi.x) * 0.5, -0.01, (lo.y + hi.y) * 0.5), Vector3((hi.x - lo.x) * 0.5, 0, 0), Vector3(0, 0, (hi.y - lo.y) * 0.5), Color(1, 0, 0), 8.0)
 		elif ways == 2 and mask != 3 and mask != 12:
 			_bend(st, t, c, mask)
 			continue

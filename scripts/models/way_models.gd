@@ -69,8 +69,8 @@ static func _tunnel(k: MeshKit, w: float, stone: bool) -> void:
 	k.paint(face.lightened(0.14), 0.8, 0.0, 0.3)
 	k.box(Vector3(w + 4.4, 0.45, 1.5), Vector3(0, top + 0.1, -2.2), 0.06)
 	k.box(Vector3(w + 4.0, 0.9, 0.4), Vector3(0, top + 0.7, -2.4), 0.04)
-	# 덮개 위는 흙과 풀
-	k.paint(Color("#56652f"), 0.95, 0.0, 0.4)
+	# 덮개 위는 자갈 섞인 흙(풀빛이면 사막과 달에서 어색하다)
+	k.paint(Color("#6f6a5e"), 0.95, 0.0, 0.4)
 	k.box(Vector3(w + 2.0, 0.6, 8.6), Vector3(0, top - 0.1, 2.2), 0.0)
 	# 덮개 뒤: 잘라 낸 산자락을 막는 돌담
 	k.paint(face.darkened(0.08), 0.9, 0.0, 0.7)

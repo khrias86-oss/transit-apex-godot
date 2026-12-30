@@ -78,12 +78,32 @@ static func _push_around(eng: TycoonEngine, town: Dictionary, p: Vector2i, heap:
 static func _free(eng: TycoonEngine, p: Vector2i) -> bool:
 	var t: Dictionary = eng.tile_at(p)
 	return t["terrain"] != "water" and t["terrain"] != "mountain" and int(t["elevation"]) <= 2 and t["town_id"] == "" and t["industry_id"] == "" \
-		and t["station_id"] == "" and t["rail_owner"] == "" and t["road_owner"] == ""
+		and t["station_id"] == "" and t["rail_owner"] == "" and t["road_owner"] == "" and not _beside_station(eng, p)
+
+
+# 기차역의 옆구리에 붙은 칸은 비워 둔다. 승강장을 늘리면 선로와 역 건물이 그 칸까지 나온다
+static func _beside_station(eng: TycoonEngine, p: Vector2i) -> bool:
+	for d: Vector2i in SmartPathfinder.DIRS:
+		var q: Vector2i = p + d
+		if BuildSystem._on_map(eng, q) and String(eng.tile_at(q).get("st_axis", "")) == ("v" if d.x != 0 else "h"):
+			return true
+	return false
+
+
+# 이미 건널목인 칸 바로 옆에 또 건널목을 내면 길이 선로를 따라 달리게 된다
+static func _along_rail(eng: TycoonEngine, p: Vector2i) -> bool:
+	if eng.tile_at(p)["rail_owner"] == "":
+		return false
+	for d: Vector2i in SmartPathfinder.DIRS:
+		var q: Vector2i = p + d
+		if BuildSystem._on_map(eng, q) and eng.tile_at(q)["rail_owner"] != "" and eng.tile_at(q)["road_owner"] != "":
+			return true
+	return false
 
 
 static func _lay_road(eng: TycoonEngine, town: Dictionary, p: Vector2i) -> bool:
 	var t: Dictionary = eng.tile_at(p)
-	if t["terrain"] == "water" or t["terrain"] == "mountain" or int(t["elevation"]) > 2 or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or t["road_owner"] == PUBLIC:
+	if t["terrain"] == "water" or t["terrain"] == "mountain" or int(t["elevation"]) > 2 or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "" or t["road_owner"] == PUBLIC or _beside_station(eng, p) or _along_rail(eng, p):
 		return false
 	# 회사가 놓은 도로가 도시에 닿으면 도시 도로가 된다. 선로는 건널목으로 지난다
 	t.merge({"road_owner": PUBLIC, "lot": "road", "lot_town": town["id"], "terrain": "grass"}, true)
