@@ -104,6 +104,7 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 	var pace: Dictionary = {}
 	for comp: Dictionary in eng.state["companies"]:
 		pace[comp["id"]] = EventSystem.modifier(eng, comp["id"], "speed")
+	var lanes: Dictionary = _road_lanes(eng)
 	for v: Dictionary in eng.state["vehicles"]:
 		if v["state"] == "stranded":
 			continue
@@ -121,11 +122,58 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 			if int(v["timer"]) <= 0:
 				_finish_loading(eng, v, route)
 			continue
-		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]))
+		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]), _headway(v, route, lanes) if v["mode"] == "road" else INF)
 	Unstick.watch(eng)
 
 
-static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float, weather: float) -> void:
+const KEEP_BACK: float = 1.15     # 달리는 앞차와 두는 거리(칸, 가운데에서 가운데)
+
+
+# 달리는 버스와 트럭을 어느 칸에서 어느 칸으로 가는지로 묶는다: [나아간 정도, 빠르기, 번호]
+static func _road_lanes(eng: TycoonEngine) -> Dictionary:
+	var out: Dictionary = {}
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["mode"] != "road" or v["state"] != "moving" or int(v["next"]) < 0:
+			continue
+		var path: Array = eng._find_route(v["route_id"])["path"]
+		var a: Vector2 = path[v["path_index"]]
+		var b: Vector2 = path[v["next"]]
+		(out.get_or_add(Vector4i(int(a.x), int(a.y), int(b.x), int(b.y)), []) as Array).append([a.distance_to(Vector2(v["x"], v["y"])), float(v["v"]), v["id"]])
+	return out
+
+
+# 앞차를 뚫고 지나가지 않게 하는 빠르기의 위끝. 아주 멈추지는 않으므로 길이 막히지 않는다
+static func _headway(v: Dictionary, route: Dictionary, lanes: Dictionary) -> float:
+	if int(v["next"]) < 0 or v["state"] != "moving":
+		return INF
+	var path: Array = route["path"]
+	var i: int = int(v["path_index"])
+	var dir: int = int(v["next"]) - i
+	var mine: float = (path[i] as Vector2).distance_to(Vector2(v["x"], v["y"]))
+	var near: float = INF
+	var ahead: float = 0.0
+	var base: float = 0.0
+	for k: int in range(2):
+		var from: int = i + dir * k
+		var to: int = from + dir
+		if to < 0 or to >= path.size():
+			break
+		var a: Vector2 = path[from]
+		var b: Vector2 = path[to]
+		for u: Array in lanes.get(Vector4i(int(a.x), int(a.y), int(b.x), int(b.y)), []):
+			var gap: float = base + float(u[0]) - mine
+			# 나란히 겹쳐 있으면 번호가 뒤인 차가 물러난다
+			if u[2] == v["id"] or gap < 0.0 or (gap < 0.02 and String(u[2]) > String(v["id"])) or gap >= near:
+				continue
+			near = gap
+			ahead = u[1]
+		base += a.distance_to(b)
+	if near >= KEEP_BACK + 0.35:
+		return INF
+	return maxf(0.25, ahead * clampf((near - KEEP_BACK) / 0.35 * 0.35 + 1.0, 0.35, 1.35))
+
+
+static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float, weather: float, most: float = INF) -> void:
 	var path: Array = route["path"]
 	var dir: int = v["direction"]
 	var pos := Vector2(v["x"], v["y"])
@@ -137,6 +185,7 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 	var bend: PackedFloat32Array = route.get("bend", PackedFloat32Array())
 	if seg < bend.size():
 		cruise = minf(cruise, bend[seg])
+	cruise = minf(cruise, most)
 	var to_stop: float = float(absi(_next_stop(route, int(v["path_index"]), dir) - int(v["next"]))) + pos.distance_to(path[v["next"]])
 	if v["mode"] == "road":
 		to_stop = minf(to_stop, Crossings.room(eng, v, route, dir) + pos.distance_to(path[v["next"]]))

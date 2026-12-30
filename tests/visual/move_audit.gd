@@ -49,6 +49,10 @@ func _audit(id: String) -> void:
 	var frames: int = 5400
 	for f: int in range(frames):
 		main.camera_rig.camera.global_position = Vector3(0, 60, 0)
+		# 이야기 상자가 뜨면 게임이 쉰다. 쉰 채로 재면 '문제 0'이 나온다
+		main.hud.story.visible = false
+		main.hud._modal.visible = false
+		eng.state["speed"] = 1
 		await process_frame
 		for vid: String in fv.poses:
 			var cars: Array = fv.poses[vid]

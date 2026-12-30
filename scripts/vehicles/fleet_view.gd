@@ -364,7 +364,9 @@ func _process(delta: float) -> void:
 			l.light_energy = 5.0 * night
 
 
-const PASS_ROOM: float = 0.76    # 서 있는 차를 비켜 갈 때 옆으로 옮기는 거리
+const PASS_ROOM: float = 0.40    # 길가에 선 차 옆을 지날 때. 선 차도 길가로 붙으므로 맞은편 차로를 넘지 않는다
+const CURB: float = 0.30
+const SLOW_ROOM: float = 0.76    # 서 있는 차를 비켜 갈 때 옆으로 옮기는 거리
 var _parked: Array = []          # 지난 화면의 도로 차마다 [번호, 자리, 앞, 길이, 빠르기(서 있으면 -1)]
 var _parking: Array = []
 
@@ -467,17 +469,28 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		var pace: float = -1.0 if parked else snappedf(float(rec["speed"]), 0.05)
 		var want: float = 0.0 if parked else _pass_by(v["id"], here, lp.ahead(clampf(mid, 0.0, lp.length)) * float(dir), total, pace)
 		rec["pass"] = lerpf(float(rec.get("pass", want)), want, clampf(delta * 5.0, 0.0, 1.0))
-		lane_side *= 1.0 - float(rec["pass"]) * PASS_ROOM / _lane_off(route, lp, clampf(mid, 0.0, lp.length))
+		rec["curb"] = lerpf(float(rec.get("curb", 0.0)), 1.0 if parked else 0.0, clampf(delta * 3.0, 0.0, 1.0))
+		lane_side *= 1.0 + (float(rec["curb"]) * CURB - float(rec["pass"])) / _lane_off(route, lp, clampf(mid, 0.0, lp.length))
 		_parking.append([v["id"], here, lp.ahead(clampf(mid, 0.0, lp.length)) * float(dir), total, pace])
 	elif float(rec.get("turn", 0.0)) > 0.0 and mode == "sea":
 		lane_side = float(dir) * (1.0 - 2.0 * smoothstep(0.0, 1.0, float(rec["turn"])))
 	if rail and v["state"] in ["waiting", "loading"] and not slot.has(route["halts"][i] if route.has("halts") else "") and route["kinds"][i] == Traffic.STATION and (v["body"] as Array).is_empty():
 		# 승강장이 없어 차량기지로 물러난 열차. 한순간에 없어지지 않고 스르르 사라진다
 		rec["shown"] = maxf(0.0, float(rec.get("shown", 0.0)) - delta * 1.6)
+		rec["yard"] = mid
 	else:
+		if slot.has(route["halts"][i]) if route.has("halts") else true:
+			rec.erase("yard")
 		rec["shown"] = minf(1.0, float(rec.get("shown", 1.0)) + delta * 1.6)
 	if float(rec["shown"]) <= 0.0:
 		return
+	# 차량기지에서 바로 떠나는 열차는 승강장에 선 다른 열차 위에 겹쳐 나타나지 않고, 역 끝에서 한 량씩 나온다
+	var gate: float = -1.0
+	if rec.has("yard"):
+		gate = maxf(half, 10.0)
+		if absf(mid - float(rec["yard"])) > gate + half + 4.0:
+			rec.erase("yard")
+			gate = -1.0
 	# 엔진이 승강장을 놓은 뒤에도 꼬리는 아직 그 선로 위에 있다. 다음에 다시 받을 때까지 마지막 번호를 기억한다
 	var kept: Dictionary = rec.get_or_add("plats", {})
 	kept.merge(slot, true)
@@ -532,9 +545,14 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 				at += fwd * sin(u * PI) * half * 1.1  # 부두에서 떨어져 나온 뒤 돈다
 			fwd = fwd.rotated(Vector3.UP, u * PI)
 		var b := Basis.looking_at(-fwd if car.size() > 2 and car[2] else fwd, up) * Basis.from_scale(Vector3(scale, scale, scale * (float(car[3]) if car.size() > 3 else 1.0)))
+		var seen: float = float(rec["shown"])
+		if gate > 0.0:
+			seen = smoothstep(gate, gate + 3.0, absf(s - float(rec["yard"])))
+			if seen <= 0.0:
+				continue
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
-		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, float(rec["shown"]))
+		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, seen)
 		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
 			lamp_list.append([far, at + fwd * len * 0.55 + Vector3(0, 0.45, 0), fwd + Vector3(0, -0.12, 0)])
 		if ci == 0 and far < 210.0 and delta > 0.0:
@@ -573,7 +591,7 @@ func _line_up_ships() -> void:
 			free = at + float(e[1]) + 1.5
 
 
-# 서 있거나 느린 차 옆을 지나는 정도(0~1). 다가가며 서서히 비키고 지나치면 돌아온다
+# 서 있거나 느린 차 옆을 지나며 옆으로 비키는 거리. 다가가며 서서히 비키고 지나치면 돌아온다
 func _pass_by(id: String, at: Vector3, fwd: Vector3, len: float, pace: float) -> float:
 	var most: float = 0.0
 	for p: Array in _parked:
@@ -583,7 +601,7 @@ func _pass_by(id: String, at: Vector3, fwd: Vector3, len: float, pace: float) ->
 		var d: Vector3 = (p[1] as Vector3) - at
 		var reach: float = (len + float(p[3])) * 0.5
 		if absf(d.y) < 0.8 and absf(d.dot(fwd.cross(Vector3.UP))) < 0.6:
-			most = maxf(most, 1.0 - smoothstep(reach, reach + 1.8, absf(d.dot(fwd))))
+			most = maxf(most, (1.0 - smoothstep(reach, reach + 1.8, absf(d.dot(fwd)))) * (PASS_ROOM if float(p[4]) < 0.0 else SLOW_ROOM))
 	return most
 
 
@@ -663,7 +681,7 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: float, mode: String,
 	elif mode == "road":
 		p += lp.right(q) * _lane_off(route, lp, q) * dir + Vector3(0, RoadView.LIFT, 0)
 	elif mode == "sea":
-		p += lp.right(q) * 1.6 * dir * smoothstep(0.0, 14.0, minf(q, lp.length - q))
+		p += lp.right(q) * 2.3 * dir * smoothstep(0.0, 14.0, minf(q, lp.length - q))
 	return p
 
 
