@@ -197,7 +197,7 @@ void fragment() {
 	} else if (kind == 2) {
 		// 콘크리트·회벽: 거푸집 줄눈, 숨구멍, 빗물 자국. 바닥은 큰 판과 갈라진 금
 		if (wall) {
-			if (fract(seed * 7.31) > 0.5) coat(2, uv, vec2(4.8), 1.0, base, bump, rough, shade);
+			if (fract(floor(seed * 97.0 + 0.5) * 0.37) > 0.5) coat(2, uv, vec2(4.8), 1.0, base, bump, rough, shade);
 			else coat(1, uv, vec2(4.0), 1.0, base, bump, rough, shade);
 			base *= 0.92 + 0.14 * broad;
 		} else if (!flat_top) {
@@ -295,7 +295,7 @@ void fragment() {
 		if (stuff == 6 && wall && px < 0.5) {
 			vec3 in_view = -VIEW;
 			vec3 ray = normalize(vec3(dot(in_view, tu), dot(in_view, tv), max(0.05, -dot(in_view, normalize(NORMAL)))));
-			vec3 inside = room_in(uv + vec2(seed * 13.0, 0.0), ray, hash2(floor(uv / vec2(3.3, 2.9)) + seed));
+			vec3 inside = room_in(uv + vec2(seed * 13.0, 0.0), ray, hash2(floor(uv / vec2(3.3, 2.9)) + floor(seed * 97.0 + 0.5)));
 			tone = mix(inside * vec3(1.0, 0.80, 0.55) * 1.15, tone, smoothstep(0.12, 0.5, px));
 		}
 		EMISSION = tone * (e - 0.5) * 6.0 * night_factor * room;
