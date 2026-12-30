@@ -47,7 +47,7 @@ static func station(eng: TycoonEngine, st: Dictionary) -> Array:
 	if st["kind"] == "rail" or st["kind"] == "hyperloop":
 		out.append(UiKit.stat(_t("UI_ST_PLATS"), "%d / %d" % [Traffic.trains_at(eng, st["id"]), Traffic.platform_count(st)]))
 	elif st["kind"] == "port" or st["kind"] == "airport":
-		out.append(UiKit.stat(_t("UI_ST_BERTH_SEA" if st["kind"] == "port" else "UI_ST_BERTH_AIR"), "%d / %d" % [mini(Terminals.BERTHS, (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["state"] == "loading" and int(v.get("berth", -1)) >= 0 and Terminals._stop_station(eng._find_route(v["route_id"]), int(v["path_index"])) == st["id"]).size()), Terminals.BERTHS]))
+		out.append(UiKit.stat(_t("UI_ST_BERTH_SEA" if st["kind"] == "port" else "UI_ST_BERTH_AIR"), "%d / %d" % [mini(Terminals.room_of("sea" if st["kind"] == "port" else "air"), (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["state"] == "loading" and int(v.get("berth", -1)) >= 0 and Terminals._stop_station(eng._find_route(v["route_id"]), int(v["path_index"])) == st["id"]).size()), Terminals.room_of("sea" if st["kind"] == "port" else "air")]))
 	# 둘레의 도시와 공장
 	var folk: Array = []
 	for t: Dictionary in eng.state["towns"]:

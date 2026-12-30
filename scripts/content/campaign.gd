@@ -56,7 +56,7 @@ const MISSIONS: Array = [
 	{"id": "m06", "chapter": 2, "era": 1, "map": "balanced", "seed": 305, "cash": 1400000, "rivals": 2, "gold": 36, "silver": 52, "xp": 180,
 		"title": {"ko": "단선의 시간표", "en": "Single-Track Timetable"},
 		"brief": {"ko": "열차가 늘자 외길에서 서로 기다린다. 교행선과 승강장으로 흐름을 연다.", "en": "More trains, one track, and everyone waits. Open the flow with passing loops and platforms."},
-		"goals": [["trains", 14], ["double", 60], ["delivered", 9000]],
+		"goals": [["trains", 14], ["double", 42], ["delivered", 9000]],
 		"talk": [["yoon", {"ko": "외길에서 마주친 두 열차는 어느 쪽도 물러서지 않습니다. 만날 곳을 미리 정해 주는 게 우리 일이죠.", "en": "Two trains that meet on a single track will not back down. Our work is to choose where they meet."}]],
 		"mid": [["yoon", {"ko": "3번 교행선에서 두 열차가 스쳤습니다. 기관사끼리 인사를 했답니다.", "en": "Two trains passed at loop three. The drivers saluted."}]],
 		"done": [["kang", {"ko": "기다리는 시간이 줄자 이익이 늘었습니다. 선로가 곧 장부군요.", "en": "Less waiting, more profit. The track is the ledger."}]]},

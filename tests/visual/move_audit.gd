@@ -7,6 +7,7 @@ const SETS: Dictionary = {
 	"high": [{"seed": 47, "preset": "highland", "start_era": 3}, {"rail": 6, "road": 6, "air": 2}],
 	"isle": [{"seed": 23, "preset": "archipelago", "start_era": 2}, {"sea": 6, "air": 3, "road": 4, "rail": 3}],
 	"old": [{"seed": 77, "start_era": 1}, {"rail": 7, "road": 8}],
+	"port": [{"seed": 31, "preset": "archipelago", "start_era": 4}, {"sea": 5, "air": 4, "count": 5}],
 	"moon": [{"seed": 79, "preset": "moon", "start_era": 5}, {"rail": 6, "road": 3}]
 }
 
@@ -28,11 +29,13 @@ func _audit(id: String) -> void:
 	eng.get_player()["cash"] = 900000000
 	var plan: Dictionary = SETS[id][1]
 	for mode: String in plan:
+		if mode == "count":
+			continue
 		var left: int = plan[mode]
 		for p: Dictionary in AiSystem.rank_pairs(eng, "player", mode):
 			if left <= 0:
 				break
-			if eng.dispatch({"type": "BUILD_LINE", "mode": mode, "from": p["a"], "to": p["b"]})["ok"]:
+			if eng.dispatch({"type": "BUILD_LINE", "mode": mode, "from": p["a"], "to": p["b"], "count": int(plan.get("count", 0))})["ok"]:
 				left -= 1
 	eng.dispatch({"type": "SET_SPEED", "speed": 1})
 	var fv: Node = main.vehicle_manager
@@ -89,7 +92,7 @@ func _audit(id: String) -> void:
 					all.append([vid, ci, fv.poses[vid][ci]])
 			for i: int in range(all.size()):
 				for j: int in range(i):
-					if all[i][0] != all[j][0] and kind[all[i][0]] == kind[all[j][0]] and kind[all[i][0]] != "air":
+					if all[i][0] != all[j][0] and kind[all[i][0]] == kind[all[j][0]] and true:
 						var a: Array = all[i][2]
 						var b: Array = all[j][2]
 						var d: Vector3 = (a[0] as Vector3) - (b[0] as Vector3)

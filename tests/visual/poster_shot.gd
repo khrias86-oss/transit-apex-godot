@@ -65,7 +65,7 @@ func _tex_mat(name: String, scale: float, tint: Color) -> StandardMaterial3D:
 func _run() -> void:
 	await process_frame
 	var tall: bool = OS.get_cmdline_user_args().has("--tall")
-	RenderingServer.global_shader_parameter_set("night_factor", 0.8)
+	RenderingServer.global_shader_parameter_set("night_factor", 0.30)
 	root3 = Node3D.new()
 	root.add_child(root3)
 	mat = ModelLib.material().duplicate()
@@ -97,7 +97,7 @@ func _run() -> void:
 	env.glow_intensity = 0.42
 	env.glow_bloom = 0.02
 	env.fog_enabled = true
-	env.fog_light_color = Color("#8a4f74")
+	env.fog_light_color = Color("#c9a08a")
 	env.fog_density = 0.00034
 	env.fog_sun_scatter = 0.08
 	env.fog_sky_affect = 0.0
@@ -117,7 +117,7 @@ func _run() -> void:
 	var fill := DirectionalLight3D.new()
 	root3.add_child(fill)
 	fill.look_at_from_position(Vector3(-30, 34, -60), Vector3.ZERO, Vector3.UP)
-	fill.light_color = Color("#b9a2ff")
+	fill.light_color = Color("#bcd0ff")
 	fill.light_energy = 0.42
 
 	# 카메라: 선로 옆에 낮게. 기관차가 다가온다
@@ -274,7 +274,7 @@ func _run() -> void:
 	sea.mesh = sp
 	sea.position = Vector3(0, -3.6, 3800)
 	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color("#2a3d5c")
+	wm.albedo_color = Color("#24506e")
 	wm.metallic = 0.55
 	wm.roughness = 0.16
 	wm.normal_enabled = true
@@ -335,7 +335,7 @@ func _run() -> void:
 		var q := Vector3(x, 0, near2.z + rng.randf_range(-6, 6))
 		var c2: Vector3 = track.get_closest_point(q)
 		var gp: float = Vector2(q.x - c2.x - 2.0, q.z - c2.z).length()
-		if gp < 14.0 or z < 34.0:
+		if gp < 14.0 or z < 96.0:
 			continue
 		q.y = -0.9 + smoothstep(14.0, 190.0, gp) * (34.0 + 30.0 * ns.get_noise_2d(q.x * 0.5, q.z * 0.5))
 		_put(trees[rng.randi() % 2], q, rng.randf() * TAU, rng.randf_range(0.8, 1.5), 0 if z < 90.0 else 1)

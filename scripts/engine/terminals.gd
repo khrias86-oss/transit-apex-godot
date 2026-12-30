@@ -5,10 +5,11 @@ extends RefCounted
 # 짐을 다루는 동안에는 저마다 다른 자리(주기장, 선석)에 선다. 그래서 서로 겹치지 않는다.
 #  v["lane"]: 지금 활주로(물길)를 쓰는 역, v["berth"]: 선 자리(-1이면 없음), v["ready"]: 떠날 채비를 마치고 기다린 틱
 
-const ZONE: Dictionary = {"air": 8.0, "sea": 5.0}      # 한 대만 들어가는 구간(칸)
+const ZONE: Dictionary = {"air": 8.0, "sea": 10.0}      # 한 대만 들어가는 구간(칸)
 const GAP: Dictionary = {"air": 6.0, "sea": 6.5}       # 밖에서 기다리는 간격(칸)
-const BERTHS: int = 3
-const TAXI: int = 9                                     # 주기장과 활주로 사이를 오가는 틱
+const BERTHS: int = 3                                   # 공항 주기장. 항구는 PIERS
+const PIERS: int = 2
+const TAXI: int = 14                                    # 주기장과 활주로 사이를 오가는 틱
 
 
 static func applies(v: Dictionary) -> bool:
@@ -47,13 +48,16 @@ static func survey(eng: TycoonEngine) -> Dictionary:
 		# 막 떠난 역
 		var from: Dictionary = _book(out, ends[0])
 		if v.get("lane", "") == ends[0] and ends[0] != "":
-			if float(ends[1]) <= zone(v, route):
+			# 배는 돌아선 다음에는 물길을 내준다. 들어오는 배와는 서로 오른쪽으로 비켜 지난다
+			if float(ends[1]) <= zone(v, route) * (0.72 if v["mode"] == "sea" else 1.0):
 				from["lane"] = v["id"]
-				if v["mode"] == "sea" and int(v.get("berth", -1)) >= 0:
-					from["used"][int(v["berth"])] = v["id"]
 			else:
 				v["lane"] = ""
-				v["berth"] = -1
+		if v.get("lane", "") == "" and int(v.get("berth", -1)) >= 0 and float(ends[1]) > zone(v, route):
+			v["berth"] = -1
+		# 뱃머리가 다 빠져나갈 때까지는 그 선석에 다른 배를 대지 않는다
+		if v["mode"] == "sea" and int(v.get("berth", -1)) >= 0 and float(ends[1]) <= zone(v, route) and v.get("lane", "") != ends[2]:
+			from["used"][int(v["berth"])] = v["id"]
 		var to: Dictionary = _book(out, ends[2])
 		if v.get("lane", "") == ends[2] and ends[2] != "":
 			to["lane"] = v["id"]
@@ -84,15 +88,36 @@ static func _ends(v: Dictionary, route: Dictionary) -> Array:
 	return [_stop_station(route, from), float(absi(i - from)) + on, _stop_station(route, to), float(absi(to - i)) - on]
 
 
-static func _free_berth(book: Dictionary) -> int:
-	for k: int in range(BERTHS):
+static func room_of(mode: String) -> int:
+	return PIERS if mode == "sea" else BERTHS
+
+
+static func _free_berth(book: Dictionary, mode: String) -> int:
+	for k: int in range(room_of(mode)):
 		if not (book["used"] as Dictionary).has(k):
 			return k
 	return -1
 
 
-# 달리는 비행기와 배의 빠르기 위끝. 허락을 받지 못하면 구간 밖에서 멈춘다
+const STAND_OFF: Dictionary = {"air": 0.0, "sea": 4.0}  # 기다리는 배는 돌아 나오는 배에 닿지 않게 더 떨어져 선다
+const HARBOUR: float = 0.8                              # 항구 앞에서는 조금 늦춰 다닌다
+
+
+# 달리는 비행기와 배의 빠르기 위끝. 배는 항구 앞에서 늦춘다
 static func limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, books: Dictionary) -> float:
+	var cap: float = _wait_limit(eng, v, route, books)
+	if v["mode"] != "sea":
+		return cap
+	var ends: Array = _ends(v, route)
+	var z: float = zone(v, route)
+	var slow: float = float(v["speed"]) * HARBOUR
+	if float(ends[1]) < z:
+		return minf(cap, slow)
+	return minf(cap, sqrt(slow * slow + 2.0 * Balance.BRAKE * maxf(0.0, float(ends[3]) - z)))
+
+
+# 허락을 받지 못하면 구간 밖에서 멈춘다
+static func _wait_limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, books: Dictionary) -> float:
 	var ends: Array = _ends(v, route)
 	var sid: String = ends[2]
 	var left: float = ends[3]
@@ -106,11 +131,11 @@ static func limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, books: Di
 		if n[1] == v["id"]:
 			break
 		rank += 1
-	var free: int = _free_berth(book)
+	var free: int = _free_berth(book, v["mode"])
 	var st: Dictionary = eng._find_station(sid)
 	# 떠날 채비를 오래 한 차가 있으면 먼저 보낸다
 	var clear: bool = book["lane"] == "" and free >= 0 and int(book["ready"]) < 40 and int(eng.state["tick"]) >= int(st.get("busy", 0))
-	if left < z - 0.6 or (rank == 0 and left <= z + 2.5 and clear and v.get("lane", "") == ""):
+	if left < z - 0.6 or (rank == 0 and left <= z + 2.5 + float(STAND_OFF[v["mode"]]) and clear and v.get("lane", "") == ""):
 		v["lane"] = sid
 		v["berth"] = maxi(0, free)
 		book["lane"] = v["id"]
@@ -118,7 +143,7 @@ static func limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, books: Di
 		return INF
 	if rank == 0 and clear:
 		return INF
-	var gap: float = left - z - float(rank) * minf(float(GAP[v["mode"]]), maxf(1.0, (float((route["path"] as Array).size()) - z * 2.0) / 8.0))
+	var gap: float = left - z - float(STAND_OFF[v["mode"]]) - float(rank) * minf(float(GAP[v["mode"]]), maxf(1.0, (float((route["path"] as Array).size()) - z * 2.0) / 8.0))
 	v["hold"] = gap < 1.0
 	return sqrt(2.0 * Balance.BRAKE * maxf(0.0, gap)) * 0.8
 
@@ -157,7 +182,7 @@ static func seat(v: Dictionary, route: Dictionary, books: Dictionary) -> void:
 	if int(v.get("berth", -1)) >= 0 or v.get("lane", "") != "":
 		return
 	var book: Dictionary = _book(books, _stop_station(route, int(v["path_index"])))
-	var k: int = _free_berth(book)
+	var k: int = _free_berth(book, v["mode"])
 	if k >= 0:
 		v["berth"] = k
 		book["used"][k] = v["id"]

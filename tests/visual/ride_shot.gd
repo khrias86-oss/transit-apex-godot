@@ -7,7 +7,7 @@ var eng: TycoonEngine
 
 func _run(n: int) -> void:
 	for _i: int in range(n):
-		if main.hud.story != null:
+		if main.hud != null and main.hud.story != null:
 			main.hud.story.visible = false
 		await process_frame
 

@@ -669,3 +669,7 @@ UI_KIND_ROAD,정류장,Road stop
 UI_KIND_PORT,항구,Port
 UI_KIND_AIRPORT,공항,Airport
 UI_KIND_HYPERLOOP,진공관역,Tube station
+UI_INTRO_1,"1950년, 증기기관차 한 대로 시작합니다",1950. It starts with one steam engine
+UI_INTRO_2,땅과 바다와 하늘을 하나로 잇고,"Link land, sea and sky"
+UI_INTRO_3,고속열차가 달리는 대도시로 키워서,Grow cities where bullet trains run
+UI_INTRO_4,마침내 달까지 갑니다,Then take it all the way to the Moon

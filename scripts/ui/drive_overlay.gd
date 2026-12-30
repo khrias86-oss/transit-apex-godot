@@ -40,7 +40,7 @@ func _ready() -> void:
 	add_child(_horn)
 	_exit = UiKit.button(tr("UI_LEAVE"), func() -> void: leave.emit())
 	add_child(_exit)
-	_view = UiKit.button("", func() -> void: view_changed.emit(), "Primary", "map")
+	_view = UiKit.button(tr("UI_VIEW_CHASE"), func() -> void: view_changed.emit(), "Primary", "map")
 	add_child(_view)
 	_next = UiKit.button(tr("UI_RIDE_NEXT"), func() -> void: next_ride.emit(), "", "next")
 	add_child(_next)
