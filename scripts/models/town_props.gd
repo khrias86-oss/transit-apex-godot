@@ -2569,16 +2569,20 @@ static func _ev_charger_a(k: MeshKit) -> void:
 		k.box(Vector3(0.09, 0.20, 0.14), Vector3(hx, 1.26, -0.02), 0.0)
 		_enamel(k, Color("#247c94"), 0.34, 0.08)
 		k.box(Vector3(0.075, 0.14, 0.09), Vector3(hx + sx * 0.03, 1.24, -0.06), 0.0)
-		# 늘어진 두꺼운 고무 급속 충전 케이블(완만한 U곡선 tube)
+		# 늘어진 두꺼운 고무 급속 충전 케이블(뒤집힘 없는 분할 튜브 + 둥근 관절)
 		k.rubber()
-		k.tube([
+		var pts: Array = [
 			Vector3(hx, 1.66, 0.08),
 			Vector3(hx + sx * 0.11, 1.20, 0.14),
-			Vector3(hx + sx * 0.14, 0.62, 0.09),
-			Vector3(hx + sx * 0.10, 0.46, 0.00),
+			Vector3(hx + sx * 0.14, 0.64, 0.09),
+			Vector3(hx + sx * 0.10, 0.48, 0.00),
 			Vector3(hx + sx * 0.05, 0.86, -0.05),
 			Vector3(hx + sx * 0.03, 1.18, -0.06),
-		], 0.022, 6)
+		]
+		for pi: int in range(pts.size() - 1):
+			_limb(k, pts[pi], pts[pi + 1], 0.022, 0.022, 6)
+			if pi > 0:
+				k.ball(0.022, pts[pi], 5)
 
 
 # =========================================================================
@@ -2662,14 +2666,14 @@ static func _food_truck_a(k: MeshKit) -> void:
 	k.livery(1, 0.30, 0.14, 0.12)
 	k.box(Vector3(1.94, 0.46, 0.92), Vector3(0, 1.18, -1.88), 0.018)
 	k.glass()
-	k.at(Vector3(0, 1.72, -1.62), Vector3(0.32, 0, 0))
-	k.box(Vector3(1.76, 0.72, 0.08), Vector3.ZERO, 0.0)
+	k.at(Vector3(0, 1.74, -1.64), Vector3(-0.32, 0, 0))
+	k.box(Vector3(1.76, 0.84, 0.08), Vector3.ZERO, 0.0)
 	k.home()
 	# 운전석 지붕 연결부 + 좌·우 필러 + 측면 운전석 창
 	_enamel(k, cream, 0.34, 0.10)
 	k.box(Vector3(1.88, 0.18, 0.62), Vector3(0, 2.24, -1.38), 0.014)
 	for sx: float in [-0.90, 0.90]:
-		_strut(k, Vector3(sx, 1.34, -1.80), Vector3(sx, 2.18, -1.48), 0.07, 0.07)
+		_strut(k, Vector3(sx, 1.34, -1.78), Vector3(sx, 2.18, -1.50), 0.07, 0.07)
 		k.glass()
 		k.box(Vector3(0.05, 0.58, 0.52), Vector3(sx * 1.01, 1.66, -1.44), 0.0)
 		# 사이드 미러
@@ -2691,9 +2695,9 @@ static func _food_truck_a(k: MeshKit) -> void:
 
 	# 4. 왼쪽(-X) 열린 서빙 차양 해치 + 따뜻한 야간 주방 창 + 접이식 서빙 카운터
 	k.paint(dark_trim, 0.40, 0.55, 0.15)
-	k.box(Vector3(0.08, 0.96, 2.32), Vector3(-0.98, 1.66, 0.46), 0.0)
+	k.box(Vector3(0.06, 0.96, 2.32), Vector3(-1.005, 1.66, 0.46), 0.0)
 	k.lit_glass()
-	k.box(Vector3(0.06, 0.84, 2.18), Vector3(-0.96, 1.66, 0.46), 0.0)
+	k.box(Vector3(0.04, 0.84, 2.18), Vector3(-1.025, 1.66, 0.46), 0.0)
 	# 위로 열린 서빙 차양 해치 + 유압 지지대 2개 + 차양 아래 메뉴 조명
 	k.livery(1, 0.30, 0.14, 0.10)
 	k.at(Vector3(-1.38, 2.26, 0.46), Vector3(0, 0, -0.38))
@@ -2735,10 +2739,9 @@ static func _cafe_table_a(k: MeshKit) -> void:
 
 	if k.lod >= 2:
 		k.iron()
-		k.cyl(0.28, 0.06, Vector3(0, 0.03, 0), "y", 6)
-		k.cyl(0.04, 2.34, Vector3(0, 1.20, 0), "y", 6)
+		k.box(Vector3(0.08, 2.30, 0.08), Vector3(0, 1.15, 0), 0.0)
 		_enamel(k, marble, 0.34, 0.06)
-		k.cyl(0.46, 0.05, Vector3(0, 0.74, 0), "y", 6)
+		k.box(Vector3(0.84, 0.06, 0.84), Vector3(0, 0.74, 0), 0.0)
 		_enamel(k, fabric_main, 0.48, 0.12)
 		k.cone(1.14, 0.08, 0.36, Vector3(0, 2.28, 0), "y", 6)
 		k.wood(wood_seat)
@@ -2749,22 +2752,21 @@ static func _cafe_table_a(k: MeshKit) -> void:
 
 	if k.lod == 1:
 		k.paint(iron_dark, 0.44, 0.62, 0.20)
-		k.cyl(0.28, 0.06, Vector3(0, 0.03, 0), "y", 8)
-		k.cyl(0.036, 0.70, Vector3(0, 0.38, 0), "y", 6)
+		k.cyl(0.28, 0.06, Vector3(0, 0.03, 0), "y", 6)
+		k.box(Vector3(0.06, 0.70, 0.06), Vector3(0, 0.38, 0), 0.0)
 		_enamel(k, marble, 0.32, 0.06)
-		k.cyl(0.46, 0.045, Vector3(0, 0.74, 0), "y", 10)
+		k.cyl(0.46, 0.045, Vector3(0, 0.74, 0), "y", 8)
 		k.wood(wood_seat)
-		k.cyl(0.026, 1.68, Vector3(0, 1.58, 0), "y", 6)
+		k.box(Vector3(0.05, 1.68, 0.05), Vector3(0, 1.58, 0), 0.0)
 		_enamel(k, fabric_main, 0.48, 0.12)
 		k.cone(1.14, 0.06, 0.36, Vector3(0, 2.28, 0), "y", 8)
 		for sx: float in [-1.0, 1.0]:
 			var cx: float = sx * 0.76
 			k.paint(iron_dark, 0.44, 0.62, 0.18)
-			for dx: float in [-0.17, 0.17]:
-				for dz: float in [-0.17, 0.17]:
-					k.box(Vector3(0.03, 0.44, 0.03), Vector3(cx + dx, 0.22, dz), 0.0)
+			for dz: float in [-0.17, 0.17]:
+				k.box(Vector3(0.36, 0.44, 0.035), Vector3(cx, 0.22, dz), 0.0)
 			k.wood(wood_seat)
-			k.cyl(0.22, 0.04, Vector3(cx, 0.45, 0), "y", 8)
+			k.box(Vector3(0.42, 0.04, 0.42), Vector3(cx, 0.45, 0), 0.0)
 			k.box(Vector3(0.04, 0.40, 0.38), Vector3(cx + sx * 0.19, 0.66, 0), 0.0)
 		return
 
