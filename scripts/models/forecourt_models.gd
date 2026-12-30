@@ -3372,7 +3372,7 @@ static func _fuel_truck_a(k: MeshKit) -> void:
 		k.box(Vector3(2.38, 1.92, 1.98), Vector3(0, 1.54, -2.96), 0.0)
 		k.livery(1, 0.32, 0.12, 0.12)
 		k.box(Vector3(2.42, 0.32, 2.02), Vector3(0, 1.15, -2.96), 0.0)
-		k.lit_glass()
+		k.glass()
 		k.box(Vector3(2.20, 0.82, 1.15), Vector3(0, 1.96, -3.40), 0.0)
 		# 타원 연료탱크 + 회사 색 띠 + 상부 점검 돔
 		_smooth_paint(k, Color("#dce2e6"), 0.24, 0.42, 0.14)
@@ -3425,8 +3425,8 @@ static func _fuel_truck_a(k: MeshKit) -> void:
 	# 운전실 하부 차체 + 지붕(둥근 상단 크라운)
 	k.box(Vector3(2.38, 1.02, 2.00), Vector3(0, 1.10, cc), 0.02)
 	k.box(Vector3(2.34, 0.30, 1.92), Vector3(0, 2.40, cc + 0.04), 0.02)
-	# 운전실 유리 코어 (안으로 0.14m 오목) + A/B 필러 + 뒷벽
-	k.lit_glass()
+	# 운전실 유리 코어 (안으로 0.14m 오목, 차량 유리는 어두운 반사 유리) + A/B 필러 + 뒷벽
+	k.glass()
 	k.box(Vector3(2.14, 0.84, 1.66), Vector3(0, 1.98, cc - 0.04), 0.0)
 	_smooth_paint(k, white_col, 0.32, 0.08, 0.12)
 	k.box(Vector3(2.36, 0.92, 0.42), Vector3(0, 1.98, cz1 - 0.21), 0.0)
@@ -3643,7 +3643,7 @@ static func _baggage_tug_a(k: MeshKit) -> void:
 		k.box(Vector3(1.66, 0.24, 2.74), Vector3(0, 0.42, tug_z), 0.0)
 		k.livery(1, 0.34, 0.12, 0.18)
 		k.box(Vector3(1.54, 0.62, 2.50), Vector3(0, 0.74, tug_z), 0.0)
-		k.lit_glass()
+		k.glass()
 		k.box(Vector3(1.36, 0.72, 1.24), Vector3(0, 1.40, tug_z + 0.10), 0.0)
 		_smooth_paint(k, white_col, 0.34, 0.08, 0.12)
 		k.box(Vector3(1.46, 0.10, 1.36), Vector3(0, 1.80, tug_z + 0.10), 0.0)
@@ -3683,7 +3683,7 @@ static func _baggage_tug_a(k: MeshKit) -> void:
 		k.box(Vector3(0.18, 0.10, 0.05), Vector3(sx, 0.82, tug_z + 1.28), 0.0)
 
 	# 견인차 반개방형 캐빈(오목 유리 + 4개 강철 기둥 + 흰 지붕 + 주황 경광등)
-	k.lit_glass()
+	k.glass()
 	k.box(Vector3(1.26, 0.68, 1.18), Vector3(0, 1.40, tug_z + 0.14), 0.0)
 	_smooth_paint(k, dark, 0.44, 0.55, 0.26)
 	for sx: float in [-0.66, 0.66]:
@@ -3756,7 +3756,7 @@ static func _stairs_truck_a(k: MeshKit) -> void:
 		k.box(Vector3(2.28, 0.48, 6.10), Vector3(0, 0.92, 0.05), 0.0)
 		# 저상 운전석(전방 좌측 -X)
 		k.box(Vector3(1.16, 1.06, 1.72), Vector3(-0.56, 1.56, -2.00), 0.0)
-		k.lit_glass()
+		k.glass()
 		k.box(Vector3(1.04, 0.64, 1.15), Vector3(-0.56, 1.72, -2.30), 0.0)
 		# 경사 계단 + 좌/우 측벽 + 회사 색 띠 + 상부 플랫폼 + 지붕 캐노피
 		_smooth_paint(k, step_col, 0.62, 0.35, 0.24)
@@ -3802,7 +3802,7 @@ static func _stairs_truck_a(k: MeshKit) -> void:
 	_smooth_paint(k, white_col, 0.32, 0.08, 0.12)
 	k.box(Vector3(1.12, 0.56, 1.88), Vector3(cx, 1.18, cz), 0.015)
 	k.box(Vector3(1.12, 0.12, 1.80), Vector3(cx, 2.14, cz + 0.04), 0.015)
-	k.lit_glass()
+	k.glass()
 	k.box(Vector3(0.96, 0.66, 1.54), Vector3(cx, 1.76, cz - 0.02), 0.0)
 	_smooth_paint(k, dark, 0.44, 0.55, 0.26)
 	for dx: float in [-0.50, 0.50]:
@@ -3879,11 +3879,11 @@ static func _stairs_truck_a(k: MeshKit) -> void:
 		k.box(Vector3(0.03, 0.24, plat_l - 0.08), Vector3(px + s * 0.06, y_plat + 0.48, plat_zc), 0.0)
 		k.rubber()
 		k.box(Vector3(0.14, 1.12, 0.16), Vector3(px, y_plat + 0.52, z_plat_f - 0.06), 0.0)
-		# 캐노피 지지 기둥(상부 플랫폼 + 계단 상반부)
+		# 캐노피 지지 기둥(상부 플랫폼 + 계단 상반부 — 계단 측벽 속까지 단단히 삽입)
 		k.steel()
 		k.cyl(0.032, 1.25, Vector3(px, y_plat + 1.56, z_plat_f + 0.16), "y", 6)
 		k.cyl(0.032, 1.25, Vector3(px, y_plat + 1.56, z_plat_b - 0.08), "y", 6)
-		k.cyl(0.032, 1.25, Vector3(px, y_plat + 0.62, -0.55), "y", 6)
+		k.cyl(0.032, 2.02, Vector3(px, y_plat + 0.22, -0.55), "y", 6)
 		_rod(k, Vector3(px, y_plat + 2.16, z_plat_f + 0.16), Vector3(px, y_plat + 2.16, z_plat_b - 0.08), 0.030, 6)
 		_rod(k, Vector3(px, y_plat + 2.16, z_plat_b - 0.08), Vector3(px, y_plat + 1.22, -0.55), 0.030, 6)
 	# 상부 투명 비가림 캐노피 지붕 + 플랫폼 야간 천장등
