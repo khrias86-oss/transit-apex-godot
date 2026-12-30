@@ -64,6 +64,12 @@ func _audit(id: String) -> void:
 					var step: Vector3 = (c[0] as Vector3) - (o[0] as Vector3)
 					var turn: float = rad_to_deg((c[1] as Vector3).angle_to(o[1]))
 					var jerk: float = (step - (o[2] as Vector3)).length()
+					if OS.has_environment("JUMP") and kind[vid] == "rail" and jerk > 1.0:
+						var q: Dictionary = fv._seen[vid]
+						print("JUMP %s.%d f%d %.2f %s off %.2f s %.2f 칸 %d cross %s builds %d" % [vid, ci, f, jerk, _state(vid), float(q.get("off", 0.0)), float(q["s"]), (q["list"] as Array).size(), str(q.get("cross", "-")), main.world_builder.builds])
+					if OS.has_environment("KINK") and kind[vid] == "rail" and turn > 9.0:
+						var r: Dictionary = fv._seen[vid]
+						print("KINK %s.%d f%d %.1f도 이동 %.2f 자리 %s %s cross %s off %.2f face %s s %.2f lod" % [vid, ci, f, turn, step.length(), str(c[0]), _state(vid), str(r.get("cross", "-")), float(r.get("off", 0.0)), str(r.get("face", 0)), float(r["s"])])
 					_note(worst, kind[vid] + " 한 화면 이동", step.length(), vid, ci, f)
 					_note(worst, kind[vid] + " 한 화면 꺾임", turn, vid, ci, f)
 					_note(worst, kind[vid] + " 갑작스러움", jerk, vid, ci, f)
@@ -75,6 +81,10 @@ func _audit(id: String) -> void:
 				old.erase(key)      # 화면에서 사라졌다. 몇 번 사라지는지 따로 센다
 				if key.ends_with(".0"):
 					gone[kind[key.get_slice(".", 0)]] = int(gone.get(kind[key.get_slice(".", 0)], 0)) + 1
+		if OS.has_environment("SMOOTH") and f > 300 and f < 330:
+			for vid: String in fv.poses:
+				if old.has(vid + ".0") and (old[vid + ".0"][2] as Vector3).length() > 0.05:
+					print("SMOOTH %s %s f%d %.3f" % [kind[vid], vid, f, (old[vid + ".0"][2] as Vector3).length()])
 		if f % 30 == 0:
 			var all: Array = []
 			for vid: String in fv.poses:
@@ -91,7 +101,7 @@ func _audit(id: String) -> void:
 							var side: float = absf(d.dot((b[1] as Vector3).cross(Vector3.UP).normalized()))
 							var along: float = absf(d.dot(b[1]))
 							var wide: float = 2.6 if kind[all[i][0]] == "sea" else 0.52
-							if side < wide and along < (float(a[2]) + float(b[2])) * 0.45 and absf(d.y) < 0.8:
+							if absf(d.y) < 0.8 and _touch_boxes(a, b, wide * 0.5):
 								var k: String = kind[all[i][0]]
 								overlaps[k] = int(overlaps.get(k, 0)) + 1
 								if int(overlaps[k]) <= 12:
@@ -127,3 +137,17 @@ func _note(worst: Dictionary, k: String, x: float, vid: String, ci: int, f: int)
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	if list.size() > 6:
 		list.pop_back()
+
+
+# 기울어진 두 네모가 실제로 겹치는가(굽은 뱃길에서는 옆·앞뒤 거리만으로 알 수 없다)
+func _touch_boxes(a: Array, b: Array, half_w: float) -> bool:
+	var d := Vector2((b[0] as Vector3).x - (a[0] as Vector3).x, (b[0] as Vector3).z - (a[0] as Vector3).z)
+	var fa: Vector2 = Vector2((a[1] as Vector3).x, (a[1] as Vector3).z).normalized()
+	var fb: Vector2 = Vector2((b[1] as Vector3).x, (b[1] as Vector3).z).normalized()
+	var la: float = float(a[2]) * 0.45
+	var lb: float = float(b[2]) * 0.45
+	for ax: Vector2 in [fa, fa.orthogonal(), fb, fb.orthogonal()]:
+		var r: float = la * absf(fa.dot(ax)) + half_w * absf(fa.orthogonal().dot(ax)) + lb * absf(fb.dot(ax)) + half_w * absf(fb.orthogonal().dot(ax))
+		if absf(d.dot(ax)) > r:
+			return false
+	return true

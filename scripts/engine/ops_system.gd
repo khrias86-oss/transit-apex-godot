@@ -105,6 +105,7 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 	for comp: Dictionary in eng.state["companies"]:
 		pace[comp["id"]] = EventSystem.modifier(eng, comp["id"], "speed")
 	var lanes: Dictionary = _road_lanes(eng)
+	var ships: Array = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["mode"] == "sea" and v["state"] == "moving")
 	for v: Dictionary in eng.state["vehicles"]:
 		if v["state"] == "stranded":
 			continue
@@ -122,7 +123,7 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 			if int(v["timer"]) <= 0:
 				_finish_loading(eng, v, route)
 			continue
-		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]), _headway(v, route, lanes) if v["mode"] == "road" else INF)
+		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]), _headway(v, route, lanes) if v["mode"] == "road" else (_give_way(eng, v, route, ships) if v["mode"] == "sea" and ships.size() > 1 else INF))
 	Unstick.watch(eng)
 
 
@@ -140,6 +141,58 @@ static func _road_lanes(eng: TycoonEngine) -> Dictionary:
 		var b: Vector2 = path[v["next"]]
 		(out.get_or_add(Vector4i(int(a.x), int(a.y), int(b.x), int(b.y)), []) as Array).append([a.distance_to(Vector2(v["x"], v["y"])), float(v["v"]), v["id"]])
 	return out
+
+
+const SEA_ROOM: float = 6.5      # 배끼리 살피는 거리(칸)
+
+
+const PORT_ZONE: int = 5        # 항구 앞 좁은 물길로 치는 칸 수
+
+
+# 항구 앞 물길에 있으면 그 역 번호. way 1: 떠나는 배, -1: 들어오는 배
+static func _at_port(eng: TycoonEngine, v: Dictionary, way: int) -> String:
+	var route: Dictionary = eng._find_route(v["route_id"])
+	var i: int = int(v["path_index"])
+	var last: int = (route["path"] as Array).size() - 1
+	var out: bool = int(v["direction"]) == way
+	if i <= PORT_ZONE and out:
+		return route["station_ids"][0]
+	if last - i <= PORT_ZONE and not out:
+		return route["station_ids"][-1]
+	return ""
+
+
+# 배가 향한 쪽. 부두 앞에서는 다음 칸이 아직 없을 수 있다
+static func _heading(eng: TycoonEngine, v: Dictionary) -> Vector2:
+	var path: Array = eng._find_route(v["route_id"])["path"]
+	var i: int = int(v["path_index"])
+	return ((path[clampi(i + 3 * int(v["direction"]), 0, path.size() - 1)] as Vector2) - (path[i] as Vector2)).normalized()
+
+
+# 같은 쪽으로 가거나 앞을 가로지르는 배에게 길을 내준다. 마주 오는 배는 서로 오른쪽으로 비켜 지나간다
+static func _give_way(eng: TycoonEngine, v: Dictionary, _route: Dictionary, ships: Array) -> float:
+	var here := Vector2(v["x"], v["y"])
+	var way: Vector2 = Vector2.INF
+	for u: Dictionary in ships:
+		if u["id"] == v["id"]:
+			continue
+		var gap: Vector2 = Vector2(u["x"], u["y"]) - here
+		if gap.length() > SEA_ROOM:
+			continue
+		# 좁은 항구 앞은 한 번에 한 척. 떠나는 배가 먼저 나오고 들어올 배는 밖에서 기다린다
+		if _at_port(eng, v, -1) != "" and _at_port(eng, v, -1) == _at_port(eng, u, 1) and gap.length() > 2.0:
+			return maxf(0.12, float(v["speed"]) * 0.35)
+		if way == Vector2.INF:
+			way = _heading(eng, v)
+		var other: Vector2 = _heading(eng, u)
+		if way.dot(other) < -0.85 or absf(gap.cross(way)) > 5.0 and way.dot(other) > 0.6:
+			continue
+		var i_see: bool = gap.dot(way) > 0.0
+		var it_sees: bool = (-gap).dot(other) > 0.0
+		if i_see and (not it_sees or String(v["id"]) > String(u["id"])) or (gap.length() < 0.5 and String(v["id"]) > String(u["id"])):
+			# 바로 앞이면 거의 서서 기다린다. 아주 멈추지는 않아 서로 물려도 풀린다
+			return maxf(0.12, float(v["speed"]) * (0.25 if gap.length() < SEA_ROOM * 0.6 else 0.6))
+	return INF
 
 
 # 앞차를 뚫고 지나가지 않게 하는 빠르기의 위끝. 아주 멈추지는 않으므로 길이 막히지 않는다

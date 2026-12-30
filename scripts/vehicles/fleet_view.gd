@@ -400,7 +400,14 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		rec["list"] = _consist(v)
 	# 엔진은 0.1초마다 움직이므로 화면은 그 사이를 부드럽게 잇는다
 	var before: float = rec["s"]
-	rec["s"] = goal if absf(goal - before) > 14.0 else lerpf(before, goal, clampf(delta * 9.0, 0.0, 1.0))
+	# 남은 거리를 화면마다 조금씩 줄이면 0.1초마다 빨라졌다 느려졌다 떨린다. 엔진이 한 번 움직일 때 빠르기를 정하고 그동안 고르게 간다
+	if int(rec.get("tick", -1)) != int(engine.state["tick"]):
+		rec["tick"] = int(engine.state["tick"])
+		rec["pace"] = (goal - before) / (1.5 * maxf(0.1 / maxf(1.0, float(engine.state["speed"])), delta))
+	var next: float = before + float(rec.get("pace", 0.0)) * delta
+	if (goal - before) * (goal - next) <= 0.0:
+		next = goal      # 지나치지 않는다
+	rec["s"] = goal if absf(goal - before) > 14.0 else next
 	var moved: float = float(rec["s"]) - before
 	rec["speed"] = lerpf(float(rec["speed"]), absf(moved) / maxf(0.0001, delta), clampf(delta * 4.0, 0.0, 1.0))
 	rec["at"] = lp.at(clampf(float(rec["s"]), 0.0, lp.length))
@@ -409,7 +416,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	var mode: String = route["mode"]
 	var list: Array = rec["list"]
 	var rail: bool = mode == "rail"
-	var scale: float = 0.25 * (0.5 if mode == "sea" and float(list[0][1]) > 100.0 else (0.7 if mode == "sea" else (0.6 if mode == "air" else 1.0)))
+	var scale: float = 0.25 * (0.44 if mode == "sea" and float(list[0][1]) > 100.0 else (0.7 if mode == "sea" else (0.6 if mode == "air" else 1.0)))
 	var total: float = 0.0
 	for c: Array in list:
 		total += float(c[1]) * scale
@@ -428,6 +435,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		# 부두에 먼저 온 배가 있으면 그 뒤 바다에서 기다린다
 		rec["berth"] = lerpf(float(rec.get("berth", rec.get("berth_want", 0.0))), float(rec.get("berth_want", 0.0)), clampf(delta * 0.8, 0.0, 1.0))
 		mid = clampf(mid + float(rec["berth"]), 0.0, lp.length)
+		_dodge = _steer(v["id"], rec, delta)
 	if mode == "sea" or mode == "air":
 		# 끝에서 제자리로 천천히 돌려 나갈 방향을 잡는다
 		if int(rec.get("last_dir", dir)) != dir:
@@ -550,6 +558,9 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			seen = smoothstep(gate, gate + 3.0, absf(s - float(rec["yard"])))
 			if seen <= 0.0:
 				continue
+		if mode == "sea" and ci == 0:
+			rec["sea_at"] = at
+			rec["sea_fwd"] = fwd
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, seen)
@@ -559,6 +570,32 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 			_puff(rec, v, spec, at, fwd, up, scale, delta, far)
 	if mode == "sea" and far < 170.0:
 		_smoke.wake(v["id"], lp, float(rec["s"]), dir, float(rec["speed"]), total)
+
+
+var _dodge: float = 0.0          # 지금 그리는 배가 오른쪽으로 더 비킨 거리
+
+
+# 다른 배와 가까워지면 옆으로 더 비킨다. 이미 어느 쪽에 있는지 보고 그 반대쪽으로 벌린다. 지난 화면의 자리로 살핀다
+func _steer(id: String, rec: Dictionary, delta: float) -> float:
+	var now: float = float(rec.get("dodge", 0.0))
+	var push: float = 0.0
+	if rec.has("sea_at"):
+		var at: Vector3 = rec["sea_at"]
+		var fwd: Vector3 = rec["sea_fwd"]
+		var right: Vector3 = fwd.cross(Vector3.UP).normalized()
+		for other: String in _seen:
+			var o: Dictionary = _seen[other]
+			if other == id or not o.has("sea_at") or absf(fwd.dot(o["sea_fwd"])) < 0.35:
+				continue
+			var d: Vector3 = (o["sea_at"] as Vector3) - at
+			if absf(d.dot(fwd)) > float(rec.get("half", 8.0)) + float(o.get("half", 8.0)) + 16.0:
+				continue
+			var side: float = d.dot(right)
+			if absf(side) < 6.0:
+				# 마주 오면 되도록 오른쪽으로. 상대가 뚜렷이 오른쪽에 있으면 왼쪽으로
+				push += -1.0 if side > 1.6 or (fwd.dot(o["sea_fwd"]) > 0.0 and side > 0.0) else 1.0
+	rec["dodge"] = clampf(now + signf(push) * delta * 1.1, -6.0, 3.6) if push != 0.0 else move_toward(now, 0.0, delta * 0.35)
+	return rec["dodge"]
 
 
 # 같은 항구 앞의 배들을 차례로 세운다. 짐을 다루는 배가 맨 앞, 나머지는 가까운 순서
@@ -681,7 +718,7 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: float, mode: String,
 	elif mode == "road":
 		p += lp.right(q) * _lane_off(route, lp, q) * dir + Vector3(0, RoadView.LIFT, 0)
 	elif mode == "sea":
-		p += lp.right(q) * 2.3 * dir * smoothstep(0.0, 14.0, minf(q, lp.length - q))
+		p += lp.right(q) * (2.3 + _dodge) * dir * smoothstep(0.0, 14.0, minf(q, lp.length - q))
 	return p
 
 
