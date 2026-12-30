@@ -613,7 +613,11 @@ func _natural_heights() -> PackedFloat32Array:
 # 칸 쓰임: 빨강 도시, 초록 밭(도시·농장 둘레의 평지), 파랑 숲
 func _use_image() -> Image:
 	var img := Image.create(_grid_w, _grid_h, false, Image.FORMAT_RGB8)
-	var towns: Array = engine.state["towns"]
+	var spots: Array = []
+	var reach: Array = []
+	for town: Dictionary in engine.state["towns"]:
+		spots.append(Vector2(town["x"], town["y"]))
+		reach.append(9.0 + TownSystem.radius_of(town))
 	for t: Dictionary in engine.state["tiles"]:
 		var c := Color(0, 0, 0)
 		if String(t.get("lot_town", "")) != "" or t["town_id"] != "" or t["industry_id"] != "":
@@ -621,11 +625,22 @@ func _use_image() -> Image:
 		elif t["terrain"] == "forest":
 			c.b = 1.0
 		elif t["terrain"] == "grass" and Lands.of(engine)["look"].get("crops", true):
-			for town: Dictionary in towns:
-				if Vector2(town["x"], town["y"]).distance_to(Vector2(t["x"], t["y"])) < 9.0 + TownSystem.radius_of(town) + 3.0 * terrain.crag_at(float(t["x"]) * 6.0, float(t["y"]) * 6.0):
+			var here := Vector2(t["x"], t["y"])
+			for i: int in range(spots.size()):
+				var far: float = (spots[i] as Vector2).distance_to(here) - reach[i]
+				# 지형의 들쭉날쭉함은 가장자리에서만 따진다(셈이 무겁다)
+				if far < -3.0 or (far < 3.0 and far < 3.0 * terrain.crag_at(here.x * 6.0, here.y * 6.0)):
 					c.g = 1.0
 					break
 		img.set_pixel(t["x"], t["y"], c)
+	# 숲속에 한두 칸만 남은 밭은 동그란 얼룩으로 보인다. 이웃한 밭이 둘은 있어야 밭이다
+	for _pass: int in range(2):
+		var was: Image = img.duplicate()
+		for y: int in range(1, _grid_h - 1):
+			for x: int in range(1, _grid_w - 1):
+				var px: Color = was.get_pixel(x, y)
+				if px.g > 0.5 and was.get_pixel(x - 1, y).g + was.get_pixel(x + 1, y).g + was.get_pixel(x, y - 1).g + was.get_pixel(x, y + 1).g < 1.5:
+					img.set_pixel(x, y, Color(0, 0, 0))
 	return img
 
 
