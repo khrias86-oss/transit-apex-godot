@@ -463,6 +463,7 @@ func _pick_point(tile: Vector2i) -> void:
 	if _to.x < 0:
 		_to = tile
 		hud.labels.picks = []
+		_show_both.call_deferred()
 	else:
 		for i: int in range(_via.size()):
 			if Vector2(_via[i]).distance_to(Vector2(tile)) <= 1.0:
@@ -471,6 +472,21 @@ func _pick_point(tile: Vector2i) -> void:
 				return
 		_insert_via(tile)
 	_refresh_plan()
+
+
+# 견적 창이 커지면서 고른 곳을 가리면, 두 곳이 모두 보이게 물러난다
+func _show_both() -> void:
+	for _i: int in range(4):
+		await get_tree().process_frame
+	if _to.x < 0 or not hud._plan.visible:
+		return
+	var ends: Array = [world_builder.grid_to_world(_from.x, _from.y), world_builder.grid_to_world(_to.x, _to.y)]
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	for p: Vector3 in ends:
+		var at: Vector2 = camera_rig.camera.unproject_position(p)
+		if hud.blocks(at) or not Rect2(Vector2.ZERO, view).grow(-20.0).has_point(at):
+			camera_rig.focus_pair(ends[0], ends[1], hud._plan.position.y / view.y)
+			return
 
 
 # 새 경유지는 가장 덜 돌아가는 구간 사이에 넣는다.

@@ -102,7 +102,8 @@ func focus_world_pos(wpos: Vector3, dist: float = 28.0) -> void:
 	_target_dist = clampf(dist, DIST_MIN, DIST_MAX)
 
 # 두 지점을 화면 좌우에 나란히 놓는다. 아래쪽은 계획 막대가 차지하므로 조금 위로 올린다.
-func focus_pair(a: Vector3, b: Vector3) -> void:
+# floor_y: 아래쪽 창이 시작하는 높이(0~1). 견적이 떠서 창이 커졌을 때 준다
+func focus_pair(a: Vector3, b: Vector3, floor_y: float = 1.0) -> void:
 	var d: Vector3 = b - a
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var tall: bool = view.y > view.x
@@ -111,7 +112,8 @@ func focus_pair(a: Vector3, b: Vector3) -> void:
 	_target_yaw += wrapf(goal_yaw - _target_yaw + PI * 0.5, 0.0, PI) - PI * 0.5
 	# 위쪽 막대와 아래쪽 계획 창을 뺀 자리에 두 곳이 모두 들어올 때까지 물러나고 옆으로 옮긴다
 	var safe := Rect2(0.10, 182.0 / view.y, 0.80, 1.0 - 424.0 / view.y) if tall else (Rect2(0.13, 0.38, 0.68, 0.26) if view.y >= 480.0 else Rect2(0.10, 0.20, 0.72, 0.36))
-	if safe.size.y < 0.2:
+	safe.size.y = minf(safe.size.y, maxf(0.12, floor_y - 0.03 - safe.position.y))
+	if safe.size.y < 0.12:
 		safe = Rect2(0.10, 0.2, 0.80, 0.34)
 	var goal: Vector3 = (a + b) * 0.5
 	var dist: float = maxf(34.0, d.length() * 0.7)
