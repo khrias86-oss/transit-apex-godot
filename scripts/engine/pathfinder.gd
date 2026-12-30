@@ -7,7 +7,7 @@ const DIRS: Array[Vector2i] = [
 	Vector2i(0, 1),
 	Vector2i(0, -1)
 ]
-const STREET_RUN: float = 45000.0     # 선로가 시내 찻길을 따라가는 벌점(칸마다)
+const STREET_RUN: float = 45000.0     # 선로와 찻길이 같은 칸을 나란히 쓰는 벌점(칸마다)
 const THROAT_TURN: float = 13000.0    # 역 문 앞에서 바로 꺾는 벌점(선로 두 칸 값)
 
 const LONG_SEARCH: int = 1500   # 이만큼 뒤져도 못 찾으면 도착지가 갇혔는지 살핀다
@@ -141,6 +141,7 @@ static func _find_segment(
 	heap.push(0.0, start)
 	var mouth: Dictionary = {}
 	var by_rail: bool = mode.begins_with("rail") or mode == "hyperloop"
+	var across: String = "road_owner" if by_rail else "rail_owner"
 	if by_rail:
 		_mark_mouths(state["tiles"], from_pos, w, h, mouth)
 		_mark_mouths(state["tiles"], to_pos, w, h, mouth)
@@ -192,9 +193,9 @@ static func _find_segment(
 				for at: int in [ci, ni]:
 					if mouth.has(at) and (mouth[at][0] == "h") != (d.y == 0):
 						turn_pen += float(mouth[at][1])
-			if by_rail and step_money > 0 and cur_tile["road_owner"] == TownSystem.PUBLIC:
-				# 기차가 시내 찻길 한가운데를 달리거나 네거리에서 꺾지 않게 한다. 가로질러 건너는 것은 괜찮다
-				if n_tile["road_owner"] == TownSystem.PUBLIC:
+			if step_money > 0 and cur_tile[across] != "" and cur_tile["station_id"] == "":
+				# 철길과 찻길은 가로질러 건널 수만 있다. 같은 칸을 나란히 달리거나 건널목에서 꺾지 않게 한다
+				if n_tile[across] != "":
 					turn_pen += STREET_RUN
 				if came[ci] >= 0 and ci - came[ci] != d.y * w + d.x:
 					turn_pen += STREET_RUN

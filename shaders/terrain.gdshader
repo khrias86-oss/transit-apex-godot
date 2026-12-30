@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // 지형. 칸마다 하나인 높이 값을 GPU가 부드럽게 이어 세운다. 세계의 sample_height()와 같은 식이어야 한다.
-uniform sampler2D tile_height : filter_nearest, repeat_disable;   // r: 높이, g: 거친 정도(산 바위)
+uniform sampler2D tile_height : filter_nearest, repeat_disable;   // r: 높이, g: 고른 땅(길·역·도시 1)
 uniform sampler2D crag : filter_linear, repeat_enable;            // 바위 결. 한 장이 64단위
 uniform vec2 grid_size = vec2(150.0);
 uniform float tile = 4.0;
@@ -26,29 +26,31 @@ uniform float grid_amount = 0.0;
 varying vec3 wpos;
 varying vec3 wnrm;
 
-float node_h(ivec2 i) {
-	return texelFetch(tile_height, clamp(i, ivec2(0), ivec2(grid_size) - 1), 0).r;
+vec2 node_h(ivec2 i) {
+	return texelFetch(tile_height, clamp(i, ivec2(0), ivec2(grid_size) - 1), 0).rg;
 }
 
-float height_flat(vec2 w) {
+vec2 height_flat(vec2 w) {
 	vec2 f = w / tile + grid_size * 0.5 - 0.5;
 	vec2 c = clamp(f, vec2(0.0), grid_size - 1.0);
 	ivec2 i = ivec2(floor(c));
 	vec2 t = c - vec2(i);
+	t = clamp((t - 0.1) / 0.8, 0.0, 1.0);   // 칸 가운데는 평평하게: 길 가장자리로 흙이 올라오지 않는다
 	t = t * t * (3.0 - 2.0 * t);
 	return mix(mix(node_h(i), node_h(i + ivec2(1, 0)), t.x), mix(node_h(i + ivec2(0, 1)), node_h(i + ivec2(1, 1)), t.x), t.y);
 }
 
 float height(vec2 w) {
-	float h = height_flat(w);
+	vec2 base = height_flat(w);
+	float h = base.x;
 	// 물가는 칸 모양이 드러나지 않게 자리를 비틀어 구불구불하게 만든다. terrain_view.gd의 sample()과 같아야 한다
 	float shore = 1.0 - smoothstep(0.42, 0.64, h);
 	if (shore > 0.0 && airless < 0.5) {
 		vec2 off = vec2(sin(w.y * 0.71 + sin(w.x * 0.37) * 1.7), sin(w.x * 0.63 + sin(w.y * 0.41) * 1.9)) * 1.05;
-		h = min(mix(h, height_flat(w + off), shore), 0.64);
+		h = min(mix(h, height_flat(w + off).x, shore), 0.64);
 	}
 	float n = textureLod(crag, w / 64.0, 0.0).r * 2.0 - 1.0;
-	h += n * clamp((h - 1.35) * 0.30, 0.0, 1.5);
+	h += n * clamp((h - 1.35) * 0.30, 0.0, 1.5) * (1.0 - smoothstep(0.0, 0.7, base.y));
 	vec2 o = max(abs(w) - grid_size * 0.5 * tile, vec2(0.0));
 	if (o.x + o.y > 0.0) h = mix(h, sink, smoothstep(0.0, 8.0, length(o) + n * 1.5));
 	return h;

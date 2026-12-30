@@ -465,13 +465,20 @@ func _shape_ways() -> bool:
 					node[j] = maxf(node[j], y + (1.9 if d.x == 0 or d.y == 0 else 1.4))
 			continue
 		node[i] = y
-	_grade_bends(ways, node)
+	var calm := PackedFloat32Array()
+	calm.resize(node.size())
 	for i: int in range(node.size()):
-		if absf(node[i] - terrain.node[i]) > 0.004:
+		var t: Dictionary = tiles[i]
+		if (ways.has(i) and t["tunnel"] == "") or t["town_id"] != "" or t["industry_id"] != "" or String(t.get("lot_town", "")) != "":
+			calm[i] = 1.0
+	_grade_bends(ways, node, calm)
+	for i: int in range(node.size()):
+		if absf(node[i] - terrain.node[i]) > 0.004 or calm[i] != terrain.calm[i]:
 			changed = true
 			break
 	if changed:
 		terrain.node = node
+		terrain.calm = calm
 		terrain.upload()
 	return changed
 
@@ -482,7 +489,7 @@ func way_y(p: Vector2) -> float:
 
 
 # 크게 도는 선로는 모서리 안쪽의 빈 칸을 가로지른다. 그 칸의 땅을 선로 높이에 맞춰 깎거나 돋운다(안 하면 선로가 언덕 속으로 사라진다)
-func _grade_bends(ways: Dictionary, node: PackedFloat32Array) -> void:
+func _grade_bends(ways: Dictionary, node: PackedFloat32Array, calm: PackedFloat32Array) -> void:
 	var sums: Dictionary = {}
 	for r: Dictionary in tracks._all_paths():
 		var path: Array = r["path"]
@@ -514,6 +521,7 @@ func _grade_bends(ways: Dictionary, node: PackedFloat32Array) -> void:
 		var t: Dictionary = engine.state["tiles"][i]
 		if t["terrain"] != "water" and t["town_id"] == "" and t["industry_id"] == "" and String(t.get("lot_town", "")) == "":
 			node[i] = float(sums[i][0]) / float(sums[i][1])
+			calm[i] = 1.0
 
 
 func track_heights(path: Array) -> PackedFloat32Array:

@@ -18,6 +18,7 @@ var _crag: Image
 var _crag_px := PackedFloat32Array()
 var _tex: ImageTexture
 var _img: Image
+var calm := PackedFloat32Array()    # 1이면 길·역·건물이 있는 고른 땅. 바위 결을 얹지 않는다
 var _use_tex: ImageTexture
 var _ocean: MeshInstance3D
 var _beyond: MeshInstance3D          # 달·화성: 지도 밖으로 이어지는 벌판
@@ -89,7 +90,9 @@ func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> 
 	h = height
 	base = heights
 	node = heights.duplicate()
-	_img = Image.create_from_data(w, h, false, Image.FORMAT_RF, node.to_byte_array())
+	calm.resize(w * h)
+	calm.fill(0.0)
+	_img = Image.create_from_data(w, h, false, Image.FORMAT_RGF, _packed())
 	_tex = ImageTexture.create_from_image(_img)
 	mat.set_shader_parameter("tile_height", _tex)
 	mat.set_shader_parameter("grid_size", Vector2(w, h))
@@ -151,8 +154,17 @@ func set_use(use: Image) -> void:
 
 
 # 선로와 도시에 맞춰 칸 높이를 고친다.
+func _packed() -> PackedByteArray:
+	var both := PackedFloat32Array()
+	both.resize(node.size() * 2)
+	for i: int in range(node.size()):
+		both[i * 2] = node[i]
+		both[i * 2 + 1] = calm[i]
+	return both.to_byte_array()
+
+
 func upload() -> void:
-	_img.set_data(w, h, false, Image.FORMAT_RF, node.to_byte_array())
+	_img.set_data(w, h, false, Image.FORMAT_RGF, _packed())
 	_tex.update(_img)
 	_bake_depth()
 
@@ -271,7 +283,7 @@ func crag_at(x: float, z: float) -> float:
 	return lerpf(lerpf(_crag_px[z0 * 256 + x0], _crag_px[z0 * 256 + x1], tx), lerpf(_crag_px[z1 * 256 + x0], _crag_px[z1 * 256 + x1], tx), fz - float(z0)) * 2.0 - 1.0
 
 
-func _flat(wx: float, wz: float) -> float:
+func _flat(wx: float, wz: float, of: PackedFloat32Array = node) -> float:
 	var cx: float = clampf(wx * 0.25 + float(w) * 0.5 - 0.5, 0.0, float(w - 1))
 	var cz: float = clampf(wz * 0.25 + float(h) * 0.5 - 0.5, 0.0, float(h - 1))
 	var x0: int = int(cx)
@@ -280,9 +292,11 @@ func _flat(wx: float, wz: float) -> float:
 	var z1: int = mini(z0 + 1, h - 1)
 	var tx: float = cx - float(x0)
 	var tz: float = cz - float(z0)
+	tx = clampf((tx - 0.1) / 0.8, 0.0, 1.0)
+	tz = clampf((tz - 0.1) / 0.8, 0.0, 1.0)
 	tx = tx * tx * (3.0 - 2.0 * tx)
 	tz = tz * tz * (3.0 - 2.0 * tz)
-	return lerpf(lerpf(node[z0 * w + x0], node[z0 * w + x1], tx), lerpf(node[z1 * w + x0], node[z1 * w + x1], tx), tz)
+	return lerpf(lerpf(of[z0 * w + x0], of[z0 * w + x1], tx), lerpf(of[z1 * w + x0], of[z1 * w + x1], tx), tz)
 
 
 # 땅 높이. shaders/terrain.gdshader의 height()와 같은 식이다.
@@ -297,7 +311,7 @@ func sample(wx: float, wz: float) -> float:
 	var oz: float = maxf(0.0, absf(wz) - float(h) * 2.0)
 	if y > 1.35 or ox + oz > 0.0:
 		var n: float = crag_at(wx, wz)
-		y += n * clampf((y - 1.35) * 0.30, 0.0, 1.5)
+		y += n * clampf((y - 1.35) * 0.30, 0.0, 1.5) * (1.0 - smoothstep(0.0, 0.7, _flat(wx, wz, calm)))
 		if ox + oz > 0.0:
 			y = lerpf(y, sink, smoothstep(0.0, 8.0, sqrt(ox * ox + oz * oz) + n * 1.5))
 	return y
