@@ -8,6 +8,7 @@ M = '/home/claude/cyc/m/'
 TEX = '/home/claude/repo/assets/textures/'
 HAZE = {'len': 1e9, 'color': (.8, .7, .6), 'power': 1.0}
 NIGHT = {'glow': 0.0}
+FROST = {'k': 0.0}      # 0보다 크면 위를 보는 면에 눈이 쌓이고 결에 서리가 낀다
 
 
 def reset():
@@ -84,7 +85,15 @@ def mat(name, make):
     m = bpy.data.materials.get(name)
     if m: return m
     m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes.clear()
-    n = N(m.node_tree); n.finish(make(n)); return m
+    n = N(m.node_tree); n.finish(_frost(n, make(n))); return m
+
+
+def _frost(n, surf):
+    if not FROST['k']: return surf
+    g = n.new('ShaderNodeNewGeometry'); z = n.new('ShaderNodeSeparateXYZ'); n.l.new(g.outputs['Normal'], z.inputs[0]); v = g.outputs['Position']
+    q = n.noise(v, 2.3, 8, .66, .3); up = n.step(n.math('ADD', z.outputs[2], n.math('MULTIPLY', n.math('SUBTRACT', q, .5), 1.3)), .62, .86); rime = n.math('MULTIPLY', n.step(n.noise(v, 14, 9, .72), .54, .72), .30)
+    k = n.math('MULTIPLY', n.math('MAXIMUM', up, rime), FROST['k'], clamp=True); p = n.bsdf(Base_Color=(.80, .84, .90, 1), Roughness=.75); n.l.new(n.bump(n.noise(v, 26, 8, .7), .6, .015), p.inputs['Normal'])
+    m = n.new('ShaderNodeMixShader'); n.put(m.inputs[0], k); n.l.new(surf, m.inputs[1]); n.l.new(p.outputs[0], m.inputs[2]); return m.outputs[0]
 
 
 def _coord(n): return n.new('ShaderNodeTexCoord').outputs['Object']
@@ -446,3 +455,57 @@ def render(out, w, h, samples=64, exposure=0., look='AgX - Medium High Contrast'
     try: s.view_settings.look = look
     except TypeError: pass
     s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_depth = '16'; s.render.filepath = out; bpy.ops.render.render(write_still=True)
+
+
+# 산등성이가 날카로운 소음: 접힌 물결을 겹치고 자리를 비틀어 물과 얼음이 깎은 꼴을 만든다
+def ridges(x, y, seed=0, octaves=9, warp=.55):
+    wx = noise2(x * .7, y * .7, seed + 50, 4); wy = noise2(x * .7 + 9, y * .7, seed + 51, 4); x = x + warp * wx; y = y + warp * wy; out = 0.; a = .5; w = 1.; t = 0.
+    for o in range(octaves):
+        n = 1. - np.abs(noise2(x, y, seed + o, 1)); n = n * n * w; w = np.clip(n * 1.9, 0, 1); out = out + a * n; t += a; a *= .52; x = x * 2.07 + 3.1; y = y * 2.07 + 7.7
+    return out / t
+
+
+# 눈 덮인 바위: 가파른 데는 바위가 드러나고 턱에는 눈이 얹힌다
+def m_alp(snow_at=.62, soft=.16, scale=1.):
+    def make(n):
+        g = n.new('ShaderNodeNewGeometry'); v = g.outputs['Position']; z = n.new('ShaderNodeSeparateXYZ'); n.l.new(g.outputs['Normal'], z.inputs[0])
+        a = n.noise(v, .045 * scale, 12, .66, .5); b = n.noise(v, .9 * scale, 10, .70, .3); mp = n.new('ShaderNodeMapping'); n.l.new(v, mp.inputs[0]); mp.inputs['Scale'].default_value = (.25, .25, 1.6); st = n.noise(mp.outputs[0], .30 * scale, 11, .68, 1.2)
+        rock = n.ramp(n.math('ADD', n.math('MULTIPLY', st, .6), n.math('MULTIPLY', b, .4)), [(.30, (.020, .022, .027)), (.48, (.060, .060, .066)), (.60, (.115, .108, .105)), (.75, (.20, .185, .175))])
+        k = n.step(n.math('ADD', z.outputs[2], n.math('ADD', n.math('MULTIPLY', n.math('SUBTRACT', a, .5), .55), n.math('MULTIPLY', n.math('SUBTRACT', b, .5), .50))), snow_at - soft, snow_at + soft)
+        r = n.bsdf(Base_Color=rock, Roughness=.86); h = n.math('ADD', n.math('MULTIPLY', st, 1.), n.math('MULTIPLY', b, .7)); n.l.new(n.bump(h, 1., 1.1 / scale), r.inputs['Normal'])
+        w = n.bsdf(Base_Color=(.82, .86, .92, 1), Roughness=.62, Subsurface_Weight=.12); w.inputs['Subsurface Radius'].default_value = (.12, .18, .26); wind = n.new('ShaderNodeMapping'); n.l.new(v, wind.inputs[0]); wind.inputs['Scale'].default_value = (.5, 2.2, 1.); wind.inputs['Rotation'].default_value = (0, 0, .5)
+        n.l.new(n.bump(n.math('ADD', n.noise(wind.outputs[0], 1.6, 7, .6, .7), n.math('MULTIPLY', n.noise(v, 60, 4, .7), .06)), .55, .10), w.inputs['Normal'])
+        m = n.new('ShaderNodeMixShader'); n.l.new(k, m.inputs[0]); n.l.new(r.outputs[0], m.inputs[1]); n.l.new(w.outputs[0], m.inputs[2]); return m.outputs[0]
+    return make
+
+
+# 눈 얹힌 전나무
+def pine(name, bark, needle, snow, seed=0, tall=15.):
+    r = np.random.default_rng(seed); v = []; f = []; mi = []
+    def tri(a, b, c, m): f.append((len(v), len(v) + 1, len(v) + 2)); v.extend([a, b, c]); mi.append(m)
+    for k in range(9):
+        a, b = k * .698, (k + 1) * .698; p = lambda t, h, w: np.array([math.cos(t) * w, math.sin(t) * w, h]); tri(p(a, 0, .22), p(b, 0, .22), np.array([0, 0, tall]), 0)
+    h = tall * .10
+    while h < tall * .985:
+        L = (tall - h) * .27 * r.uniform(.75, 1.1) + .12
+        for a in np.arange(int(5 + 5 * (1 - h / tall))) / int(5 + 5 * (1 - h / tall)) * 6.283 + r.random() * 6:
+            d = np.array([math.cos(a), math.sin(a), 0]); sd = np.array([-d[1], d[0], 0]); m = int(16 + L * 13); ln = L * r.uniform(.75, 1.1)
+            for j in range(m):
+                t = (j + r.random()) / m; q = np.array([0, 0, h]) + d * ln * t + np.array([0, 0, -.42 * ln * t ** 1.5]); w = (1 - t * .75) * ln * .30 * r.uniform(.5, 1.1)
+                for sg in (-1, 1):
+                    e = q + (sd * sg + d * .75) * w + np.array([0, 0, -.30 * w + r.normal(0, .02)]); u = np.cross(e - q, [0, 0, 1.]); u = u / (np.linalg.norm(u) + 1e-6) * .055 * r.uniform(.6, 1.3); tri(q - u, q + u, e, 1)
+                    if r.random() < .55: up = np.array([0, 0, .035 + .03 * r.random()]); tri(q - u * 1.7 + up, q + u * 1.7 + up, q + (e - q) * r.uniform(.45, .85) + up, 2)
+        h += .28 + .22 * (1 - h / tall)
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(p) for p in v], [], f)
+    for x in (bark, needle, snow): me.materials.append(x)
+    me.polygons.foreach_set('material_index', np.array(mi, np.int32)); return bpy.data.objects.new(name, me)
+
+
+def spot(at, to, power, color, angle=24., radius=.08, blend=.5):
+    l = bpy.data.lights.new('spot', 'SPOT'); l.energy = power; l.color = color; l.spot_size = math.radians(angle); l.spot_blend = blend; l.shadow_soft_size = radius; o = bpy.data.objects.new('spot', l); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); return o
+
+
+# 공기 자체에 부피를 준다. 등불 빛줄기와 뒤에서 드는 해가 보인다
+def air(lo, hi, density=.004, color=(.80, .87, 1.), lean=.55):
+    x0, y0, z0 = lo; x1, y1, z1 = hi; v = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]; m = bpy.data.materials.new('air'); m.use_nodes = True; m.node_tree.nodes.clear(); n = N(m.node_tree)
+    s = n.new('ShaderNodeVolumePrincipled'); s.inputs['Color'].default_value = (*color, 1); s.inputs['Density'].default_value = density; s.inputs['Anisotropy'].default_value = lean; o = n.new('ShaderNodeOutputMaterial'); n.l.new(s.outputs[0], o.inputs['Volume']); return obj('air', v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m)
