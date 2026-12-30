@@ -229,6 +229,8 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return Unstick.cmd_back(self, comp, cmd["vehicle_id"])
 		"TRAIN_HOME":
 			return Unstick.cmd_home(self, comp, cmd["vehicle_id"])
+		"LINE_RENEW":
+			return Renew.cmd_line(self, comp, cmd["route_id"], cmd["spec_id"], int(cmd.get("cars", 0)))
 		"LINE_HOME":
 			return Unstick.cmd_line(self, comp, cmd["route_id"])
 		"START_DRIVING":

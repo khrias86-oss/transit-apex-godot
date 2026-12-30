@@ -34,16 +34,18 @@ vec3 cell(vec2 p) {
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	float px = length(fwidth(wp));
-	float near = 1.0 - smoothstep(0.010, 0.05, px);
+	float near = 1.0 - smoothstep(0.008, 0.032, px);
 	float broad = texture(noise, wp.xz * 0.09).r;
 	vec3 col = mix(stone_b, stone_a, 0.35 + 0.5 * broad);
 	if (near > 0.01) {
 		vec2 q = abs(wn.y) > 0.5 ? wp.xz : (abs(wn.x) > abs(wn.z) ? wp.zy : wp.xy);
-		vec3 c = cell(q * 13.0);
-		float edge = clamp(1.0 - dot(c.xy, c.xy) * 1.5, 0.0, 1.0);
-		vec3 stone = mix(stone_b, stone_a, c.z) * (0.45 + 0.75 * edge);
+		// 주먹만 한 깬 돌(약 11cm): 돌마다 색과 기운 면이 다르고 틈은 어둡다
+		vec3 c = cell(q * 34.0);
+		float edge = 1.0 - smoothstep(0.10, 0.42, dot(c.xy, c.xy));
+		float other = fract(c.z * 57.3);
+		vec3 stone = mix(stone_b * 0.92, stone_a * 0.98, c.z) * mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 0.99, 1.05), other) * (0.30 + 0.78 * edge);
 		col = mix(col, stone, near);
-		NORMAL_MAP = vec3(0.5 - c.xy * 0.45 * near, 1.0);
+		NORMAL_MAP = vec3(0.5 + ((vec2(c.z, other) - 0.5) * 0.75 - c.xy * 0.30) * near, 1.0);
 		NORMAL_MAP_DEPTH = near;
 	}
 	float rough = 0.95;

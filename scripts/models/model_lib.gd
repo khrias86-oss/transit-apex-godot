@@ -124,6 +124,8 @@ static func material() -> ShaderMaterial:
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://shaders/model_pbr.gdshader")
 		_mat.set_shader_parameter("detail_noise", noise())
+		_mat.set_shader_parameter("surf_a", surfaces("a"))
+		_mat.set_shader_parameter("surf_n", surfaces("n"))
 	return _mat
 
 
@@ -147,6 +149,34 @@ static func ghost_material() -> ShaderMaterial:
 		_ghost = instanced_material().duplicate()
 		_ghost.shader = sh
 	return _ghost
+
+
+const SURFACES: Array = ["0_brick", "1_stucco", "2_ashlar", "3_wood", "4_slate", "5_tile", "6_metal", "7_roof"]
+static var _surf: Dictionary = {}
+
+
+# 표면 그림 여덟 층을 한 묶음으로. tools/make_surfaces.py가 만든다
+static func surfaces(kind: String) -> Texture2DArray:
+	if not _surf.has(kind):
+		var list: Array[Image] = []
+		for n: String in SURFACES:
+			var img: Image = (load("res://assets/textures/surf/%s_%s.png" % [n, kind]) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+			img.generate_mipmaps()
+			list.append(img)
+		var arr := Texture2DArray.new()
+		arr.create_from_images(list)
+		_surf[kind] = arr
+	return _surf[kind]
+
+
+# 도시 땅이 어디인지 알려 준다. 밤에 가로등 빛이 닿는 자리다
+static func set_town_map(use: Texture2D, grid: Vector2) -> void:
+	for m: ShaderMaterial in [material(), instanced_material(), ghost_material()]:
+		m.set_shader_parameter("tile_use", use)
+		m.set_shader_parameter("grid_size", grid)
 
 
 static func noise() -> Texture2D:

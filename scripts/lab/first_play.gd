@@ -71,6 +71,37 @@ func pinch(mid: Vector2, from: float, to: float) -> void:
 	await _frames(20)
 
 
+func _pinch_from_edges(scr: Vector2) -> void:
+	var a := Vector2(scr.x * 0.3, 26.0)
+	var b := Vector2(scr.x * 0.6, scr.y - 36.0) if scr.y > scr.x else Vector2(scr.x - 36.0, scr.y * 0.5)
+	_touch(0, a, true)
+	await _frames(1)
+	_touch(1, b, true)
+	await _frames(1)
+	for _i: int in range(8):
+		var na: Vector2 = a.lerp(scr * 0.5, 0.05)
+		var nb: Vector2 = b.lerp(scr * 0.5, 0.05)
+		_slide(0, a, na)
+		_slide(1, b, nb)
+		a = na
+		b = nb
+		await _frames(1)
+	_touch(0, a, false)
+	_touch(1, b, false)
+	await _frames(20)
+
+
+func _drag_list(at: Vector2) -> void:
+	_touch(0, at, true)
+	await _frames(1)
+	for _i: int in range(8):
+		_slide(0, at, at - Vector2(0, 14))
+		at.y -= 14
+		await _frames(1)
+	_touch(0, at, false)
+	await _frames(20)
+
+
 # 글자가 들어 있는, 눈에 보이는 단추
 func find(text: String, icon_only: Button = null) -> Button:
 	if icon_only != null:
@@ -84,7 +115,11 @@ func find(text: String, icon_only: Button = null) -> Button:
 # 좁은 화면에는 지금 빠르기 하나만 보인다. 누를 때마다 다음 빠르기로 넘어간다
 func _speed(want: String) -> void:
 	var hud: HudController = main.hud
-	for _i: int in range(4):
+	for _i: int in range(9):
+		if hud.story.visible:   # 인물이 말을 걸면 먼저 듣고 넘긴다
+			await tap(get_viewport().get_visible_rect().size * Vector2(0.5, 0.86))
+			await _frames(4)
+			continue
 		if hud._narrow() and not hud._speed_btns[int(want.left(1))].visible:
 			for k: int in [1, 2, 4]:
 				if hud._speed_btns[k].visible:
@@ -227,10 +262,23 @@ func run(m: Node) -> Array:
 	await pinch(scr * Vector2(0.45, 0.55), 110.0, 40.0)
 	await _frames(40)
 	await _step("두 손가락으로 축소", rig.distance > dist * 1.15, "%.0f→%.0f" % [dist, rig.distance])
+	# 사람은 손가락을 넓게 벌리고 시작한다. 그 자리에 단추가 있어도 지도가 받아야 한다
+	dist = rig._target_dist
+	await _pinch_from_edges(scr)
+	await _step("단추 위에서 시작한 축소", rig._target_dist > dist * 1.1 and hud.open_tab == "", "%.0f→%.0f, 열린 창 '%s'" % [dist, rig._target_dist, hud.open_tab])
+	rig._zoom_by(dist / rig._target_dist)
+	await _frames(20)
 	await _step("안내 1 지도 둘러보기", hud.guide_at >= 1, "안내가 %d에 머묾" % hud.guide_at)
 
 	await press("노선", hud._rail_btns["lines"])
 	await _step("노선 창", hud.open_tab == "lines")
+	# 목록은 단추나 카드 위에서 잡아끌어도 움직여야 한다
+	if hud._panel_scroll.room() > 30.0:
+		var box: Rect2 = hud._panel_scroll.get_global_rect()
+		await _drag_list(box.position + box.size * Vector2(0.5, 0.8))
+		await _step("목록 끌기", hud._panel_scroll.scroll_vertical > 10 and hud.open_tab == "lines" and main.tool == "", str(hud._panel_scroll.scroll_vertical))
+		hud.to_top()
+		await _frames(4)
 	await press(tr("UI_NEW_LINE"))
 	await _step("안내 2 새 노선", hud.guide_at >= 2 and main.tool == "line", main.tool)
 	# 카메라가 다 움직일 때까지 기다린다. 화면이 빠른 기기에서는 쉰 장이 0.4초밖에 안 된다

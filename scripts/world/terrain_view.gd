@@ -151,6 +151,7 @@ func set_cuts(cuts: Array) -> void:
 func set_use(use: Image) -> void:
 	_use_tex = ImageTexture.create_from_image(use)
 	mat.set_shader_parameter("tile_use", _use_tex)
+	ModelLib.set_town_map(_use_tex, Vector2(w, h))
 
 
 # 선로와 도시에 맞춰 칸 높이를 고친다.

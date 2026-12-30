@@ -50,6 +50,7 @@ const RULES: Dictionary = {
 	"SELL_VEHICLE": {"vehicle_id": ["str", true, []]},
 	"TRAIN_BACK": {"vehicle_id": ["str", true, []]},
 	"TRAIN_HOME": {"vehicle_id": ["str", true, []]},
+	"LINE_RENEW": {"route_id": ["str", true, []], "spec_id": ["str", true, []], "cars": ["int", false, [0, 12]]},
 	"LINE_HOME": {"route_id": ["str", true, []]},
 	"TAKE_LOAN": {"amount": ["int", true, [1, MAX_MONEY]]},
 	"REPAY_LOAN": {"amount": ["int", true, [1, MAX_MONEY]]},

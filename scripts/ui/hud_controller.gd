@@ -1132,6 +1132,15 @@ func open_garage(pick: Dictionary) -> void:
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		items.append(UiKit.row([UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": maxi(int(spec["cars_min"]), cars - 1)}, true)), "", "minus"), n, UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": mini(int(spec["cars_max"]), cars + 1)}, true)), "", "plus")]))
+	# 이미 다니는 노선이면 한 대 더 넣거나, 다니는 차를 모두 이 차로 바꾼다
+	if pick.has("route_id"):
+		var swap: Dictionary = Renew.quote(engine, pick["route_id"], spec["id"], cars)
+		if int(swap["n"]) > 0:
+			var says: String = tr("UI_RENEW_ALL") % [int(swap["n"]), Msg.money(maxi(0, int(swap["cost"])))] if int(swap["cost"]) >= 0 else tr("UI_RENEW_BACK") % [int(swap["n"]), Msg.money(-int(swap["cost"]))]
+			items.append(UiKit.button(says, func() -> void:
+				_modal.visible = false
+				command({"type": "LINE_RENEW", "route_id": pick["route_id"], "spec_id": spec["id"], "cars": cars}), "Primary", "undo"))
+			items.append(UiKit.label(tr("UI_RENEW_NOTE"), "Dim", true))
 	var label: String = tr("UI_BUY_FOR") % Msg.money(int(GameData.consist(spec, cars)["cost"])) if pick.has("route_id") else tr("UI_CHOOSE")
 	items.append(UiKit.row([UiKit.button(label, func() -> void:
 		_modal.visible = false

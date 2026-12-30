@@ -475,3 +475,9 @@ UI_TRAIN_BACK,뒤로 물리기,Back up
 UI_TRAIN_HOME,역으로 되돌리기,Return to stop
 UI_LINE_HOME,차량 모두 역으로 되돌리기,Return all to stops
 UI_LINE_HOME_B,길에 있는 차량을 가까운 역으로 곧바로 옮깁니다. 실은 짐은 그대로입니다. 길이 막혔을 때 쓰세요.,Vehicles on the way are moved to their nearest stop at once. Cargo is kept. Use it when the line is jammed.
+UI_ADD_OR_SWAP,추가·교체,Add or swap
+UI_RENEW_ALL,다니는 %d대 모두 이 차로 바꾸기 (%s),Swap all %d for this one (%s)
+UI_RENEW_BACK,다니는 %d대 모두 이 차로 바꾸기 (%s 돌려받음),Swap all %d for this one (%s back)
+UI_RENEW_NOTE,헌 차 값을 뺀 차액만 냅니다. 새 열차가 더 길면 다음 역에 닿을 때 바뀝니다.,You pay only the difference after trade-in. If the new train is longer it swaps at its next stop.
+UI_MIXED,이 노선에는 서로 다른 차량이 섞여 다닙니다.,Different vehicles are running on this line.
+UI_MIXED_FIX,한 종류로 맞추기,Make them all the same

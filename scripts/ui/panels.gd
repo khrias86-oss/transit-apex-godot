@@ -96,8 +96,16 @@ static func _line_tools(hud: HudController, r: Dictionary, fleet: Array, wait_pc
 	if wait_pct >= 25:
 		items.append(UiKit.label(_tr("UI_WAIT_MANY" if (twin["tiles"] as Array).is_empty() else "UI_WAIT_HINT"), "Dim", true))
 	var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]), Lands.world(eng))
+	if Renew.mixed(fleet):
+		# 가장 새로운 차로 맞추기를 권한다
+		var newest: Dictionary = fleet[0]
+		for v: Dictionary in fleet:
+			if int(v["born"]) > int(newest["born"]):
+				newest = v
+		items.append(UiKit.label(_tr("UI_MIXED"), "Dim", true))
+		items.append(UiKit.button(_tr("UI_MIXED_FIX"), func() -> void: hud.open_garage({"mode": r["mode"], "spec_id": newest["spec_id"], "cars": int(newest["cars"]), "route_id": rid}), "Primary"))
 	var acts: Array = [
-		UiKit.tile(_tr("UI_ADD_SHORT"), "", "plus", func() -> void: hud.open_garage({"mode": r["mode"], "spec_id": fleet[0]["spec_id"] if not fleet.is_empty() else specs[-1]["id"], "cars": int(fleet[0].get("cars", 0)) if not fleet.is_empty() else 0, "route_id": rid})),
+		UiKit.tile(_tr("UI_ADD_OR_SWAP"), "", "plus", func() -> void: hud.open_garage({"mode": r["mode"], "spec_id": fleet[0]["spec_id"] if not fleet.is_empty() else specs[-1]["id"], "cars": int(fleet[0].get("cars", 0)) if not fleet.is_empty() else 0, "route_id": rid})),
 		UiKit.tile(_tr("UI_A_FIND"), "", "map", func() -> void: hud.focus_line(rid))]
 	if r["mode"] in ["rail", "hyperloop"]:
 		acts.append(UiKit.tile(_tr("UI_A_DRIVE"), "", "drive", func() -> void: hud.start_drive(rid)))

@@ -17,8 +17,8 @@ const TIME_KEYS: Array[Dictionary] = [
 		"zenith": Color(0.055, 0.088, 0.180), "mid": Color(0.080, 0.120, 0.222), "horizon": Color(0.095, 0.128, 0.215),
 		"sun_glow": Color(0.20, 0.24, 0.36), "anti_solar": Color(0.06, 0.09, 0.16), "anti_strength": 0.0,
 		"ground": Color(0.012, 0.016, 0.026), "fog": Color(0.068, 0.092, 0.158),
-		"sun_color": Color(0.30, 0.36, 0.52), "sun_energy": 0.0, "moon_color": Color(0.66, 0.77, 1.00), "moon_energy": 0.48,
-		"ambient_color": Color(0.17, 0.25, 0.42), "ambient_energy": 0.24,
+		"sun_color": Color(0.30, 0.36, 0.52), "sun_energy": 0.0, "moon_color": Color(0.80, 0.86, 1.00), "moon_energy": 0.48,
+		"ambient_color": Color(0.25, 0.285, 0.37), "ambient_energy": 0.24,
 		"cloud_lit": Color(0.11, 0.14, 0.22), "cloud_shadow": Color(0.045, 0.065, 0.115), "cloud_rim": Color(0.20, 0.26, 0.40),
 		"fog_density": 0.0028, "vol_fog_density": 0.0022, "fog_scatter": 0.06,
 		"exposure": 1.00, "glow_intensity": 0.45, "glow_bloom": 0.10, "glow_threshold": 1.28,
@@ -125,8 +125,8 @@ const TIME_KEYS: Array[Dictionary] = [
 		"zenith": Color(0.058, 0.094, 0.195), "mid": Color(0.090, 0.135, 0.250), "horizon": Color(0.110, 0.148, 0.245),
 		"sun_glow": Color(0.24, 0.26, 0.40), "anti_solar": Color(0.06, 0.09, 0.16), "anti_strength": 0.0,
 		"ground": Color(0.015, 0.020, 0.032), "fog": Color(0.078, 0.106, 0.180),
-		"sun_color": Color(0.30, 0.36, 0.52), "sun_energy": 0.0, "moon_color": Color(0.66, 0.77, 1.00), "moon_energy": 0.46,
-		"ambient_color": Color(0.18, 0.26, 0.43), "ambient_energy": 0.26,
+		"sun_color": Color(0.30, 0.36, 0.52), "sun_energy": 0.0, "moon_color": Color(0.80, 0.86, 1.00), "moon_energy": 0.46,
+		"ambient_color": Color(0.26, 0.295, 0.38), "ambient_energy": 0.26,
 		"cloud_lit": Color(0.13, 0.16, 0.25), "cloud_shadow": Color(0.052, 0.074, 0.130), "cloud_rim": Color(0.24, 0.30, 0.45),
 		"fog_density": 0.0028, "vol_fog_density": 0.0024, "fog_scatter": 0.08,
 		"exposure": 1.00, "glow_intensity": 0.45, "glow_bloom": 0.10, "glow_threshold": 1.26,
@@ -137,8 +137,8 @@ const TIME_KEYS: Array[Dictionary] = [
 		"zenith": Color(0.055, 0.088, 0.180), "mid": Color(0.080, 0.120, 0.222), "horizon": Color(0.095, 0.128, 0.215),
 		"sun_glow": Color(0.20, 0.24, 0.36), "anti_solar": Color(0.06, 0.09, 0.16), "anti_strength": 0.0,
 		"ground": Color(0.012, 0.016, 0.026), "fog": Color(0.068, 0.092, 0.158),
-		"sun_color": Color(0.30, 0.36, 0.52), "sun_energy": 0.0, "moon_color": Color(0.66, 0.77, 1.00), "moon_energy": 0.48,
-		"ambient_color": Color(0.17, 0.25, 0.42), "ambient_energy": 0.24,
+		"sun_color": Color(0.30, 0.36, 0.52), "sun_energy": 0.0, "moon_color": Color(0.80, 0.86, 1.00), "moon_energy": 0.48,
+		"ambient_color": Color(0.25, 0.285, 0.37), "ambient_energy": 0.24,
 		"cloud_lit": Color(0.11, 0.14, 0.22), "cloud_shadow": Color(0.045, 0.065, 0.115), "cloud_rim": Color(0.20, 0.26, 0.40),
 		"fog_density": 0.0028, "vol_fog_density": 0.0022, "fog_scatter": 0.06,
 		"exposure": 1.00, "glow_intensity": 0.45, "glow_bloom": 0.10, "glow_threshold": 1.28,
@@ -518,7 +518,7 @@ func _apply_atmosphere() -> void:
 
 	environment.ambient_light_color = _apply_weather_color(s["ambient_color"], desat * 0.65, mix_f(1.0, sky_dark, 0.50), tint)
 	# 달빛 아래에서도 땅과 건물의 모양이 읽혀야 한다
-	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * (lerpf(1.95, 15.0, float(s["night"])) if web else lerpf(1.35, 8.0, float(s["night"])))
+	environment.ambient_light_energy = float(s["ambient_energy"]) * float(w["ambient_mult"]) * (lerpf(1.95, 19.0, float(s["night"])) if web else lerpf(1.35, 8.0, float(s["night"])))
 	# 밤에는 하늘 반사 기반 주변광 비중을 낮춰 푸른 바다보다 지형이 자연스럽게 읽히게 한다.
 	environment.ambient_light_sky_contribution = lerpf(0.45, 0.05, float(s["night"]))
 
@@ -535,7 +535,8 @@ func _apply_atmosphere() -> void:
 	environment.glow_bloom = float(s["glow_bloom"])
 	environment.glow_hdr_threshold = float(s["glow_threshold"])
 	environment.adjustment_contrast = 1.08 if current_weather == "storm" else 1.04
-	environment.adjustment_saturation = lerpf(1.05, 0.92, desat * 0.55)
+	# 사람 눈은 어두우면 빛깔을 잘 못 느낀다. 밤에는 잎과 칠의 색을 덜어 낸다
+	environment.adjustment_saturation = lerpf(1.02, 0.92, desat * 0.55) * lerpf(1.0, 0.80, float(s["night"]))
 	if not web:
 		# PC와 iPad 렌더러는 같은 값이라도 밝은 곳이 하얗게 뜨고 색이 옅다. 웹 화면과 같은 짙기로 맞춘다
 		var day: float = 1.0 - float(s["night"])

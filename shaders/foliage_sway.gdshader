@@ -36,6 +36,8 @@ void fragment() {
 	float tip_factor = clamp(1.0 - UV.y, 0.0, 1.0);
 	float ao_grad = mix(root_ao, 1.06, pow(tip_factor, 0.78));
 	ALBEDO = tex.rgb * tint_color * COLOR.rgb * ao_grad;
+	// 살아 있는 잎은 물감 초록이 아니다. 누런 기와 잿빛이 섞인다
+	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.30, 0.55, 0.15))) * vec3(1.10, 1.0, 0.62), ALBEDO, 0.62);
 	ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.4, 0.5, 0.1))) * vec3(1.32, 1.14, 0.72), dry);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	// PC와 iPad에서는 잎이 웹보다 훨씬 어둡게 나온다. 같은 초록으로 맞춘다
@@ -50,5 +52,5 @@ void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float cap = snow * smoothstep(0.10, 0.62, up + (tex.g - 0.4) * 0.5);
 	ALBEDO = mix(ALBEDO, vec3(0.60, 0.65, 0.72), cap);
-	BACKLIGHT = (1.0 - cap) * tex.rgb * tint_color * vec3(0.75, 1.0, 0.40) * backlight_strength * LEAF_GLOW * (0.40 + 0.60 * tip_factor);
+	BACKLIGHT = (1.0 - cap) * tex.rgb * tint_color * vec3(0.82, 0.92, 0.38) * backlight_strength * LEAF_GLOW * (0.40 + 0.60 * tip_factor);
 }

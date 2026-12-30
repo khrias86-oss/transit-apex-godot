@@ -63,6 +63,13 @@ void fragment() {
 		vec2 q = mod(wp.xz + 0.0, 4.0) - 2.0;
 		EMISSION = col * vec3(1.0, 0.74, 0.42) * exp(-dot(q, q) * 0.75) * 2.6 * night_factor;
 	}
+	if (night_factor > 0.01) {
+		// 닳아 매끈한 길바닥에 길게 비치는 가로등
+		vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		vec3 r = vec3(-v.x, max(v.y, 0.04), -v.z);
+		vec2 up = mod(wp.xz + r.xz * (1.5 / r.y) + (vec2(grit, broad) - 0.5) * 0.5, 4.0) - 2.0;
+		if (!motor && COLOR.r < 0.5 && COLOR.a > 0.45) EMISSION += vec3(1.0, 0.72, 0.42) * exp(-dot(up, up) * 2.2) * (0.05 + 0.5 * pow(1.0 - v.y, 3.0)) * night_factor;
+	}
 	// 고층 건물 그늘에서도 길이 까맣게 묻히지 않게 하늘빛을 조금 더한다
 	EMISSION += col * vec3(0.13, 0.15, 0.18) * (1.0 - night_factor);
 	ROUGHNESS = rough;

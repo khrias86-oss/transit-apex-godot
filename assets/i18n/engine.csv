@@ -702,3 +702,6 @@ MSG_BACKING,%d호가 뒤 역으로 물러납니다,No. %d is backing up to the l
 MSG_HOMED,%d호를 가까운 역으로 되돌렸습니다,No. %d was returned to the nearest stop
 MSG_LINE_HOMED,차량 %d대를 가까운 역으로 되돌렸습니다,%d vehicles were returned to their nearest stops
 NEWS_BACKING,마주 선 열차 중 %d호가 뒤 역으로 물러납니다,No. %d backs up to clear a stand-off
+MSG_LINE_RENEWED,차량 %d대를 %s(으)로 바꿉니다,%d vehicles are being swapped for %s
+ERR_ALL_SAME,이미 모두 이 차량입니다,They are all this vehicle already
+ERR_CANT_HAUL,지금 싣고 있는 %s을(를) 나를 수 없는 차량입니다,This vehicle cannot haul the %s on board

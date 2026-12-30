@@ -5,6 +5,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, ambient_light_disabled;
 
 // 바다 셰이더. 화면·깊이 복사 대신 미리 구운 height_map으로 수심을 계산해
 // 모바일(타일 GPU)과 웹(gl_compatibility) 양쪽에서 가볍고 동일하게 동작한다.
+global uniform float night_factor;
 uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform sampler2D normal_map_a : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_map_b : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -236,7 +237,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// 모바일(선형)과 웹(sRGB) 양쪽에서 낮·노을·밤을 동일하게 판별하는 임계값
 		float rb_sum = max(LIGHT_COLOR.r + LIGHT_COLOR.b, 0.001);
-		float night_w = smoothstep(0.06, 0.24, (LIGHT_COLOR.b - LIGHT_COLOR.r) / rb_sum);
+		float night_w = max(night_factor, smoothstep(0.06, 0.24, (LIGHT_COLOR.b - LIGHT_COLOR.r) / rb_sum));
 		float sunset_w = smoothstep(0.18, 0.42, (LIGHT_COLOR.r - LIGHT_COLOR.b) / rb_sum);
 		float day_w = clamp(1.0 - night_w - sunset_w, 0.0, 1.0);
 

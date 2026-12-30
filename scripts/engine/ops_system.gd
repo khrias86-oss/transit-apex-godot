@@ -85,6 +85,7 @@ static func place_at_stop(v: Dictionary, route: Dictionary, stop_index: int) -> 
 		v["direction"] = 1
 	elif stop_index == (route["path"] as Array).size() - 1:
 		v["direction"] = -1
+	Renew.apply(v)
 	var ids: Array = route["station_ids"]
 	v["loads"] = (v["loads"] as Array).filter(func(b: Dictionary) -> bool: return ids.has(b["to"]))
 
@@ -216,6 +217,7 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 	elif int(v["path_index"]) == last:
 		v["direction"] = -1
 	var moved: int = 0 if st.is_empty() else _unload(eng, v, route, st)
+	Renew.apply(v)
 	v["timer"] = int(float(Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK) * _overhang(v, st) * Perks.mult(eng, v["owner_id"], "load"))
 	if not st.is_empty():
 		st["last_visit"] = int(eng.state["tick"])

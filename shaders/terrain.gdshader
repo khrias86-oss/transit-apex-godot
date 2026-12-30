@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // 지형. 칸마다 하나인 높이 값을 GPU가 부드럽게 이어 세운다. 세계의 sample_height()와 같은 식이어야 한다.
+global uniform float night_factor;
 uniform sampler2D tile_height : filter_nearest, repeat_disable;   // r: 높이, g: 고른 땅(길·역·도시 1)
 uniform sampler2D crag : filter_linear, repeat_enable;            // 바위 결. 한 장이 64단위
 uniform vec2 grid_size = vec2(150.0);
@@ -147,9 +148,9 @@ void fragment() {
 		// 가까이서는 굵은 이랑 사이에 가는 줄과 포기가 보인다
 		float close = 1.0 - smoothstep(0.012, 0.05, length(dx.xz));
 		if (close > 0.0) {
-			float clump = texture(crag, vec2(q.x * 0.62, q.y * 0.29) + fine * 0.1).r;
+			float clump = mix(texture(crag, vec2(q.x * 0.62, q.y * 0.29) + fine * 0.1).r, clamp(texture(ground_albedo, vec2(q.x * 1.9, q.y * 0.85)).g * 2.6, 0.0, 1.1), 0.6);
 			float grain = texture(ground_albedo, wpos.xz * 0.71).g;
-			float thin = sin(q.x * 44.0 + clump * 3.0) * 0.5 + 0.5;
+			float thin = smoothstep(-0.35, 0.55, sin(q.x * 44.0 + clump * 2.2));
 			bool grass = r > 0.38 && r < 0.56;
 			float dig = (grass ? 0.35 : 1.0) * (0.55 * thin + 0.75 * clump);
 			crop *= mix(1.0, 0.42 + dig * 0.62 + grain * (r > 0.70 && r < 0.84 ? 1.9 : 1.15), close);
@@ -236,6 +237,8 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn - lean * furrow * (1.0 - rock_w)), 0.0)).xyz);
 	}
 	ALBEDO = col;
+	// 밤 도시의 땅에 번진 가로등 빛
+	EMISSION = col * vec3(1.0, 0.68, 0.36) * smoothstep(0.3, 1.0, use.r) * night_factor * (0.40 + 0.30 * cos(wpos.x * 1.571) * cos(wpos.z * 1.571));
 	NORMAL_MAP = texture(ground_normal, wpos.xz * 0.23).rgb;
 	NORMAL_MAP_DEPTH = 0.9 * (1.0 - 0.5 * airless) * (1.0 - smoothstep(0.05, 0.6, length(dx)));
 	ROUGHNESS = rough;

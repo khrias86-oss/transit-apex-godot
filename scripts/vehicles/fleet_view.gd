@@ -197,13 +197,13 @@ func _consist(v: Dictionary) -> Array:
 	var want: Dictionary = {}
 	var total: int = 0
 	for b: Dictionary in v["loads"]:
-		var kind: String = _space_wagon(b["cargo"]) if spec.get("look", "") == "space" else ("coach_1950" if int(engine.state["era"]) < 2 else "coach_1975") if b["cargo"] == "passengers" else String(WAGON_OF.get(b["cargo"], "wagon_box"))
+		var kind: String = _kind_of(b["cargo"], spec)
 		want[kind] = int(want.get(kind, 0)) + int(b["qty"])
 		total += int(b["qty"])
 	if want.is_empty():
 		want = _seen.get(v["id"], {}).get("want", {})
 		if want.is_empty():
-			want = {"space_car": 1} if spec.get("look", "") == "space" else {"coach_1950" if int(engine.state["era"]) < 2 else "coach_1975": 1}
+			want = {_kind_of(_likely(v), spec): 1}
 		for k: String in want:
 			total += int(want[k])
 	var kinds: Array = want.keys()
@@ -230,6 +230,28 @@ func _consist(v: Dictionary) -> Array:
 	if _seen.has(v["id"]):
 		_seen[v["id"]]["want"] = want
 	return out
+
+
+func _kind_of(cargo: String, spec: Dictionary) -> String:
+	if spec.get("look", "") == "space":
+		return _space_wagon(cargo)
+	if cargo == "passengers":
+		return "coach_1950" if int(engine.state["era"]) < 2 else "coach_1975"
+	return String(WAGON_OF.get(cargo, "wagon_box"))
+
+
+# 아직 아무것도 싣지 않은 열차가 이 노선에서 실을 짐. 역에서 기다리는 짐 가운데 가장 많은 것
+func _likely(v: Dictionary) -> String:
+	var route: Dictionary = engine._find_route(v["route_id"])
+	var best: String = "passengers"
+	var most: float = 0.0
+	for sid: String in route.get("station_ids", []):
+		var st: Dictionary = engine._find_station(sid)
+		for c: String in st.get("waiting", {}):
+			if float(st["waiting"][c]) > most:
+				most = float(st["waiting"][c])
+				best = c
+	return best
 
 
 # 객차 모형은 규칙이 셈하는 차 한 량보다 길다. 그대로 이으면 열차 꼬리가 승강장을 벗어나 옆 선로를 막으므로 객차 길이를 줄여 맞춘다
@@ -364,8 +386,14 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	var gone: float = clampf(pa.distance_to(Vector2(v["x"], v["y"])) / maxf(0.001, pa.distance_to(pb)), 0.0, 1.0)
 	var goal: float = lp.dist_at(float(i) + float(j - i) * gone)
 	var rec: Dictionary = _seen.get_or_add(v["id"], {"s": goal, "face": dir, "want": {}, "sig": -1, "list": [], "speed": 0.0, "puff": 0.0})
-	var sig: int = hash([v["loads"].map(func(b: Dictionary) -> Array: return [b["cargo"], b["qty"]]), v.get("cars", 0), int(engine.state["era"])])
-	if rec["sig"] != sig and (v["state"] == "loading" or (rec["list"] as Array).is_empty()):
+	var sig: int = hash([v["loads"].map(func(b: Dictionary) -> Array: return [b["cargo"], b["qty"]]), v.get("cars", 0), int(engine.state["era"]), v["spec_id"]])
+	# 짐은 떠나는 순간에 실린다. 역에 서 있는 동안과 막 움직이기 시작한 때에 차량 구성을 다시 본다
+	var at_stop: bool = v["state"] == "loading" or ((route["stops"] as Array).has(i) and gone < 0.25)
+	if rec.get("spec", "") != v["spec_id"]:
+		rec["spec"] = v["spec_id"]
+		rec["sig"] = -1
+		rec["list"] = []
+	if rec["sig"] != sig and (at_stop or (rec["list"] as Array).is_empty()):
 		rec["sig"] = sig
 		rec["list"] = _consist(v)
 	# 엔진은 0.1초마다 움직이므로 화면은 그 사이를 부드럽게 잇는다
