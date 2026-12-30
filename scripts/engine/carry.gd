@@ -78,6 +78,8 @@ static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 			var top: int = 99
 			if kind == "towns":
 				top = (eng.state["towns"] as Array).size()
+			elif kind == "airports":
+				top = int(float((eng.state["towns"] as Array).size()) * 0.75)      # 도시마다 다 지으라고는 하지 않는다
 			elif kind == "takeover":
 				top = now + (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool: return not c["is_human"] and c["acquired_by"] == "").size()
 			var next: int = maxi(want, now + int(STEP[kind])) if now >= want else want
