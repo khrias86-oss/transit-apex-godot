@@ -56,6 +56,9 @@ static func names() -> Array:
 		"b2035_tower_b",
 		"b2035_tower_c",
 		"b2035_office_a",
+		"b2035_townhall_a",
+		"b2035_station_plaza_a",
+		"b2035_dronepad_a",
 	]
 
 
@@ -73,6 +76,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"b2035_tower_b": return _b2035_tower_b(lod)
 		"b2035_tower_c": return _b2035_tower_c(lod)
 		"b2035_office_a": return _b2035_office_a(lod)
+		"b2035_townhall_a": return _b2035_townhall_a(lod)
+		"b2035_station_plaza_a": return _b2035_station_plaza_a(lod)
+		"b2035_dronepad_a": return _b2035_dronepad_a(lod)
 	return MeshKit.new(lod)
 
 
@@ -2380,4 +2386,520 @@ static func _b2035_office_a(lod: int) -> MeshKit:
 			g_back.append(bot_grid[nz][ix] + Vector3(0.0, 0.12, 0.06))
 		k.tube(g_front, 0.06, 4)
 		k.tube(g_back, 0.06, 4)
+	return k
+
+
+# ==============================================================================
+# 13. b2035_townhall_a: 2035 친환경 시민청 (목재 열주 회랑 + 중앙 채광 목조 돔 + 시계탑)
+#     터: 15.0 x 15.0m (16x16m 안), 앞 -Z, 높이 ~25.5m
+# ==============================================================================
+static func _b2035_townhall_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.20
+	var deck_y: float = base_y + 0.60          # 3단 화강석 시민 계단 기단
+	var hall_h: float = 11.40                  # 1~3층 본관 (y = 0.80 ~ 12.20m)
+	var roof_y: float = deck_y + hall_h        # 12.20m
+	var bw: float = 12.8
+	var bd: float = 9.8
+	var cz: float = 1.25                       # 앞쪽 -Z에 넓은 시민 계단 광장 확보!
+
+	# 1) 넓은 시민 광장 바닥 + 3단 화강석 계단 기단
+	k.paint(STONE_WARM, 0.80, 0.0, 0.22)
+	k.box(Vector3(15.0, base_y, 15.0), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(STONE_PAVE, 0.78, 0.0, 0.18)
+	k.box(Vector3(14.2, 0.06, 14.2), Vector3(0.0, base_y + 0.03, 0.0), 0.0)
+	for st: int in range(3):
+		var sh: float = 0.20
+		var sy: float = base_y + float(st) * sh + sh * 0.5
+		var sd: float = 11.8 - float(st) * 0.55
+		var sw: float = 13.8 - float(st) * 0.35
+		k.paint(STONE_PAVE if st % 2 == 0 else STONE_WARM, 0.78, 0.0, 0.20)
+		k.box(Vector3(sw, sh, sd), Vector3(0.0, sy, cz - 0.55 + float(st) * 0.22), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하 — 본관 + 중앙 돔 + 우측 시계탑!)
+	if lod == 2:
+		k.paint(PLASTER_CREAM, 0.74, 0.0, 0.18)
+		k.box(Vector3(bw, hall_h, bd), Vector3(0.0, deck_y + hall_h * 0.5, cz), 0.0)
+		B.set_glass(k, true, 3, 0.30)
+		k.box(Vector3(bw * 0.82, hall_h * 0.65, bd + 0.08), Vector3(0.0, deck_y + hall_h * 0.48, cz), 0.0)
+		# 중앙 채광 돔
+		B.set_glass(k, true, 3, 0.34)
+		k.lathe([[0.0, 3.8], [1.4, 3.5], [3.0, 2.5], [4.2, 1.1], [4.6, 0.1]], Vector3(-0.6, roof_y, cz), "y", 8, 0.7)
+		# 우측 시민 시계탑
+		k.paint(CLAY_SAND, 0.74, 0.0, 0.18)
+		k.box(Vector3(2.5, 23.0, 2.5), Vector3(5.2, deck_y + 11.5, cz - 3.6), 0.0)
+		k.glow(LIGHT_WARM, 0.62, true)
+		k.box(Vector3(1.5, 1.5, 2.6), Vector3(5.2, deck_y + 19.8, cz - 3.6), 0.0)
+		return k
+
+	# 2) 본관(1~3층): 따뜻한 석회·목재 시민청 + 4면 깊은 오목 유리 + 전면 대형 목재 열주 회랑(Colonnade)!
+	# 안쪽 유리 아트리움 코어 + 3개 층 슬래브
+	var f_h: float = hall_h / 3.0
+	B.curtain_wall_block(k, Vector2(0.0, cz), bw - 1.2, bd - 1.2, deck_y, 3, f_h, 5, 3, TIMBER_CLT, PLASTER_CREAM, 3, 8510, {
+		"fin_proj": 0.18, "fin_w": 0.15, "spandrel_h": 0.68, "lit_ratio": 0.56, "metal": 0.06
+	})
+	# 본관 외곽을 두르는 웅장한 집성목 2층 높이 열주(Colonnade) 기둥 + 3층 돌출 처마 링!
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	var col_h: float = hall_h - 0.55
+	var nx_col: int = 7 if lod == 0 else 5
+	for i: int in range(nx_col):
+		var px: float = -bw * 0.48 + float(i) * (bw * 0.96 / float(nx_col - 1))
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.38, col_h, 0.42), Vector3(px, deck_y + col_h * 0.5, cz + sz * (bd * 0.5 - 0.22)), 0.0)
+	for iz: int in [-1, 0, 1]:
+		var pz: float = cz + float(iz) * (bd * 0.30)
+		for sx: float in [-1.0, 1.0]:
+			k.box(Vector3(0.42, col_h, 0.38), Vector3(sx * (bw * 0.5 - 0.22), deck_y + col_h * 0.5, pz), 0.0)
+	# 전면 현관 포치 목재 캐노피 + 도형 시민청 엠블럼(글자 없는 동심원·잎 심볼)
+	k.paint(TIMBER_CLT, 0.66, 0.0, 0.16)
+	k.box(Vector3(bw + 0.65, 0.62, bd + 0.65), Vector3(0.0, roof_y - 0.28, cz), 0.0)
+	k.box(Vector3(5.6, 0.32, 2.2), Vector3(-0.6, deck_y + 4.05, cz - bd * 0.5 - 0.85), 0.0)
+	for sx: float in [-3.1, 1.9]:
+		k.cyl(0.16, 4.0, Vector3(sx, deck_y + 2.0, cz - bd * 0.5 - 1.75), "y", 10 if lod == 0 else 6)
+	_future_sign(k, Vector3(-0.6, deck_y + 4.50, cz - bd * 0.5 - 0.22), 0.0, 4.2, 0.68, Color("#295848"), LIGHT_WARM, 0)
+
+	# 3) 핵심 상징 1: 옥상 시민 숲 정원 + 중앙 목재 격자 채광 돔(열린 의회당, y = 12.2 ~ 18.6m!)
+	B.flat_roof_parapet(k, 0.0, cz, bw + 0.4, bd + 0.4, roof_y, 0.88, PLASTER_CREAM, TIMBER_CLT, LAWN_SUN)
+	var dx: float = -0.6
+	var dz: float = cz
+	var seg_d: int = 16 if lod == 0 else 8
+	# 돔 하부 원형 목재 드럼 + 유리 채광 돔(밤에 포근히 빛나는 열린 의회당!)
+	k.paint(PLASTER_CREAM, 0.72, 0.0, 0.16)
+	k.cyl(4.15, 0.85, Vector3(dx, roof_y + 0.50, dz), "y", seg_d)
+	B.set_glass(k, true, 3, 0.34)
+	k.lathe([
+		[0.0, 3.85], [1.1, 3.72], [2.2, 3.25], [3.3, 2.42], [4.2, 1.35], [4.75, 0.55]
+	], Vector3(dx, roof_y + 0.90, dz), "y", seg_d, 0.8)
+	# 돔 꼭대기 채광 랜턴(따뜻한 목재 링 + 발광 링)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.cyl(0.95, 0.75, Vector3(dx, roof_y + 5.85, dz), "y", seg_d)
+	k.glow(LIGHT_WARM, 0.62, true)
+	k.cyl(0.80, 0.45, Vector3(dx, roof_y + 5.75, dz), "y", seg_d)
+	# LOD 0 전용: 돔 바깥을 감싸는 방사형 집성목 아치 리브 8본!
+	if lod == 0:
+		k.paint(TIMBER_CLT, 0.66, 0.0, 0.14)
+		for ri: int in range(8):
+			var a: float = TAU * float(ri) / 8.0
+			var pts: Array = []
+			for st_p: Array in [[0.0, 3.92], [1.1, 3.80], [2.2, 3.33], [3.3, 2.50], [4.2, 1.42], [4.75, 0.62]]:
+				pts.append(Vector3(dx + cos(a) * float(st_p[1]), roof_y + 0.90 + float(st_p[0]), dz + sin(a) * float(st_p[1])))
+			k.tube(pts, 0.12, 5)
+	_balcony_tree(k, Vector3(-4.8, roof_y + 0.16, cz - 2.6), 3.8, 1.25, 8521)
+	_balcony_tree(k, Vector3(-4.8, roof_y + 0.16, cz + 2.6), 3.5, 1.15, 8522)
+	_solar_panel(k, Vector3(4.6, roof_y + 0.16, cz + 2.4), 0.0, 3.2, 2.4, 0.22)
+
+	# 4) 핵심 상징 2: 우측 전면 슬림 목재·석재 현대 시민 시계탑 (높이 ~25.5m!)
+	var tx: float = 5.15
+	var tz: float = cz - 3.65
+	var tw: float = 2.45
+	var tower_h: float = 21.8
+	var t_top: float = deck_y + tower_h  # 22.6m
+	# 시계탑 몸체(따뜻한 점토석 + 4모서리 집성목 기둥 + 세로 채광 슬릿 유리)
+	k.paint(CLAY_SAND, 0.74, 0.0, 0.16)
+	k.box(Vector3(tw, tower_h, tw), Vector3(tx, deck_y + tower_h * 0.5, tz), 0.02 if lod == 0 else 0.0)
+	k.paint(TIMBER_CLT, 0.66, 0.0, 0.16)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.32, tower_h + 2.4, 0.32), Vector3(tx + sx * (tw * 0.5), deck_y + (tower_h + 2.4) * 0.5, tz + sz * (tw * 0.5)), 0.0)
+	# 시계탑 4면 상부 도형 시계판 (글자 없는 원형 발광 시계 + 12·3·6·9 눈금 + 시침/분침!)
+	var cy_clk: float = t_top - 2.35
+	for face_i: int in range(4):
+		var rot_f: float = float(face_i) * PI * 0.5
+		var fk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.UP, rot_f), Vector3(tx, cy_clk, tz))
+		var zc: float = -tw * 0.5 - 0.06
+		k.paint(BRONZE_CHAMP, 0.32, 0.78, 0.12)
+		k.cyl(0.92, 0.10, Vector3(0.0, 0.0, zc), "z", 14 if lod == 0 else 8)
+		k.glow(LIGHT_WARM, 0.58, true)
+		k.cyl(0.80, 0.12, Vector3(0.0, 0.0, zc - 0.02), "z", 14 if lod == 0 else 8)
+		if lod == 0:
+			# 시침과 분침 (순수 도형 막대)
+			k.paint(TIMBER_DARK, 0.45, 0.40, 0.10)
+			k.box(Vector3(0.08, 0.52, 0.06), Vector3(0.0, 0.22, zc - 0.09), 0.0)
+			k.box(Vector3(0.42, 0.08, 0.06), Vector3(0.18, 0.0, zc - 0.09), 0.0)
+		k.xf = fk
+	# 시계탑 최상단 개방형 목재 지붕 파빌리온 + 피뢰침 (~25.8m)
+	k.paint(TIMBER_CLT, 0.66, 0.0, 0.16)
+	k.box(Vector3(tw + 0.65, 0.32, tw + 0.65), Vector3(tx, t_top + 2.4, tz), 0.0)
+	k.glow(LIGHT_WARM, 0.62, true)
+	k.box(Vector3(1.1, 1.4, 1.1), Vector3(tx, t_top + 1.1, tz), 0.0)
+
+	# 5) 전면 시민 광장 조경: 나무 2그루, 도형 깃대 2기, 벤치 2개, 야간 볼라드등
+	B.tree_organic(k, Vector3(-5.6, base_y + 0.06, -5.4), 5.6, 1.80, 8531, LEAF_BRIGHT, LEAF_MID)
+	B.tree_organic(k, Vector3(5.6, base_y + 0.06, -5.8), 5.0, 1.65, 8532, LEAF_MID, LEAF_BRIGHT)
+	if lod == 0:
+		B.bench_unit(k, Vector3(-3.2, base_y + 0.06, -5.8), 0.0)
+		B.bench_unit(k, Vector3(2.2, base_y + 0.06, -5.8), 0.0)
+		# 전면 좌측 도형 깃대 2기 (캐노피와 여유 있게 분리 배치, 회사 색/공공 녹색 배너, 글자 없음)
+		for fi: int in range(2):
+			var fx: float = -5.5 + float(fi) * 1.05
+			k.bright_steel()
+			k.cyl(0.055, 6.4, Vector3(fx, base_y + 3.2, -5.8), "y", 6)
+			if fi == 0:
+				k.livery(1, 0.45, 0.0, 0.10)
+			else:
+				k.paint(Color("#2e6b4f"), 0.55, 0.0, 0.10)
+			k.box(Vector3(0.06, 1.05, 1.45), Vector3(fx, base_y + 5.6, -5.05), 0.0)
+		for bx: float in [-2.2, 0.8]:
+			k.paint(TIMBER_DARK, 0.72, 0.0, 0.18)
+			k.cyl(0.08, 0.68, Vector3(bx, base_y + 0.34, -6.3), "y", 8)
+			k.glow(LIGHT_WARM, 0.70, true)
+			k.cyl(0.075, 0.14, Vector3(bx, base_y + 0.62, -6.3), "y", 8)
+	return k
+
+
+# ==============================================================================
+# 14. b2035_station_plaza_a: 2035 역전 광장 (목재 나무우산 캐노피 3기 + 분수·키오스크·자전거)
+#     터: 14.8 x 14.8m (16x16m 안), 앞 -Z, 높이 ~9.6m
+# ==============================================================================
+static func _tree_canopy(k: MeshKit, pos: Vector3, h: float, r_top: float, with_solar: bool = true) -> void:
+	# 바닥에서 솟아올라 위로 넓게 펼쳐지는 유기적 목재 나무우산 캐노피 (lathe 깔때기!)
+	if k.lod == 2:
+		# LOD 2 초경량 실루엣 (기둥 + 역원뿔 우산 = 약 48 tris, 전체 500 이하 엄수!)
+		k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+		k.cyl(0.38, h * 0.72, pos + Vector3(0.0, h * 0.36, 0.0), "y", 5)
+		k.cone(0.42, r_top, h * 0.34, pos + Vector3(0.0, h * 0.85, 0.0), "y", 6)
+		if with_solar:
+			k.paint(SOLAR_WARM, 0.12, 0.44, 0.05)
+		else:
+			B.set_glass(k, true, 3, 0.26)
+		k.cyl(r_top * 0.80, 0.10, pos + Vector3(0.0, h + 0.08, 0.0), "y", 6)
+		return
+	var seg: int = 16 if k.lod == 0 else 8
+	# 석재 기둥 받침
+	k.paint(STONE_DARK, 0.78, 0.0, 0.22)
+	k.cyl(0.55, 0.50, pos + Vector3(0.0, 0.25, 0.0), "y", seg)
+	# 목재 깔때기 본체(아랫면은 따뜻한 나무, 윗면은 유리/태양광 채광 링!)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.lathe([
+		[0.45, 0.34], [h * 0.48, 0.36], [h * 0.68, 0.72],
+		[h * 0.84, r_top * 0.56], [h * 0.94, r_top * 0.92],
+		[h, r_top], [h + 0.20, r_top * 0.98], [h + 0.18, r_top * 0.22], [h * 0.82, 0.24]
+	], pos, "y", seg, 0.65)
+	# 윗면 채광 유리 / 태양광 링
+	if with_solar:
+		k.paint(SOLAR_WARM, 0.12, 0.44, 0.05)
+	else:
+		B.set_glass(k, true, 3, 0.26)
+	k.cyl(r_top * 0.78, 0.08, pos + Vector3(0.0, h + 0.22, 0.0), "y", seg)
+	# 야간 우산 처마 테두리 따뜻한 간접 조명 링 (밤에도 세 우산이 은은하게 빛남!)
+	k.glow(LIGHT_WARM, 0.60, true)
+	k.cyl(r_top * 1.01, 0.12, pos + Vector3(0.0, h + 0.06, 0.0), "y", seg)
+	# LOD 0 전용: 깔때기 아래 방사형 목재 리브 8본
+	if k.lod == 0:
+		k.paint(TIMBER_DARK, 0.70, 0.0, 0.14)
+		for ri: int in range(8):
+			var a: float = TAU * float(ri) / 8.0
+			k.tube([
+				pos + Vector3(cos(a) * 0.38, h * 0.55, sin(a) * 0.38),
+				pos + Vector3(cos(a) * (r_top * 0.55), h * 0.82, sin(a) * (r_top * 0.55)),
+				pos + Vector3(cos(a) * (r_top * 0.96), h - 0.02, sin(a) * (r_top * 0.96))
+			], 0.065, 4)
+
+
+static func _b2035_station_plaza_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.16
+
+	# 1) 2색 따뜻한 화강석·목재 역전 광장 바닥 + 원형 수경 분수 섬
+	k.paint(STONE_WARM, 0.80, 0.0, 0.22)
+	k.box(Vector3(14.8, base_y, 14.8), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(STONE_PAVE, 0.78, 0.0, 0.18)
+	k.box(Vector3(13.8, 0.06, 13.8), Vector3(0.0, base_y + 0.03, 0.0), 0.0)
+	# 동서·남북 보행 목재 덱
+	k.paint(TIMBER_DARK, 0.74, 0.0, 0.18)
+	k.box(Vector3(14.0, 0.08, 3.0), Vector3(0.0, base_y + 0.04, -3.2), 0.0)
+	k.box(Vector3(3.0, 0.08, 14.0), Vector3(-2.6, base_y + 0.04, 0.0), 0.0)
+	# 우측 앞 원형 생태 수경 분수대 (STONE_WARM 테두리 + 맑은 물 + 야간 수중 조명!)
+	var fx: float = 3.2
+	var fz: float = -3.0
+	k.paint(CLAY_SAND, 0.76, 0.0, 0.18)
+	k.cyl(2.25, 0.42, Vector3(fx, base_y + 0.21, fz), "y", 16 if lod == 0 else 8)
+	k.paint(WATER_CLEAR, 0.06, 0.26, 0.0)
+	k.cyl(1.92, 0.45, Vector3(fx, base_y + 0.225, fz), "y", 16 if lod == 0 else 8)
+	k.glow(LIGHT_WARM, 0.44, true)
+	k.cyl(0.65, 0.48, Vector3(fx, base_y + 0.24, fz), "y", 10 if lod == 0 else 6)
+	if lod == 0:
+		k.paint(Color("#c4ecfa"), 0.10, 0.12, 0.0)
+		k.cone(0.32, 0.06, 1.45, Vector3(fx, base_y + 1.15, fz), "y", 8)
+
+	# 2) 핵심 상징: 높낮이가 어우러진 유기적 목재 나무우산 캐노피 3기!
+	_tree_canopy(k, Vector3(-3.2, base_y + 0.06, -1.8), 7.2, 3.4, true)
+	_tree_canopy(k, Vector3(0.4, base_y + 0.06, 2.2), 8.6, 3.8, false)
+	_tree_canopy(k, Vector3(4.0, base_y + 0.06, 2.4), 6.8, 3.0, true)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하 — 우산 3기 + 안내 파빌리온 + 나무!)
+	if lod == 2:
+		# 환승 안내 파빌리온
+		B.set_glass(k, true, 3, 0.30)
+		k.box(Vector3(3.8, 3.0, 2.6), Vector3(-3.8, base_y + 1.5, 3.8), 0.0)
+		k.livery(1, 0.36, 0.15, 0.12)
+		k.box(Vector3(4.1, 0.38, 2.9), Vector3(-3.8, base_y + 3.15, 3.8), 0.0)
+		B.tree_organic(k, Vector3(5.2, base_y + 0.06, -5.2), 5.8, 1.9, 8601, LEAF_BRIGHT, LEAF_MID)
+		return k
+
+	# 3) 환승 안내·매표 유리 파빌리온(좌측 뒤, 회사 색 livery(1) 포인트 띠 + 도형 노선 안내판!)
+	var kx: float = -3.8
+	var kz: float = 3.8
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.box(Vector3(4.2, 0.22, 3.0), Vector3(kx, base_y + 0.11, kz), 0.0)
+	B.set_glass(k, true, 3, 0.34)
+	k.box(Vector3(3.6, 2.85, 2.4), Vector3(kx, base_y + 1.62, kz), 0.0)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	for sx: float in [-1.85, 1.85]:
+		for sz: float in [-1.25, 1.25]:
+			k.box(Vector3(0.18, 3.0, 0.18), Vector3(kx + sx, base_y + 1.60, kz + sz), 0.0)
+	k.box(Vector3(4.5, 0.28, 3.3), Vector3(kx, base_y + 3.15, kz), 0.0)
+	# 회사 색 포인트 띠 (livery 1) — 역전 광장만의 교통 정체성!
+	k.livery(1, 0.34, 0.15, 0.12)
+	k.box(Vector3(4.56, 0.24, 3.36), Vector3(kx, base_y + 3.36, kz), 0.0)
+	# 전면 도형 노선 안내 키오스크 토템 (글자 대신 원·선 도형 노선도)
+	k.paint(TIMBER_DARK, 0.70, 0.0, 0.16)
+	k.box(Vector3(1.15, 2.25, 0.22), Vector3(-0.2, base_y + 1.15, -4.8), 0.0)
+	k.glow(Color("#d8f4ec"), 0.42, true)
+	k.box(Vector3(0.92, 1.45, 0.26), Vector3(-0.2, base_y + 1.38, -4.8), 0.0)
+	k.livery(1, 0.34, 0.10, 0.10)
+	k.box(Vector3(1.18, 0.22, 0.25), Vector3(-0.2, base_y + 2.25, -4.8), 0.0)
+
+	# 4) 공유 전기자전거 거치대(우측 뒤) + 광장 큰 느티나무 2그루 + 벤치 4개 + 볼라드등
+	if lod == 0:
+		# 공유 자전거 충전 도크 + 깔끔한 기하 자전거 4대
+		k.paint(ALUM_WARM, 0.34, 0.78, 0.14)
+		k.box(Vector3(4.2, 0.18, 0.45), Vector3(3.6, base_y + 0.14, 5.4), 0.0)
+		for bi: int in range(4):
+			var bx: float = 2.0 + float(bi) * 1.05
+			# 앞뒤 바퀴 + 삼각 프레임 + 핸들바
+			k.rubber()
+			k.cyl(0.32, 0.06, Vector3(bx, base_y + 0.38, 4.95), "x", 8)
+			k.cyl(0.32, 0.06, Vector3(bx, base_y + 0.38, 5.85), "x", 8)
+			k.livery(1, 0.36, 0.25, 0.12)
+			k.tube([Vector3(bx, base_y + 0.38, 4.95), Vector3(bx, base_y + 0.86, 5.20), Vector3(bx, base_y + 0.38, 5.85)], 0.032, 4)
+			k.paint(TIMBER_DARK, 0.70, 0.0, 0.16)
+			k.box(Vector3(0.46, 0.04, 0.05), Vector3(bx, base_y + 0.94, 5.05), 0.0)
+		# 광장 목재 벤치 4개 + 볼라드등 4기
+		B.bench_unit(k, Vector3(-5.0, base_y + 0.06, -4.6), 0.35)
+		B.bench_unit(k, Vector3(-1.2, base_y + 0.06, 0.4), 0.0)
+		B.bench_unit(k, Vector3(2.4, base_y + 0.06, 0.6), -0.45)
+		B.bench_unit(k, Vector3(5.4, base_y + 0.06, -0.4), -PI * 0.5)
+		for lp: Vector2 in [Vector2(-5.8, -5.8), Vector2(0.8, -5.8), Vector2(-5.8, 1.2), Vector2(5.8, 1.2)]:
+			k.paint(TIMBER_DARK, 0.72, 0.0, 0.18)
+			k.cyl(0.08, 0.75, Vector3(lp.x, base_y + 0.38, lp.y), "y", 8)
+			k.glow(LIGHT_WARM, 0.72, true)
+			k.cyl(0.075, 0.16, Vector3(lp.x, base_y + 0.70, lp.y), "y", 8)
+		# 화단 관목
+		for bp: Vector2 in [Vector2(-5.6, -3.2), Vector2(5.6, -2.6), Vector2(0.8, 5.8)]:
+			k.paint(CLAY_WARM, 0.80, 0.0, 0.18)
+			k.box(Vector3(1.6, 0.48, 1.2), Vector3(bp.x, base_y + 0.24, bp.y), 0.0)
+			B.bush(k, Vector3(bp.x, base_y + 0.50, bp.y), 0.58, 8620 + int(bp.x * 3), LEAF_BRIGHT)
+	# 풍성한 광장 느티나무 2그루
+	B.tree_organic(k, Vector3(5.2, base_y + 0.06, -5.4), 6.4, 2.15, 8631, LEAF_BRIGHT, LEAF_MID)
+	B.tree_organic(k, Vector3(-5.2, base_y + 0.06, 5.4), 5.8, 1.95, 8632, LEAF_MID, LEAF_BRIGHT)
+	return k
+
+
+# ==============================================================================
+# 15. b2035_dronepad_a: 2035 드론 배송 탑 (나선 돌출 원형 이착륙 패드 4기 + 메인 데크 + 드론 2기)
+#     터: 14.8 x 14.8m (16x16m 안), 앞 -Z, 높이 ~27.8m
+# ==============================================================================
+static func _drone_pad_arm(k: MeshKit, y: float, angle: float, reach: float, pad_r: float) -> void:
+	# 코어에서 바깥으로 뻗은 집성목·강철 캔틸레버 암 + 원형 드론 이착륙 패드 + 도형 착륙 링 + 유도등!
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, angle), Vector3(0.0, y, 0.0))
+	var pz: float = -reach
+	# 캔틸레버 지지 암 (본체에서 패드 하부까지 단단히 연결, 떠 있지 않음!)
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.box(Vector3(1.15, 0.42, reach), Vector3(0.0, -0.22, -reach * 0.5), 0.0)
+	if k.lod == 2:
+		# LOD 2 초경량 원형 패드 (500 이하 엄수!)
+		k.paint(STONE_DARK, 0.62, 0.25, 0.16)
+		k.cyl(pad_r, 0.34, Vector3(0.0, 0.0, pz), "y", 6)
+		k.paint(LIGHT_AMBER, 0.45, 0.05, 0.06)
+		k.box(Vector3(pad_r * 0.8, 0.06, 0.22), Vector3(0.0, 0.19, pz), 0.0)
+		k.xf = keep
+		return
+	var seg: int = 16 if k.lod == 0 else 7
+	if k.lod == 0:
+		k.paint(ALUM_WARM, 0.34, 0.78, 0.14)
+		for sx: float in [-0.45, 0.45]:
+			k.tube([Vector3(sx, -2.05, -0.8), Vector3(sx, -0.22, -reach * 0.85)], 0.11, 5)
+	# 원형 드론 이착륙 패드 데크 (바닥 + 회사 색 테두리 띠 + 착륙 유도 도형!)
+	k.paint(STONE_DARK, 0.62, 0.25, 0.16)
+	k.cyl(pad_r, 0.32, Vector3(0.0, 0.0, pz), "y", seg)
+	k.livery(1, 0.34, 0.15, 0.12)
+	k.cyl(pad_r + 0.06, 0.18, Vector3(0.0, 0.02, pz), "y", seg)
+	if k.lod == 0:
+		k.paint(PLASTER_CREAM, 0.52, 0.05, 0.08)
+		k.cyl(pad_r * 0.68, 0.04, Vector3(0.0, 0.17, pz), "y", seg)
+		k.paint(STONE_DARK, 0.62, 0.20, 0.14)
+		k.cyl(pad_r * 0.56, 0.05, Vector3(0.0, 0.175, pz), "y", seg)
+		k.glow(LIGHT_GUIDE, 0.65, true)
+		for li: int in range(6):
+			var a: float = TAU * float(li) / 6.0
+			k.ball(0.11, Vector3(cos(a) * (pad_r - 0.16), 0.24, pz + sin(a) * (pad_r - 0.16)), 5)
+	k.paint(LIGHT_AMBER, 0.45, 0.05, 0.06)
+	k.box(Vector3(pad_r * 0.72, 0.05, 0.18), Vector3(0.0, 0.185, pz), 0.0)
+	k.box(Vector3(0.18, 0.05, pad_r * 0.72), Vector3(0.0, 0.185, pz), 0.0)
+	k.xf = keep
+
+
+static func _delivery_drone(k: MeshKit, pos: Vector3, rot_y: float = 0.0, scale: float = 1.0) -> void:
+	# 대기 중인 친환경 배송 쿼드콥터 드론 소품 (LOD 0 전용, 상표/글자 없음)
+	if k.lod >= 1:
+		return
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, rot_y) * Basis.from_scale(Vector3.ONE * scale), pos)
+	# 착륙 스키드 2개
+	k.iron()
+	for sx: float in [-0.42, 0.42]:
+		k.box(Vector3(0.05, 0.05, 0.85), Vector3(sx, 0.04, 0.0), 0.0)
+		k.box(Vector3(0.05, 0.26, 0.05), Vector3(sx, 0.18, -0.22), 0.0)
+		k.box(Vector3(0.05, 0.26, 0.05), Vector3(sx, 0.18, 0.22), 0.0)
+	# 중앙 화물 포드 + 유선형 동체 (회사 색 포인트)
+	k.paint(TIMBER_LIGHT, 0.64, 0.0, 0.14)
+	k.box(Vector3(0.62, 0.34, 0.72), Vector3(0.0, 0.26, 0.0), 0.0)
+	k.paint(PLASTER_CREAM, 0.34, 0.22, 0.08)
+	k.ball(0.46, Vector3(0.0, 0.56, 0.0), 8 if k.lod == 0 else 5, Vector3(1.15, 0.45, 1.35))
+	k.livery(1, 0.32, 0.15, 0.08)
+	k.box(Vector3(0.54, 0.14, 0.76), Vector3(0.0, 0.56, 0.0), 0.0)
+	# 4개 X자 로터 암 + 보호 링 + 로터 디스크
+	var arm_r: float = 0.82
+	for dx: float in [-1.0, 1.0]:
+		for dz: float in [-1.0, 1.0]:
+			var tip := Vector3(dx * arm_r, 0.62, dz * arm_r)
+			k.paint(ALUM_WARM, 0.34, 0.80, 0.12)
+			k.tube([Vector3(0.0, 0.56, 0.0), tip], 0.045, 5 if k.lod == 0 else 3)
+			k.iron()
+			k.cyl(0.36, 0.08, tip + Vector3(0.0, 0.04, 0.0), "y", 8 if k.lod == 0 else 5)
+			k.paint(PLASTER_CREAM, 0.25, 0.40, 0.05)
+			k.cyl(0.30, 0.03, tip + Vector3(0.0, 0.09, 0.0), "y", 8 if k.lod == 0 else 5)
+	# 전방 유도등
+	k.glow(LIGHT_GUIDE, 0.72, true)
+	k.ball(0.07, Vector3(0.0, 0.56, -0.58), 5)
+	k.xf = keep
+
+
+static func _b2035_dronepad_a(lod: int) -> MeshKit:
+	var k := MeshKit.new(lod)
+	var base_y: float = 0.16
+	var pod_h: float = 7.20          # 1~2층 무인 택배 픽업 라운지 & 자동 보관함 도크
+	var core_top: float = 23.40      # 수직 리프트 코어 꼭대기 (메인 이착륙 데크!)
+	var seg: int = 16 if lod == 0 else (8 if lod == 1 else 6)
+
+	# 1) 따뜻한 화강석·잔디 기단 + 전면 화물/픽업 진입 데크
+	k.paint(STONE_WARM, 0.80, 0.0, 0.22)
+	k.box(Vector3(14.8, base_y, 14.8), Vector3(0.0, base_y * 0.5, 0.0), 0.0)
+	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+	k.box(Vector3(14.0, 0.06, 14.0), Vector3(0.0, base_y + 0.03, 0.0), 0.0)
+	k.paint(STONE_PAVE, 0.78, 0.0, 0.18)
+	k.box(Vector3(12.2, 0.08, 12.2), Vector3(0.0, base_y + 0.04, 0.0), 0.0)
+
+	# LOD 2 초경량 실루엣 (500 삼각형 이하 — 코어 + 돌출 패드 4기 + 메인 데크!)
+	if lod == 2:
+		k.paint(PLASTER_CREAM, 0.72, 0.0, 0.18)
+		k.cyl(4.6, pod_h, Vector3(0.0, base_y + pod_h * 0.5, 0.0), "y", 7)
+		k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+		k.cyl(2.65, core_top - base_y - pod_h, Vector3(0.0, base_y + pod_h + (core_top - base_y - pod_h) * 0.5, 0.0), "y", 7)
+		# 돌출 패드 4기 + 메인 데크
+		_drone_pad_arm(k, 10.6, 0.35, 4.4, 2.2)
+		_drone_pad_arm(k, 14.2, 1.92, 4.4, 2.2)
+		_drone_pad_arm(k, 17.6, 3.50, 4.4, 2.2)
+		_drone_pad_arm(k, 20.6, 5.05, 4.4, 2.2)
+		k.paint(STONE_DARK, 0.62, 0.25, 0.16)
+		k.cyl(3.8, 0.45, Vector3(0.0, core_top, 0.0), "y", 7)
+		k.livery(1, 0.34, 0.15, 0.12)
+		k.cyl(3.9, 0.22, Vector3(0.0, core_top + 0.02, 0.0), "y", 7)
+		return k
+
+	# 2) 1~2층 둥근 목재·유리 드론 픽업 라운지 & 자동 보관함 포디엄 (r = 4.65m, h = 7.2m)
+	var pc_p: int = 4 if lod == 0 else 2
+	k.paint(PLASTER_CREAM, 0.74, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, 0.0, 9.6, 9.2, base_y, 2.4, pc_p), _rounded_ring(0.0, 0.0, 9.4, 9.0, base_y + pod_h, 2.4, pc_p)], true, true, true, 0.5)
+	# 1층 전면·측면 픽업 쇼윈도 + 자동 보관함 베이 + 2층 수평 목재 띠 + 회사 색 포인트!
+	_future_storefront(k, Vector3(0.0, base_y, -4.6), 0.0, 4.8, 3.45, 0.0, true)
+	_warm_window(k, Vector3(-4.75, base_y + 1.85, 0.0), PI * 0.5, 3.2, 2.25, true, 0.20, 2, false)
+	_warm_window(k, Vector3(4.75, base_y + 1.85, 0.0), -PI * 0.5, 3.2, 2.25, true, 0.20, 2, false)
+	_warm_window(k, Vector3(0.0, base_y + 1.85, 4.6), PI, 3.4, 2.20, false, 0.20, 2, false)
+	# 2층 유리 띠 & 회사 색 띠 + 포디엄 옥상 녹지 정원
+	k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+	k.loft([_rounded_ring(0.0, 0.0, 9.9, 9.5, base_y + 3.65, 2.5, pc_p), _rounded_ring(0.0, 0.0, 9.9, 9.5, base_y + 3.95, 2.5, pc_p)], true, true, true, 0.45)
+	B.set_glass(k, true, 3, 0.28)
+	k.loft([_rounded_ring(0.0, 0.0, 9.52, 9.12, base_y + 4.35, 2.42, pc_p), _rounded_ring(0.0, 0.0, 9.52, 9.12, base_y + 6.45, 2.42, pc_p)], true, false, false, 0.5)
+	k.livery(1, 0.34, 0.15, 0.12)
+	k.loft([_rounded_ring(0.0, 0.0, 9.75, 9.35, base_y + pod_h - 0.32, 2.48, pc_p), _rounded_ring(0.0, 0.0, 9.75, 9.35, base_y + pod_h + 0.08, 2.48, pc_p)], true, true, true, 0.45)
+	k.paint(LAWN_SUN, 0.90, 0.0, 0.14)
+	k.cyl(4.2, 0.16, Vector3(0.0, base_y + pod_h + 0.14, 0.0), "y", seg)
+
+	# 3) 중앙 둥근 목재·유리 수직 물류 리프트 코어 (y = 7.36 ~ 23.4m, 지름 5.2m)
+	var core_h: float = core_top - (base_y + pod_h)
+	var core_cy: float = base_y + pod_h + core_h * 0.5
+	k.paint(PLASTER_CREAM, 0.72, 0.0, 0.16)
+	k.cyl(2.55, core_h, Vector3(0.0, core_cy, 0.0), "y", seg)
+	# 4방위 투명 유리 수직 화물 리프트 창 + 수직 녹지 벽면 패널 + 집성목 외골격 리브 6본!
+	B.set_glass(k, true, 3, 0.30)
+	for a_deg: float in [0.0, 90.0, 180.0, 270.0]:
+		var a: float = deg_to_rad(a_deg)
+		var lk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis(Vector3.UP, a), Vector3(0.0, core_cy, 0.0))
+		k.box(Vector3(1.15, core_h - 0.6, 0.16), Vector3(0.0, 0.0, -2.52), 0.0)
+		k.xf = lk
+	# 코어 수직 집성목 리브 (LOD 0: 6본, LOD 1: 4본) + 중간 녹지 벽면 화분 띠 2단
+	k.paint(TIMBER_CLT, 0.66, 0.0, 0.16)
+	var n_rib: int = 6 if lod == 0 else 4
+	for ri: int in range(n_rib):
+		var a: float = TAU * float(ri) / float(n_rib) + 0.52
+		k.tube([Vector3(cos(a) * 2.65, base_y + pod_h, sin(a) * 2.65), Vector3(cos(a) * 2.65, core_top, sin(a) * 2.65)], 0.18, 5 if lod == 0 else 3)
+	for gy: float in [11.8, 18.8]:
+		k.paint(LEAF_BRIGHT, 0.90, 0.0, 0.12)
+		k.cyl(2.74, 0.65, Vector3(0.0, gy, 0.0), "y", seg)
+
+	# 4) 핵심 상징: 사방 나선형 돌출 원형 드론 이착륙 패드 4기 + 최상단 대형 메인 데크(y=23.4m)!
+	# 반경 최대 reach(4.65) + pad_r(2.25) = 6.90m -> 13.8m < 16m 한 칸 안 완벽 유지!
+	_drone_pad_arm(k, 10.6, 0.35, 4.55, 2.25)     # 1번 패드 (전면 좌측)
+	_drone_pad_arm(k, 14.2, 1.92, 4.55, 2.25)     # 2번 패드 (좌측 뒤)
+	_drone_pad_arm(k, 17.6, 3.50, 4.55, 2.25)     # 3번 패드 (후면 우측)
+	_drone_pad_arm(k, 20.6, 5.05, 4.55, 2.25)     # 4번 패드 (전면 우측)
+
+	# 최상단 대형 메인 원형 이착륙 데크 (지름 7.8m, y = 23.4m) + 하부 경사 목재 지지 스트럿!
+	if lod == 0:
+		k.paint(TIMBER_CLT, 0.68, 0.0, 0.16)
+		for ri: int in range(6):
+			var a: float = TAU * float(ri) / 6.0 + 0.52
+			k.tube([
+				Vector3(cos(a) * 2.55, core_top - 2.2, sin(a) * 2.55),
+				Vector3(cos(a) * 3.65, core_top - 0.18, sin(a) * 3.65)
+			], 0.14, 5)
+	k.paint(STONE_DARK, 0.62, 0.25, 0.16)
+	k.cyl(3.90, 0.44, Vector3(0.0, core_top, 0.0), "y", seg)
+	k.livery(1, 0.34, 0.15, 0.12)
+	k.cyl(3.98, 0.24, Vector3(0.0, core_top + 0.04, 0.0), "y", seg)
+	# 메인 데크 착륙 유도 동심원 + 십자 도형 마크 + 둘레 유도등 8점
+	if lod == 0:
+		k.paint(PLASTER_CREAM, 0.52, 0.05, 0.08)
+		k.cyl(2.75, 0.05, Vector3(0.0, core_top + 0.24, 0.0), "y", seg)
+		k.paint(STONE_DARK, 0.62, 0.20, 0.14)
+		k.cyl(2.35, 0.06, Vector3(0.0, core_top + 0.245, 0.0), "y", seg)
+		k.glow(LIGHT_GUIDE, 0.68, true)
+		for li: int in range(8):
+			var a: float = TAU * float(li) / 8.0
+			k.ball(0.14, Vector3(cos(a) * 3.68, core_top + 0.32, sin(a) * 3.68), 5)
+	k.paint(LIGHT_AMBER, 0.45, 0.05, 0.06)
+	k.box(Vector3(2.90, 0.06, 0.26), Vector3(0.0, core_top + 0.26, 0.0), 0.0)
+	k.box(Vector3(0.26, 0.06, 2.90), Vector3(0.0, core_top + 0.26, 0.0), 0.0)
+
+	# 5) 대기 중인 배송 드론 2기(메인 데크 1기 + 전면 1번 패드 1기) + 관제/기상 마스트(~27.8m) + 태양광 + 마당 나무
+	_delivery_drone(k, Vector3(0.0, core_top + 0.28, 0.0), 0.45, 1.15)
+	var p1_ang: float = 0.35
+	_delivery_drone(k, Vector3(-sin(p1_ang) * 4.55, 10.6 + 0.20, -cos(p1_ang) * 4.55), 0.35, 0.92)
+	# 관제/기상 통신 마스트 (메인 데크 뒤쪽 가장자리) + 항공장애등
+	k.bright_steel()
+	k.cyl(0.12, 4.2, Vector3(0.0, core_top + 2.1, 3.45), "y", 8 if lod == 0 else 5)
+	k.paint(PLASTER_CREAM, 0.42, 0.25, 0.10)
+	k.cyl(0.42, 0.55, Vector3(0.0, core_top + 3.2, 3.45), "y", 10 if lod == 0 else 6)
+	k.glow(Color("#ff3a28"), 0.90, true)
+	k.ball(0.20, Vector3(0.0, core_top + 4.30, 3.45), 6)
+	# 포디엄 지붕 위 태양광 패널 2기 + 1층 마당 조경수 2그루
+	_solar_panel(k, Vector3(-2.6, base_y + pod_h + 0.20, 2.4), 0.0, 2.6, 2.0, 0.22)
+	_solar_panel(k, Vector3(2.6, base_y + pod_h + 0.20, 2.4), 0.0, 2.6, 2.0, 0.22)
+	B.tree_organic(k, Vector3(-5.6, base_y + 0.06, -5.6), 5.2, 1.65, 8701, LEAF_BRIGHT, LEAF_MID)
+	B.tree_organic(k, Vector3(5.6, base_y + 0.06, -5.6), 4.8, 1.55, 8702, LEAF_MID, LEAF_BRIGHT)
 	return k
