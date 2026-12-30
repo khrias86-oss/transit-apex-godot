@@ -32,6 +32,10 @@ var water_size := PackedInt32Array()   # 물웅덩이 넓이 표(WorldGen.open_w
 # 선로 점유(저장하지 않고 차량 기록에서 다시 만든다). traffic.gd 참고
 var occ_body: Dictionary = {}
 var occ_run: Dictionary = {}
+var crossings: Dictionary = {}    # 건널목 칸 번호(crossings.gd)
+var crossing_version: int = -1
+var crossing_near: Dictionary = {}   # 선로가 치우쳐 지나는 쪽의 찻길 칸 → 건널목 칸
+var shut: Dictionary = {}         # 지금 닫힌 건널목
 var occ_plat: Dictionary = {}  # 역 id -> {차량 id: 승강장 번호}
 
 var wishes: Dictionary = {}     # 칸 -> 다음 차례를 맡은 차량 id
@@ -107,6 +111,8 @@ func new_game(partial: Dictionary = {}) -> void:
 	mark_index_dirty()
 	water_size = PackedInt32Array()
 	occ_body.clear()
+	crossing_version = -1
+	shut.clear()
 	occ_run.clear()
 	occ_plat.clear()
 	wishes.clear()

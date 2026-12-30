@@ -304,14 +304,17 @@ func sample(wx: float, wz: float) -> float:
 	if node.is_empty():
 		return 0.6
 	var y: float = _flat(wx, wz)
+	var even: float = 1.0
+	if y < 0.64 or y > 1.35:
+		even = 1.0 - smoothstep(0.0, 0.7, _flat(wx, wz, calm))
 	if y < 0.64 and sink < 0.0:
 		var off := Vector2(sin(wz * 0.71 + sin(wx * 0.37) * 1.7), sin(wx * 0.63 + sin(wz * 0.41) * 1.9)) * 1.05
-		y = minf(lerpf(y, _flat(wx + off.x, wz + off.y), 1.0 - smoothstep(0.42, 0.64, y)), 0.64)
+		y = minf(lerpf(y, _flat(wx + off.x, wz + off.y), (1.0 - smoothstep(0.42, 0.64, y)) * even), 0.64)
 	var ox: float = maxf(0.0, absf(wx) - float(w) * 2.0)
 	var oz: float = maxf(0.0, absf(wz) - float(h) * 2.0)
 	if y > 1.35 or ox + oz > 0.0:
 		var n: float = crag_at(wx, wz)
-		y += n * clampf((y - 1.35) * 0.30, 0.0, 1.5) * (1.0 - smoothstep(0.0, 0.7, _flat(wx, wz, calm)))
+		y += n * clampf((y - 1.35) * 0.30, 0.0, 1.5) * even
 		if ox + oz > 0.0:
 			y = lerpf(y, sink, smoothstep(0.0, 8.0, sqrt(ox * ox + oz * oz) + n * 1.5))
 	return y

@@ -186,13 +186,13 @@ func _bend(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int) -> void:
 			var out: Vector3 = from.normalized().rotated(Vector3.UP, turn * u)
 			var h: float = lerpf(wide[0], wide[1], u)
 			var y: float = lerpf(ends[0].y, ends[1].y, u)
-			for side: float in [-1.0, 1.0]:
+			for side: float in [-1.0, 0.0, 1.0]:
 				var p: Vector3 = pivot + out * (2.0 + side * h)
-				p.y = y
+				p.y = maxf(y, world.sample_height(p.x, p.z) + 0.025)   # 안쪽 땅이 높으면 흙이 길 위로 올라온다
 				pts.append(p)
 				uv.append(Vector2(side * h * 4.0, u * PI * 4.0))
 				hs.append(h * 0.4)
-		for i: int in ([0, 1, 2, 1, 3, 2] if turn > 0.0 else [0, 2, 1, 1, 2, 3]):
+		for i: int in ([0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4] if turn > 0.0 else [0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]):
 			st.set_normal(Vector3.UP)
 			st.set_color(Color(0, 1, _fast, hs[i]))
 			st.set_uv(uv[i])

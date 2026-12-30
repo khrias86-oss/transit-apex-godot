@@ -75,6 +75,7 @@ var roads: RoadView
 var cities: CityView
 var stations_view: StationView
 var way_view: WayView
+var crossing_view: CrossingView
 var streets: StreetLife
 var wildlife: Wildlife
 var _chimneys: Array = []
@@ -109,6 +110,7 @@ func _create_layers() -> void:
 	cities = CityView.new(); structures_root.add_child(cities); cities.setup(self)
 	stations_view = StationView.new(); structures_root.add_child(stations_view); stations_view.setup(self)
 	way_view = WayView.new(); structures_root.add_child(way_view); way_view.setup(self)
+	crossing_view = CrossingView.new(); structures_root.add_child(crossing_view); crossing_view.setup(self)
 	streets = StreetLife.new(); structures_root.add_child(streets); streets.setup(self)
 	wildlife = Wildlife.new(); structures_root.add_child(wildlife); wildlife.setup(self)
 	preview_root = Node3D.new(); preview_root.name = "PreviewLayer"; add_child(preview_root)
@@ -572,7 +574,7 @@ func rebuild_all() -> void:
 	_chunk_nodes.clear()
 	ModelLib.forget()
 	builds += 1
-	for part: Node3D in [tracks, roads, cities, stations_view, way_view, streets, wildlife]:
+	for part: Node3D in [tracks, roads, cities, stations_view, way_view, crossing_view, streets, wildlife]:
 		part.call("clear")
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
 	var look: Dictionary = Lands.of(engine)["look"]
@@ -1167,6 +1169,7 @@ func rebuild_infra() -> void:
 	roads.refresh()
 	tracks.refresh()
 	way_view.refresh()
+	crossing_view.refresh()
 	stations_view.refresh()
 	_mark_nature()
 

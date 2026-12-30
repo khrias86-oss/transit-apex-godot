@@ -8,7 +8,7 @@ const SEP: float = 2.24           # 복선에서 선로 가운데까지의 거�
 
 
 static func names() -> Array:
-	return ["catenary_mast", "catenary_portal", "sculpture_a", "delivery_bot_a", "scooter_a", "solar_lamp_a"]
+	return ["catenary_mast", "catenary_portal", "sculpture_a", "delivery_bot_a", "scooter_a", "solar_lamp_a", "crossing_post", "crossing_arm", "crossing_deck"]
 
 
 static func build(id: String, lod: int) -> MeshKit:
@@ -20,6 +20,9 @@ static func build(id: String, lod: int) -> MeshKit:
 		"delivery_bot_a": _bot(k)
 		"scooter_a": _scooter(k)
 		"solar_lamp_a": _solar_lamp(k)
+		"crossing_post": _crossing_post(k)
+		"crossing_arm": _crossing_arm(k)
+		"crossing_deck": _crossing_deck(k)
 	return k
 
 
@@ -175,3 +178,64 @@ static func _solar_lamp(k: MeshKit) -> void:
 	k.home()
 	if k.lod == 0:
 		k.paint(Color("#4a5259"), 0.5, 0.4).cyl(0.17, 0.12, Vector3(0, 0.06, 0), "y", 14)
+
+
+# 건널목 기둥: X자 표지, 경보등 둘, 차단기 상자. 차가 오는 쪽(-Z)을 본다. 차단봉은 +X로 뻗는다
+static func _crossing_post(k: MeshKit) -> void:
+	var n: int = [12, 8, 5][k.lod]
+	k.paint(Color("#9b978d"), 0.92, 0.0, 0.5).box(Vector3(0.8, 0.24, 0.8), Vector3(0, 0.10, 0), 0.02 if k.lod == 0 else 0.0)
+	k.paint(Color("#d9dcda"), 0.5, 0.3, 0.3).cyl(0.055, 3.1, Vector3(0, 1.65, 0), "y", n)
+	k.paint(Color("#c8332b"), 0.5, 0.1, 0.3).box(Vector3(0.36, 0.72, 0.30), Vector3(0.0, 0.92, 0.22), 0.03 if k.lod == 0 else 0.0)
+	if k.lod == 2:
+		return
+	for s: float in [-1.0, 1.0]:
+		k.at(Vector3(0, 2.85, -0.08), Vector3(0, 0, s * PI * 0.25))
+		k.paint(Color("#f2f1ea"), 0.6).box(Vector3(1.25, 0.17, 0.03), Vector3.ZERO, 0.0)
+		k.paint(Color("#c8332b"), 0.6)
+		for x: float in [-0.42, 0.42]:
+			k.box(Vector3(0.24, 0.172, 0.034), Vector3(x, 0, 0), 0.0)
+	k.home()
+	k.iron().box(Vector3(0.86, 0.09, 0.08), Vector3(0, 2.2, -0.03), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.paint(Color("#15171a"), 0.7).cyl(0.17, 0.05, Vector3(s * 0.32, 2.2, -0.09), "z", 16 if k.lod == 0 else 8)
+		k.paint(Color("#4a1512"), 0.25).cyl(0.105, 0.04, Vector3(s * 0.32, 2.2, -0.13), "z", 14 if k.lod == 0 else 8)
+
+
+# 차단봉: 돌리는 축이 원점. 빨강과 흰색
+static func _crossing_arm(k: MeshKit) -> void:
+	var long: float = 4.0
+	var n: int = [8, 6, 4][k.lod]
+	for i: int in range(n):
+		k.paint(Color("#c8332b") if i % 2 == 0 else Color("#f2f1ea"), 0.55, 0.0, 0.2)
+		var x: float = 0.2 + (float(i) + 0.5) * long / float(n)
+		k.box(Vector3(long / float(n), 0.11 - 0.005 * float(i), 0.05), Vector3(x, 0, 0), 0.0)
+	k.iron().box(Vector3(0.55, 0.26, 0.10), Vector3(-0.28, 0, 0), 0.02 if k.lod == 0 else 0.0)
+	if k.lod == 0:
+		k.steel().cyl(0.07, 0.16, Vector3.ZERO, "z", 10)
+
+
+# 선로 사이와 양옆을 메운 고무 판. 길은 X로 뻗고 선로는 Z로 뻗는다. 윗면이 원점
+static func _crossing_deck(k: MeshKit) -> void:
+	var w: float = 7.4
+	k.paint(Color("#34363a"), 0.9, 0.0, 0.5)
+	if k.lod == 2:
+		k.box(Vector3(2.9, 0.14, w), Vector3(0, -0.09, 0), 0.0)
+		return
+	k.box(Vector3(1.24, 0.14, w), Vector3(0, -0.09, 0), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.62, 0.14, w), Vector3(s * 1.12, -0.09, 0), 0.0)
+		# 아스팔트로 내려가는 비탈
+		k.paint(Color("#46484b"), 0.95, 0.0, 0.5)
+		var a := Vector3(s * 1.43, -0.02, -w * 0.5)
+		var b := Vector3(s * 1.43, -0.02, w * 0.5)
+		var c := Vector3(s * 3.4, -0.30, w * 0.5)
+		var d := Vector3(s * 3.4, -0.30, -w * 0.5)
+		if s > 0.0:
+			k.quad(a, b, c, d)
+		else:
+			k.quad(d, c, b, a)
+		k.paint(Color("#34363a"), 0.9, 0.0, 0.5)
+	if k.lod == 0:
+		k.paint(Color("#e8e6dc"), 0.8, 0.0, 0.4)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.30, 0.02, 3.2), Vector3(s * 5.4, -0.268, s * -1.8), 0.0)

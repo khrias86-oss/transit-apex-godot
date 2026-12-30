@@ -44,13 +44,14 @@ float height(vec2 w) {
 	vec2 base = height_flat(w);
 	float h = base.x;
 	// 물가는 칸 모양이 드러나지 않게 자리를 비틀어 구불구불하게 만든다. terrain_view.gd의 sample()과 같아야 한다
-	float shore = 1.0 - smoothstep(0.42, 0.64, h);
+	float even = 1.0 - smoothstep(0.0, 0.7, base.y);   // 길과 건물 터는 손대지 않는다
+	float shore = (1.0 - smoothstep(0.42, 0.64, h)) * even;
 	if (shore > 0.0 && airless < 0.5) {
 		vec2 off = vec2(sin(w.y * 0.71 + sin(w.x * 0.37) * 1.7), sin(w.x * 0.63 + sin(w.y * 0.41) * 1.9)) * 1.05;
 		h = min(mix(h, height_flat(w + off).x, shore), 0.64);
 	}
 	float n = textureLod(crag, w / 64.0, 0.0).r * 2.0 - 1.0;
-	h += n * clamp((h - 1.35) * 0.30, 0.0, 1.5) * (1.0 - smoothstep(0.0, 0.7, base.y));
+	h += n * clamp((h - 1.35) * 0.30, 0.0, 1.5) * even;
 	vec2 o = max(abs(w) - grid_size * 0.5 * tile, vec2(0.0));
 	if (o.x + o.y > 0.0) h = mix(h, sink, smoothstep(0.0, 8.0, length(o) + n * 1.5));
 	return h;

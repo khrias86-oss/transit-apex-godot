@@ -98,6 +98,7 @@ static func load_total(v: Dictionary) -> int:
 
 # ===== 움직임 =====
 static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
+	Crossings.update(eng)
 	var weather: float = Balance.WEATHER_SPEED.get(eng.state["weather"], 1.0)
 	var pace: Dictionary = {}
 	for comp: Dictionary in eng.state["companies"]:
@@ -132,6 +133,8 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 	if seg < bend.size():
 		cruise = minf(cruise, bend[seg])
 	var to_stop: float = float(absi(_next_stop(route, int(v["path_index"]), dir) - int(v["next"]))) + pos.distance_to(path[v["next"]])
+	if v["mode"] == "road":
+		to_stop = minf(to_stop, Crossings.room(eng, v, route, dir) + pos.distance_to(path[v["next"]]))
 	var braking: float = sqrt(2.0 * Balance.BRAKE * to_stop) + Balance.CREEP
 	var speed: float = float(v["v"])
 	if DriveSystem.is_driven(eng, v):
@@ -174,6 +177,9 @@ static func _enter_next(eng: TycoonEngine, v: Dictionary, route: Dictionary, dir
 		v["waited"] = int(v["waited"]) + 1
 		route["waits"] = int(route["waits"]) + 1
 		Traffic.yield_platform(eng, v, route)
+		return false
+	if v["mode"] == "road" and Crossings.shut_for(eng, v, route, j):
+		v["v"] = 0.0
 		return false
 	v["state"] = "moving"
 	v["waited"] = 0
