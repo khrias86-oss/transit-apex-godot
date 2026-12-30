@@ -32,12 +32,12 @@ p{margin:6px 0 14px;max-width:60ch}
 <div id="note" role="status">받는 중</div>
 <div style="font-size:12px;opacity:.65;margin-top:4px">개인이 만든 게임이며 Atari의 Transport Tycoon과 관련이 없습니다.</div>
 </div></div>
-<script src="index.js?v=1153996943"></script>
+<script src="index.js?v=2628186876"></script>
 <script>
 {
   // 엔진과 게임 데이터는 gzip으로 줄여 두고 여기서 푼다.
-  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin','game1.bin'], 'application/octet-stream', 40807960]};
-  const total = 47001324;
+  const FILES = {'index.wasm': [['engine.bin'], 'application/wasm', 39514754], 'index.pck': [['game0.bin','game1.bin'], 'application/octet-stream', 36107776]};
+  const total = 42465516;
   const canvas = document.getElementById('canvas');
   const bar = document.querySelector('#bar i'), note = document.getElementById('note'), boot = document.getElementById('boot');
   let got = 0;
@@ -68,7 +68,7 @@ p{margin:6px 0 14px;max-width:60ch}
     if (!key) return realFetch(url, init);
     const [names, type, size] = FILES[key];
     const parts = await Promise.all(names.map(async n => {
-      const r = await realFetch(n + '?v=1153996943');
+      const r = await realFetch(n + '?v=2628186876');
       if (!r.ok) throw new Error(n + ' ' + r.status);
       return r.body.getReader();
     }));
@@ -93,16 +93,43 @@ p{margin:6px 0 14px;max-width:60ch}
   addEventListener('contextmenu', e => e.preventDefault());
   // 지금 화면에 닿은 손가락 수. 게임이 떼어진 손가락을 놓쳤는지 견주어 본다
   for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { window.touchesNow = e.touches.length; }, { capture: true, passive: true });
+  // 음악은 브라우저 재생기로 튼다. 옆면 무음 스위치에 막히지 않고, 곡은 틀 때 하나씩 받는다
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  {
+  const el = new Audio(); el.preload = 'auto'; el.playsInline = true;
+  let want = false, level = 0.7, ctx = null, gain = null;
+  // 아이폰은 재생기의 크기 조절을 받지 않는다. 그때는 소리 회로를 거쳐 줄인다
+  el.volume = 0.5; const fixed = el.volume !== 0.5;
+  const loud = () => { if (gain) gain.gain.value = level; else el.volume = fixed ? 1 : level; };
+  const start = () => { if (want && level > 0 && document.visibilityState === 'visible') { if (ctx) ctx.resume(); el.play().catch(() => {}); } else el.pause(); };
+  window.ttMusic = {
+    ended: false,
+    play(id, v) { this.ended = false; level = v; want = true; el.src = 'music/' + id + '.mp3?v=1'; loud(); start(); },
+    stop() { want = false; el.pause(); },
+    volume(v) { const was = level; level = v; loud(); if ((was > 0) !== (v > 0)) start(); },
+    now() { return {src: el.src.split('/').pop(), paused: el.paused, at: el.currentTime, level, ctx: ctx ? ctx.state : '', error: el.error ? el.error.code : 0}; }
+  };
+  el.addEventListener('ended', () => { want = false; window.ttMusic.ended = true; });
+  el.addEventListener('error', () => { if (want) { want = false; window.ttMusic.ended = true; } });
+  document.addEventListener('visibilitychange', start);
+  // 브라우저는 손을 대기 전에는 소리를 내지 않는다. 닿을 때마다 아직 멈춰 있으면 튼다
+  for (const t of ['touchend', 'pointerup', 'keydown']) addEventListener(t, () => {
+    if (fixed && !ctx && navigator.audioSession) {
+      try { ctx = new AudioContext(); gain = ctx.createGain(); ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination); loud(); } catch (e) { ctx = gain = null; }
+    }
+    if (want && el.paused || ctx && ctx.state !== 'running') start();
+  }, { capture: true, passive: true });
+  }
   // 사파리가 두 손가락을 저희 화면 확대로 가져가지 않게 한다
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   if (typeof DecompressionStream === 'undefined') fail('이 브라우저에서는 실행할 수 없습니다. iOS 16.4 이상이 필요합니다.');
   else if (!document.createElement('canvas').getContext('webgl2')) fail('이 기기에서 3D 그래픽(WebGL 2)을 쓸 수 없습니다.');
   else {
-    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 40807960, 'index.wasm': 39514754}});
+    const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.pck': 36107776, 'index.wasm': 39514754}});
     const ready = () => { boot.remove(); mark('첫 화면'); };
     const hd = async () => {
       if (!HD) return;
-      try { const r = await realFetch('hd.bin?v=1153996943'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
+      try { const r = await realFetch('hd.bin?v=2628186876'); if (r.ok) engine.copyToFS('/hd.pck', await r.arrayBuffer()); } catch (e) {}
     };
     engine.init('index').then(() => mark('엔진')).then(hd).then(() => engine.startGame()).then(() => setTimeout(ready, 400), e => fail('시작하지 못했습니다: ' + (e && e.message || e)));
   }
@@ -126,7 +153,7 @@ p{margin:6px 0 14px;max-width:60ch}
       const now = performance.now(), fps = Math.round(n * 1000 / (now - t));
       n = 0; t = now;
       if (!document.getElementById('boot') && steps.length > 2) low = Math.min(low, fps);
-      box.textContent = ['판 1153996943', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
+      box.textContent = ['판 2628186876', '초당 ' + fps + '장' + (low < 999 ? ' (최저 ' + low + ')' : ''), '화면 ' + canvas.width + 'x' + canvas.height + ' 배율 ' + real, '켠 지 ' + Math.round((Date.now() - T0) / 1000) + '초', soak ? '자동 시험 ' + (window.__soakDone ? '끝' : '중: ' + stage) : steps.join(' > '), ...(window.__soak || []).map(r => (r.ok ? '합격 ' : '불합격 ') + r.scene + ' ' + r.fps + '장, 느릴 때 ' + r.slow + ', 멈춤 ' + r.stall + 'ms'), '지난번: ' + (crashed ? '꺼짐, ' + past.stage + ' 뒤 ' + past.sec + '초' : '정상'), ...lost, navigator.userAgent.replace(/.*?\(/, '(')].join('\n');
       if (small && !soak) { box.textContent = fps + '장'; box.style.opacity = .6; box.style.left = 'auto'; box.style.right = '4px'; box.style.padding = '2px 6px'; } else { box.style.opacity = 1; box.style.left = '8px'; box.style.right = 'auto'; box.style.padding = '8px 10px'; }
     }, 1000);
   }
