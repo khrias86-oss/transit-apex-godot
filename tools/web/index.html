@@ -57,8 +57,10 @@ p{margin:6px 0 14px;max-width:60ch}
   // 꺼진 적이 있으면 일주일 동안은 덜 촘촘하게 그린다
   let low7 = crashed;
   try { if (crashed) localStorage.setItem('lsm-low', Date.now()); low7 = Date.now() - Number(localStorage.getItem('lsm-low') || 0) < 6048e5; } catch (e) {}
-  const cap = low7 ? 1.25 : (touch ? 2.5 : 2), real = window.devicePixelRatio || 1;
-  if (real > cap) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => cap});
+  // 시험할 때 주소에 dpr=2.5를 붙이면 진짜 휴대폰만큼 촘촘하게 그린다
+  const want = Number(new URLSearchParams(location.search).get('dpr')) || 0;
+  const cap = want || (low7 ? 1.25 : (touch ? 2.5 : 2)), real = window.devicePixelRatio || 1;
+  if (real > cap || want) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => cap});
   const HD = !touch && !crashed;
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, init) => {

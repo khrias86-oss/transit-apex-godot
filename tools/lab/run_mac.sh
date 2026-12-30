@@ -3,7 +3,7 @@
 # 휴대폰, 태블릿, 맥 사파리는 WebKit 시험대로, PC는 따로 만든 빈 크롬으로 연다.
 cd "$(dirname "$0")/../.." || exit 1
 export DEVELOPER_DIR=/Library/Developer/CommandLineTools
-URL="${1:-https://khrias86-oss.github.io/transit-apex-godot/}?soak"
+URL="${1:-https://khrias86-oss.github.io/transit-apex-godot/}?soak$EXTRA"
 L=/tmp/lsm-lab; mkdir -p $L
 swiftc -O tools/lab/webkit_lab.swift -o $L/webkit_lab 2>&1 | grep error:
 for d in "iphone 402 700" "iphone 760 360" "ipad 1032 700" "mac 1280 760"; do
