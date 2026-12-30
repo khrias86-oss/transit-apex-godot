@@ -54,8 +54,9 @@ func reset() -> void:
 
 
 func layout(s: Vector2, m: Vector4) -> void:
-	_top.position = Vector2(s.x * 0.5 - 130, m.y)
-	_top.size = Vector2(260, 0)
+	# 좁은 세로 화면에서는 내리기 단추 오른쪽에 둔다
+	_top.position = Vector2(maxf(s.x * 0.5 - 130, m.x + 92), m.y)
+	_top.size = Vector2(minf(260, s.x - m.z - _top.position.x), 0)
 	_go.position = Vector2(m.x + 8, s.y - m.w - 108)
 	_go.size = Vector2(112, 100)
 	_stop.position = Vector2(s.x - m.z - 120, s.y - m.w - 108)

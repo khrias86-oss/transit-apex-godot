@@ -49,7 +49,7 @@ p{margin:6px 0 14px;max-width:60ch}
   try { past = JSON.parse(localStorage.getItem('lsm-run')); } catch (e) {}
   const crashed = !!(past && past.alive && Date.now() - past.at < 864e5);
   const keep = alive => { try { localStorage.setItem('lsm-run', JSON.stringify({alive, stage, sec: Math.round((Date.now() - T0) / 1000), at: Date.now(), last: crashed ? past.stage + ' ' + past.sec + '초' : ''})); } catch (e) {} };
-  const mark = s => { stage = s; steps.push(s + ' ' + ((Date.now() - T0) / 1000).toFixed(1) + '초'); keep(true); };
+  const mark = s => { stage = s; steps.push(s + ' ' + ((Date.now() - T0) / 1000).toFixed(1) + '초'); console.log('BOOT ' + steps[steps.length - 1]); keep(true); };
   mark('받기');
   setInterval(() => { if (document.visibilityState === 'visible') keep(true); }, 3000);
   addEventListener('pagehide', () => keep(false));

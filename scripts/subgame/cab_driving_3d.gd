@@ -13,6 +13,7 @@ extends DrivingSubGameBase
 signal horn_blasted()
 
 var _curve: LanePath
+const VIEW_ANGLE: float = 48.0  # 지도를 볼 때의 시야각(main.tscn과 같다)
 var _camera: Camera3D
 var _cab_root: Node3D
 var _throttle_lever: Node3D
@@ -478,6 +479,9 @@ func _process(delta: float) -> void:
 	if not is_active or _curve == null or _camera == null:
 		return
 	_elapsed += delta
+	# 세로 화면에서도 계기판 양 끝이 보이도록 위아래로 넓게 본다
+	var room: Vector2 = get_viewport().get_visible_rect().size
+	_camera.fov = clampf(rad_to_deg(2.0 * atan(tan(deg_to_rad(29.0)) * room.y / maxf(1.0, room.x))), VIEW_ANGLE, 92.0)
 	_horn_timer = maxf(0.0, _horn_timer - delta)
 	var eye: Vector3 = _curve.sample_baked(_distance_m) + Vector3(0.0, 1.20, 0.0)
 	var ahead: float = _distance_m + 5.2 * _direction
@@ -529,4 +533,6 @@ func finish_and_exit() -> void:
 	if not is_active:
 		return
 	is_active = false
+	if _camera != null:
+		_camera.fov = VIEW_ANGLE
 	_destroy_cockpit()
