@@ -311,10 +311,12 @@ func _on_mouse(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_mouse_orbiting = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			# 대화나 단추를 눌러 닫은 손이 떼어질 때, 뒤에 있던 지도를 누른 것으로 치지 않는다
+			var ours: bool = _mouse_panning
 			_mouse_panning = mb.pressed
 			if mb.pressed:
 				_press(mb.position)
-			else:
+			elif ours:
 				_lift(mb.position)
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event

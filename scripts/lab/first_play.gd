@@ -182,7 +182,9 @@ func run(m: Node) -> Array:
 			break
 		await tap(scr * Vector2(0.5, 0.86))
 		await _frames(4)
-	await _step("대화 넘기기", not hud.story.visible)
+	await _step("대화 넘기기", not hud.story.visible and not hud._plan.visible, "지도까지 눌림")
+	hud.hide_plan()
+	await _frames(4)
 
 	var before: Vector3 = rig.target_pos
 	await drag(scr * Vector2(0.45, 0.55), scr * Vector2(0.65, 0.65))

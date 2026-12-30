@@ -47,6 +47,19 @@ func test_leaving_the_app_forgets_fingers() -> void:
 	assert_eq(rig._touches.size(), 0)
 
 
+func test_letting_go_after_closing_a_box_does_not_click_the_map() -> void:
+	var rig: CameraRig3D = _rig()
+	watch_signals(rig)
+	rig.drag_claim = func(_t: Vector2i) -> bool: return false
+	rig._claimed = true
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	rig._on_mouse(up)
+	assert_signal_not_emitted(rig, "drag_ended")
+	assert_true(rig._claimed, "누른 적이 없으니 뗀 것도 없다")
+
+
 func test_two_fingers_still_zoom() -> void:
 	var rig: CameraRig3D = _rig()
 	_touch(rig, 0, Vector2(300, 300), true)
