@@ -203,7 +203,7 @@ func _build_top() -> void:
 	var box: HBoxContainer = UiKit.row([money, gap, _date, _mood], 7)
 	for s: Array in [[0, "", "pause"], [1, "1×", ""], [2, "2×", ""], [4, "4×", ""]]:
 		var b: Button = UiKit.button(s[1], func() -> void: _speed_tap(s[0]), "Tab", s[2])
-		b.custom_minimum_size = Vector2(38, 38)
+		b.custom_minimum_size = Vector2(44, 44)
 		_speed_btns[s[0]] = b
 		box.add_child(b)
 	_top = PanelContainer.new()
@@ -373,7 +373,7 @@ func layout() -> void:
 		b.clip_text = _portrait
 	_panel_grip.visible = _portrait
 	_mood.visible = s.x > 460.0
-	var side: float = 40.0
+	var side: float = 44.0
 	for b: Button in [_map_btn, _undo_btn, _paper_btn]:
 		b.custom_minimum_size = Vector2(side, side)
 	_dock = maxf(52.0, _rail_box.get_combined_minimum_size().y) if _portrait else 0.0
@@ -381,7 +381,7 @@ func layout() -> void:
 		_top.visible = not _drive.visible
 		_place(_top, m.x, m.y, minf(s.x - m.x - m.z, 560.0), 0)
 		_place(_rail_box, m.x, s.y - m.w - _dock, s.x - m.x - m.z, _dock)
-		_place(_goal, m.x, m.y + 48.0, 250 if _goal_open else 0, 0)
+		_place(_goal, m.x, m.y + 54.0, 250 if _goal_open else 0, 0)
 		var by: float = s.y - m.w - _dock - side - 8.0
 		_place(_map_btn, s.x - m.z - side, by, side, side)
 		_place(_undo_btn, s.x - m.z - side * 2.0 - 6.0, by, side, side)
@@ -402,8 +402,8 @@ func layout() -> void:
 		_place(_panel, s.x - m.z - rw - 8 - pw, m.y, pw, s.y - m.y - m.w)
 		_top.visible = not _drive.visible
 		_place(_top, m.x, m.y, minf(430.0 if narrow else 520.0, (_panel.position.x - 8.0 - m.x) if _panel.visible else s.x), 0)
-		_place(_goal, m.x, m.y + 48.0, 250 if _goal_open else 0, 0)
-		_place(_plan, m.x + 54, s.y - m.w - 118, minf(600, s.x - m.x - m.z - 54 - rw - 12), 0)
+		_place(_goal, m.x, m.y + 54.0, 250 if _goal_open else 0, 0)
+		_place(_plan, m.x + 58, s.y - m.w - 118, minf(600, s.x - m.x - m.z - 58 - rw - 12), 0)
 	_place(_perf, m.x, s.y - m.w - _dock - 24)
 	_fit_goal.call_deferred()
 	_drive.layout(s, m)
@@ -418,7 +418,7 @@ func _place_toast() -> void:
 	_toast.reset_size()
 	var free: float = _panel.position.x if _panel.visible and not _portrait else s.x
 	var under: float = _goal.position.y + _goal.size.y + 8.0 if _goal.visible else 0.0
-	var top: float = maxf(m.y + (108.0 if _drive.visible else 54.0), under) if _portrait else m.y + (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))
+	var top: float = maxf(m.y + (108.0 if _drive.visible else 60.0), under) if _portrait else m.y + (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))
 	# 세로 화면에서 창이 떠 있으면 창 제목을 가리지 않게 그 위로 올린다
 	for box: Control in [_panel, _plan]:
 		if _portrait and box.visible:
@@ -562,7 +562,7 @@ func _guide_step(delta: float) -> void:
 		_coach.position = Vector2(m.x, s.y - m.w - _dock - 6.0 - _coach.size.y)
 	else:
 		_coach.size = Vector2(minf(330.0, s.x - m.x - m.z), 0)
-		_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + 8.0) if _goal.visible else m.y + 52.0)
+		_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + 8.0) if _goal.visible else m.y + 58.0)
 	_map_btn.visible = not (_portrait and (_coach.visible or _plan.visible or _panel.visible)) and not _drive.visible and not title.visible
 	_pulse += delta * 4.0
 	for k: String in _rail_btns:

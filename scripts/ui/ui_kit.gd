@@ -189,7 +189,7 @@ static func tabs(picks: Array, now: String, on_pick: Callable) -> PanelContainer
 	var line: HBoxContainer = row([], 3)
 	for p: Array in picks:
 		var b: Button = button(p[1], on_pick.bind(p[0]), "TabOn" if p[0] == now else "Tab", "", true)
-		b.custom_minimum_size.y = 36
+		b.custom_minimum_size.y = 42
 		b.name = "Tab_" + String(p[0])
 		line.add_child(b)
 	var wrap := PanelContainer.new()
@@ -234,7 +234,7 @@ static func pic(name: String, side: float, tone: Color = TEXT) -> TextureRect:
 static func switch(name: String, on: bool, act: Callable) -> HBoxContainer:
 	var l: Label = label(name, "", true)
 	var b: Button = button(TranslationServer.translate("UI_S_ON" if on else "UI_S_OFF"), act, "On" if on else "")
-	b.custom_minimum_size = Vector2(58, 36)
+	b.custom_minimum_size = Vector2(60, 44)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return row([l, b])
 

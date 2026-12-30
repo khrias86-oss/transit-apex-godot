@@ -81,6 +81,23 @@ func find(text: String, icon_only: Button = null) -> Button:
 	return null
 
 
+# 좁은 화면에는 지금 빠르기 하나만 보인다. 누를 때마다 다음 빠르기로 넘어간다
+func _speed(want: String) -> void:
+	var hud: HudController = main.hud
+	for _i: int in range(4):
+		if hud._narrow() and not hud._speed_btns[int(want.left(1))].visible:
+			for k: int in [1, 2, 4]:
+				if hud._speed_btns[k].visible:
+					await press("%d×" % k)
+					break
+			await _frames(4)
+		else:
+			if int(main.engine.state["speed"]) != int(want.left(1)):
+				await press(want)
+			return
+	fails.append("'%s' 빠르기로 못 바꿈" % want)
+
+
 func press(text: String, b: Button = null) -> bool:
 	if b == null and text != "건설":
 		b = find(text)
@@ -245,7 +262,7 @@ func run(m: Node) -> Array:
 		if hud.story.visible:
 			await tap(scr * Vector2(0.5, 0.86))
 			await _frames(4)
-	await press("4×")
+	await _speed("4×")
 	var left: int = 90 * 60
 	while int(eng.get_player()["lifetime_delivered"]) == 0 and left > 0:
 		await _frames(10)
@@ -255,7 +272,7 @@ func run(m: Node) -> Array:
 			await tap(scr * Vector2(0.5, 0.86))
 			left -= 9
 	await _step("안내 4 첫 손님", int(eng.get_player()["lifetime_delivered"]) > 0, "90초 안에 손님이 안 내림")
-	await press("1×")
+	await _speed("1×")
 	var shown: bool = false
 	for _try: int in range(8):
 		for v: Dictionary in eng.state["vehicles"]:

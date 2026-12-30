@@ -5,7 +5,7 @@ extends RefCounted
 # done: 상태를 보고 해냈는지 판단하는 이름(아래 met), point: 반짝일 단추, who: 말하는 사람
 
 const STEPS: Array = [
-	{"id": "look", "who": "yoon", "done": "camera", "text": {"ko": "먼저 지도를 둘러보세요. 끌면 움직이고, 두 손가락이나 휠로 확대합니다.", "en": "Look around first. Drag to move, pinch or scroll to zoom."}},
+	{"id": "look", "who": "yoon", "done": "camera", "text": {"ko": "먼저 지도를 둘러보세요. 끌면 움직이고, 두 손가락을 벌리면 커지고 모으면 작아집니다. 마우스는 휠을 씁니다.", "en": "Look around first. Drag to move, pinch or scroll to zoom."}},
 	{"id": "open", "who": "yoon", "done": "tool", "point": "lines", "text": {"ko": "'노선'을 열고 '새 노선'을 누르세요.", "en": "Open Lines and tap New line."}},
 	{"id": "build", "who": "ines", "done": "line", "text": {"ko": "금색으로 표시한 두 도시를 차례로 누르세요. 비용과 예상 이익이 나오면 '건설'을 누릅니다.", "en": "Tap the two cities marked in gold. When cost and profit appear, tap Build."}},
 	{"id": "watch", "who": "yoon", "done": "income", "text": {"ko": "첫 손님이 내릴 때까지 지켜보죠. 2배, 4배로 시간을 빨리 보낼 수 있습니다.", "en": "Let us watch the first passengers arrive. Speed up time with 2x or 4x."}},
