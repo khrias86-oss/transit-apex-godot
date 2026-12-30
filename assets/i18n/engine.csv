@@ -709,3 +709,20 @@ MSG_LOOP_ADDED,교행지를 놓았습니다 (%s),A passing loop was added (%s)
 ERR_NO_LOOP,교행지를 놓을 만큼 긴 외길이 없습니다,No single stretch is long enough for a loop
 MSG_CARRIED,%s의 다음 이야기가 시작됩니다,The next chapter of %s begins
 ERR_CANT_CARRY,지금 회사로는 이을 수 없는 이야기입니다,This story cannot continue from the current company
+ANN_START,%s 창업,%s founded
+ANN_FIRST_RAIL,첫 철도 노선 개통,Opened its first railway line
+ANN_FIRST_ROAD,첫 도로 노선 개통,Opened its first road line
+ANN_FIRST_SEA,첫 뱃길 개통,Opened its first sea route
+ANN_FIRST_AIR,첫 하늘길 개통,Opened its first air route
+ANN_FIRST_HYPERLOOP,첫 진공관 노선 개통,Opened its first vacuum tube line
+ANN_LINES,노선 %s개 달성,Reached %s lines
+ANN_FLEET,차량 %s대 보유,Fleet reached %s vehicles
+ANN_WORTH,회사 가치 %s 돌파,Company value passed %s
+ANN_PUBLIC,주식 시장에 상장,Listed on the stock market
+ANN_TOP,업계 1위에 오름,Became the largest company
+ANN_TOOK,%s 인수,Acquired %s
+ANN_BOUGHT,%s에 인수됨,Acquired by %s
+ANN_CLOSED,문을 닫음,Closed down
+ANN_MISSION_GOLD,임무 '%s' 금메달,Gold medal in '%s'
+ANN_MISSION_SILVER,임무 '%s' 은메달,Silver medal in '%s'
+ANN_MISSION_BRONZE,임무 '%s' 동메달,Bronze medal in '%s'

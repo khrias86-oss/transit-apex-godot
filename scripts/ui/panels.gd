@@ -294,6 +294,11 @@ static func _rivals(hud: HudController, out: VBoxContainer) -> void:
 
 # ===== 세계 =====
 static func _world(hud: HudController, out: VBoxContainer) -> void:
+	if hud.world_page != "info" or hud.info_page == "":
+		out.add_child(UiKit.tabs([["news", _tr("UI_W_NEWS")], ["info", _tr("UI_W_INFO")]], hud.world_page, func(p: String) -> void: hud.pick_page("world_page", p)))
+	if hud.world_page == "info":
+		InfoPanel.fill(hud, out)
+		return
 	var eng: TycoonEngine = hud.engine
 	var acts: Array = [UiKit.tile(_tr("UI_SAVE"), "", "save", func() -> void: hud.save_requested.emit()), UiKit.tile(_tr("UI_LOAD"), "", "undo", func() -> void: hud.load_requested.emit()),
 		UiKit.tile(_tr("UI_LIGHT"), "", "sun", func() -> void: hud.lighting_cycled.emit()), UiKit.tile(_tr("UI_T_SETTINGS"), "", "wrench", func() -> void: hud.open_title("settings"))]

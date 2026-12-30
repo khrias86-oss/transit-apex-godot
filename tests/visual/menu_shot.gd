@@ -78,6 +78,12 @@ func _walk() -> void:
 	hud._goal_open = false
 	hud.refresh()
 	hud.layout()
+	var pr: Dictionary = AiSystem.rank_pairs(main.engine, "player", "rail")[1]
+	main._start_tool("line")
+	main._pick_point(pr["a"])
+	main._pick_point(pr["b"])
+	await _settle("03_plan")
+	main._cancel_tool()
 	hud.toggle_panel("lines")
 	hud.open_line = main.engine.state["routes"][0]["id"]
 	hud.refresh_panel()
@@ -113,6 +119,19 @@ func _walk() -> void:
 	await _settle("08_biz_stock")
 	hud.toggle_panel("world")
 	await _settle("09_world")
+	hud.world_page = "info"
+	hud.refresh_panel()
+	await _settle("09_info")
+	hud._sheet = 0.86
+	hud.layout()
+	for p: String in ["industry", "fare", "firms", "towns", "history", "status", "lore"]:
+		hud.info_page = p
+		hud.info_firm = ""
+		hud.refresh_panel()
+		await _settle("11_" + p)
+		if hud._panel_scroll.room() > 200.0:
+			hud._panel_scroll.scroll_vertical = int(minf(hud._panel_scroll.room(), 560.0))
+			await _settle("11_" + p + "_아래")
 	hud.close_panel()
 	for p: String in ["campaign", "free"]:
 		hud.open_title(p)

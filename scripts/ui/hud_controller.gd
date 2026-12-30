@@ -42,6 +42,11 @@ var open_tab: String = ""
 var new_game_cfg: Dictionary = {"preset": "balanced", "start_era": 1, "ai_count": 2, "ai_difficulty": "balanced"}
 var plan_opts: Dictionary = {"double": false, "fast": false, "spec_id": "", "count": 0, "cars": 0, "way": "balanced", "platforms": 0, "loops": -1}
 var biz_page: String = ""
+var info_page: String = ""           # 자료실에서 보고 있는 장
+var world_page: String = "news"
+var info_pick: String = ""
+var info_cargo: String = ""
+var info_firm: String = ""
 var title: TitleScreen
 var story: StoryBox
 var guide_at: int = -1              # -1이면 길잡이 꺼짐
@@ -295,7 +300,7 @@ func _build_panel() -> void:
 	_panel = PanelContainer.new()
 	_panel_title = UiKit.label("", "Title")
 	_panel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_panel_back = UiKit.button("", func() -> void: open_business(""), "Ghost", "back")
+	_panel_back = UiKit.button("", func() -> void: pick_page("info_page", "") if open_tab == "world" else open_business(""), "Ghost", "back")
 	_panel_body = UiKit.col([], 8)
 	_panel_scroll = TouchScroll.new()
 	_panel_scroll.live = func() -> bool: return not _modal.visible and not title.visible and not story.visible and not paper.visible
@@ -598,6 +603,7 @@ func toggle_panel(tab: String) -> void:
 	to_top()
 	guide_seen[tab] = true
 	biz_page = ""
+	info_page = ""
 	_panel.visible = true
 	_map_card.visible = false
 	refresh()
@@ -633,7 +639,9 @@ func refresh_panel() -> void:
 	if open_tab == "":
 		return
 	_panel_title.text = tr("UI_TAB_" + open_tab.to_upper()) if open_tab != "biz" or biz_page == "" else tr("UI_BIZ_" + biz_page.to_upper())
-	_panel_back.visible = open_tab == "biz" and biz_page != ""
+	if open_tab == "world" and world_page == "info" and info_page != "":
+		_panel_title.text = tr("UI_INFO_" + info_page.to_upper())
+	_panel_back.visible = (open_tab == "biz" and biz_page != "") or (open_tab == "world" and world_page == "info" and info_page != "")
 	_keep_at = _panel_scroll.scroll_vertical
 	UiKit.clear(_panel_body)
 	Panels.fill(self, open_tab, _panel_body)

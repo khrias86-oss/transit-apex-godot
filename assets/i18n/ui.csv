@@ -503,3 +503,70 @@ UI_CARRY,이 회사로 이어서,Continue this company
 UI_CARRY_B,노선과 돈은 그대로 두고 더 높은 과제에 도전합니다.,Keep your lines and money and take on harder goals.
 UI_CARRY_GOALS,이어서 하면 받는 과제,Goals if you continue
 UI_FRESH,새 판,Fresh start
+UI_W_NEWS,소식,News
+UI_W_INFO,자료실,Library
+UI_INFO_INDUSTRY,산업 사슬,Industry chains
+UI_INFO_FARE,운임 시세,Freight rates
+UI_INFO_FIRMS,회사 정보,Companies
+UI_INFO_TOWNS,도시 정보,Towns
+UI_INFO_HISTORY,회사 연혁,Company history
+UI_INFO_STATUS,사업 현황,Business status
+UI_INFO_LORE,세계관,The world
+UI_CHAIN_PICK,원료를 고르면 도시에 닿을 때까지 거치는 공장과 값이 나옵니다.,Pick a raw material to see each plant and price on its way to town.
+UI_ON_MAP,지도에 %d곳,%d on map
+UI_NEEDS,필요: %s,Needs: %s
+UI_MAKES,나오는 짐: %s,Makes: %s
+UI_CHAIN_TOWN,마지막 짐은 %s입니다. 도시가 사 갑니다.,Towns buy %s. The chain ends here.
+UI_CHAIN_END,마지막 짐은 %s입니다. 더 가공하는 공장이 없습니다.,No plant refines %s further yet.
+UI_CHAIN_SIDE,다른 쓰임,Other uses
+UI_CHAIN_NOTE,"값은 %d개를 %d칸 옮길 때 받는 운임입니다. 괄호는 원료의 몇 배인지입니다.","Prices are the fare for %d units over %d tiles. Brackets show the multiple of the raw material."
+UI_FARE_NOW,지금 운임을 흔드는 일,What is moving fares
+UI_FARE_ECO,경기: %s,Economy: %s
+UI_FARE_SUB,보조금: %s,Subsidy: %s
+UI_FARE_CARBON,탄소 규제로 석탄과 기름의 운임이 깎입니다.,Carbon rules cut fares for coal and oil.
+UI_FARE_HOT,가장 비싸진 짐: %s,Most in demand: %s
+UI_FARE_COLD,가장 싸진 짐: %s,Least in demand: %s
+UI_FARE_OF,%s 운임,%s fares
+UI_FARE_RULE,"%d개를 %d칸 옮길 때, 지금 살 수 있는 가장 빠른 차량 기준입니다.","For %d units over %d tiles with the fastest vehicle on sale."
+UI_FARE_ALL,"모든 짐 (1년 전과 비교)","All cargo (against a year ago)"
+UI_AGO,%d달 전,%d months ago
+UI_THIS_MONTH,지금,Now
+UI_ALL,전체,All
+UI_LINES_CARS,"노선 %d개, 차량 %d대","%d lines, %d vehicles"
+UI_FIRM_TOWNS,이은 도시,Towns served
+UI_SHARES,주주,Shareholders
+UI_HOLDER_SELF,창업자와 회사,Founders
+UI_HOLDER_PUBLIC,일반 주주,Public
+UI_MONTH_N,%d월,Mon. %d
+UI_TOWN_SUM,도시 %d곳,%d towns
+UI_PEOPLE,%s명,%s people
+UI_TOWN_MINE,우리 노선이 닿는 도시,Towns on our lines
+UI_LINKED,연결됨,Linked
+UI_NOT_LINKED,아직 없음,Not linked
+UI_TOWN_SERVICE,교통 만족도,Transport service
+UI_TOWN_RIVALS,경쟁사: %s,Rivals: %s
+UI_TOWN_TAKES,도시가 사는 짐: %s,Towns buy: %s
+UI_REV_TREND,월 매출,Monthly revenue
+UI_BY_MODE,수송 수단별로 나른 양,Delivered by mode
+UI_BY_CARGO,짐별로 나른 양,Delivered by cargo
+UI_BEST_LINES,많이 번 노선,Best lines
+UI_SIDE_BIZ,부속 사업의 재산,Side businesses
+UI_NOT_YET,아직 없음,None yet
+UI_LORE_INTRO,"1949년 겨울, 아버지는 낡은 기관차 한 대와 편지 한 장을 남겼습니다. 끊긴 도시들을 다시 이으라는 부탁이었습니다. 증기의 시대에 물려받은 작은 회사가 고속철과 수소를 거쳐 달과 화성까지 길을 놓는 110년의 이야기입니다.","In the winter of 1949 your father left one worn locomotive and one letter asking you to join the broken towns again. This is the 110-year story of a small steam-age company that lays its way through high-speed rail and hydrogen to the Moon and Mars."
+UI_LORE_LAND,지금 이 땅,This land
+UI_LORE_ERAS,다섯 시대,Five ages
+UI_LORE_ERA_1,석탄과 강철이 나라를 다시 세우는 때입니다. 증기 기관차와 디젤이 탄광과 제철소를 잇습니다.,Coal and steel rebuild the country. Steam and diesel join mines to mills.
+UI_LORE_ERA_2,대륙의 철도 회사들이 세력을 다툽니다. 도로가 넓어지고 기름이 새 힘이 됩니다.,Railways fight for the continent. Roads widen and oil becomes the new power.
+UI_LORE_ERA_3,같은 크기의 상자 하나가 배와 기차와 트럭을 잇습니다. 하늘길도 열립니다.,One standard box links ship and train and truck. The skies open too.
+UI_LORE_ERA_4,반도체와 택배가 시간을 다툽니다. 탄소 규제가 석탄을 밀어내고 배터리가 떠오릅니다.,Chips and parcels race the clock. Carbon rules push coal aside and batteries rise.
+UI_LORE_ERA_5,수소와 진공관 열차가 지구를 돌고 회사는 달과 화성에 첫 선로를 놓습니다.,Hydrogen and vacuum tubes circle the Earth while the company lays the first track on the Moon and Mars.
+UI_LORE_PEOPLE,사람들,People
+UI_WHO_YOON,현장에서 자란 선로 감독. 첫 노선부터 곁을 지킵니다.,Raised on the tracks. At your side from the first line.
+UI_WHO_KANG,숫자로 말하는 재무 이사. 빚을 싫어합니다.,Speaks in numbers and dislikes debt.
+UI_WHO_INES,엔진 소리만 듣고 고장을 아는 기술자입니다.,An engineer who hears a fault before she sees it.
+UI_WHO_MAYA,도시가 자랄 자리를 먼저 보는 계획가입니다.,A planner who sees where a town will grow.
+UI_WHO_CRANE,대륙 철도의 옛 강자. 힘으로 밀어붙입니다.,The old power of the continental rails. He leads by force.
+UI_WHO_VOLK,하늘길을 노리는 젊은 대표. 빠르고 과감합니다.,"A young chief with her eyes on the sky, quick and bold."
+UI_WHO_ROE,회사를 사고파는 투자가. 약한 곳을 놓치지 않습니다.,An investor who buys and sells companies and never misses a weakness.
+UI_WHO_ORA,수많은 열차의 시간표를 한꺼번에 읽는 관제 인공지능입니다.,The dispatch AI that reads every timetable at once.
+UI_WHO_LETTER,"길을 놓는 일은 사람을 잇는 일이라고 적혀 있습니다.","It says that laying a line is joining people."

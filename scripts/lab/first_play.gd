@@ -288,7 +288,7 @@ func run(m: Node) -> Array:
 		hud.to_top()
 		await _frames(4)
 	# 갈래 단추를 손가락으로 하나씩 눌러 정말 바뀌는지 본다
-	for t: Array in [["company", "co_page", ["money", "rivals", "report"]], ["build", "build_page", ["stop", "plant", "fix", "way"]]]:
+	for t: Array in [["company", "co_page", ["money", "rivals", "report"]], ["build", "build_page", ["stop", "plant", "fix", "way"]], ["world", "world_page", ["info", "news"]]]:
 		if hud.open_tab != "":
 			hud.close_panel()
 			await _frames(4)
