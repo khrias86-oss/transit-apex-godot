@@ -95,7 +95,7 @@ func show_page() -> void:
 	add_child(_root)
 	var menu: VBoxContainer = _menu(s)
 	menu.size_flags_horizontal = Control.SIZE_FILL
-	menu.custom_minimum_size.x = 0.0 if tall else clampf(s.x * 0.24, 184.0, 270.0)
+	menu.custom_minimum_size.x = 0.0 if tall else (140.0 if s.x < 660.0 else clampf(s.x * 0.24, 184.0, 270.0))
 	var body: VBoxContainer = UiKit.col([], 10)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -140,7 +140,12 @@ func _menu(s: Vector2) -> VBoxContainer:
 	bar.min_value = Career.xp_for(Career.level())
 	bar.max_value = Career.xp_for(Career.level() + 1)
 	bar.value = int(Career.d["xp"])
-	var items: Array = [name_l, sub, UiKit.col([who, bar], 4)]
+	# 눕힌 작은 휴대폰에서는 소개 글을 빼서 오른쪽 카드가 화면 밖으로 밀리지 않게 한다
+	var slim: bool = s.x > s.y and s.x < 660.0
+	if slim:
+		name_l.add_theme_font_size_override("font_size", 16)
+		sub.free()
+	var items: Array = [name_l, UiKit.col([who, bar], 4)] if slim else [name_l, sub, UiKit.col([who, bar], 4)]
 	if can_resume:
 		items.append(UiKit.button(tr("UI_RESUME"), func() -> void:
 			close()

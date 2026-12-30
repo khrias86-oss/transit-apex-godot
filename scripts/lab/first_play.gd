@@ -92,7 +92,21 @@ func press(text: String, b: Button = null) -> bool:
 	if not scr.encloses(r.grow(-1.0)):
 		# 목록 안이면 손가락으로 밀어 올려 본다
 		var c := Vector2(r.get_center().x, scr.size.y * 0.62)
-		await drag(c, c - Vector2(0, clampf(r.end.y - scr.size.y * 0.75, -260.0, 420.0)))
+		if DisplayServer.is_touchscreen_available():
+			await drag(c, c - Vector2(0, clampf(r.end.y - scr.size.y * 0.75, -260.0, 420.0)))
+		else:
+			# 손가락 화면이 아닌 기계의 목록은 휠로 내린다
+			for _i: int in range(30):
+				if b.get_global_rect().end.y <= scr.size.y * 0.9:
+					break
+				for down: bool in [true, false]:
+					var w := InputEventMouseButton.new()
+					w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+					w.position = get_tree().root.get_screen_transform() * c
+					w.global_position = w.position
+					w.pressed = down
+					Input.parse_input_event(w)
+				await _frames(2)
 		await _frames(30)
 		r = b.get_global_rect()
 		if not scr.encloses(r.grow(-1.0)):

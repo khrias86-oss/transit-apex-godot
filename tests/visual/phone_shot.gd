@@ -7,13 +7,14 @@ func _walk() -> void:
 	for _i: int in range(10):
 		await process_frame
 	var eng: TycoonEngine = main.engine
-	eng.new_game({"seed": 1951, "preset": "balanced", "width": 150, "height": 150, "start_era": 1, "ai_count": 0})
+	eng.new_game(Campaign.config_of(Campaign.find("m02")).merged({"width": 150, "height": 150}, true))
 	main.hud.visible = false
 	main.hud.labels.visible = false
+	print("LOG 산업 ", eng.state["industries"].map(func(i: Dictionary) -> String: return "%s@%d,%d" % [i["kind"], i["x"], i["y"]]))
 	for _i: int in range(20):
 		eng.step_tick()
 	var rig: Node = main.camera_rig
-	var a: Dictionary = eng.state["industries"].filter(func(i: Dictionary) -> bool: return i["kind"] in ["quarry", "cement_plant"])[0]
+	var a: Dictionary = eng.state["industries"].filter(func(i: Dictionary) -> bool: return i["kind"] in ["cement_plant", "cement_works", "cement"])[0]
 	var c: Vector3 = main.world_builder.grid_to_world(a["x"], a["y"])
 	for d: float in [88.0, 60.0]:
 		rig._target_goal = c; rig.target_pos = c; rig._target_dist = d; rig.distance = d; rig._target_pitch = 0.95; rig.pitch = 0.95
