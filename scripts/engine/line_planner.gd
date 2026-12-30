@@ -289,7 +289,7 @@ static func _sites(eng: TycoonEngine, cid: String, kind: String, target: Diction
 			if cover <= 0.0:
 				continue
 			var site: Dictionary = _new_site(kind, s[1], length, axes[i], cover, eng)
-			site["score"] = float(s[0]) - cover * 22.0 + float(i) * 2.0 + (float(_cramped(eng, cells, axes[i])) * 1.5 if kind == "rail" and cells.size() > 1 else 0.0)
+			site["score"] = float(s[0]) - cover * 22.0 + float(i) * 2.0 + (float(_cramped(eng, cells, axes[i])) * 0.5 if kind == "rail" and cells.size() > 1 else 0.0)
 			out.append(site)
 			break
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["score"] < y["score"] if x["score"] != y["score"] else x["pos"] < y["pos"])

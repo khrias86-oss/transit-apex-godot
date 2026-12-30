@@ -253,7 +253,7 @@ func _build_3d_cockpit_interior() -> void:
 		mat_red_alloy.albedo_color = Color("#8e2a1e")
 		for m: StandardMaterial3D in [mat_speedo, mat_press, mat_mfd]:
 			m.emission_energy_multiplier = 0.16
-			m.albedo_color = Color(0.74, 0.68, 0.56)
+			m.albedo_color = Color(0.60, 0.55, 0.46)
 		mat_leather.albedo_color = Color("#a8704a")
 		for m: StandardMaterial3D in [mat_needle_o, mat_needle_g]:
 			m.albedo_color = Color("#1c1a18")
@@ -337,6 +337,10 @@ func _build_3d_cockpit_interior() -> void:
 	var rp := _box(_cab_root, Vector3(0.050, 1.12, 0.060), Vector3(0.78, 0.16, -0.88), mat_console)
 	rp.rotation.z = 0.09
 	_box(_cab_root, Vector3(1.68, 0.062, 0.13), Vector3(0.0, 0.56, -0.86), mat_console)
+	# 세로 화면은 위아래로 넓게 보인다. 천장과 책상 아래를 막지 않으면 지붕 위 하늘과 자갈이 비친다
+	_box(_cab_root, Vector3(2.60, 0.03, 1.10), Vector3(0.0, 0.60, -0.38), mat_leather)
+	_box(_cab_root, Vector3(2.60, 1.20, 0.04), Vector3(0.0, -1.10, -0.78), mat_console)
+	_box(_cab_root, Vector3(2.60, 0.04, 1.20), Vector3(0.0, -1.30, -0.30), mat_rubber)
 	# Overhead Interior Rear-View Mirror (True Optical Mirror Glass clearly visible below top bar!)
 	_box(_cab_root, Vector3(0.016, 0.06, 0.016), Vector3(0.0, 0.51, -0.86), mat_chrome)
 	var rvm := _box(_cab_root, Vector3(0.22, 0.058, 0.022), Vector3(0.0, 0.47, -0.84), mat_rubber)

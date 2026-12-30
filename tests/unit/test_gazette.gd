@@ -24,12 +24,12 @@ const EXPECTED_COUNTS: Dictionary = {
 	"player_ahead": 3,
 	"town_big": 4,
 	"jam": 3,
-	"life_1": 10,
-	"life_2": 10,
-	"life_3": 10,
-	"life_4": 10,
-	"life_5": 10,
-	"life_space": 10,
+	"life_1": 16,
+	"life_2": 16,
+	"life_3": 16,
+	"life_4": 16,
+	"life_5": 16,
+	"life_space": 16,
 	"ad_1": 4,
 	"ad_2": 4,
 	"ad_3": 4,
@@ -47,7 +47,7 @@ func test_gazette_counts_and_of_helper() -> void:
 		total_expected += want
 		var matched: Array = Gazette.of(when_key)
 		assert_eq(matched.size(), want, "when=%s 편수 불일치" % when_key)
-	assert_eq(Gazette.STORIES.size(), total_expected, "전체 기사 편수 불일치")
+	assert_eq(Gazette.all().size(), total_expected, "전체 기사 편수 불일치")
 	assert_eq(Gazette.of("nonexistent_when").size(), 0, "없는 when은 빈 배열")
 
 
@@ -61,7 +61,7 @@ func test_gazette_ids_lengths_slots_and_uniqueness() -> void:
 	var seen_en_title: Dictionary = {}
 	var seen_en_body: Dictionary = {}
 
-	for story: Dictionary in Gazette.STORIES:
+	for story: Dictionary in Gazette.all():
 		var id: String = String(story.get("id", ""))
 		var when_key: String = String(story.get("when", ""))
 		assert_ne(id, "", "빈 id")

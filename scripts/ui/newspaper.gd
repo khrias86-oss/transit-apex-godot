@@ -38,7 +38,7 @@ static func unread(engine: TycoonEngine) -> bool:
 
 # 기사 한 편의 제목과 본문. 빈칸을 도시, 회사, 연도로 채운다
 static func story(engine: TycoonEngine, item: Dictionary) -> Array:
-	for s: Dictionary in Gazette.STORIES:
+	for s: Dictionary in Gazette.all():
 		if s["id"] == item["id"]:
 			var words: Array = s["ko" if TranslationServer.get_locale().begins_with("ko") else "en"]
 			var town: String = ""

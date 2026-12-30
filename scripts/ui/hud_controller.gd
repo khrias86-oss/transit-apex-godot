@@ -289,9 +289,9 @@ func layout() -> void:
 	var tw: float = maxf(298.0, _top.get_combined_minimum_size().x)
 	if _portrait:
 		_top.visible = not _drive.visible
-		_place(_top, s.x - m.z - 298, m.y, 298, 0) if s.x > 440 else _place(_top, m.x, m.y + 62, s.x - m.x - m.z, 0)
+		_place(_top, s.x - m.z - 298, m.y, 298, 0) if s.x > 440 else _place(_top, m.x, m.y + 68, s.x - m.x - m.z, 0)
 		_place(_rail_box, m.x, s.y - m.w - 60, s.x - m.x - m.z, 60)
-		var top_y: float = m.y + (62.0 if s.x > 440 else 124.0)
+		var top_y: float = m.y + (62.0 if s.x > 440 else 132.0)
 		_place(_goal, m.x, top_y, 190, 0)
 		_place(_undo_btn, s.x - m.z - 44, s.y - m.w - 116, 44, 44)
 		_place(_map_btn, m.x, s.y - m.w - 116, 44, 44)
@@ -331,7 +331,7 @@ func _place_toast() -> void:
 	# 세로 화면에서 창이 떠 있으면 창 제목을 가리지 않게 그 위로 올린다
 	for box: Control in [_panel, _plan]:
 		if _portrait and box.visible:
-			top = maxf(m.y + 146.0, box.position.y - _toast.size.y - 8.0)
+			top = maxf(m.y + 152.0, box.position.y - _toast.size.y - 8.0)
 	_toast.position = Vector2((free - _toast.size.x) * 0.5, top)
 
 
@@ -390,7 +390,8 @@ func refresh() -> void:
 	if not on_mission and not g.is_empty():
 		var now: int = GoalSystem.progress(engine, g)
 		var money: bool = g["kind"] in ["net_month", "worth"]
-		_goal_text.text = "%s  %s/%s" % [tr("GOAL_" + String(g["id"]).to_upper()), Msg.money(now) if money else str(now), Msg.money(int(g["target"])) if money else str(int(g["target"]))]
+		_goal_text.text = tr("GOAL_" + String(g["id"]).to_upper())
+		_goal_head.text = "%s  %s / %s" % [tr("UI_GOAL"), Msg.money(now) if money else str(now), Msg.money(int(g["target"])) if money else str(int(g["target"]))]
 		_goal_bar.max_value = float(g["target"])
 		_goal_bar.value = float(now)
 	if perf_on:

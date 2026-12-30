@@ -479,7 +479,11 @@ const STORIES: Array[Dictionary] = [
 # 주어진 조건(when)에 맞는 기사 목록을 돌려준다.
 static func of(when: String) -> Array:
 	var result: Array = []
-	for story: Dictionary in STORIES:
+	for story: Dictionary in all():
 		if String(story.get("when", "")) == when:
 			result.append(story)
 	return result
+
+
+static func all() -> Array:
+	return STORIES + GazetteMore.STORIES

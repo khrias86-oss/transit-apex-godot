@@ -7,7 +7,7 @@ const DIRS: Array[Vector2i] = [
 	Vector2i(0, 1),
 	Vector2i(0, -1)
 ]
-const FLANK: float = 9000.0            # 기차역 옆구리에 붙어 지나는 벌점(칸마다)
+const FLANK: float = 4000.0            # 기차역 옆구리에 붙어 지나는 벌점(칸마다)
 const STREET_RUN: float = 45000.0     # 선로와 찻길이 같은 칸을 나란히 쓰는 벌점(칸마다)
 const THROAT_TURN: float = 13000.0    # 역 문 앞에서 바로 꺾는 벌점(선로 두 칸 값)
 

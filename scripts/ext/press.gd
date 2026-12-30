@@ -118,15 +118,17 @@ static func _print(eng: TycoonEngine, d: Dictionary) -> void:
 	eng._push_news("NEWS_PRESS", [], "info")
 
 
-# 같은 종류에서 아직 싣지 않은 기사를 고른다. 다 실었으면 처음부터 다시 돈다
+# 같은 종류에서 아직 싣지 않은 기사를 고른다. 다 실었으면 오래된 절반부터 다시 돈다(막 실은 기사가 바로 또 나오지 않게)
 static func _add(eng: TycoonEngine, d: Dictionary, items: Array, kind: String, town: String) -> bool:
 	var all: Array = Gazette.of(kind)
 	var taken: Array = items.map(func(x: Dictionary) -> String: return x["id"])
 	var left: Array = all.filter(func(s: Dictionary) -> bool: return not (d["used"] as Array).has(s["id"]) and not taken.has(s["id"]))
 	if left.is_empty():
-		for s: Dictionary in all:
-			(d["used"] as Array).erase(s["id"])
-		left = all.filter(func(s: Dictionary) -> bool: return not taken.has(s["id"]))
+		var ids: Array = all.map(func(s: Dictionary) -> String: return s["id"])
+		var spent: Array = (d["used"] as Array).filter(func(id: String) -> bool: return ids.has(id))
+		for id: String in spent.slice(0, ceili(spent.size() * 0.5)):
+			(d["used"] as Array).erase(id)
+		left = all.filter(func(s: Dictionary) -> bool: return not (d["used"] as Array).has(s["id"]) and not taken.has(s["id"]))
 	if left.is_empty():
 		return false
 	var pick: Dictionary = left[absi(hash([eng.state["config"]["seed"], d["no"], kind, items.size()])) % left.size()]
