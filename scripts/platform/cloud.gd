@@ -111,7 +111,7 @@ func _call(what: String, body: Dictionary) -> Dictionary:
 
 
 # ===== 가입과 로그인 =====
-func enter(fresh: bool, id: String, pw: String) -> String:
+func enter(fresh: bool, id: String, pw: String, match_now: bool = true) -> String:
 	if _busy:
 		return "busy"
 	_busy = true
@@ -122,7 +122,8 @@ func enter(fresh: bool, id: String, pw: String) -> String:
 	acct = {"id": r["id"], "token": r["token"], "rev": 0, "mark": ""}
 	_keep()
 	_set_status("ok")
-	await check()
+	if match_now:
+		await check()
 	return ""
 
 
@@ -274,10 +275,11 @@ func _try(mode: String, id: String, pw: String, again: String, done: Callable) -
 	if mode == "signup" and pw != again:
 		done.call(tr("CL_E_AGAIN"))
 		return
-	var why: String = await erase(pw) if mode == "erase" else await enter(mode == "signup", id, pw)
+	var why: String = await erase(pw) if mode == "erase" else await enter(mode == "signup", id, pw, false)
 	done.call("" if why == "" else tr("CL_E_" + why.to_upper()))
-	if why == "" and status != "ask":
+	if why == "":
 		main.hud.toast(tr("CL_ERASED") if mode == "erase" else tr("CL_HELLO") % acct.get("id", ""))
+		check()
 
 
 func _native_form(mode: String) -> void:
@@ -321,7 +323,7 @@ func _web_form(mode: String) -> void:
 	JavaScriptBridge.eval("""(t=>{const E=(n,c,p)=>{const e=document.createElement(n);e.style.cssText=c;p&&p.appendChild(e);return e};
 const w=E('div','position:fixed;inset:0;z-index:9;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:max(24px,8vh) 16px 24px;background:rgba(5,12,20,.88);font:16px system-ui,sans-serif;color:#f2f5f9;touch-action:auto',document.body);
 for(const n of ['touchstart','touchmove','touchend','pointerdown','keydown','keyup','keypress','wheel'])w.addEventListener(n,e=>e.stopPropagation());
-const f=E('form','width:min(360px,100%);background:#13202f;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box',w);
+const f=E('form','width:min(360px,100%%);background:#13202f;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box',w);
 const h=E('div','font-weight:700;font-size:20px',f);h.textContent=t.title;
 const I=(l,ty,n,ac)=>{const b=E('label','display:flex;flex-direction:column;gap:5px;font-size:14px;color:#b4c2d3',f);b.append(l);const i=E('input','font-size:17px;padding:12px;border-radius:10px;border:1px solid #3a5472;background:#0d1826;color:#fff;-webkit-user-select:text;user-select:text',b);i.type=ty;i.name=n;i.autocomplete=ac;i.required=true;i.autocapitalize='off';i.spellcheck=false;return i};
 const i=t.erase?{value:''}:I(t.id,'text','username','username');i.maxLength=20;const p=I(t.pw,'password','password',t.fresh?'new-password':'current-password');const q=t.fresh?I(t.pw2,'password','password2','new-password'):null;
