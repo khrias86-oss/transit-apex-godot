@@ -25,7 +25,7 @@ func refresh() -> void:
 	for t: Dictionary in eng.state["tiles"]:
 		if t["tunnel"] != "" or t.get("fast_road", false) or (t["terrain"] == "water" and (t["rail_owner"] != "" or t["road_owner"] != "")):
 			list.append(t)
-	var sig: int = hash(list.map(func(t: Dictionary) -> Array: return [t["x"], t["y"], t["tunnel"], t["rail_level"], t.get("fast_road", false), _links(t, "road_owner"), _links(t, "rail_owner"), snappedf(world.road_y(t), 0.01)])) + 1
+	var sig: int = hash(list.map(func(t: Dictionary) -> Array: return [t["x"], t["y"], t["tunnel"], t["rail_level"], t.get("fast_road", false), _links(t, "road_owner"), _links(t, "rail_owner"), snappedf(world.road_y(t), 0.01), t["rail_owner"] != "" and curvy(Vector2i(t["x"], t["y"]))])) + 1
 	if sig == _sig:
 		return
 	clear()
@@ -95,6 +95,8 @@ func _bridge(t: Dictionary, lots: Dictionary) -> void:
 		var mask: int = _links(t, field)
 		var c: Vector3 = world.tile_center(t["x"], t["y"])
 		c.y = world.road_y(t) + 0.03
+		if rail and curvy(Vector2i(t["x"], t["y"])):
+			continue   # 휘는 자리의 다리는 선로를 따라 TrackView가 상판을 깐다
 		var id: String = ("bridge_rail_2" if int(t["rail_level"]) >= 2 else "bridge_rail_1") if rail else ("bridge_highway" if t.get("fast_road", false) else "bridge_road")
 		if mask in [1, 2, 3]:
 			_put(lots, id, c, _slope(t, Vector2i(1, 0)))
@@ -102,6 +104,27 @@ func _bridge(t: Dictionary, lots: Dictionary) -> void:
 			_put(lots, id, c, _slope(t, Vector2i(0, 1)))
 		else:
 			_put(lots, "bridge_corner", c, Vector3(0, 0, 1))
+
+
+# 선로가 휘거나 역으로 벌어지는 자리인가. 곧은 트러스를 놓으면 선로가 옆면을 뚫는다
+func curvy(p: Vector2i) -> bool:
+	var mask: int = _links(world.engine.tile_at(p), "rail_owner")
+	var d: Vector2i = Vector2i(1, 0) if mask in [1, 2, 3] else (Vector2i(0, 1) if mask in [4, 8, 12] else Vector2i.ZERO)
+	if d == Vector2i.ZERO:
+		return true
+	for k: int in [-2, -1, 1, 2]:
+		var q: Vector2i = p + d * k
+		if not world.on_map(Vector2(q)):
+			continue
+		var t: Dictionary = world.engine.tile_at(q)
+		if t["rail_owner"] == "":
+			continue
+		if t["station_id"] != "":
+			if absi(k) == 1:
+				return true
+		elif not _links(t, "rail_owner") in [1, 2, 3, 4, 8, 12]:
+			return true
+	return false
 
 
 # 칸을 지나는 길의 방향(오르내림 포함)

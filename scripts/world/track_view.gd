@@ -321,6 +321,8 @@ func _segment(route: Dictionary, a: Array, b: Array, lots: Dictionary) -> void:
 		var p1: Array = prof[i + 1]
 		var nrm := Vector3(0, 1, 0) if i in [1, 2, 3] else (ra * (-1.0 if i == 0 else 1.0) * 0.6 + Vector3(0, 0.8, 0)).normalized()
 		_quad(bed, pa + ra * p0[0] + Vector3(0, p0[1], 0), pa + ra * p1[0] + Vector3(0, p1[1], 0), pb + rb * p1[0] + Vector3(0, p1[1], 0), pb + rb * p0[0] + Vector3(0, p0[1], 0), nrm, Color(p0[2], slab, 0), Color(p1[2], slab, 0))
+	if world.engine.tile_at(gt)["terrain"] == "water" and world.way_view.curvy(gt):
+		_deck(bed, a, b, _alone(gt))
 	# 레일: 머리·허리·바닥
 	var rail: SurfaceTool = lot["rail"]
 	for side: float in [-GAUGE, GAUGE]:
@@ -340,6 +342,44 @@ func _segment(route: Dictionary, a: Array, b: Array, lots: Dictionary) -> void:
 		var f: Vector3 = run.normalized()
 		var r: Vector3 = ra.lerp(rb, u).normalized()
 		lot["ties"].append(Transform3D(Basis(r, r.cross(-f).normalized() if r.cross(-f).y > 0.0 else -r.cross(-f).normalized(), -f).orthonormalized().scaled(Vector3.ONE * 0.25), pa.lerp(pb, u) + Vector3(0, 0.048, 0)))
+
+
+# 선로가 한 줄뿐인 자리인가. 복선이나 역 앞에서는 난간 턱이 옆 선로를 가로지른다
+func _alone(p: Vector2i) -> bool:
+	if int(world.engine.tile_at(p)["rail_level"]) >= 2:
+		return false
+	for d: Vector2i in SmartPathfinder.DIRS:
+		for i: int in range(1, 5):
+			if world.on_map(Vector2(p + d * i)) and world.engine.tile_at(p + d * i)["station_id"] != "":
+				return false
+	return true
+
+
+# 물 위에서 휘는 다리: 콘크리트 상판, 난간 턱, 교각
+func _deck(st: SurfaceTool, a: Array, b: Array, kerb: bool) -> void:
+	var pa: Vector3 = a[0]
+	var pb: Vector3 = b[0]
+	var ra: Vector3 = a[1]
+	var rb: Vector3 = b[1]
+	var col := Color(0.0, 1.0, 0.0)
+	var k: float = 0.12 if kerb else -0.02
+	var edge: Array = [[-0.70, -0.62], [-0.96, -0.16], [-0.96, k], [-0.88, k], [-0.88, -0.021], [0.88, -0.021], [0.88, k], [0.96, k], [0.96, -0.16], [0.70, -0.62], [-0.70, -0.62]]
+	for i: int in range(edge.size() - 1):
+		var p: Array = edge[i]
+		var q: Array = edge[i + 1]
+		var d := Vector2(float(q[0]) - float(p[0]), float(q[1]) - float(p[1])).normalized()
+		var n: Vector3 = (ra * -d.y + Vector3.UP * d.x).normalized()
+		_quad(st, pa + ra * float(p[0]) + Vector3(0, p[1], 0), pa + ra * float(q[0]) + Vector3(0, q[1], 0), pb + rb * float(q[0]) + Vector3(0, q[1], 0), pb + rb * float(p[0]) + Vector3(0, p[1], 0), n, col, col)
+	if int(a[2]) % 6 == 3:
+		var f: Vector3 = (pb - pa).normalized() * 0.28
+		var r: Vector3 = ra * 0.52
+		var top: Vector3 = pa + Vector3(0, -0.60, 0)
+		var foot := Vector3(0, -2.4, 0)
+		var c: Array = [top - r - f, top + r - f, top + r + f, top - r + f]
+		for i: int in range(4):
+			var u: Vector3 = c[i]
+			var v: Vector3 = c[(i + 1) % 4]
+			_quad(st, u, v, v + foot, u + foot, ((u + v) * 0.5 - top).normalized(), col, col)
 
 
 static func _strip(st: SurfaceTool, pa: Vector3, ra: Vector3, pb: Vector3, rb: Vector3, x0: float, y0: float, x1: float, y1: float, n: Vector3, c: Color, rough: float, metal: float) -> void:

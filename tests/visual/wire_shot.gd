@@ -18,12 +18,12 @@ func _s_open() -> void:
 	print("LOG 노선 길이 ", path.size())
 	for _i: int in range(60):
 		await process_frame
-	var q: Vector2i = Vector2i(path[9])
-	_cam(main.world_builder.grid_to_world(q.x, q.y), 0.9, 0.3, 14.0)
+	for i: int in range(0, 9):
+		var c: Dictionary = eng.tile_at(Vector2i(path[i]))
+		print("LOG 칸 ", path[i], " ", c["terrain"], " 역 ", c["station_id"], " 도시 ", c["town_id"], " 산업 ", c["industry_id"], " 길 ", c["road_owner"], " 터널 ", c["tunnel"])
+	var q: Vector2i = Vector2i(path[4])
+	_cam(main.world_builder.grid_to_world(q.x, q.y), 0.9, 0.75, 20.0)
 	for _i: int in range(60):
 		await process_frame
-	for m: Node in main.world_builder.tracks.find_children("zz*", "", true, false):
-		print("LOG 기둥 ", m.multimesh.instance_count, " ", m.visibility_range_end, " ", m.position)
-	print("LOG 시대 ", eng.state["era"], " ", eng.state["routes"][-1]["id"])
 	await _open_curtain()
 	await _shut()
