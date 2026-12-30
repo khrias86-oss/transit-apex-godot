@@ -203,8 +203,14 @@ void fragment() {
 	}
 	if (snow_cover > 0.0) {
 		float sn = snow_cover * smoothstep(0.42, 0.75, wn.y) * smoothstep(0.30, 0.62, h + (patchy - 0.4) * 0.5) * (1.0 - 0.75 * use.r);
-		col = mix(col, vec3(0.60, 0.655, 0.725) * (0.84 + 0.20 * fine + 0.16 * patchy), sn * (0.86 + 0.14 * fine));
-		rough = mix(rough, 0.6, sn);
+		// 바람이 쓸고 간 결: 넓은 둔덕과 가는 물결. 너무 희면 햇빛에 날아가 굴곡이 안 보인다
+		vec2 wq = mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88)) * wpos.xz;
+		float dune = texture(crag, vec2(wq.x / 37.0, wq.y / 110.0)).r;
+		float ripple = texture(crag, vec2(wq.x / 5.3, wq.y / 21.0) + dune * 0.3).r;
+		float near_s = 1.0 - smoothstep(0.03, 0.16, length(dx.xz));
+		float lit = 0.42 + 0.62 * smoothstep(0.28, 0.66, dune) + (ripple - 0.5) * 0.75 * near_s + 0.08 * (fine - 0.5);
+		col = mix(col, mix(vec3(0.17, 0.235, 0.36), vec3(0.47, 0.505, 0.56), clamp(lit, 0.0, 1.0)) * (0.90 + 0.14 * patchy), sn * (0.90 + 0.10 * fine));
+		rough = mix(rough, 0.72, sn);
 	}
 	if (grid_amount > 0.001) {
 		vec2 g = wpos.xz / tile + grid_size * 0.5;

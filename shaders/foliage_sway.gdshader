@@ -49,6 +49,6 @@ void fragment() {
 	}
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float cap = snow * smoothstep(0.10, 0.62, up + (tex.g - 0.4) * 0.5);
-	ALBEDO = mix(ALBEDO, vec3(0.80, 0.85, 0.91), cap);
+	ALBEDO = mix(ALBEDO, vec3(0.60, 0.65, 0.72), cap);
 	BACKLIGHT = (1.0 - cap) * tex.rgb * tint_color * vec3(0.75, 1.0, 0.40) * backlight_strength * LEAF_GLOW * (0.40 + 0.60 * tip_factor);
 }

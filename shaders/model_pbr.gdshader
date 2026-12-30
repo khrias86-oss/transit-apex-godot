@@ -223,7 +223,7 @@ void fragment() {
 	float cap = 0.0;
 	if (snow > 0.0) {
 		cap = snow * smoothstep(0.45, 0.80, local_nrm.y + (tri_noise(local_pos * 0.21, abs(local_nrm) + 0.001) - 0.5) * 0.7);
-		ALBEDO = mix(ALBEDO, vec3(0.80, 0.85, 0.91), cap);
+		ALBEDO = mix(ALBEDO, vec3(0.46, 0.50, 0.565), cap);
 	}
 	ROUGHNESS = clamp(mix(rough, 0.93, max(dirt, cap)), 0.04, 1.0);
 	METALLIC = (stuff == 6 ? min(metal, 0.15) : metal) * (1.0 - dirt * 0.85);
