@@ -14,6 +14,9 @@ signal plan_changed(opts: Dictionary)
 signal speed_selected(spd: int)
 signal lighting_cycled
 signal drive_requested(route_id: String)
+signal ride_requested(vehicle_id: String)
+signal ride_view
+signal ride_next
 signal drive_control(throttle: float, brake: float)
 signal drive_horn
 signal drive_exit
@@ -147,6 +150,8 @@ func _ready() -> void:
 	_drive.control_changed.connect(func(t: float, b: float) -> void: drive_control.emit(t, b))
 	_drive.horn.connect(func() -> void: drive_horn.emit())
 	_drive.leave.connect(func() -> void: drive_exit.emit())
+	_drive.view_changed.connect(func() -> void: ride_view.emit())
+	_drive.next_ride.connect(func() -> void: ride_next.emit())
 	_drive.visible = false
 	_root.add_child(_drive)
 	_perf = UiKit.label("", "Dim")
@@ -461,6 +466,7 @@ func pinch_ok(a: Vector2, b: Vector2) -> bool:
 
 # ===== 갱신 =====
 func refresh() -> void:
+	_renew_card()
 	if engine == null:
 		return
 	var st: Dictionary = engine.state
@@ -901,6 +907,7 @@ func _seat_plan() -> void:
 
 func hide_plan() -> void:
 	_plan.visible = false
+	card_again = Callable()
 	_plan_deep = false
 	_rail_box.visible = not title.visible and not _drive.visible
 	_map_btn.visible = true
@@ -909,7 +916,55 @@ func hide_plan() -> void:
 
 
 # 지도에서 고른 것의 정보와 바로 할 수 있는 일
+# 자세한 정보 카드. 길면 카드 안에서 위아래로 끌어 본다. again은 1초마다 새 값으로 다시 그릴 때 부른다
+var card_again: Callable = Callable()
+var _card_scroll: TouchScroll
+var _card_wait: float = 0.0
+
+func show_card(title: String, sub: String, items: Array, actions: Array, again: Callable = Callable()) -> void:
+	var keep_at: int = _card_scroll.scroll_vertical if is_instance_valid(_card_scroll) and card_again.is_valid() and _card_title == title else 0
+	_plan_deep = false
+	UiKit.clear(_plan_body)
+	_card_title = title
+	card_again = again
+	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Title"), UiKit.label(sub, "Dim", true)], 2), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")]))
+	var body: VBoxContainer = UiKit.col(items, 6)
+	_card_scroll = TouchScroll.new()
+	_card_scroll.live = func() -> bool: return _plan.visible and not _modal.visible
+	_card_scroll.add_child(body)
+	_plan_body.add_child(_card_scroll)
+	var tall: float = get_viewport().get_visible_rect().size.y
+	var fit := func() -> void:
+		if is_instance_valid(_card_scroll) and is_instance_valid(body):
+			_card_scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, tall * (0.34 if _portrait else 0.46))
+	body.minimum_size_changed.connect(fit)
+	fit.call()
+	if not actions.is_empty():
+		var line := HFlowContainer.new()
+		line.add_theme_constant_override("h_separation", 6)
+		line.add_theme_constant_override("v_separation", 6)
+		for a: Control in actions:
+			line.add_child(a)
+		_plan_body.add_child(line)
+	_open_plan()
+	if keep_at > 0:
+		_card_scroll.set_deferred("scroll_vertical", keep_at)
+
+var _card_title: String = ""
+
+
+# 카드가 떠 있는 동안 값을 새로 쓴다. 손이 닿아 있으면 기다린다
+func _renew_card() -> void:
+	_card_wait += 1.0
+	if _card_wait < 4.0 or not _plan.visible or not card_again.is_valid():
+		return
+	_card_wait = 0.0
+	if is_instance_valid(_card_scroll) and _card_scroll.is_inside_tree() and not _card_scroll.held() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		card_again.call()
+
+
 func show_info(title: String, body: String, actions: Array) -> void:
+	card_again = Callable()
 	_plan_deep = false
 	UiKit.clear(_plan_body)
 	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Title"), UiKit.label(body, "Dim", true)], 2), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")]))
@@ -1211,7 +1266,10 @@ func show_vehicle(v: Dictionary) -> void:
 	var extra: Array = [UiKit.stat(tr("UI_V_LOAD"), "%s %d / %d" % [what, load_n, int(v["capacity"])], UiKit.SKY), UiKit.stat(tr("UI_V_AGE"), tr("UI_YEARS") % years)]
 	if mine:
 		extra.append(UiKit.stat(tr("UI_V_PROFIT"), Msg.money(int(v["total_profit"])), UiKit.GOOD if int(v["total_profit"]) >= 0 else UiKit.BAD))
-	var buttons: Array = []
+	var buttons: Array = [UiKit.button(tr("UI_RIDE"), func() -> void:
+		_modal.visible = false
+		close_panel()
+		ride_requested.emit(v["id"]), "Primary", "play", true)]
 	if mine:
 		if v["mode"] in ["rail", "hyperloop"]:
 			buttons.append(UiKit.button(tr("UI_DRIVE"), func() -> void:
@@ -1284,8 +1342,9 @@ func is_driving() -> bool:
 	return _drive.visible
 
 
-func set_driving(on: bool) -> void:
+func set_driving(on: bool, riding: bool = false) -> void:
 	_drive.visible = on
+	_drive.set_riding(on and riding)
 	for c: Control in [_top, _rail_box, _goal, _map_btn, _undo_btn, _paper_btn, labels]:
 		c.visible = not on
 	if on:
@@ -1294,6 +1353,11 @@ func set_driving(on: bool) -> void:
 		_plan.visible = false
 		_drive.reset()
 	refresh()
+
+
+func set_ride_view(id: String) -> void:
+	_drive.set_view_name(tr("UI_VIEW_" + id))
+	layout()
 
 
 func update_drive(info: Dictionary) -> void:

@@ -65,6 +65,7 @@ const RULES: Dictionary = {
 	"BUYBACK_SHARES": {"percent": ["int", true, [1, 30]]},
 	"TRADE_STOCK": {"target_id": ["str", true, []], "delta_pct": ["int", true, [-100, 100]]},
 	"HOSTILE_TAKEOVER": {"target_id": ["str", true, []]},
+	"INVEST_TECH": {"industry_id": ["str", true, []]},
 	"INVEST_INDUSTRY": {"industry_id": ["str", true, []], "step": ["int", true, [1, 100]]},
 	"UPGRADE_INDUSTRY": {"industry_id": ["str", true, []]},
 	"RETROFIT_INDUSTRY": {"industry_id": ["str", true, []], "target_kind": ["str", true, []]},

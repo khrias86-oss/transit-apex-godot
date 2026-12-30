@@ -126,7 +126,7 @@ static func connected_towns(eng: TycoonEngine, cid: String) -> Array:
 	for r: Dictionary in eng.state["routes"]:
 		if r["owner_id"] == cid and r["status"] == "ok":
 			for sid: String in r["station_ids"]:
-				stops.append(eng._find_station(sid))
+				stops.append_array(Hub.whole(eng, eng._find_station(sid)))
 	return (eng.state["towns"] as Array).filter(func(town: Dictionary) -> bool:
 		for st: Dictionary in stops:
 			if not st.is_empty() and (st.get("cover", {}) as Dictionary).has(town["id"]):

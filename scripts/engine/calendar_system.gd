@@ -23,6 +23,7 @@ static func _on_new_month(eng: TycoonEngine) -> void:
 	FinanceSystem.settle_month(eng)
 	SupplySystem.roll_month(eng)
 	SupplySystem.grow_towns(eng)
+	PlantTech.month(eng)
 	EventSystem.on_month(eng)
 	RivalSystem.on_month(eng)
 	Ext.month(eng)

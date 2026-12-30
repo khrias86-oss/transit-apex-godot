@@ -8,6 +8,7 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 	_pick(out, "UI_S_LANG", [["ko", "한국어"], ["en", "English"]], TranslationServer.get_locale().substr(0, 2), func(v: Variant) -> void: hud.set_option("lang", v))
 	_pick(out, "UI_S_SIZE", [[0, _tr("UI_S_SIZE_0")], [1, _tr("UI_S_SIZE_1")], [2, _tr("UI_S_SIZE_2")]], int(Options.read("size")), func(v: Variant) -> void: hud.set_option("size", v))
 	_pick(out, "UI_S_GFX", [[0, _tr("UI_Q_0")], [1, _tr("UI_Q_1")], [2, _tr("UI_Q_2")]], hud.quality, func(v: Variant) -> void: hud.set_option("quality", v))
+	_pick(out, "UI_S_FLOW", [[0, _tr("UI_FLOW_0")], [1, _tr("UI_FLOW_1")], [2, _tr("UI_FLOW_2")], [3, _tr("UI_FLOW_3")]], int(Options.read("day_flow")), func(v: Variant) -> void: hud.set_option("day_flow", v))
 	out.add_child(UiKit.label(_tr("UI_S_TAGS"), "Title"))
 	_pick(out, "UI_S_TAG_PLANT", [[0, _tr("UI_TAG_OFF")], [1, _tr("UI_TAG_NAME")], [2, _tr("UI_TAG_MAKES")], [3, _tr("UI_TAG_ALL")]], int(Options.read("tag_plant")), func(v: Variant) -> void: hud.set_option("tag_plant", v))
 	_pick(out, "UI_S_TAG_TOWN", [[0, _tr("UI_TAG_OFF")], [1, _tr("UI_TAG_NAME")], [2, _tr("UI_TAG_POP")]], int(Options.read("tag_town")), func(v: Variant) -> void: hud.set_option("tag_town", v))

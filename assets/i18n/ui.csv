@@ -596,3 +596,76 @@ UI_SONG_COOL,쿨 재즈,Cool jazz
 UI_SONG_LOFI,느긋한 건반,Mellow keys
 UI_SONG_BOSSA_SAX,색소폰 보사노바,Sax bossa
 UI_SONG_WALTZ_PIANO,피아노 왈츠,Piano waltz
+UI_RIDE,함께 타기,Ride along
+UI_RIDE_NEXT,다른 탈것,Next vehicle
+UI_RIDE_EMPTY,빈 채로 갑니다,Running empty
+UI_VIEW_CHASE,뒤에서 보기,Chase view
+UI_VIEW_FRONT,앞자리 보기,Front view
+UI_VIEW_WINDOW,창가 보기,Window view
+UI_VIEW_WIDE,멀리서 보기,Wide view
+UI_ST_RATING,역 평가,Station rating
+UI_ST_RATING_V,100점 중 %d,%d out of 100
+UI_ST_RATING_B,자주 들를수록(%d) 빠를수록(%d) 덜 붐빌수록(%d) 손님과 짐이 더 모입니다.,"More visits (%d), faster service (%d) and less crowding (%d) bring more passengers and cargo."
+UI_ST_WAIT,기다리는 손님과 짐,Waiting here
+UI_ST_WAIT_NONE,지금은 기다리는 손님도 짐도 없습니다.,Nothing is waiting right now.
+UI_ST_GIVES,여기서 실을 수 있는 것,Can load here
+UI_ST_TAKES,여기서 받는 것,Accepts here
+UI_ST_HUB,이어진 터미널,Linked terminals
+UI_ST_HUB_B,%s 터미널과 붙어 있어 손님과 짐을 함께 씁니다. 내린 짐을 다른 탈것에 갈아 실을 수도 있습니다.,"Joined with %s. Passengers and cargo are shared, and cargo can change vehicles here."
+UI_ST_LINES,오가는 노선 %d개,%d lines stop here
+UI_ST_NO_LINE,아직 노선이 없습니다.,No lines yet.
+UI_ST_PLATS,쓰고 있는 승강장,Platforms in use
+UI_ST_BERTH_SEA,배가 대어 있는 선석,Berths in use
+UI_ST_BERTH_AIR,비행기가 서 있는 자리,Stands in use
+UI_ST_AREA,이 역이 모으는 곳,Catchment
+UI_PEOPLE_N,%d명,pop. %d
+UI_CARS_N,%d대,%d vehicles
+UI_PL_SUB,내 지분 %d%%,Your stake: %d%%
+UI_PL_OUT,생산: %s,Makes %s
+UI_PL_DAY,하루 %s,%s a day
+UI_PL_SUPPLY,원료 공급,Supply level
+UI_PL_STOCK,재고 %d (하루 %.1f 씀),%d in stock (uses %.1f a day)
+UI_PL_SUPPLY_B,원료가 끊기면 생산이 %.1f배로 줄고 가득 대 주면 %.1f배까지 늘어납니다.,Output drops to x%.1f without supplies and rises to x%.1f when fully supplied.
+UI_PL_LEFT,땅속에 남은 양,Reserves left
+UI_PL_LEFT_B,실어 나른 만큼 줄어듭니다. 기술이 오르면 캘 수 있는 양이 늘어납니다.,Falls as cargo is hauled away. Better technology uncovers more.
+UI_PL_CROP,올해 거둘 양,Harvest left this year
+UI_PL_CROP_B,해마다 새로 자랍니다.,Grows back every year.
+UI_PL_TECH,기술 %d / %d단계,Technology %d / %d
+UI_PL_TECH_OUT,생산,output
+UI_PL_TECH_B,많이 팔수록 스스로 기술에 투자합니다. 지분이 있으면 돈을 보태 바로 올릴 수 있습니다.,Plants reinvest what they sell. With a stake you can add money to advance at once.
+UI_PL_INVEST,기술 투자 %s,Invest in tech %s
+UI_PL_STAKE,지분 25%% 사기 %s,Buy 25%% stake %s
+UI_PL_MOVED,실어 나간 양,Hauled away
+UI_PL_MOVED_V,"지난달 %d, 지금까지 %s","%d last month, %s in total"
+UI_PL_SAME,같은 종류 %d곳,%d similar plants
+UI_PL_SAME_V,가장 앞선 기술 %d단계,best technology %d
+UI_PL_OWN,지분,Owners
+UI_S_FLOW,하루가 흐르는 빠르기,Day and night speed
+UI_FLOW_0,멈춤,Off
+UI_FLOW_1,느리게,Slow
+UI_FLOW_2,보통,Normal
+UI_FLOW_3,빠르게,Fast
+UI_FIRM_STATIONS,역과 터미널,Stations
+UI_FIRM_MOVED,지금까지 나른 양,Delivered so far
+UI_FIRM_BOOKS,지난달 살림,Last month
+UI_FIRM_SIDE,그 밖의 수입,Other income
+UI_FIRM_RUN,차량 운행비,Running costs
+UI_FIRM_UPKEEP,시설 유지비,Upkeep
+UI_FIRM_INTEREST,이자,Interest
+UI_FIRM_BUILD,새로 지은 것,Construction
+UI_FIRM_CASH,가진 돈,Cash
+UI_FIRM_FLEET_COST,달마다 드는 유지비,Monthly upkeep
+UI_FIRM_VS,우리 회사와 견주기,Compared with you
+UI_FIRM_VS_V,"상대 %s, 우리 %s","them %s, you %s"
+UI_FIRM_LINES,노선 수,Lines
+UI_FIRM_CARS,차량 수,Vehicles
+UI_FIRM_BEST,많이 번 노선,Best lines
+UI_FIRM_LINE_B,"%s, %s %d대, 자리 %d%% 채움","%s, %s x%d, %d%% full"
+UI_FIRM_MORE,그 밖에 노선 %d개,and %d more lines
+UI_FIRM_PLANTS,지분을 가진 공장,Plant stakes
+UI_FIRM_PLANT_V,"지분 %d%%, 기술 %d단계","%d%% stake, tech %d"
+UI_KIND_RAIL,기차역,Train station
+UI_KIND_ROAD,정류장,Road stop
+UI_KIND_PORT,항구,Port
+UI_KIND_AIRPORT,공항,Airport
+UI_KIND_HYPERLOOP,진공관역,Tube station

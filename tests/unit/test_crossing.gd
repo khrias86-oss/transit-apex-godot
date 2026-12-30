@@ -7,12 +7,12 @@ func test_trucks_wait_for_trains() -> void:
 	var gates: int = 0
 	var waits: int = 0
 	var moved: int = 0
-	for seed_no: int in [31, 501, 77]:
+	for seed_no: int in [31, 501, 77, 12, 204]:
 		var eng := TycoonEngine.new()
 		eng.new_game({"seed": seed_no, "preset": "delta" if seed_no == 31 else "balanced", "width": 150, "height": 150, "start_era": 3, "ai_count": 0})
 		eng.get_player()["cash"] = 900000000
 		for mode: String in ["rail", "truck", "road"]:
-			var left: int = 6
+			var left: int = 14
 			for p: Dictionary in AiSystem.rank_pairs(eng, "player", mode):
 				if left <= 0:
 					break

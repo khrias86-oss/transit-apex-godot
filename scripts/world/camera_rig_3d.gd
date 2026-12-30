@@ -49,23 +49,45 @@ func set_world(wb: WorldBuilder3D) -> void:
 	world = wb
 	_apply_lighting_preset(lighting_mode)
 
-# 하루의 흐름: 배속에 맞춰 해가 뜨고 진다. 밤은 짧게, 낮은 길게 지난다.
-const DAY_SECONDS: float = 540.0
+# 하루의 흐름: 해와 달은 화면마다 조금씩 움직이고, 빨라지거나 멈출 때도 서서히 바뀐다. 밤은 짧게, 낮은 길게 지난다.
+const DAY_SECONDS: float = 1200.0
+const FLOW: Array = [0.0, 0.5, 1.0, 2.5]     # 설정 '하루가 흐르는 빠르기': 멈춤, 느리게, 보통, 빠르게
 var hour: float = 9.0
 var _sky_wait: float = 0.0
+var _flow: float = 0.0
+var _gliding: bool = false
 
 
 func advance_day(delta: float, speed: float) -> void:
-	if lighting_mode != "auto" or sky == null or speed <= 0.0:
+	if sky == null:
 		return
-	var pace: float = 24.0 / DAY_SECONDS * (0.8 if hour > 7.0 and hour < 17.0 else (1.1 if hour < 21.0 and hour >= 17.0 or hour >= 5.0 and hour <= 7.0 else 2.0))
-	hour = fposmod(hour + delta * pace * minf(speed, 2.0), 24.0)
+	var step: float = minf(delta, 0.1)
+	var want: float = minf(speed, 2.0) * float(FLOW[clampi(int(Options.read("day_flow")), 0, FLOW.size() - 1)]) if lighting_mode == "auto" else 0.0
+	_flow = lerpf(_flow, want, clampf(step * 1.2, 0.0, 1.0))
+	if want == 0.0 and _flow < 0.002:
+		_flow = 0.0
+	if _flow <= 0.0 and not _gliding:
+		return
+	# 밤에는 두 배쯤 빨리 간다. 빠르기도 뚝 바뀌지 않게 이어 준다
+	var night: float = 1.0 - smoothstep(4.6, 6.4, hour) + smoothstep(19.4, 21.4, hour)
+	hour = fposmod(hour + step * 24.0 / DAY_SECONDS * lerpf(0.85, 1.9, clampf(night, 0.0, 1.0)) * _flow, 24.0)
+	var shown: float = hour
+	if _gliding:
+		# 낮·노을·밤을 골랐을 때: 해가 그 자리까지 미끄러져 간다
+		var goal: float = PRESET_HOUR.get(lighting_mode, hour)
+		var gap: float = wrapf(goal - sky.current_hour, -12.0, 12.0)
+		var by: float = signf(gap) * minf(absf(gap), step * (absf(gap) * 1.9 + 0.5))
+		shown = sky.current_hour + by
+		if absf(gap - by) < 0.01:
+			_gliding = false
 	_sky_wait += delta
-	if _sky_wait >= 0.2:
+	if _sky_wait >= 0.12 or _gliding:
 		_sky_wait = 0.0
-		sky.set_time(hour)
+		sky.set_time(shown)
 		if world:
 			world.set_night_factor(sky.get_night_factor())
+	else:
+		sky.move_sun(shown)
 
 
 func cycle_lighting_mode() -> String:
@@ -74,7 +96,7 @@ func cycle_lighting_mode() -> String:
 		"day": lighting_mode = "sunset"
 		"sunset": lighting_mode = "night"
 		_: lighting_mode = "auto"
-	_apply_lighting_preset(lighting_mode)
+	_gliding = true
 	return lighting_mode
 
 const PRESET_HOUR: Dictionary = {"day": 10.5, "sunset": 18.2, "night": 22.5}
@@ -82,6 +104,7 @@ const PRESET_HOUR: Dictionary = {"day": 10.5, "sunset": 18.2, "night": 22.5}
 func _apply_lighting_preset(mode: String) -> void:
 	if sky == null:
 		return
+	_gliding = false
 	sky.set_time(PRESET_HOUR.get(mode, hour))
 	if world:
 		world.set_night_factor(sky.get_night_factor())

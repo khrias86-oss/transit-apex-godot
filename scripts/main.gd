@@ -181,11 +181,20 @@ func _connect_signals() -> void:
 		var mid: Vector2 = path[path.size() / 2]
 		camera_rig.focus_world_pos(world_builder.grid_to_world(mid.x, mid.y), 40.0))
 	hud.drive_requested.connect(_start_driving)
+	hud.ride_requested.connect(_start_ride)
+	hud.ride_next.connect(_next_ride)
+	hud.ride_view.connect(func() -> void:
+		ride.next_view()
+		hud.set_ride_view(RideAlong.VIEWS[ride.view]))
 	hud.drive_control.connect(func(t: float, b: float) -> void:
 		if not (engine.state["driving"] as Dictionary).is_empty():
 			engine.dispatch({"type": "DRIVE_CONTROL", "throttle": t, "brake": b}))
 	hud.drive_horn.connect(func() -> void: cab_driving.trigger_horn())
-	hud.drive_exit.connect(_stop_driving)
+	hud.drive_exit.connect(func() -> void:
+		if ride != null and ride.active():
+			_stop_ride()
+		else:
+			_stop_driving())
 	cab_driving.horn_blasted.connect(_blow_horn)
 
 
@@ -356,7 +365,9 @@ func _process(delta: float) -> void:
 	if _hud_accum >= 0.25:
 		_hud_accum = 0.0
 		hud.refresh()
-	if not (engine.state["driving"] as Dictionary).is_empty():
+	if ride != null and ride.active():
+		_update_ride()
+	elif not (engine.state["driving"] as Dictionary).is_empty():
 		_update_driving()
 	elif camera_rig.driving_locked and hud.is_driving():
 		_stop_driving()  # 몰던 차가 팔리거나 길이 끊겼다
@@ -601,6 +612,9 @@ func _inspect(tile: Vector2i) -> void:
 			hud.command({"type": "REPAIR_TRACK", "x": tile.x, "y": tile.y})
 			_cancel_tool(), "Primary", "wrench")])
 		return
+	if t["station_id"] != "":
+		_show_station(t["station_id"])
+		return
 	var hit: Dictionary = LinePlanner.resolve_target(engine, "player", "rail", tile)
 	var from_here: Button = UiKit.button(tr("UI_LINE_FROM"), func() -> void:
 		_start_tool("line")
@@ -611,25 +625,9 @@ func _inspect(tile: Vector2i) -> void:
 				if town["id"] == hit["id"]:
 					hud.show_info(hit["name"], tr("UI_TOWN_B") % [int(town["population"]), roundi(SupplySystem.daily_passengers(town)), int(town["service_score"])], [from_here])
 		"industry":
-			var ind: Dictionary = engine._find_industry(hit["id"])
-			_show_plant(ind, from_here)
+			_show_plant(hit["id"])
 		"station":
-			var st: Dictionary = engine._find_station(hit["id"])
-			var parts: Array = []
-			for c: String in st["waiting"]:
-				if int(st["waiting"][c]) > 0:
-					parts.append("%s %d" % [Names.cargo(c), int(st["waiting"][c])])
-			var rp: Dictionary = SupplySystem.rating_parts(engine, st)
-			var actions: Array = [from_here]
-			var extra: String = ""
-			if st["kind"] == "rail" or st["kind"] == "hyperloop":
-				var plats: int = Traffic.platform_count(st)
-				extra = "\n" + tr("UI_PLATFORMS_B") % [Traffic.trains_at(engine, st["id"]), plats]
-				if plats < Balance.PLATFORMS_MAX:
-					actions.append(UiKit.button(tr("UI_ADD_PLATFORM") % Msg.money(int(GameData.COSTS["platform"])), func() -> void:
-						hud.command({"type": "ADD_PLATFORM", "station_id": st["id"]})
-						_inspect(tile)))
-			hud.show_info(Names.station(st), tr("UI_STATION_B") % [int(st["rating"]), int(rp["visit"]), int(rp["speed"]), int(rp["crowd"]), ", ".join(parts) if not parts.is_empty() else "–"] + extra, actions)
+			_show_station(hit["id"])
 		_:
 			hud.hide_plan()
 
@@ -648,22 +646,113 @@ func _vehicle_at(tile: Vector2i) -> Dictionary:
 	return best
 
 
-func _show_plant(ind: Dictionary, from_here: Button) -> void:
-	var gives: Array = (ind["produces"] as Array).map(func(c: String) -> String: return Names.cargo(c))
-	var takes: Array = (ind["accepts"] as Array).map(func(c: String) -> String: return Names.cargo(c))
+# 역: 대기, 평가, 노선, 이어진 터미널까지. 남의 역도 볼 수 있다
+func _show_station(id: String) -> void:
+	var st: Dictionary = engine._find_station(id)
+	if st.is_empty():
+		hud.hide_plan()
+		return
+	var actions: Array = []
+	if st["owner_id"] == "player":
+		actions.append(_from_here(Vector2i(st["x"], st["y"])))
+		if (st["kind"] == "rail" or st["kind"] == "hyperloop") and Traffic.platform_count(st) < Balance.PLATFORMS_MAX:
+			actions.append(UiKit.button(tr("UI_ADD_PLATFORM") % Msg.money(int(GameData.COSTS["platform"])), func() -> void:
+				hud.command({"type": "ADD_PLATFORM", "station_id": id})
+				_show_station(id)))
+	hud.show_card(Names.station(st), "%s · %s" % [tr("UI_KIND_" + String(st["kind"]).to_upper()), Names.company(engine.get_company(st["owner_id"]))], PlaceCard.station(engine, st), actions, _show_station.bind(id))
+
+
+func _from_here(at: Vector2i) -> Button:
+	return UiKit.button(tr("UI_LINE_FROM"), func() -> void:
+		_start_tool("line")
+		_pick_point(at), "Primary", "line")
+
+
+func _show_plant(id: String) -> void:
+	var ind: Dictionary = engine._find_industry(id)
+	if ind.is_empty():
+		hud.hide_plan()
+		return
 	var mine: int = int(ind["owner_shares"].get("player", 0))
-	var buttons: Array = [from_here]
-	var iid: String = ind["id"]
-	var again: Callable = func() -> void: _show_plant(engine._find_industry(iid), UiKit.button(tr("UI_LINE_FROM"), func() -> void: _start_tool("line"); _pick_point(Vector2i(ind["x"], ind["y"])), "Primary", "line"))
+	var buttons: Array = [_from_here(Vector2i(ind["x"], ind["y"]))]
+	var again: Callable = _show_plant.bind(id)
+	if mine > 0 and PlantTech.tech(ind) < PlantTech.TOP:
+		buttons.append(UiKit.button(tr("UI_PL_INVEST") % Msg.money(PlantTech.short_of(PlantTech.prepare(ind))), func() -> void:
+			hud.command({"type": "INVEST_TECH", "industry_id": id})
+			again.call(), "", "wrench"))
 	if mine < 100:
-		buttons.append(UiKit.button("+25% " + Msg.money(int(float(ind["valuation"]) * 0.25)), func() -> void:
-			hud.command({"type": "INVEST_INDUSTRY", "industry_id": iid, "step": 25})
+		buttons.append(UiKit.button(tr("UI_PL_STAKE") % Msg.money(int(float(ind["valuation"]) * 0.25)), func() -> void:
+			hud.command({"type": "INVEST_INDUSTRY", "industry_id": id, "step": 25})
 			again.call()))
 	if mine >= 50 and int(ind["level"]) < 3:
 		buttons.append(UiKit.button(tr("UI_UPGRADE") % Msg.money(IndustrySystem.upgrade_cost(ind)), func() -> void:
-			hud.command({"type": "UPGRADE_INDUSTRY", "industry_id": iid})
+			hud.command({"type": "UPGRADE_INDUSTRY", "industry_id": id})
 			again.call()))
-	hud.show_info("%s  Lv.%d" % [Names.industry(ind), int(ind["level"])], tr("UI_PLANT_B") % [", ".join(gives), roundi(SupplySystem.daily_output(ind)), ", ".join(takes) if not takes.is_empty() else "–", mine], buttons)
+	hud.show_card("%s  Lv.%d" % [Names.industry(ind), int(ind["level"])], tr("UI_PL_SUB") % [mine], PlaceCard.plant(engine, ind), buttons, again)
+
+
+# ===== 함께 타기 =====
+var ride: RideAlong
+
+func _start_ride(vehicle_id: String) -> void:
+	if ride == null:
+		ride = RideAlong.new()
+		add_child(ride)
+	ride.fleet = vehicle_manager
+	ride.world = world_builder
+	ride.camera = camera_rig.camera
+	if not ride.active():
+		_speed_before_drive = int(engine.state["speed"])
+		if int(engine.state["speed"]) != 1:
+			engine.dispatch({"type": "SET_SPEED", "speed": 1})
+	_cancel_tool()
+	hud.hide_plan()
+	camera_rig.driving_locked = true
+	ride.start(vehicle_id)
+	hud.set_driving(true, true)
+	hud.set_ride_view(RideAlong.VIEWS[ride.view])
+
+
+func _stop_ride() -> void:
+	var p: Array = vehicle_manager.pose_of(ride.vehicle_id)
+	ride.stop()
+	camera_rig.driving_locked = false
+	engine.dispatch({"type": "SET_SPEED", "speed": _speed_before_drive})
+	hud.set_driving(false)
+	if not p.is_empty():
+		camera_rig.focus_world_pos(p[0], 40.0)
+
+
+# 다른 종류의 탈것으로 갈아탄다. 기차 → 버스와 트럭 → 배 → 비행기 순서로, 있는 것만
+func _next_ride() -> void:
+	var list: Array = (engine.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["state"] != "stranded")
+	if list.is_empty():
+		return
+	var kind_of := func(v: Dictionary) -> String: return "truck" if v["mode"] == "road" and FleetView.TRUCKS.has(v["spec_id"]) else String(v["mode"])
+	var order: Array = ["rail", "road", "truck", "sea", "air", "hyperloop"]
+	var now: Array = list.filter(func(v: Dictionary) -> bool: return v["id"] == ride.vehicle_id)
+	var at: int = order.find(kind_of.call(now[0])) if not now.is_empty() else -1
+	for k: int in range(1, order.size() + 1):
+		var want: String = order[(at + k) % order.size()]
+		var some: Array = list.filter(func(v: Dictionary) -> bool: return kind_of.call(v) == want and v["id"] != ride.vehicle_id)
+		if not some.is_empty():
+			var own: Array = some.filter(func(v: Dictionary) -> bool: return v["owner_id"] == "player" and v["state"] == "moving")
+			_start_ride((own if not own.is_empty() else some).pick_random()["id"])
+			return
+
+
+func _update_ride() -> void:
+	for v: Dictionary in engine.state["vehicles"]:
+		if v["id"] != ride.vehicle_id:
+			continue
+		var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
+		var route: Dictionary = engine._find_route(v["route_id"])
+		var what: String = tr("UI_DRV_LOADING") if v["state"] == "loading" else Names.vehicle_spec(v["spec_id"])
+		var carry: Array = (v["loads"] as Array).map(func(l: Dictionary) -> String: return "%s %d" % [Names.cargo(l["cargo"]), int(l["qty"])])
+		hud.update_drive({"kmh": float(v["v"]) * float(spec["max_kmh"]) / maxf(0.01, float(v["speed"])) if v["state"] != "loading" else 0.0, "over": false, "advice": what, "advice_color": UiKit.SKY if v["state"] == "loading" else UiKit.TEXT,
+			"info": "%s\n%s" % [RouteSystem.display_name(engine, route), ", ".join(carry) if not carry.is_empty() else tr("UI_RIDE_EMPTY")]})
+		return
+	_stop_ride()
 
 
 # ===== 운전 =====

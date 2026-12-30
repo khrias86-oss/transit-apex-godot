@@ -35,6 +35,14 @@ while [ ! -f "$W/STOP" ]; do
   done
   # 새 카드 맡기기
   run=$(pgrep -f "^bash tools/ag/run.sh" | wc -l); SLOTS=$(cat "$W/SLOTS" 2>/dev/null || echo 4)
+  # 남은 사용량을 10% 아래로 쓰지 않는다. LEFT에 적힌 값(%)이 30분 안의 것이고 10보다 클 때만 새 카드를 맡긴다. 모르면 맡기지 않는다
+  left=0; [ -n "$(find "$W/LEFT" -mmin -30 2>/dev/null)" ] && left=$(tr -dc 0-9 < "$W/LEFT")
+  if [ "${left:-0}" -le 10 ]; then
+    [ -n "$held" ] || say "남은 사용량이 10% 이하이거나 확인되지 않아 새 카드를 맡기지 않음"; held=1
+    pkill -f "^bash tools/ag/run.sh" && say "돌던 카드도 멈춤"
+    sleep 60; continue
+  fi
+  held=""
   if [ "$run" -lt "$SLOTS" ] && [ "$now" -ge "$(cat "$W/UNTIL" 2>/dev/null || echo 0)" ]; then
     while read -r id model limit; do
       case "$id" in ""|"#"*) continue;; esac

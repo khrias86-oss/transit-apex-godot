@@ -726,3 +726,10 @@ ANN_CLOSED,문을 닫음,Closed down
 ANN_MISSION_GOLD,임무 '%s' 금메달,Gold medal in '%s'
 ANN_MISSION_SILVER,임무 '%s' 은메달,Silver medal in '%s'
 ANN_MISSION_BRONZE,임무 '%s' 동메달,Bronze medal in '%s'
+NEWS_MINE_LOW,%s의 묻힌 양이 %d%%만 남았습니다,%s has only %d%% of its deposit left
+NEWS_MINE_EMPTY,%s이 바닥나 문을 닫습니다,%s has run dry and closed
+NEWS_MINE_FOUND,다른 곳에서 새 %s 자리를 찾았습니다,A new site for %s has been found elsewhere
+NEWS_PLANT_TECH,%s의 기술이 %d단계에 올랐습니다,%s reached technology level %d
+ERR_TECH_STAKE,지분이 있어야 기술에 투자할 수 있습니다,You need a stake to invest in its technology
+ERR_TECH_TOP,이미 가장 높은 기술입니다,Technology is already at the top
+MSG_TECH_UP,%s의 기술이 %d단계가 됐습니다,%s is now at technology level %d

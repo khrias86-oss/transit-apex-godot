@@ -106,12 +106,14 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 		pace[comp["id"]] = EventSystem.modifier(eng, comp["id"], "speed")
 	var lanes: Dictionary = _road_lanes(eng)
 	var ships: Array = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["mode"] == "sea" and v["state"] == "moving")
+	var books: Dictionary = Terminals.survey(eng)
 	for v: Dictionary in eng.state["vehicles"]:
 		if v["state"] == "stranded":
 			continue
 		var route: Dictionary = eng._find_route(v["route_id"])
 		if route.is_empty():
 			continue
+		var docks: bool = Terminals.applies(v)
 		if v["state"] == "backing":
 			Unstick.move(eng, v, route, dt)
 			continue
@@ -119,11 +121,20 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 			if Traffic.applies_to(route) and not Traffic.at_platform(eng, v, route):
 				route["plat_waits"] = int(route.get("plat_waits", 0)) + 1
 				continue
+			if docks:
+				Terminals.seat(v, route, books)
 			v["timer"] = int(v["timer"]) - 1
-			if int(v["timer"]) <= 0:
+			if int(v["timer"]) <= 0 and (not docks or Terminals.may_leave(eng, v, route, books)):
 				_finish_loading(eng, v, route)
 			continue
-		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]), _headway(v, route, lanes) if v["mode"] == "road" else (_give_way(eng, v, route, ships) if v["mode"] == "sea" and ships.size() > 1 else INF))
+		var most: float = INF
+		if docks:
+			most = Terminals.limit(eng, v, route, books)
+			if v["mode"] == "sea" and ships.size() > 1 and v.get("lane", "") == "":
+				most = minf(most, _give_way(eng, v, route, ships))
+		elif v["mode"] == "road":
+			most = _headway(v, route, lanes)
+		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]), most)
 	Unstick.watch(eng)
 
 
@@ -146,22 +157,6 @@ static func _road_lanes(eng: TycoonEngine) -> Dictionary:
 const SEA_ROOM: float = 6.5      # 배끼리 살피는 거리(칸)
 
 
-const PORT_ZONE: int = 5        # 항구 앞 좁은 물길로 치는 칸 수
-
-
-# 항구 앞 물길에 있으면 그 역 번호. way 1: 떠나는 배, -1: 들어오는 배
-static func _at_port(eng: TycoonEngine, v: Dictionary, way: int) -> String:
-	var route: Dictionary = eng._find_route(v["route_id"])
-	var i: int = int(v["path_index"])
-	var last: int = (route["path"] as Array).size() - 1
-	var out: bool = int(v["direction"]) == way
-	if i <= PORT_ZONE and out:
-		return route["station_ids"][0]
-	if last - i <= PORT_ZONE and not out:
-		return route["station_ids"][-1]
-	return ""
-
-
 # 배가 향한 쪽. 부두 앞에서는 다음 칸이 아직 없을 수 있다
 static func _heading(eng: TycoonEngine, v: Dictionary) -> Vector2:
 	var path: Array = eng._find_route(v["route_id"])["path"]
@@ -174,14 +169,11 @@ static func _give_way(eng: TycoonEngine, v: Dictionary, _route: Dictionary, ship
 	var here := Vector2(v["x"], v["y"])
 	var way: Vector2 = Vector2.INF
 	for u: Dictionary in ships:
-		if u["id"] == v["id"]:
+		if u["id"] == v["id"] or u.get("hold", false):
 			continue
 		var gap: Vector2 = Vector2(u["x"], u["y"]) - here
 		if gap.length() > SEA_ROOM:
 			continue
-		# 좁은 항구 앞은 한 번에 한 척. 떠나는 배가 먼저 나오고 들어올 배는 밖에서 기다린다
-		if _at_port(eng, v, -1) != "" and _at_port(eng, v, -1) == _at_port(eng, u, 1) and gap.length() > 2.0:
-			return maxf(0.12, float(v["speed"]) * 0.35)
 		if way == Vector2.INF:
 			way = _heading(eng, v)
 		var other: Vector2 = _heading(eng, u)
@@ -322,6 +314,8 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 	Renew.apply(v)
 	if not st.is_empty():
 		_load(eng, v, route, st, stop_no)      # 내린 다음 바로 싣기 시작한다. 떠날 때 그동안 더 온 짐을 채운다
+	if Terminals.applies(v):
+		Terminals.dock(eng, v, st)
 	v["timer"] = int(float(Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK) * _overhang(v, st) * Perks.mult(eng, v["owner_id"], "load"))
 	if not st.is_empty():
 		st["last_visit"] = int(eng.state["tick"])
@@ -345,6 +339,10 @@ static func _unload(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dic
 			rest.append(b)
 			continue
 		moved += int(b["qty"])
+		if not Hub.takes(eng, st, b["cargo"]) and Hub.passes_on(eng, st, b["cargo"], route["id"]):
+			# 갈아 싣기: 이 구간의 운임만 받고 짐은 터미널에 내려 둔다
+			var pile: Dictionary = st.get_or_add("xfer", {})
+			pile[b["cargo"]] = minf(Balance.WAITING_CAP * 2.0, float(pile.get(b["cargo"], 0.0)) + float(b["qty"]))
 		var pay: Dictionary = _settle_fare(eng, comp, b, st)
 		earned += int(pay["amount"])
 		if pay["tag"] != "":
@@ -385,7 +383,7 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 
 	var synergy: float = 0.0
 	for ind: Dictionary in eng.state["industries"]:
-		if ind["accepts"].has(cargo_id) and BuildSystem.reaches(st, Vector2(ind["x"], ind["y"])):
+		if ind["accepts"].has(cargo_id) and Hub.reaches(eng, st, Vector2(ind["x"], ind["y"])):
 			ind["input_buffer"][cargo_id] = minf(300.0, float(ind["input_buffer"].get(cargo_id, 0.0)) + float(qty))
 			ind["fed_by"] = comp["id"]
 			if comp["is_human"]:
@@ -451,19 +449,22 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 	# 값나가는 화물부터 싣는다
 	var offers: Array = []
 	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
-	for cargo_id: String in (st["waiting"] as Dictionary).keys():
-		if float(st["waiting"][cargo_id]) < 1.0 or not GameData.can_carry(spec, cargo_id):
+	for cargo_id: String in Hub.waiting(eng, st):
+		if not GameData.can_carry(spec, cargo_id):
 			continue
-		var takers: Array = ahead.filter(func(o: Dictionary) -> bool: return (o["accepts"] as Array).has(cargo_id))
-		if not takers.is_empty():
-			offers.append({"cargo": cargo_id, "takers": takers, "price": int(GameData.CARGOS[cargo_id]["price"])})
+		var takers: Array = ahead.filter(func(o: Dictionary) -> bool: return Hub.takes(eng, o, cargo_id))
+		var onward: bool = not takers.is_empty()
+		if not onward:
+			takers = ahead.filter(func(o: Dictionary) -> bool: return Hub.passes_on(eng, o, cargo_id, route["id"]))
+		if not takers.is_empty() and Hub.stock(eng, st, cargo_id, onward) >= 1:
+			offers.append({"cargo": cargo_id, "takers": takers, "onward": onward, "price": int(GameData.CARGOS[cargo_id]["price"])})
 	offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["price"] > b["price"] if a["price"] != b["price"] else String(a["cargo"]) < String(b["cargo"]))
 	for offer: Dictionary in offers:
 		if room <= 0:
 			return
 		var cargo_id: String = offer["cargo"]
-		var take: int = mini(room, int(st["waiting"][cargo_id]))
+		var take: int = mini(room, Hub.stock(eng, st, cargo_id, offer["onward"]))
 		# 승객·우편은 앞으로 설 역에 고루 내리고, 화물은 가장 멀리 있는 받는 역으로 간다
 		var dests: Array = offer["takers"]
 		if cargo_id != "passengers" and cargo_id != "mail":
@@ -480,7 +481,7 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 				v["loads"].append(fresh)
 			else:
 				same[0]["qty"] = int(same[0]["qty"]) + part
-		st["waiting"][cargo_id] = float(st["waiting"][cargo_id]) - float(take)
+		Hub.draw(eng, st, cargo_id, take, offer["onward"])
 		st["taken"] = float(st.get("taken", 0.0)) + float(take)
 		room -= take
 
@@ -498,7 +499,7 @@ static func _make_load(eng: TycoonEngine, from: Dictionary, to: Dictionary, carg
 	var here := Vector2(from["x"], from["y"])
 	var origin: String = ""
 	for ind: Dictionary in eng.state["industries"]:
-		if ind["produces"].has(cargo_id) and BuildSystem.reaches(from, Vector2(ind["x"], ind["y"])):
+		if ind["produces"].has(cargo_id) and Hub.reaches(eng, from, Vector2(ind["x"], ind["y"])):
 			origin = ind["id"]
 			break
 	SupplySystem.credit_town(eng, from, cargo_id, qty)

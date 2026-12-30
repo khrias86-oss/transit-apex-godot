@@ -261,6 +261,8 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return FinanceSystem.cmd_trade_stock(self, comp, cmd["target_id"], cmd["delta_pct"])
 		"HOSTILE_TAKEOVER":
 			return FinanceSystem.cmd_hostile_takeover(self, comp, cmd["target_id"])
+		"INVEST_TECH":
+			return PlantTech.cmd_invest(self, comp, cmd["industry_id"])
 		"INVEST_INDUSTRY":
 			return IndustrySystem.cmd_invest_industry(self, comp, cmd["industry_id"], cmd["step"])
 		"UPGRADE_INDUSTRY":

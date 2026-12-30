@@ -458,10 +458,35 @@ func set_view_distance(dist: float) -> void:
 		l.directional_shadow_max_distance = want
 
 
-func _apply_atmosphere() -> void:
-	var s: Dictionary = _sample_time_state(current_hour)
-	var w: Dictionary = WEATHER_PROFILES[current_weather]
+# 색은 그대로 두고 해와 달만 옮긴다. 화면마다 불러 그림자가 끊기지 않고 미끄러지게 한다
+func move_sun(hour: float) -> void:
+	current_hour = fposmod(hour, 24.0)
+	_ensure_nodes()
+	_orbit()
+	_aim_lights()
+	sky_material.set_shader_parameter("sun_dir", _sun_dir)
+	sky_material.set_shader_parameter("moon_dir", _moon_dir)
 
+
+# 해가 지평선에 붙으면 그림자가 한없이 길어지며 마구 달린다. 그림자를 만드는 빛은 어느 높이 아래로 내려가지 않게 하고,
+# 해질 녘에는 그림자를 옅게 지웠다가 달그림자를 서서히 드리운다
+const LOW_SUN: float = 0.17
+
+func _aim_lights() -> void:
+	var sun: Vector3 = _sun_dir
+	if sun.y < LOW_SUN:
+		sun = Vector3(sun.x, lerpf(LOW_SUN, maxf(sun.y, 0.05), 0.35), sun.z).normalized()
+	_aim_light(sun_light, sun)
+	_aim_light(moon_light, _moon_dir)
+	var by_sun: float = smoothstep(0.05, 0.16, _sun_dir.y)
+	var by_moon: float = smoothstep(0.06, 0.20, _moon_dir.y) * (1.0 - smoothstep(0.0, 0.05, _sun_dir.y))
+	sun_light.shadow_opacity = by_sun
+	moon_light.shadow_opacity = by_moon
+	sun_light.shadow_enabled = sun_light.visible and by_sun > 0.01
+	moon_light.shadow_enabled = moon_light.visible and by_moon > 0.01 and not sun_light.shadow_enabled
+
+
+func _orbit() -> void:
 	# ----- 1. 해와 달의 연속 궤도 계산 -----
 	# 6시 새벽(+5°), 9시 아침(+41°), 13시 한낮(+65°), 18시 노을(+9°), 19시반 황혼(-8°), 23시 밤(-39°)
 	var solar_phase: float = (current_hour - 12.2) / 24.0 * TAU
@@ -478,6 +503,13 @@ func _apply_atmosphere() -> void:
 	var moon_cos_el: float = cos(moon_el)
 	var moon_az: float = deg_to_rad(284.0 + (current_hour - 23.0) * 14.0)
 	_moon_dir = Vector3(-sin(moon_az) * moon_cos_el, moon_sin_el, -cos(moon_az) * moon_cos_el).normalized()
+
+
+func _apply_atmosphere() -> void:
+	var s: Dictionary = _sample_time_state(current_hour)
+	var w: Dictionary = WEATHER_PROFILES[current_weather]
+
+	_orbit()
 
 	# ----- 2. 날씨 보정(채도·밝기·색조) -----
 	var desat: float = float(w["sky_desat"])
@@ -504,15 +536,12 @@ func _apply_atmosphere() -> void:
 	sun_light.visible = sun_active
 	sun_light.light_color = _apply_weather_color(s["sun_color"], desat * 0.45, 1.0, tint)
 	sun_light.light_energy = sun_e
-	sun_light.shadow_enabled = sun_active
-	_aim_light(sun_light, _sun_dir)
 
 	moon_light.visible = moon_active
 	moon_light.light_color = s["moon_color"]
 	moon_light.light_energy = moon_e
-	moon_light.shadow_enabled = moon_active and (not sun_active or moon_e > sun_e)
 	# 달의 실제 고도(~22°)를 유지해 수평 바다보다 경사진 산·건물이 더 밝게 빛나도록 한다
-	_aim_light(moon_light, _moon_dir)
+	_aim_lights()
 
 	# ----- 4. 주변광·안개·노출·번짐 -----
 	var method: String = RenderingServer.get_current_rendering_method()

@@ -287,6 +287,13 @@ static func _firms(hud: HudController, out: VBoxContainer) -> void:
 		if n > 0:
 			out.add_child(UiKit.stat(_t("UI_MODE_" + mode.to_upper()), _t("UI_LINES_CARS") % [n, cars]))
 	out.add_child(UiKit.stat(_t("UI_FIRM_TOWNS"), "%d / %d" % [GoalSystem.connected_towns(eng, id).size(), (eng.state["towns"] as Array).size()]))
+	out.add_child(UiKit.stat(_t("UI_FIRM_STATIONS"), "%d" % (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == id).size()))
+	out.add_child(UiKit.stat(_t("UI_FIRM_MOVED"), "%d" % int(c["lifetime_delivered"])))
+	_firm_books(eng, c, out)
+	if id != "player":
+		_firm_versus(eng, c, out)
+	_firm_lines(eng, id, lines, out)
+	_firm_plants(eng, id, out)
 	out.add_child(UiKit.rule())
 	out.add_child(UiKit.label(_t("UI_SHARES"), "Head"))
 	for h: String in c["shareholders"]:
@@ -294,6 +301,72 @@ static func _firms(hud: HudController, out: VBoxContainer) -> void:
 			var owner: Dictionary = eng.get_company(h) if h.begins_with("player") or h.begins_with("ai") else {}
 			out.add_child(UiKit.stat(Names.company(owner) if not owner.is_empty() else _t("UI_HOLDER_SELF" if h == "self" else "UI_HOLDER_PUBLIC"), "%d%%" % int(c["shareholders"][h])))
 	out.add_child(UiKit.button(_t("UI_INFO_HISTORY"), func() -> void: hud.pick_page("info_page", "history"), "", "paper"))
+
+
+# 지난달 살림: 들어온 돈과 나간 돈
+static func _firm_books(eng: TycoonEngine, c: Dictionary, out: VBoxContainer) -> void:
+	var rep: Dictionary = c["report"]
+	if rep.is_empty():
+		return
+	out.add_child(UiKit.rule())
+	out.add_child(UiKit.label(_t("UI_FIRM_BOOKS"), "Head"))
+	var rows: Array = [["UI_REV", float(rep["rev"]), UiKit.GOOD], ["UI_FIRM_SIDE", float(rep.get("side", 0)), UiKit.GOOD], ["UI_FIRM_RUN", float(rep["run"]), UiKit.BAD], ["UI_FIRM_UPKEEP", float(rep["upkeep"]), UiKit.BAD], ["UI_FIRM_INTEREST", float(rep["interest"]), UiKit.BAD], ["UI_FIRM_BUILD", float(rep["build"]), UiKit.GOLD]]
+	var top: float = 1.0
+	for r: Array in rows:
+		top = maxf(top, absf(r[1]))
+	for r: Array in rows:
+		if absf(r[1]) >= 1.0:
+			out.add_child(UiKit.meter(_t(r[0]), r[1], top, Msg.money(int(r[1])), r[2]))
+	out.add_child(UiKit.stat(_t("UI_FIRM_CASH"), Msg.money(int(c["cash"]))))
+	out.add_child(UiKit.stat(_t("UI_FIRM_FLEET_COST"), Msg.money(FinanceSystem.monthly_upkeep(eng, c["id"]))))
+
+
+# 우리 회사와 견주기
+static func _firm_versus(eng: TycoonEngine, c: Dictionary, out: VBoxContainer) -> void:
+	var me: Dictionary = eng.get_player()
+	var count := func(list: String, who: String) -> int: return (eng.state[list] as Array).filter(func(x: Dictionary) -> bool: return x["owner_id"] == who).size()
+	out.add_child(UiKit.rule())
+	out.add_child(UiKit.label(_t("UI_FIRM_VS"), "Head"))
+	var rows: Array = [["UI_WORTH", eng.get_valuation(c), eng.get_valuation(me), true], ["UI_REV", int(c["report"].get("rev", 0)), int(me["report"].get("rev", 0)), true],
+		["UI_FIRM_LINES", count.call("routes", c["id"]), count.call("routes", "player"), false], ["UI_FIRM_CARS", count.call("vehicles", c["id"]), count.call("vehicles", "player"), false],
+		["UI_FIRM_TOWNS", GoalSystem.connected_towns(eng, c["id"]).size(), GoalSystem.connected_towns(eng, "player").size(), false], ["UI_FIRM_MOVED", int(c["lifetime_delivered"]), int(me["lifetime_delivered"]), false]]
+	var them: Color = c.get("color", UiKit.SKY)
+	for r: Array in rows:
+		var say := func(v: int) -> String: return Msg.money(v) if r[3] else "%d" % v
+		out.add_child(UiKit.stat(_t(r[0]), _t("UI_FIRM_VS_V") % [say.call(int(r[1])), say.call(int(r[2]))], UiKit.GOOD if int(r[2]) >= int(r[1]) else UiKit.BAD))
+		out.add_child(VersusBar.make(float(r[1]), float(r[2]), them))
+
+
+# 노선마다 어디를 잇고, 무엇으로 몇 대를 돌리며, 얼마를 벌었나
+static func _firm_lines(eng: TycoonEngine, id: String, lines: Array, out: VBoxContainer) -> void:
+	out.add_child(UiKit.rule())
+	out.add_child(UiKit.label(_t("UI_FIRM_BEST"), "Head"))
+	if lines.is_empty():
+		out.add_child(UiKit.label(_t("UI_ST_NO_LINE"), "Dim", true))
+	var list: Array = lines.duplicate()
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["total_profit"]) > int(b["total_profit"]))
+	for r: Dictionary in list.slice(0, 10):
+		var cars: Array = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["route_id"] == r["id"])
+		var full: int = 0
+		var room: int = 0
+		for v: Dictionary in cars:
+			full += OpsSystem.load_total(v)
+			room += int(v["capacity"])
+		var spec: String = Names.vehicle_spec(cars[0]["spec_id"]) if not cars.is_empty() else "–"
+		out.add_child(UiKit.card([UiKit.stat(RouteSystem.display_name(eng, r), Msg.money(int(r["total_profit"])), UiKit.GOOD if int(r["total_profit"]) >= 0 else UiKit.BAD),
+			UiKit.label(_t("UI_FIRM_LINE_B") % [_t("UI_MODE_" + String(r["mode"]).to_upper()), spec, cars.size(), roundi(100.0 * float(full) / float(maxi(1, room)))], "Dim", true)]))
+	if list.size() > 10:
+		out.add_child(UiKit.label(_t("UI_FIRM_MORE") % (list.size() - 10), "Dim"))
+
+
+static func _firm_plants(eng: TycoonEngine, id: String, out: VBoxContainer) -> void:
+	var own: Array = (eng.state["industries"] as Array).filter(func(i: Dictionary) -> bool: return int(i["owner_shares"].get(id, 0)) > 0)
+	if own.is_empty():
+		return
+	out.add_child(UiKit.rule())
+	out.add_child(UiKit.label(_t("UI_FIRM_PLANTS"), "Head"))
+	for i: Dictionary in own:
+		out.add_child(UiKit.stat("%s  Lv.%d" % [Names.industry(i), int(i["level"])], _t("UI_FIRM_PLANT_V") % [int(i["owner_shares"][id]), PlantTech.tech(i)]))
 
 
 # ===== 연혁 =====

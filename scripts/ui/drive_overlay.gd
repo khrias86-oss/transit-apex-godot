@@ -6,6 +6,8 @@ extends Control
 signal control_changed(throttle: float, brake: float)
 signal horn
 signal leave
+signal view_changed
+signal next_ride
 
 var _speed: Label
 var _advice: Label
@@ -15,6 +17,9 @@ var _go: Button
 var _stop: Button
 var _horn: Button
 var _exit: Button
+var _view: Button
+var _next: Button
+var riding: bool = false
 
 
 func _ready() -> void:
@@ -35,6 +40,24 @@ func _ready() -> void:
 	add_child(_horn)
 	_exit = UiKit.button(tr("UI_LEAVE"), func() -> void: leave.emit())
 	add_child(_exit)
+	_view = UiKit.button("", func() -> void: view_changed.emit(), "Primary", "map")
+	add_child(_view)
+	_next = UiKit.button(tr("UI_RIDE_NEXT"), func() -> void: next_ride.emit(), "", "next")
+	add_child(_next)
+	set_riding(false)
+
+
+# 함께 타기에서는 몰지 않으므로 가속과 제동을 치우고 화면 바꾸기를 놓는다
+func set_riding(on: bool) -> void:
+	riding = on
+	for b: Button in [_go, _stop, _horn]:
+		b.visible = not on
+	for b: Button in [_view, _next]:
+		b.visible = on
+
+
+func set_view_name(text: String) -> void:
+	_view.text = text
 
 
 func _hold(text: String, variation: String) -> Button:
@@ -65,6 +88,10 @@ func layout(s: Vector2, m: Vector4) -> void:
 	_horn.size = Vector2(52, 50)
 	_exit.position = Vector2(m.x, m.y)
 	_exit.size = Vector2(84, 44)
+	_view.position = Vector2(m.x + 8, s.y - m.w - 60)
+	_view.size = Vector2(maxf(150.0, _view.get_combined_minimum_size().x), 50)
+	_next.size = Vector2(maxf(150.0, _next.get_combined_minimum_size().x), 50)
+	_next.position = Vector2(s.x - m.z - 8 - _next.size.x, s.y - m.w - 60)
 
 
 func update(i: Dictionary) -> void:

@@ -13,15 +13,20 @@ static func _served_stations(eng: TycoonEngine) -> Dictionary:
 		if active.has(r["id"]) and r["status"] == "ok":
 			for sid: String in r["station_ids"]:
 				served[sid] = true
+				# 붙어 있는 다른 종류의 역도 손님과 짐을 모은다. 이어진 노선이 실어 간다
+				for near: Dictionary in Hub.links(eng, eng._find_station(sid)):
+					served[near["id"]] = true
 	return served
 
 
 static func produce_daily(eng: TycoonEngine) -> void:
 	var served: Dictionary = _served_stations(eng)
 	for ind: Dictionary in eng.state["industries"]:
+		PlantTech.prepare(ind)
 		var out: float = daily_output(ind, eng)
-		_consume_inputs(ind)
+		PlantTech.eat(ind)
 		var used: float = _share_out(eng, served, func(st: Dictionary) -> float: return 1.0 if BuildSystem.reaches(st, Vector2(ind["x"], ind["y"])) else 0.0, ind["produces"], out, ind["priority_company"])
+		PlantTech.moved(eng, ind, used * float((ind["produces"] as Array).size()) if ind.has("left") else used)
 		ind["quarterly_profit"] += int(used * Fare.unit_price(ind["produces"][0]) * Balance.INDUSTRY_MARGIN)
 	for town: Dictionary in eng.state["towns"]:
 		var pax: float = daily_passengers(town)
@@ -36,10 +41,12 @@ static func daily_passengers(town: Dictionary) -> float:
 
 static func daily_output(ind: Dictionary, eng: TycoonEngine = null) -> float:
 	var level_mult: float = [1.0, 1.0, 1.5, 2.2][int(ind["level"])]
-	var boost: float = 1.0
-	if not (ind["accepts"] as Array).is_empty():
-		boost = Balance.SUPPLIED_BOOST if is_supplied(ind) else Balance.STARVED_OUTPUT
-	return float(ind["base_rate"]) * level_mult * boost * Balance.INDUSTRY_OUTPUT * Ext.MODULES["mfg"].output_mult(eng, ind) if eng != null else float(ind["base_rate"]) * level_mult * boost * Balance.INDUSTRY_OUTPUT
+	var out: float = float(ind["base_rate"]) * level_mult * PlantTech.supply_mult(ind) * PlantTech.tech_mult(ind) * PlantTech.land_mult(ind) * Balance.INDUSTRY_OUTPUT
+	if eng != null:
+		out *= Ext.MODULES["mfg"].output_mult(eng, ind)
+	if PlantTech.CROP.has(ind["kind"]) and ind.has("left"):
+		out = minf(out, float(ind["left"]))
+	return out
 
 
 static func is_supplied(ind: Dictionary) -> bool:
@@ -47,13 +54,6 @@ static func is_supplied(ind: Dictionary) -> bool:
 		if float(ind["input_buffer"].get(cargo_id, 0.0)) >= 1.5:
 			return true
 	return false
-
-
-static func _consume_inputs(ind: Dictionary) -> void:
-	for cargo_id: String in ind["accepts"]:
-		var have: float = float(ind["input_buffer"].get(cargo_id, 0.0))
-		if have >= 1.5:
-			ind["input_buffer"][cargo_id] = maxf(0.0, have - Balance.INPUT_USE * float(ind["level"]))
 
 
 # 생산량을 근처 역들이 평점에 비례해 나눠 갖는다. 역을 여러 개 지어도 총량은 늘지 않는다.
@@ -107,8 +107,9 @@ static func update_ratings(eng: TycoonEngine) -> void:
 static func credit_town(eng: TycoonEngine, st: Dictionary, cargo_id: String, qty: int) -> void:
 	if not GameData.accepted_by_towns(Lands.world(eng)).has(cargo_id):
 		return
+	var all: Array = Hub.whole(eng, st)
 	for town: Dictionary in eng.state["towns"]:
-		if (st.get("cover", {}) as Dictionary).has(town["id"]):
+		if all.any(func(s: Dictionary) -> bool: return (s.get("cover", {}) as Dictionary).has(town["id"])):
 			town["served"] = int(town.get("served", 0)) + (qty if cargo_id == "passengers" or cargo_id == "mail" else qty * 2)
 
 
