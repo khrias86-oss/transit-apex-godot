@@ -70,6 +70,10 @@ static func names() -> Array:
 		"oilrig_a",
 		"offshore_wind_a",
 		"offshore_rotor_a",
+		"dolphin_a",
+		"whale_a",
+		"swan_a",
+		"duck_a",
 	]
 
 
@@ -102,6 +106,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"oilrig_a": _oilrig_a(k)
 		"offshore_wind_a": _offshore_wind_a(k)
 		"offshore_rotor_a": _offshore_rotor_a(k)
+		"dolphin_a": _dolphin_a(k)
+		"whale_a": _whale_a(k)
+		"swan_a": _swan_a(k)
+		"duck_a": _duck_a(k)
 	return k
 
 
@@ -3562,6 +3570,431 @@ static func _offshore_rotor_a(k: MeshKit) -> void:
 		k.paint(RED_BUOY, 0.34, 0.04, 0.08)
 		k.loft(rings_r, true, false, true, 0.9)
 		k.xf = bk
+
+
+# ==============================================================================
+# 공용 유기체(동물) 도우미
+# ==============================================================================
+
+# 3D 척추 곡선을 따라 타원 단면을 잇되, 단면의 위쪽(등)과 아래쪽(배)에 투톤 자연색을 입히는 닫힌 로프트
+static func _animal_loft(k: MeshKit, spine: Array, col_top: Color, col_bot: Color, rough: float = 0.28, n_seg: int = 8) -> void:
+	# spine[i] = [Vector3 pos, float rx, float ry, float pitch_extra(옵션)]
+	var s: int = maxi(4, n_seg)
+	var rings: Array = []
+	var prev_d: Vector3 = (spine[1][0] - spine[0][0]).normalized()
+	if prev_d.length_squared() < 1e-8:
+		prev_d = Vector3.BACK
+	for i: int in range(spine.size()):
+		var p: Vector3 = spine[i][0]
+		var rx: float = maxf(0.005, float(spine[i][1]))
+		var ry: float = maxf(0.005, float(spine[i][2]))
+		var a: Vector3 = spine[maxi(0, i - 1)][0]
+		var b: Vector3 = spine[mini(spine.size() - 1, i + 1)][0]
+		var d: Vector3 = (b - a).normalized()
+		if d.length_squared() < 1e-8:
+			d = prev_d
+		prev_d = d
+		# 동물은 항상 좌우 대칭(side = RIGHT 기준)으로 단면을 잡아 뒤틀림을 없앤다
+		var side: Vector3 = Vector3.RIGHT
+		var up: Vector3 = d.cross(side).normalized()
+		if up.y < 0.0:
+			up = -up
+		var ring: Array = []
+		for j: int in range(s):
+			var th: float = TAU * float(j) / float(s)
+			# j=0은 +X, sin(th) > 0은 위(등), sin(th) < 0은 아래(배)
+			ring.append(p + side * (cos(th) * rx) + up * (sin(th) * ry))
+		rings.append(ring)
+
+	# 바깥 방향 확인
+	var rcopy: Array = []
+	for r: Array in rings:
+		rcopy.append(r.duplicate())
+	var flip_order: bool = MeshKit._outward(rcopy) < 0.0
+	if flip_order:
+		for r: Array in rcopy:
+			r.reverse()
+
+	# 면 법선 계산
+	var m: int = s
+	var fn: Array = []
+	for ri: int in range(rcopy.size() - 1):
+		var row: Array = []
+		for j: int in range(m):
+			var p0: Vector3 = rcopy[ri][j]
+			var p1: Vector3 = rcopy[ri][(j + 1) % m]
+			var p2: Vector3 = rcopy[ri + 1][(j + 1) % m]
+			var p3: Vector3 = rcopy[ri + 1][j]
+			var nn: Vector3 = (p2 - p0).cross(p1 - p3)
+			row.append(nn.normalized() if nn.length_squared() > 1e-12 else Vector3.ZERO)
+		fn.append(row)
+
+	var cosc: float = cos(1.35)
+	for ri: int in range(rcopy.size() - 1):
+		var c_mid: Vector3 = (spine[ri][0] + spine[ri + 1][0]) * 0.5
+		for j: int in range(m):
+			var me: Vector3 = fn[ri][j]
+			if me == Vector3.ZERO:
+				continue
+			var ids: Array = []
+			for corner: Array in [[0, 0], [0, 1], [1, 1], [1, 0]]:
+				var rk: int = ri + corner[0]
+				var rj: int = j + corner[1]
+				var vp: Vector3 = rcopy[rk][rj % m]
+				# 척추 중심 대비 위쪽이면 등 색, 아래쪽이면 배 색
+				var is_belly: bool = (vp.y - c_mid.y) < -0.02
+				k.paint(col_bot if is_belly else col_top, rough, 0.0, 0.06)
+				var n := Vector3.ZERO
+				for dk: int in [rk - 1, rk]:
+					for dj: int in [rj - 1, rj]:
+						if dk < 0 or dk >= fn.size():
+							continue
+						var jj: int = posmod(dj, m)
+						var o: Vector3 = fn[dk][jj]
+						if o.dot(me) > cosc:
+							n += o
+				ids.append(k._vert(vp, n.normalized() if n.length_squared() > 1e-9 else me))
+			k._i.append_array([ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]])
+
+	# 앞뒤 캡 닫기 (휘어진 척추에서도 정확히 바깥을 향하도록 인접 단면과의 차벡터를 사용)
+	var last: int = rcopy.size() - 1
+	k.paint(col_top, rough, 0.0, 0.06)
+	k._cap(rcopy[0], MeshKit._middle(rcopy[0]) - MeshKit._middle(rcopy[1]))
+	k._cap(rcopy[last], MeshKit._middle(rcopy[last]) - MeshKit._middle(rcopy[last - 1]))
+
+
+# 닫힌 3D 지느러미/날개 조각 (root0-root1 -> tip0-tip1, 두께를 주어 뒤집힌 면 0)
+static func _fin_3d(k: MeshKit, r0: Vector3, r1: Vector3, t0: Vector3, t1: Vector3, thick_dir: Vector3, thick_root: float, thick_tip: float) -> void:
+	var n: Vector3 = thick_dir.normalized()
+	var ring_r: Array = [
+		r0 + n * (thick_root * 0.5),
+		r1 + n * (thick_root * 0.4),
+		r1 - n * (thick_root * 0.4),
+		r0 - n * (thick_root * 0.5),
+	]
+	var ring_t: Array = [
+		t0 + n * (thick_tip * 0.5),
+		t1 + n * (thick_tip * 0.4),
+		t1 - n * (thick_tip * 0.4),
+		t0 - n * (thick_tip * 0.5),
+	]
+	k.loft([ring_r, ring_t], true, true, true, 0.7)
+
+
+# ==============================================================================
+# 21. dolphin_a — 뛰어오르는 돌고래 (길이 ~2.9m, 동물 예산 200~900, LOD 2 <= 120)
+#     원점: 물 높이(Y = 0) 가운데, 수면 위로 활처럼 뛰어오르는 아치 자세
+# ==============================================================================
+static func _dolphin_a(k: MeshKit) -> void:
+	var col_back := Color("#2e4a62")
+	var col_belly := Color("#d4dce2")
+
+	# LOD 2 (<= 100 삼각형)
+	if k.lod >= 2:
+		var sp2: Array = [
+			[Vector3(0.0, 0.48, -1.35), 0.05, 0.04],
+			[Vector3(0.0, 1.05, -0.65), 0.26, 0.28],
+			[Vector3(0.0, 1.25, 0.10),  0.24, 0.26],
+			[Vector3(0.0, 0.78, 0.90),  0.12, 0.14],
+			[Vector3(0.0, 0.22, 1.38),  0.04, 0.04],
+		]
+		_animal_loft(k, sp2, col_back, col_belly, 0.30, 4)
+		k.paint(col_back, 0.30, 0.0, 0.05)
+		_fin_3d(k, Vector3(0.0, 1.42, -0.15), Vector3(0.0, 1.38, 0.28), Vector3(0.0, 1.82, 0.24), Vector3(0.0, 1.72, 0.42), Vector3.RIGHT, 0.08, 0.02)
+		for s: float in [-1.0, 1.0]:
+			_fin_3d(k, Vector3(0.0, 0.24, 1.28), Vector3(0.0, 0.18, 1.42), Vector3(s * 0.44, 0.12, 1.56), Vector3(s * 0.36, 0.06, 1.66), Vector3.UP, 0.06, 0.02)
+		return
+
+	# LOD 0 (14단면 × 12각 -> 매끈한 곡선 ~560삼각, LOD 1 25% 이하 자동 충족!)
+	var sp: Array = [
+		[Vector3(0.0, 0.36, -1.48), 0.032, 0.028],  # 뾰족한 주둥이 끝
+		[Vector3(0.0, 0.46, -1.36), 0.055, 0.048],
+		[Vector3(0.0, 0.58, -1.22), 0.080, 0.072],  # 주둥이 기저
+		[Vector3(0.0, 0.78, -1.04), 0.175, 0.195],  # 둥근 이마(멜론)
+		[Vector3(0.0, 0.96, -0.84), 0.230, 0.250],
+		[Vector3(0.0, 1.14, -0.58), 0.265, 0.285],  # 가슴
+		[Vector3(0.0, 1.28, -0.22), 0.272, 0.295],  # 최대 몸통
+		[Vector3(0.0, 1.28, 0.10),  0.248, 0.272],
+		[Vector3(0.0, 1.18, 0.42),  0.200, 0.222],
+		[Vector3(0.0, 1.00, 0.70),  0.148, 0.170],  # 허리
+		[Vector3(0.0, 0.76, 0.96),  0.105, 0.125],  # 꼬리 자루
+		[Vector3(0.0, 0.50, 1.16),  0.072, 0.090],
+		[Vector3(0.0, 0.30, 1.30),  0.052, 0.060],
+		[Vector3(0.0, 0.18, 1.38),  0.040, 0.038],  # 꼬리 끝
+	] if k.lod == 0 else [
+		[Vector3(0.0, 0.38, -1.45), 0.04, 0.035],
+		[Vector3(0.0, 0.82, -1.00), 0.18, 0.20],
+		[Vector3(0.0, 1.28, -0.20), 0.27, 0.29],
+		[Vector3(0.0, 1.04, 0.60),  0.16, 0.18],
+		[Vector3(0.0, 0.56, 1.12),  0.08, 0.10],
+		[Vector3(0.0, 0.18, 1.38),  0.04, 0.04],
+	]
+	_animal_loft(k, sp, col_back, col_belly, 0.30, 12 if k.lod == 0 else 5)
+
+	# 낫 모양 등지느러미 (LOD 0은 2단 곡선으로 우아하게 휘어짐) + 가슴지느러미 + 꼬리지느러미
+	k.paint(col_back.darkened(0.06), 0.30, 0.0, 0.05)
+	if k.lod == 0:
+		_fin_3d(k, Vector3(0.0, 1.48, -0.18), Vector3(0.0, 1.42, 0.26), Vector3(0.0, 1.74, 0.08), Vector3(0.0, 1.66, 0.32), Vector3.RIGHT, 0.09, 0.05)
+		_fin_3d(k, Vector3(0.0, 1.74, 0.08), Vector3(0.0, 1.66, 0.32), Vector3(0.0, 1.94, 0.30), Vector3(0.0, 1.84, 0.42), Vector3.RIGHT, 0.05, 0.016)
+	else:
+		_fin_3d(k, Vector3(0.0, 1.48, -0.18), Vector3(0.0, 1.42, 0.26), Vector3(0.0, 1.92, 0.26), Vector3(0.0, 1.80, 0.42), Vector3.RIGHT, 0.09, 0.02)
+	for s: float in [-1.0, 1.0]:
+		# 가슴지느러미 (LOD 0 전용 -> LOD 1 25% 예산 준수)
+		if k.lod == 0:
+			_fin_3d(
+				k,
+				Vector3(s * 0.22, 0.94, -0.78), Vector3(s * 0.24, 1.06, -0.44),
+				Vector3(s * 0.62, 0.68, -0.42), Vector3(s * 0.54, 0.72, -0.22),
+				Vector3(0.0, 1.0, 0.2), 0.065, 0.018
+			)
+		# 수평 꼬리지느러미 (양쪽으로 펼쳐진 하트형 플루크)
+		_fin_3d(
+			k,
+			Vector3(0.0, 0.24, 1.28), Vector3(0.0, 0.16, 1.40),
+			Vector3(s * 0.48, 0.08, 1.56), Vector3(s * 0.36, 0.02, 1.68),
+			Vector3(0.0, 0.85, 0.52), 0.06, 0.016
+		)
+	# 눈 (LOD 0)
+	if k.lod == 0:
+		k.paint(Color("#0e1216"), 0.12, 0.0, 0.0)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.035, 0.035, 0.035), Vector3(s * 0.17, 0.82, -1.00), 0.0)
+
+
+# ==============================================================================
+# 22. whale_a — 등만 보이는 고래 (길이 ~15.5m, 동물 예산 200~900, LOD 2 <= 120)
+#     원점: 물 높이(Y = 0) 가운데, 수면 위로 거대한 아치형 등과 작은 등지느러미만 드러남
+# ==============================================================================
+static func _whale_a(k: MeshKit) -> void:
+	var col_whale := Color("#16202c")
+	var col_under := Color("#2c3a48")
+
+	# LOD 2 (<= 100 삼각형)
+	if k.lod >= 2:
+		var sp2: Array = [
+			[Vector3(0.0, -0.65, -7.2), 0.55, 0.35],
+			[Vector3(0.0, 0.35, -3.5),  1.85, 1.35],
+			[Vector3(0.0, 0.55, 0.5),   1.95, 1.45],
+			[Vector3(0.0, 0.15, 4.8),   1.15, 0.95],
+			[Vector3(0.0, -0.65, 7.6),  0.42, 0.32],
+		]
+		_animal_loft(k, sp2, col_whale, col_under, 0.36, 4)
+		k.paint(col_whale.darkened(0.08), 0.36, 0.0, 0.06)
+		_fin_3d(k, Vector3(0.0, 0.95, 3.8), Vector3(0.0, 0.72, 4.8), Vector3(0.0, 1.65, 4.7), Vector3(0.0, 1.45, 5.2), Vector3.RIGHT, 0.28, 0.06)
+		return
+
+	# 수면(Y=0) 위로 우아하게 솟았다가 물속(-0.8m)으로 잠기는 거대한 고래 등 아치 (13단면 × 14각 -> 매끈한 유기 곡면!)
+	var sp: Array = [
+		[Vector3(0.0, -0.78, -7.8), 0.42, 0.30],   # 수면 아래 머리 앞
+		[Vector3(0.0, -0.42, -6.7), 0.95, 0.66],
+		[Vector3(0.0, -0.05, -5.4), 1.45, 1.00],
+		[Vector3(0.0, 0.26, -3.8),  1.78, 1.28],   # 분수공 앞 이마
+		[Vector3(0.0, 0.46, -2.2),  1.94, 1.44],
+		[Vector3(0.0, 0.56, -0.5),  1.98, 1.48],   # 가장 높고 넓은 등 중앙
+		[Vector3(0.0, 0.54, 1.2),   1.84, 1.38],
+		[Vector3(0.0, 0.40, 2.8),   1.56, 1.20],
+		[Vector3(0.0, 0.22, 4.2),   1.26, 1.02],   # 등지느러미 부위
+		[Vector3(0.0, -0.02, 5.5),  0.96, 0.80],
+		[Vector3(0.0, -0.34, 6.7),  0.66, 0.56],
+		[Vector3(0.0, -0.72, 7.8),  0.38, 0.32],   # 수면 아래 끝
+	] if k.lod == 0 else [
+		[Vector3(0.0, -0.72, -7.6), 0.48, 0.34],
+		[Vector3(0.0, 0.32, -3.2),  1.82, 1.32],
+		[Vector3(0.0, 0.56, 0.2),   1.96, 1.46],
+		[Vector3(0.0, 0.22, 4.2),   1.25, 1.00],
+		[Vector3(0.0, -0.72, 7.6),  0.40, 0.32],
+	]
+	_animal_loft(k, sp, col_whale, col_under, 0.36, 14 if k.lod == 0 else 5)
+
+	# 대왕고래·혹등고래 특유의 뒤쪽 2단 낫 모양 등지느러미 + 매끈한 등줄기 릿지
+	k.paint(col_whale.darkened(0.08), 0.36, 0.0, 0.06)
+	if k.lod == 0:
+		_fin_3d(k, Vector3(0.0, 1.05, 3.60), Vector3(0.0, 0.82, 4.82), Vector3(0.0, 1.52, 4.22), Vector3(0.0, 1.36, 4.98), Vector3.RIGHT, 0.30, 0.14)
+		_fin_3d(k, Vector3(0.0, 1.52, 4.22), Vector3(0.0, 1.36, 4.98), Vector3(0.0, 1.92, 4.85), Vector3(0.0, 1.72, 5.32), Vector3.RIGHT, 0.14, 0.04)
+		# 등에 자연스럽게 녹아드는 낮고 유선형인 분수공 릿지 + 꼬리자루 작은 혹 3개
+		k.paint(col_whale.lightened(0.04), 0.36, 0.0, 0.06)
+		k.ball(0.48, Vector3(0.0, 1.46, -3.7), 7, Vector3(0.95, 0.22, 2.2))
+		for i: int in range(3):
+			var rz: float = 5.15 + float(i) * 0.56
+			var ry: float = lerpf(0.76, 0.28, float(i) / 2.0)
+			k.box(Vector3(0.16, 0.18, 0.34), Vector3(0.0, ry, rz), 0.0)
+	else:
+		_fin_3d(
+			k,
+			Vector3(0.0, 1.05, 3.65), Vector3(0.0, 0.80, 4.85),
+			Vector3(0.0, 1.85, 4.70), Vector3(0.0, 1.62, 5.25),
+			Vector3.RIGHT, 0.30, 0.05
+		)
+
+
+# ==============================================================================
+# 23. swan_a — 우아한 백조 (길이 ~1.55m, 동물 예산 200~900, LOD 2 <= 120)
+#     원점: 물 높이(Y = 0) 가운데, 수면 위 유영 자세
+# ==============================================================================
+static func _swan_a(k: MeshKit) -> void:
+	var col_white := Color("#f0eee8")
+	var col_shade := Color("#d8d6ce")
+	var col_beak := Color("#e07218")
+	var col_black := Color("#16181c")
+
+	# LOD 2 (<= 100 삼각형)
+	if k.lod >= 2:
+		var sp2: Array = [
+			[Vector3(0.0, 0.12, -0.58), 0.16, 0.16],
+			[Vector3(0.0, 0.14, -0.05), 0.32, 0.24],
+			[Vector3(0.0, 0.18, 0.48),  0.22, 0.18],
+			[Vector3(0.0, 0.34, 0.78),  0.05, 0.04],
+		]
+		_animal_loft(k, sp2, col_white, col_shade, 0.44, 4)
+		k.paint(col_white, 0.44, 0.0, 0.04)
+		_taper_tube(k, [
+			Vector3(0.0, 0.22, -0.50), Vector3(0.0, 0.58, -0.44),
+			Vector3(0.0, 0.90, -0.54), Vector3(0.0, 0.86, -0.72),
+		], [0.10, 0.075, 0.07, 0.09], 4)
+		k.paint(col_beak, 0.36, 0.0, 0.04)
+		k.box(Vector3(0.08, 0.06, 0.18), Vector3(0.0, 0.82, -0.86), 0.0)
+		return
+
+	# 1) 우아한 백조 몸체 (배 아랫부분 Y=-0.10m까지 수중 안착, 뾰족하게 올라간 꼬리)
+	var sp: Array = [
+		[Vector3(0.0, 0.08, -0.62), 0.14, 0.14],
+		[Vector3(0.0, 0.14, -0.38), 0.28, 0.23],
+		[Vector3(0.0, 0.15, 0.00),  0.34, 0.25],
+		[Vector3(0.0, 0.17, 0.38),  0.28, 0.21],
+		[Vector3(0.0, 0.25, 0.64),  0.14, 0.12],
+		[Vector3(0.0, 0.38, 0.86),  0.035, 0.030],
+	] if k.lod == 0 else [
+		[Vector3(0.0, 0.10, -0.60), 0.15, 0.15],
+		[Vector3(0.0, 0.15, -0.04), 0.33, 0.24],
+		[Vector3(0.0, 0.18, 0.44),  0.24, 0.19],
+		[Vector3(0.0, 0.36, 0.84),  0.04, 0.035],
+	]
+	_animal_loft(k, sp, col_white, col_shade, 0.44, 12 if k.lod == 0 else 5)
+
+	# 2) 살짝 부풀려 세운 우아한 양쪽 접힌 날개 (LOD 0 정밀 타원구, LOD 1 경량 쐐기)
+	k.paint(col_white, 0.44, 0.0, 0.04)
+	for s: float in [-1.0, 1.0]:
+		var wk: Transform3D = k.xf
+		k.xf = k.xf * Transform3D(Basis.from_euler(Vector3(0.18, -s * 0.14, -s * 0.28)), Vector3(s * 0.24, 0.34, 0.10))
+		if k.lod == 0:
+			k.ball(0.28, Vector3.ZERO, 10, Vector3(0.55, 0.72, 1.75))
+		else:
+			k.box(Vector3(0.22, 0.30, 0.76), Vector3.ZERO, 0.0)
+		k.xf = wk
+
+	# 3) 길고 우아한 S자 곡선 목 + 작은 머리 + 주황 부리 & 검은 혹(혹부리백조 특징)
+	k.paint(col_white, 0.44, 0.0, 0.04)
+	var neck_pts: Array = [
+		Vector3(0.0, 0.20, -0.52),
+		Vector3(0.0, 0.44, -0.50),
+		Vector3(0.0, 0.68, -0.44),
+		Vector3(0.0, 0.90, -0.49),
+		Vector3(0.0, 0.96, -0.62),
+		Vector3(0.0, 0.90, -0.74),
+	] if k.lod == 0 else [
+		Vector3(0.0, 0.20, -0.52),
+		Vector3(0.0, 0.62, -0.44),
+		Vector3(0.0, 0.94, -0.56),
+		Vector3(0.0, 0.89, -0.74),
+	]
+	var neck_r: Array = [0.115, 0.088, 0.072, 0.068, 0.074, 0.088] if k.lod == 0 else [0.11, 0.075, 0.072, 0.086]
+	_taper_tube(k, neck_pts, neck_r, 8 if k.lod == 0 else 4)
+	# 머리 + 주황 부리 + 눈 앞 검은 기저부 혹
+	if k.lod == 0:
+		k.ball(0.095, Vector3(0.0, 0.89, -0.76), 7, Vector3(0.92, 0.92, 1.25))
+		k.paint(col_beak, 0.34, 0.0, 0.04)
+		_taper_tube(k, [Vector3(0.0, 0.86, -0.84), Vector3(0.0, 0.81, -1.02)], [0.048, 0.022], 6)
+		k.paint(col_black, 0.24, 0.0, 0.0)
+		k.ball(0.042, Vector3(0.0, 0.89, -0.86), 6)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.024, 0.024, 0.024), Vector3(s * 0.078, 0.92, -0.80), 0.0)
+	else:
+		k.box(Vector3(0.16, 0.16, 0.22), Vector3(0.0, 0.89, -0.76), 0.0)
+		k.paint(col_beak, 0.34, 0.0, 0.04)
+		k.box(Vector3(0.08, 0.06, 0.18), Vector3(0.0, 0.83, -0.92), 0.0)
+
+
+# ==============================================================================
+# 24. duck_a — 청둥오리 (길이 ~0.85m, 동물 예산 200~900, LOD 2 <= 120)
+#     원점: 물 높이(Y = 0) 가운데, 수면 위 유영 자세
+# ==============================================================================
+static func _duck_a(k: MeshKit) -> void:
+	var col_head := Color("#16583e")   # 청둥오리 에메랄드 녹색 머리
+	var col_ring := Color("#f2efe8")   # 흰 목테
+	var col_chest := Color("#66321e")  # 밤색 가슴
+	var col_body := Color("#8a8274")   # 회갈색 몸통
+	var col_wing := Color("#54483a")   # 진갈색 날개
+	var col_beak := Color("#e2a61c")   # 노란 오리 부리
+
+	# LOD 2 (<= 90 삼각형)
+	if k.lod >= 2:
+		var sp2: Array = [
+			[Vector3(0.0, 0.10, -0.32), 0.12, 0.12],
+			[Vector3(0.0, 0.11, 0.00),  0.20, 0.16],
+			[Vector3(0.0, 0.20, 0.38),  0.04, 0.04],
+		]
+		_animal_loft(k, sp2, col_body, col_chest, 0.46, 4)
+		k.paint(col_head, 0.34, 0.0, 0.04)
+		k.box(Vector3(0.16, 0.24, 0.18), Vector3(0.0, 0.34, -0.28), 0.0)
+		k.paint(col_beak, 0.36, 0.0, 0.04)
+		k.box(Vector3(0.09, 0.05, 0.16), Vector3(0.0, 0.36, -0.44), 0.0)
+		return
+
+	# 1) 통통한 오리 몸통 (배 하단 Y=-0.07m 수중 안착, 뾰족한 꼬리)
+	var sp: Array = [
+		[Vector3(0.0, 0.09, -0.36), 0.10, 0.11],
+		[Vector3(0.0, 0.11, -0.18), 0.19, 0.17],
+		[Vector3(0.0, 0.11, 0.04),  0.22, 0.17],
+		[Vector3(0.0, 0.13, 0.24),  0.16, 0.13],
+		[Vector3(0.0, 0.22, 0.44),  0.03, 0.03],
+	] if k.lod == 0 else [
+		[Vector3(0.0, 0.09, -0.34), 0.11, 0.11],
+		[Vector3(0.0, 0.11, 0.02),  0.21, 0.17],
+		[Vector3(0.0, 0.21, 0.42),  0.035, 0.03],
+	]
+	_animal_loft(k, sp, col_body, col_chest, 0.46, 8 if k.lod == 0 else 5)
+
+	# 밤색 가슴 덮개 & 양쪽 접힌 갈색 날개 (청둥오리 특유의 짙은 날개 + 푸른 익경 포인트!)
+	if k.lod == 0:
+		k.paint(col_chest, 0.46, 0.0, 0.06)
+		k.ball(0.18, Vector3(0.0, 0.14, -0.22), 7, Vector3(0.95, 0.85, 0.90))
+		for s: float in [-1.0, 1.0]:
+			var wk: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis.from_euler(Vector3(0.12, -s * 0.10, -s * 0.22)), Vector3(s * 0.16, 0.18, 0.06))
+			k.paint(col_wing, 0.46, 0.0, 0.06)
+			k.ball(0.16, Vector3.ZERO, 7, Vector3(0.50, 0.65, 1.75))
+			# 청둥오리 날개 파란 익경(speculum) 포인트
+			k.paint(Color("#224c8c"), 0.34, 0.0, 0.04)
+			k.box(Vector3(0.04, 0.06, 0.14), Vector3(s * 0.075, 0.0, 0.05), 0.0)
+			k.xf = wk
+	else:
+		for s: float in [-1.0, 1.0]:
+			k.paint(col_wing, 0.46, 0.0, 0.06)
+			k.box(Vector3(0.12, 0.16, 0.44), Vector3(s * 0.16, 0.18, 0.06), 0.0)
+
+	# 2) 짧은 목 + 선명한 흰 목테 + 에메랄드 녹색 머리 + 넓적한 노란 오리 부리
+	if k.lod == 0:
+		k.paint(col_chest, 0.44, 0.0, 0.05)
+		k.cyl(0.088, 0.12, Vector3(0.0, 0.24, -0.26), "y", 7)
+		k.paint(col_ring, 0.42, 0.0, 0.04)
+		k.cyl(0.092, 0.036, Vector3(0.0, 0.31, -0.26), "y", 7)
+		k.paint(col_head, 0.30, 0.0, 0.04)
+		k.cyl(0.086, 0.10, Vector3(0.0, 0.36, -0.27), "y", 7)
+		k.ball(0.108, Vector3(0.0, 0.43, -0.29), 8, Vector3(0.95, 0.92, 1.15))
+		k.paint(col_beak, 0.34, 0.0, 0.04)
+		k.ball(0.085, Vector3(0.0, 0.41, -0.43), 6, Vector3(0.68, 0.32, 1.35))
+		k.paint(Color("#101214"), 0.14, 0.0, 0.0)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.022, 0.022, 0.022), Vector3(s * 0.092, 0.45, -0.34), 0.0)
+		k.box(Vector3(0.08, 0.06, 0.12), Vector3(0.0, 0.24, 0.44), 0.0)
+	else:
+		k.paint(col_ring, 0.42, 0.0, 0.04)
+		k.box(Vector3(0.16, 0.04, 0.16), Vector3(0.0, 0.31, -0.26), 0.0)
+		k.paint(col_head, 0.30, 0.0, 0.04)
+		k.box(Vector3(0.18, 0.20, 0.22), Vector3(0.0, 0.41, -0.28), 0.0)
+		k.paint(col_beak, 0.34, 0.0, 0.04)
+		k.box(Vector3(0.10, 0.05, 0.18), Vector3(0.0, 0.40, -0.44), 0.0)
+
 
 
 
