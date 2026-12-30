@@ -482,3 +482,4 @@ UI_RENEW_NOTE,헌 차 값을 뺀 차액만 냅니다. 새 열차가 더 길면 �
 UI_MIXED,이 노선에는 서로 다른 차량이 섞여 다닙니다.,Different vehicles are running on this line.
 UI_MIXED_FIX,한 종류로 맞추기,Make them all the same
 UI_BUY_MORE,한 대 더 넣기 %s,Add one more %s
+UI_ALBUM_HAVE,모은 카드,Cards found

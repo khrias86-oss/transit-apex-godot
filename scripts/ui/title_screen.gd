@@ -144,7 +144,17 @@ func _menu(s: Vector2) -> VBoxContainer:
 	if slim:
 		name_l.add_theme_font_size_override("font_size", 16)
 		sub.free()
-	var items: Array = [name_l, UiKit.col([who, bar], 4)] if slim else [name_l, sub, UiKit.col([who, bar], 4)]
+	var tall: bool = s.y > s.x
+	var items: Array = []
+	if tall:
+		# 세로로 든 휴대폰에서는 이름과 경력을 한 줄에 두어 아래 내용에 자리를 내준다
+		sub.free()
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		items = [UiKit.col([UiKit.row([name_l, who]), bar], 5)]
+	elif slim:
+		items = [name_l, UiKit.col([who, bar], 4)]
+	else:
+		items = [name_l, sub, UiKit.col([who, bar], 4)]
 	if can_resume:
 		items.append(UiKit.button(tr("UI_RESUME"), func() -> void:
 			close()
@@ -170,14 +180,14 @@ func _menu(s: Vector2) -> VBoxContainer:
 
 # ===== 캠페인 =====
 func _campaign(body: VBoxContainer, s: Vector2) -> void:
-	var acts := HFlowContainer.new()
+	var acts: Array = []
 	for c: Dictionary in Campaign.CHAPTERS:
 		var done: int = Campaign.MISSIONS.filter(func(m: Dictionary) -> bool: return m["chapter"] == c["id"] and (Career.d["medals"] as Dictionary).has(m["id"])).size()
-		acts.add_child(UiKit.button("%s  %d/4" % [Cast.t(c["title"]).get_slice(" · ", 0), done], func() -> void:
-			chapter = c["id"]
-			picked = ""
-			show_page(), "On" if chapter == int(c["id"]) else ""))
-	body.add_child(acts)
+		acts.append([str(c["id"]), "%s %d/4" % [Cast.t(c["title"]).get_slice(" · ", 0), done]])
+	body.add_child(UiKit.tabs(acts, str(chapter), func(id: String) -> void:
+		chapter = int(id)
+		picked = ""
+		show_page()))
 	var ch: Dictionary = Campaign.CHAPTERS[chapter - 1]
 	body.add_child(UiKit.row([UiKit.label(Cast.t(ch["title"]).get_slice(" · ", 1), "Title"), UiKit.label(ch["years"], "Dim")]))
 	for m: Dictionary in Campaign.MISSIONS:
@@ -356,18 +366,24 @@ func _career(body: VBoxContainer) -> void:
 	for id: String in Perks.LIST:
 		var p: Dictionary = Perks.LIST[id]
 		var have: bool = on.has(id)
-		var b: Button = UiKit.button("%s\n%s" % [Cast.t(p["name"]), Cast.t(p["text"]) if lv >= int(p["level"]) else tr("UI_LEVEL_NEED") % int(p["level"])], func() -> void:
+		var ready_now: bool = lv >= int(p["level"])
+		var name_l: Label = UiKit.label(Cast.t(p["name"]), "Strong")
+		var words: VBoxContainer = UiKit.col([name_l, UiKit.label(Cast.t(p["text"]) if ready_now else tr("UI_LEVEL_NEED") % int(p["level"]), "Dim", true)], 1)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b: Button = UiKit.button(tr("UI_S_ON") if have else tr("UI_S_OFF"), func() -> void:
 			if have:
 				on.erase(id)
 			elif on.size() < slots:
 				on.append(id)
 			Career.d["perks"] = on
 			Career.save_file()
-			show_page(), "On" if have else "", "", true)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.disabled = lv < int(p["level"]) or (not have and on.size() >= slots)
-		b.custom_minimum_size.y = 54
-		body.add_child(b)
+			show_page(), "On" if have else "")
+		b.custom_minimum_size = Vector2(64, 44)
+		b.disabled = not ready_now or (not have and on.size() >= slots)
+		var line: HBoxContainer = UiKit.row([words, b], 10)
+		line.modulate.a = 1.0 if ready_now else 0.55
+		body.add_child(line)
+		body.add_child(UiKit.rule())
 
 
 func _badges(body: VBoxContainer, s: Vector2) -> void:
@@ -375,7 +391,17 @@ func _badges(body: VBoxContainer, s: Vector2) -> void:
 	body.add_child(UiKit.row([UiKit.label(tr("UI_T_BADGES"), "Title"), UiKit.label("%d / %d" % [got.size(), Badges.all().size()], "Dim")]))
 	var grid := GridContainer.new()
 	grid.columns = 3 if s.x > 1000.0 else (2 if s.x > 640.0 else 1)
-	for b: Dictionary in Badges.all():
+	# 곧 이룰 것부터, 이미 이룬 것은 뒤로
+	var list: Array = Badges.all().duplicate()
+	var part: Dictionary = {}
+	for b: Dictionary in list:
+		part[b["id"]] = -1.0 if got.has(b["id"]) else clampf(float(Badges.value(hud.engine, b, Career.d)) / maxf(1.0, float(b["target"])), 0.0, 1.0)
+	var order: Dictionary = {}
+	for i: int in range(list.size()):
+		order[list[i]["id"]] = i
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return part[x["id"]] > part[y["id"]] if part[x["id"]] != part[y["id"]] else order[x["id"]] < order[y["id"]])
+	for b: Dictionary in list:
 		var have: bool = got.has(b["id"])
 		var pic := TextureRect.new()
 		pic.texture = UiKit.icon(b["icon"])
@@ -390,9 +416,11 @@ func _badges(body: VBoxContainer, s: Vector2) -> void:
 			bar.custom_minimum_size.y = 4
 			bar.max_value = float(b["target"])
 			bar.value = float(Badges.value(hud.engine, b, Career.d))
-			items.append(bar)
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			items.append(UiKit.row([bar, UiKit.label("%d%%" % int(float(part[b["id"]]) * 100.0), "Dim")], 8))
 		var card: PanelContainer = UiKit.card([UiKit.row([pic, UiKit.col(items, 3)], 10)])
-		card.modulate.a = 1.0 if have else 0.72
+		card.modulate.a = 1.0 if have or float(part[b["id"]]) > 0.0 else 0.72
 		grid.add_child(card)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(grid)
@@ -400,14 +428,18 @@ func _badges(body: VBoxContainer, s: Vector2) -> void:
 
 func _album(body: VBoxContainer, s: Vector2) -> void:
 	var got: Dictionary = Career.d["cards"]
-	var tabs := HFlowContainer.new()
+	var sets: Array = []
+	var shown: Array = []
 	for st: Dictionary in Album.SETS:
 		var mine: Array = Album.all().filter(func(c: Dictionary) -> bool: return c["set"] == st["id"])
-		var n: int = mine.filter(func(c: Dictionary) -> bool: return got.has(c["id"])).size()
-		tabs.add_child(UiKit.button("%s  %d/%d" % [Cast.t(st["name"]), n, mine.size()], func() -> void:
-			album_set = st["id"]
-			show_page(), "On" if album_set == st["id"] else ""))
-	body.add_child(tabs)
+		sets.append([st["id"], Cast.t(st["name"])])
+		if st["id"] == album_set:
+			shown = mine
+	body.add_child(UiKit.tabs(sets, album_set, func(id: String) -> void:
+		album_set = id
+		show_page()))
+	var have_n: int = shown.filter(func(c: Dictionary) -> bool: return got.has(c["id"])).size()
+	body.add_child(UiKit.meter(tr("UI_ALBUM_HAVE"), float(have_n), float(shown.size()), "%d / %d" % [have_n, shown.size()], UiKit.GOLD))
 	var grid := GridContainer.new()
 	grid.columns = 4 if s.x > 1000.0 else (3 if s.x > 700.0 else 2)
 	for c: Dictionary in Album.all():
@@ -415,10 +447,12 @@ func _album(body: VBoxContainer, s: Vector2) -> void:
 			continue
 		var have: bool = got.has(c["id"])
 		var items: Array = []
-		if have and c["set"] == "vehicle":
+		if c["set"] == "vehicle":
 			var ph: VehiclePhoto = VehiclePhoto.of_spec(c["key"], Vector2(120, 78))
 			ph.spin = false
 			ph.once()
+			if not have:
+				ph.modulate = Color(0.0, 0.0, 0.0, 0.75)   # 아직 못 만난 차는 그림자만
 			items.append(ph)
 		items.append(UiKit.label(Album.title(c) if have else "?", "Strong", true))
 		if have and ResourceLoader.exists("res://scripts/content/lore.gd"):
@@ -450,7 +484,10 @@ func _arcade(body: VBoxContainer) -> void:
 		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var b: Button = UiKit.button(tr("UI_BEGIN") if open_now else tr("UI_LEVEL_NEED") % int(g["level"]), func() -> void: hud.play_arcade(g["id"]), "Primary", "play")
 		b.disabled = not open_now
-		body.add_child(UiKit.card([UiKit.row([head, stars]), UiKit.label(Cast.t(g["text"]), "Dim", true), UiKit.stat(tr("UI_AR_BEST"), str(best)), b]))
+		b.custom_minimum_size.x = 140
+		var record: Label = UiKit.label("%s  %d" % [tr("UI_AR_BEST"), best], "Dim")
+		record.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(UiKit.card([UiKit.row([head, stars]), UiKit.label(Cast.t(g["text"]), "Dim", true), UiKit.row([record, b])]))
 
 
 func _settings(body: VBoxContainer) -> void:
