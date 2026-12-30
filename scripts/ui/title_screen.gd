@@ -60,7 +60,7 @@ func _keep_picked(rail: ScrollContainer) -> void:
 	if not is_instance_valid(rail) or rail.get_child_count() == 0:
 		return
 	for b: Node in rail.get_child(0).get_children():
-		if b is Button and (b as Button).theme_type_variation == "On":
+		if b is Button and (b as Button).theme_type_variation == "TabOn":
 			rail.ensure_control_visible(b)
 
 
@@ -97,18 +97,17 @@ func show_page() -> void:
 	menu.size_flags_horizontal = Control.SIZE_FILL
 	menu.custom_minimum_size.x = 0.0 if tall else (140.0 if s.x < 660.0 else clampf(s.x * 0.24, 184.0, 270.0))
 	var body: VBoxContainer = UiKit.col([], 10)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll := TouchScroll.new()
+	scroll.live = func() -> bool: return visible and not hud._modal.visible
 	scroll.add_child(body)
 	var split: BoxContainer = VBoxContainer.new() if tall else HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
 	if tall:
 		split.add_child(menu)
 	else:
-		var rail := ScrollContainer.new()
-		rail.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var rail := TouchScroll.new()
+		rail.live = scroll.live
+		rail.size_flags_horizontal = Control.SIZE_FILL
 		rail.custom_minimum_size.x = menu.custom_minimum_size.x
 		menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rail.add_child(menu)
@@ -152,14 +151,18 @@ func _menu(s: Vector2) -> VBoxContainer:
 			resumed.emit(), "Primary", "play"))
 	var tabs: Array = []
 	for t: Array in [["campaign", "goal"], ["trials", "signal"], ["free", "map"], ["career", "company"], ["badges", "check"], ["album", "save"], ["arcade", "play"], ["settings", "wrench"]]:
-		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "On" if page == t[0] else "", t[1] if s.x > s.y else "")
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if s.x > s.y else HORIZONTAL_ALIGNMENT_CENTER
+		var b: Button = UiKit.button(tr("UI_T_" + String(t[0]).to_upper()), func() -> void: _go(t[0]), "TabOn" if page == t[0] else "Tab", t[1], s.y > s.x)
+		if s.x > s.y:
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_constant_override("h_separation", 10)
+			b.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
+		else:
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			b.custom_minimum_size.y = 50
 		tabs.append(b)
 	if s.y > s.x:
-		var flow := HFlowContainer.new()
-		for b: Button in tabs:
-			flow.add_child(b)
-		items.append(flow)
+		items.append(UiKit.grid(4, tabs, 3))
 	else:
 		items.append_array(tabs)
 	return UiKit.col(items, 8)
@@ -221,10 +224,9 @@ func _mission(m: Dictionary, wide: bool) -> Control:
 	var card: PanelContainer = UiKit.card(items)
 	card.modulate.a = 1.0 if open_now else 0.5
 	if open_now and not wide:
-		card.gui_input.connect(func(e: InputEvent) -> void:
-			if e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-				picked = m["id"]
-				show_page.call_deferred())
+		UiKit.on_tap(card, func() -> void:
+			picked = m["id"]
+			show_page.call_deferred())
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
 	return card
 
@@ -425,9 +427,7 @@ func _album(body: VBoxContainer, s: Vector2) -> void:
 		var card: PanelContainer = UiKit.card(items)
 		card.modulate.a = 1.0 if have else 0.5
 		if have and c["set"] == "vehicle":
-			card.gui_input.connect(func(e: InputEvent) -> void:
-				if e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-					hud.show_spec(c["key"]))
+			UiKit.on_tap(card, func() -> void: hud.show_spec(c["key"]))
 			card.mouse_filter = Control.MOUSE_FILTER_PASS
 		grid.add_child(card)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL

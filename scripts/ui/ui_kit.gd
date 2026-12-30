@@ -50,21 +50,44 @@ static func theme() -> Theme:
 	for v: Array in [["Primary", GOLD, INK], ["Danger", Color("#8f2f2b"), TEXT], ["On", Color("#2f6fa8"), TEXT], ["Ghost", Color(1, 1, 1, 0.0), TEXT]]:
 		th.set_type_variation(v[0], "Button")
 		_button(th, v[0], v[1], v[2], bold if v[0] == "Primary" else medium)
+	for v: Array in [["Tab", Color(1, 1, 1, 0.0), DIM], ["TabOn", Color("#33506f"), TEXT], ["Tile", Color("#20344c"), TEXT], ["Row", Color(1, 1, 1, 0.0), TEXT]]:
+		th.set_type_variation(v[0], "Button")
+		_button(th, v[0], v[1], v[2], bold if v[0] == "TabOn" else medium)
+		th.set_font_size("font_size", v[0], SIZE_SMALL)
+		th.set_constant("v_separation", v[0], 3)
+		for st: String in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBoxFlat = th.get_stylebox(st, v[0])
+			sb.set_corner_radius_all(8)
+			sb.content_margin_left = 4
+			sb.content_margin_right = 4
+			sb.content_margin_top = 6
+			sb.content_margin_bottom = 6
 	# 오른쪽 메뉴: 낮은 화면(iPhone 가로)에서도 다섯 개가 들어가게 위아래 여백을 줄인다
-	for v: Array in [["Rail", RAISED], ["RailOn", Color("#2f6fa8")]]:
+	for v: Array in [["Rail", Color(1, 1, 1, 0.0)], ["RailOn", Color("#33506f")]]:
 		th.set_type_variation(v[0], "Button")
 		_button(th, v[0], v[1], TEXT, medium)
 		for st: String in ["normal", "hover", "pressed", "disabled"]:
 			var sb: StyleBoxFlat = th.get_stylebox(st, v[0])
-			sb.content_margin_top = 5
-			sb.content_margin_bottom = 5
+			sb.content_margin_top = 4
+			sb.content_margin_bottom = 3
 			sb.content_margin_left = 4
 			sb.content_margin_right = 4
-		th.set_constant("v_separation", v[0], 2)
+		th.set_constant("v_separation", v[0], 0)
+		th.set_constant("icon_max_width", v[0], 20)
 	th.set_constant("separation", "HBoxContainer", 8)
 	th.set_constant("separation", "VBoxContainer", 8)
 	th.set_constant("h_separation", "GridContainer", 8)
 	th.set_constant("v_separation", "GridContainer", 8)
+	# 가는 스크롤 막대. 어디를 끌어도 움직이므로 자리만 알려 주면 된다
+	var lane: StyleBoxFlat = box(Color(1, 1, 1, 0.0), 0, 0)
+	lane.content_margin_left = 5
+	lane.content_margin_right = 5
+	th.set_stylebox("scroll", "VScrollBar", lane)
+	for st: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		var g: StyleBoxFlat = box(Color(1, 1, 1, 0.42), 2, 0)
+		g.expand_margin_left = -7
+		g.expand_margin_right = 0
+		th.set_stylebox(st, "VScrollBar", g)
 	th.set_stylebox("grabber_area", "HSlider", box(GOLD, 6, 0))
 	th.set_stylebox("slider", "HSlider", box(Color(1, 1, 1, 0.18), 6, 6))
 	th.set_stylebox("background", "ProgressBar", box(Color(1, 1, 1, 0.14), 4, 0))
@@ -142,6 +165,98 @@ static func button(text: String, on_press: Callable, variation: String = "", ico
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(on_press)
 	return b
+
+
+# 눌리던 단추를 누르지 않은 것으로 되돌린다. 화면 밖에서 뗀 것으로 친다
+static func let_go(view: Viewport) -> void:
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.device = InputEvent.DEVICE_ID_EMULATION
+	up.position = Vector2(-900, -900)
+	up.global_position = up.position
+	view.push_input(up, true)
+
+
+# 단추가 아닌 상자를 눌렀을 때. 누른 자리에서 떼야 누른 것으로 친다(끌다가 뗀 것은 아니다)
+static func on_tap(c: Control, act: Callable) -> void:
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and Rect2(Vector2.ZERO, c.size).has_point(e.position):
+			act.call())
+
+
+# 나란히 놓은 갈래 단추. picks = [[열쇠, 이름, (그림)]…]
+static func tabs(picks: Array, now: String, on_pick: Callable) -> PanelContainer:
+	var line: HBoxContainer = row([], 3)
+	for p: Array in picks:
+		var b: Button = button(p[1], on_pick.bind(p[0]), "TabOn" if p[0] == now else "Tab", "", true)
+		b.custom_minimum_size.y = 36
+		b.name = "Tab_" + String(p[0])
+		line.add_child(b)
+	var wrap := PanelContainer.new()
+	wrap.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.28), 10, 3))
+	wrap.add_child(line)
+	return wrap
+
+
+# 그림이 위, 이름과 덧붙이는 말이 아래에 놓인 네모 단추
+static func tile(text: String, note: String, icon_name: String, on_press: Callable, look: String = "Tile") -> Button:
+	var b: Button = button(text if note == "" else "%s\n%s" % [text, note], on_press, look, icon_name, true)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.clip_text = true
+	b.custom_minimum_size = Vector2(0, 62.0 if note == "" else 78.0)
+	return b
+
+
+static func grid(columns: int, items: Array, gap: int = 6) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = columns
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", gap)
+	g.add_theme_constant_override("v_separation", gap)
+	for c: Control in items:
+		g.add_child(c)
+	return g
+
+
+static func pic(name: String, side: float, tone: Color = TEXT) -> TextureRect:
+	var p := TextureRect.new()
+	p.texture = icon(name)
+	p.custom_minimum_size = Vector2(side, side)
+	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p.modulate = tone
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+# 이름과 켬·끔
+static func switch(name: String, on: bool, act: Callable) -> HBoxContainer:
+	var l: Label = label(name, "", true)
+	var b: Button = button(TranslationServer.translate("UI_S_ON" if on else "UI_S_OFF"), act, "On" if on else "")
+	b.custom_minimum_size = Vector2(58, 36)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return row([l, b])
+
+
+# 가는 가로줄
+static func rule() -> ColorRect:
+	var r := ColorRect.new()
+	r.color = Color(1, 1, 1, 0.09)
+	r.custom_minimum_size.y = 1
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+# 견주어 보는 막대 한 줄: 이름, 길이, 값
+static func meter(name: String, value: float, top: float, text: String, color: Color) -> VBoxContainer:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 5
+	bar.max_value = maxf(1.0, top)
+	bar.value = absf(value)
+	bar.add_theme_stylebox_override("fill", box(color, 3, 0))
+	return col([stat(name, text, color), bar], 3)
 
 
 static func row(items: Array, gap: int = 8) -> HBoxContainer:

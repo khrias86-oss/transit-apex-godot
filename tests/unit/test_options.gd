@@ -76,3 +76,24 @@ func test_still_jumps_to_far_places() -> void:
 		rig._process(0.016)
 		assert_eq(rig.target_pos.distance_to(rig._target_goal) < 0.01, still)
 	(Career.d["options"] as Dictionary)["still"] = keep
+
+
+# 웹에는 대신 쓸 글꼴이 없다. 게임 글에 우리 글꼴이 모르는 글자가 있으면 화면에 네모로 나온다
+func test_every_letter_is_in_our_fonts() -> void:
+	var quoted := RegEx.create_from_string("\"(?:[^\"\\\\\\n]|\\\\.)*\"")
+	var fonts: Array = [load("res://assets/fonts/TransitSans-Medium.otf"), load("res://assets/fonts/TransitSans-Bold.otf")]
+	var seen: Dictionary = {}
+	for dir: String in ["res://scripts/ui", "res://scripts/engine", "res://scripts/content", "res://scripts/ext", "res://assets/i18n"]:
+		for f: String in DirAccess.get_files_at(dir):
+			if not f.get_extension() in ["gd", "csv"]:
+				continue
+			var text: String = FileAccess.get_file_as_string(dir.path_join(f))
+			if f.ends_with("gd"):
+				text = "".join(quoted.search_all(text).map(func(m: RegExMatch) -> String: return m.get_string()))
+			for i: int in range(text.length()):
+				var c: int = text.unicode_at(i)
+				if c > 126 and not seen.has(c):
+					seen[c] = f
+	assert_gt(seen.size(), 500)
+	var gone: Array = seen.keys().filter(func(c: int) -> bool: return fonts.any(func(x: Font) -> bool: return not x.has_char(c)))
+	assert_eq(gone.map(func(c: int) -> String: return "%s(%s)" % [char(c), seen[c]]), [], "글꼴에 없는 글자")

@@ -225,6 +225,12 @@ func _execute(comp: Dictionary, cmd: Dictionary) -> Dictionary:
 			return OpsSystem.cmd_buy_vehicle(self, comp, cmd["route_id"], cmd["spec_id"], int(cmd.get("cars", 0)))
 		"SELL_VEHICLE":
 			return OpsSystem.cmd_sell_vehicle(self, comp, cmd["vehicle_id"])
+		"TRAIN_BACK":
+			return Unstick.cmd_back(self, comp, cmd["vehicle_id"])
+		"TRAIN_HOME":
+			return Unstick.cmd_home(self, comp, cmd["vehicle_id"])
+		"LINE_HOME":
+			return Unstick.cmd_line(self, comp, cmd["route_id"])
 		"START_DRIVING":
 			return DriveSystem.cmd_start(self, comp, cmd["vehicle_id"])
 		"DRIVE_CONTROL":

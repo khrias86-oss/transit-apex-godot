@@ -136,7 +136,7 @@ func focus_pair(a: Vector3, b: Vector3, floor_y: float = 1.0) -> void:
 
 
 func _lean(dist: float) -> float:
-	return clampf(lerpf(0.52, 0.92, (dist - 14.0) / 80.0), 0.42, 1.0)
+	return clampf(lerpf(0.52, 0.92, (dist - 14.0) / 80.0), 0.42, 0.92) + clampf((dist - 94.0) / 136.0, 0.0, 1.0) * 0.28
 
 
 # 그 자리에서 보았을 때 점이 화면의 어디에 놓이는지(0~1)
@@ -223,6 +223,61 @@ var _claimed: bool = false
 var _pinch_mid := Vector2.ZERO
 
 
+# 화면에 닿은 모든 손가락(단추 위에 닿은 것까지). 축소하려고 벌린 손가락은 화면 끝의 단추 위에 놓이기 쉽다.
+# 그 손가락을 단추에 빼앗기면 확대만 되고 축소는 안 된다. 그래서 화면 요소보다 먼저 본다
+var fingers: Dictionary = {}
+var pinching: bool = false
+var pinch_ok: Callable   # 두 손가락 자리를 주면 지도가 받아도 되는지 답한다
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			fingers[event.index] = event.position
+			if not pinching and fingers.size() == 2 and not driving_locked and camera != null:
+				var p: Array = fingers.values()
+				if not pinch_ok.is_valid() or pinch_ok.call(p[0], p[1]):
+					_begin_pinch()
+		else:
+			fingers.erase(event.index)
+		if pinching:
+			get_viewport().set_input_as_handled()
+			if event.pressed:
+				_touches[event.index] = event.position
+			else:
+				_touches.erase(event.index)
+			if _touches.size() == 2:
+				_read_pinch()
+			if fingers.is_empty():
+				pinching = false
+				_touches.clear()
+	elif event is InputEventScreenDrag:
+		if fingers.has(event.index):
+			fingers[event.index] = event.position
+		if pinching:
+			get_viewport().set_input_as_handled()
+			_on_touch_drag(event)
+
+
+func _begin_pinch() -> void:
+	pinching = true
+	if _claimed:
+		drag_ended.emit()
+	_claimed = false
+	_moved = true
+	_twist = 0.0
+	_twisting = false
+	_touches = fingers.duplicate()
+	_read_pinch()
+	# 먼저 닿은 손가락이 단추를 누르고 있었다면 화면 밖에서 뗀 것으로 쳐서 눌리지 않게 한다
+	UiKit.let_go(get_viewport())
+
+
+# 손가락이나 마우스로 지도를 움직이는 중인지. 그동안 화면 요소를 흐리게 한다
+func moving() -> bool:
+	return pinching or (_moved and not _claimed and (_touches.size() > 0 or _mouse_panning)) or _mouse_orbiting
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if driving_locked or camera == null:
 		return
@@ -231,7 +286,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		_on_touch_drag(event)
 	elif event is InputEventMagnifyGesture:
-		_zoom_by(1.0 / maxf(0.5, (event as InputEventMagnifyGesture).factor))
+		_zoom_by(1.0 / maxf(0.5, (event as InputEventMagnifyGesture).factor), (event as InputEventMagnifyGesture).position)
 	elif event is InputEventPanGesture:
 		_pan_by_screen_delta(-(event as InputEventPanGesture).delta * 14.0)
 	elif event.device != InputEvent.DEVICE_ID_EMULATION:  # 터치가 흉내 낸 마우스까지 받으면 한 번 누른 것이 두 번이 된다
@@ -242,6 +297,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_touches.clear()
+		fingers.clear()
+		pinching = false
 		_mouse_panning = false
 		_mouse_orbiting = false
 
@@ -319,7 +376,7 @@ func _on_touch_drag(d: InputEventScreenDrag) -> void:
 	var old_mid: Vector2 = _pinch_mid
 	_read_pinch()
 	if old_dist > 1.0:
-		_zoom_by(old_dist / maxf(1.0, _prev_pinch_dist))
+		_zoom_by(old_dist / maxf(1.0, _prev_pinch_dist), _pinch_mid)
 	var turn: float = wrapf(_prev_pinch_angle - old_ang, -PI, PI)
 	_twist += turn
 	if not _twisting and absf(_twist) > TWIST_DEAD_ZONE:
@@ -329,19 +386,26 @@ func _on_touch_drag(d: InputEventScreenDrag) -> void:
 	_pan_by_screen_delta(_pinch_mid - old_mid)
 
 
-func _zoom_by(k: float) -> void:
-	_target_dist = clampf(_target_dist * k, 12.0, 105.0)
-	# 멀어질수록 위에서 내려다본다
-	_target_pitch = clampf(lerpf(0.52, 0.92, (_target_dist - 14.0) / 80.0), 0.42, 1.0)
+const NEAR: float = 9.0
+const FAR: float = 230.0           # 지도 대부분이 한눈에 들어오는 거리
+
+
+# at: 손가락 사이나 마우스가 있는 자리. 그 아래 땅이 제자리에 머문 채 커지고 작아진다
+func _zoom_by(k: float, at: Vector2 = Vector2.INF) -> void:
+	var next: float = clampf(_target_dist * k, NEAR, FAR)
+	if at.is_finite() and is_inside_tree():
+		_pan_by_screen_delta((at - get_viewport().get_visible_rect().size * 0.5) * (next / _target_dist - 1.0))
+	_target_dist = next
+	_target_pitch = _lean(_target_dist)
 
 
 func _on_mouse(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_zoom_by(0.9)
+			_zoom_by(0.9, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_zoom_by(1.1)
+			_zoom_by(1.1, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_mouse_orbiting = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_LEFT:

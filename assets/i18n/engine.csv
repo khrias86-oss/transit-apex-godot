@@ -697,3 +697,8 @@ DIL_LOWGRAV_MAGLOCK,자석 고정장치 도입,Magnetic locks
 DIL_LOWGRAV_STRAPS,기존 묶음 강화,Tighter straps
 NEWS_PRESS,새 신문이 나왔습니다,A new issue is out
 ERR_WRONG_WORLD,이 땅에서는 쓸 수 없습니다,Not usable on this world
+ERR_AT_STOP,역에 서 있거나 이미 물러나는 중입니다,Already at a stop or backing up
+MSG_BACKING,%d호가 뒤 역으로 물러납니다,No. %d is backing up to the last stop
+MSG_HOMED,%d호를 가까운 역으로 되돌렸습니다,No. %d was returned to the nearest stop
+MSG_LINE_HOMED,차량 %d대를 가까운 역으로 되돌렸습니다,%d vehicles were returned to their nearest stops
+NEWS_BACKING,마주 선 열차 중 %d호가 뒤 역으로 물러납니다,No. %d backs up to clear a stand-off

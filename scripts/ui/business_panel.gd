@@ -19,7 +19,6 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 	if hud.biz_page == "":
 		_front(hud, out)
 		return
-	out.add_child(UiKit.button("‹ " + _t("UI_BIZ_BACK"), func() -> void: hud.open_business(""), "Ghost"))
 	match hud.biz_page:
 		"lab": _lab(hud, out)
 		"staff": _staff(hud, out)
@@ -43,13 +42,12 @@ static func _front(hud: HudController, out: VBoxContainer) -> void:
 		"stock": Msg.money(Ext.MODULES["stock"].value(eng)),
 		"goods": _t("UI_GOODS_SUM") % [Ext.MODULES["goods"].held(Ext.data(eng, "goods")), int(Ext.data(eng, "goods")["stores"]) * 20]
 	}
-	for p: Array in POWER + PAGES:
-		if p[0] == "lab" or p[0] == "trade":
-			out.add_child(UiKit.label(_t("UI_BIZ_RUN" if p[0] == "lab" else "UI_BIZ_SIDE"), "Head"))
-		var b: Button = UiKit.button("%s\n%s" % [_t("UI_BIZ_" + String(p[0]).to_upper()), facts[p[0]]], func() -> void: hud.open_business(p[0]), "", p[1], true)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 58
-		out.add_child(b)
+	for part: Array in [["UI_BIZ_RUN", POWER], ["UI_BIZ_SIDE", PAGES]]:
+		out.add_child(UiKit.label(_t(part[0]), "Head"))
+		var tiles: Array = []
+		for p: Array in part[1]:
+			tiles.append(UiKit.tile(_t("UI_BIZ_" + String(p[0]).to_upper()), facts[p[0]], p[1], func() -> void: hud.open_business(p[0])))
+		out.add_child(UiKit.grid(2, tiles))
 	var side: int = int(eng.get_player()["report"].get("side", 0))
 	out.add_child(UiKit.stat(_t("UI_SIDE_INCOME"), Msg.money(side), UiKit.GOOD if side >= 0 else UiKit.BAD))
 

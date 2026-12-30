@@ -456,3 +456,22 @@ UI_IDEAS,이런 노선은 어떨까요,Lines worth a look
 UI_IDEA_SEE,보기,View
 UI_ONE_WAY,편도 %d일,%d days one way
 UI_N_TILES,%d칸,%d tiles
+UI_LINE_NOTE,"차량 %d대, 신호 대기 %d%%","%d vehicles, %d%% at signals"
+UI_A_FIND,보기,Find
+UI_A_DRIVE,운전,Drive
+UI_A_CLOSE,폐선,Close
+UI_WAIT_FULL,가득 찰 때까지 기다리기,Wait until full
+UI_B_STOPS,역,Stops
+UI_B_PLANTS,공장,Plants
+UI_PER_TILE,길의 값은 한 칸 기준입니다.,Track prices are per tile.
+UI_FROM_YEAR,%d년부터,From %d
+UI_C_REPORT,실적,Results
+UI_C_MONEY,자금,Funding
+UI_NO_REPORT,첫 달이 지나면 실적이 나옵니다.,Results appear after the first month.
+UI_BORROW,$100K 빌리기,Borrow $100K
+UI_REPAY,$100K 갚기,Repay $100K
+UI_NO_RIVALS,이 지도에는 경쟁사가 없습니다.,No rivals on this map.
+UI_TRAIN_BACK,뒤로 물리기,Back up
+UI_TRAIN_HOME,역으로 되돌리기,Return to stop
+UI_LINE_HOME,차량 모두 역으로 되돌리기,Return all to stops
+UI_LINE_HOME_B,길에 있는 차량을 가까운 역으로 곧바로 옮깁니다. 실은 짐은 그대로입니다. 길이 막혔을 때 쓰세요.,Vehicles on the way are moved to their nearest stop at once. Cargo is kept. Use it when the line is jammed.

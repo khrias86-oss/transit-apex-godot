@@ -123,6 +123,8 @@ func _connect_signals() -> void:
 	camera_rig.drag_moved.connect(_on_drag_moved)
 	camera_rig.drag_ended.connect(func() -> void: _drag_via = -1)
 	camera_rig.ui_blocks = hud.blocks
+	camera_rig.pinch_ok = hud.pinch_ok
+	hud.map_moving = camera_rig.moving
 
 	hud.tool_started.connect(_start_tool)
 	hud.line_mode_picked.connect(_set_line_mode)

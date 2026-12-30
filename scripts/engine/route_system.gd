@@ -172,6 +172,7 @@ static func _segment_speed(eng: TycoonEngine, mode: String, a: Vector2i, b: Vect
 
 # 선로·역이 바뀐 회사의 노선을 다시 잇는다. 끊긴 노선의 차량은 멈추고 돈을 벌지 못한다.
 static func refresh(eng: TycoonEngine, company_id: String = "") -> void:
+	var redo: Array = []
 	for route: Dictionary in eng.state["routes"]:
 		if company_id != "" and route["owner_id"] != company_id:
 			continue
@@ -188,9 +189,17 @@ static func refresh(eng: TycoonEngine, company_id: String = "") -> void:
 			route["status"] = "ok"
 			_return_to_stops(eng, route)
 		elif route.has("kinds") and old_kinds != route["kinds"]:
-			for v: Dictionary in eng.state["vehicles"]:
-				if v["route_id"] == route["id"]:
-					Traffic.reseat(eng, v, route)
+			redo.append(route["id"])
+	if redo.is_empty():
+		return
+	# 선로가 바뀐 노선의 열차는 자리를 모두 놓은 뒤에 다시 잡는다. 한 대씩 하면 옛 기준과 새 기준이 섞여 마주 선다
+	var trains: Array = eng.state["vehicles"].filter(func(v: Dictionary) -> bool: return redo.has(v["route_id"]))
+	for v: Dictionary in trains:
+		Traffic.release_track(eng, v)
+	# 외길에 이미 들어선 열차부터 자리를 잡는다
+	trains.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["waited"]) < int(b["waited"]) if int(a["waited"]) != int(b["waited"]) else int(a["num"]) < int(b["num"]))
+	for v: Dictionary in trains:
+		Traffic.reseat(eng, v, eng._find_route(v["route_id"]))
 
 
 static func _strand(eng: TycoonEngine, route: Dictionary) -> void:

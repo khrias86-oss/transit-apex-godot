@@ -109,6 +109,9 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 		var route: Dictionary = eng._find_route(v["route_id"])
 		if route.is_empty():
 			continue
+		if v["state"] == "backing":
+			Unstick.move(eng, v, route, dt)
+			continue
 		if v["state"] == "loading":
 			if Traffic.applies_to(route) and not Traffic.at_platform(eng, v, route):
 				route["plat_waits"] = int(route.get("plat_waits", 0)) + 1
@@ -118,6 +121,7 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 				_finish_loading(eng, v, route)
 			continue
 		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]))
+	Unstick.watch(eng)
 
 
 static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float, weather: float) -> void:

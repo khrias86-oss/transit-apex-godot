@@ -113,8 +113,7 @@ func _draw_page(issue: Dictionary, count: int) -> void:
 	for a: Control in ads:
 		page.add_child(a)
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = TouchScroll.new()
 	_scroll.add_child(page)
 	_sheet.add_child(_scroll)
 	var older: Button = UiKit.button(Names.t("UI_PRESS_OLD"), func() -> void: open(eng, _at + 1), "", "", true)

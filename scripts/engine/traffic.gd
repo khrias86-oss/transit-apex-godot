@@ -459,10 +459,13 @@ static func reseat(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
 	if route["kinds"][i] == STATION and int(v["next"]) < 0:
 		return
 	var at: int = int(v["next"]) if int(v["next"]) >= 0 else i
-	if route["kinds"][at] == STATION:
+	if route["kinds"][at] == STATION or v["state"] == "backing":
+		return
+	var key: String = _run_key(route, at, dir)
+	if _clash(eng, v, route, at, dir, key):
+		Unstick.send_back(eng, v, route)
 		return
 	_occupy(eng, v, route, at, dir)
-	var key: String = _run_key(route, at, dir)
 	v["run_key"] = key
 	# 아직 외길에 걸쳐 있는 꼬리도 자리를 지킨다. 그러지 않으면 맞은편 열차가 들어와 마주 선다
 	for k: int in range(1, tiles_of(v)):
@@ -477,6 +480,26 @@ static func reseat(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void:
 		_add_run(eng, route["tile_ids"][idx], key)
 		v["run"].append(route["tile_ids"][idx])
 		idx += dir
+
+
+# 새로 잡을 자리에 이미 다른 열차가 있거나, 맞은편 열차가 맡은 외길인가
+static func _clash(eng: TycoonEngine, v: Dictionary, route: Dictionary, at: int, dir: int, key: String) -> bool:
+	var kinds: PackedByteArray = route["kinds"]
+	for k: int in range(tiles_of(v)):
+		var i: int = at - dir * k
+		if i < 0 or i >= kinds.size() or kinds[i] == STATION:
+			break
+		var who: String = eng.occ_body.get(_body_key(route, i, dir), "")
+		if who != "" and who != v["id"]:
+			return true
+		if kinds[i] == SINGLE and eng.occ_run.has(route["tile_ids"][i]) and eng.occ_run[route["tile_ids"][i]]["k"] != key:
+			return true
+	var idx: int = at
+	while idx >= 0 and idx < kinds.size() and kinds[idx] == SINGLE:
+		if eng.occ_run.has(route["tile_ids"][idx]) and eng.occ_run[route["tile_ids"][idx]]["k"] != key:
+			return true
+		idx += dir
+	return false
 
 
 # 저장을 불러온 뒤 차량 기록에서 점유 상태를 다시 만든다.
