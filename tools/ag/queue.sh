@@ -36,6 +36,8 @@ wait_of() {
 
 while [ ! -f "$W/STOP" ]; do
   git fetch -q origin "$BR" 2>/dev/null; git merge -q --ff-only "origin/$BR" 2>/dev/null
+  # 새 카드 글이 모음 가지에도 있어야 일꾼이 읽는다
+  git -C "$N" merge-base --is-ancestor "$BR" HEAD || git -C "$N" merge -q --no-edit "$BR" >/dev/null 2>&1 || { git -C "$N" merge --abort 2>/dev/null; say "개발 가지를 모음에 넣지 못함"; }
   now=$(date +%s)
   # 끝난 카드 거두기
   for id in $(cat "$ST"); do
