@@ -10,6 +10,20 @@ busy() { pgrep -f "^bash tools/ag/run.sh $1 " >/dev/null; }
 push() { git -C "$W/$1" -c credential.helper= -c credential.helper="!$HOME/local_bin/gh auth git-credential" push -q origin "HEAD:refs/heads/ag-$1" 2>/dev/null; }
 forget() { grep -vx "$1" "$ST" > "$ST.n"; mv "$ST.n" "$ST"; }
 
+# 끝난 카드를 ag-next에 모은다. 합친 뒤 시험에 붙을 때만 남기고, 떨어지거나 부딪치면 되돌리고 적어 둔다. main과 개발 가지는 건드리지 않는다
+N="$W/next"; DONE="$W/gathered"; touch "$DONE"
+[ -d "$N" ] || git worktree add -B ag-next "$N" HEAD >/dev/null 2>&1
+gather() {
+  grep -qx "$1" "$DONE" && return
+  [ -n "$(git -C "$W/$1" status --porcelain --untracked-files=no 2>/dev/null)" ] && return
+  git -C "$N" merge-base --is-ancestor "ag-$1" HEAD && return
+  echo "$1" >> "$DONE"
+  if ! git -C "$N" merge -q --no-ff --no-commit "ag-$1" >/dev/null 2>&1; then git -C "$N" merge --abort 2>/dev/null; say "$1 합치지 못함(부딪침)"; return; fi
+  if (cd "$N" && bash tools/ag/test.sh > "/tmp/ag-next-$1.log" 2>&1) && ! grep -q "SCRIPT ERROR\|Parse Error" "/tmp/ag-next-$1.log"; then
+    git -C "$N" commit -qm "모음: $1" && push next && say "$1 합침"
+  else git -C "$N" merge --abort; say "$1 시험에 떨어져 합치지 않음"; fi
+}
+
 # "Resets in 3h4m40s"를 초로
 wait_of() {
   local t h=0 m=0; t=$(grep -o "Resets in [0-9hms]*" "$1" | tail -1 | sed 's/Resets in //')
@@ -32,6 +46,7 @@ while [ ! -f "$W/STOP" ]; do
     fi
     here=$(git -C "$W/$id" rev-parse HEAD 2>/dev/null); there=$(git rev-parse -q --verify "refs/remotes/origin/ag-$id" || echo none)
     [ "$here" = "$there" ] || git merge-base --is-ancestor "$here" HEAD || { push "$id"; git fetch -q origin "ag-$id:refs/remotes/origin/ag-$id"; say "$id 올림"; }
+    gather "$id"
   done
   # 새 카드 맡기기
   run=$(pgrep -f "^bash tools/ag/run.sh" | wc -l); SLOTS=$(cat "$W/SLOTS" 2>/dev/null || echo 4)

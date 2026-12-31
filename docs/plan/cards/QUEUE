@@ -8,9 +8,15 @@ R2 gemini-4-neon-high 80m
 F1 gemini-4-neon-high 120m
 H1 gemini-4-neon-high 120m
 D1 gemini-4-neon-high 120m
+X1 gemini-4-neon-high 120m
+X2 gemini-4-neon-high 120m
+X3 gemini-4-neon-high 120m
+X4 gemini-4-neon-high 130m
 B9 gemini-4-neon-high 130m
 I5 gemini-4-neon-high 130m
 S4 gemini-4-neon-high 120m
 P9 gemini-4-neon-high 110m
 V9 gemini-4-neon-high 120m
 L1 gemini-4-neon-medium 60m
+X5 gemini-4-neon-high 120m
+R3 gemini-4-neon-high 80m
