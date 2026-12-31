@@ -34,6 +34,11 @@ func clear() -> void:
 	PeopleModels.forget()
 
 
+func _exit_tree() -> void:
+	_sets.clear()
+	PeopleModels.forget()
+
+
 func _process(delta: float) -> void:
 	if world == null or world.engine == null or world.engine.state.is_empty():
 		return
