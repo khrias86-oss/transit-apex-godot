@@ -32,7 +32,12 @@ const LIVING: Array = [
 	"colony_plaza_a",
 	"colony_tower_b",
 ]
-const WORKING: Array = []
+const WORKING: Array = [
+	"solar_field_a",
+	"reactor_a",
+	"fuel_farm_a",
+	"antenna_array_a",
+]
 const PROPS: Array = []
 
 
@@ -50,6 +55,10 @@ static func build(id: String, lod: int) -> MeshKit:
 		"colony_hospital_a": _colony_hospital_a(k)
 		"colony_plaza_a": _colony_plaza_a(k)
 		"colony_tower_b": _colony_tower_b(k)
+		"solar_field_a": _solar_field_a(k)
+		"reactor_a": _reactor_a(k)
+		"fuel_farm_a": _fuel_farm_a(k)
+		"antenna_array_a": _antenna_array_a(k)
 	return k
 
 
@@ -1222,3 +1231,470 @@ static func _colony_tower_b(k: MeshKit) -> void:
 		for s: float in [-1.0, 1.0]:
 			k.glow(Color("#ff3b2a"), 0.95, false)
 			k.ball(0.11, Vector3(s * 0.85, 41.98, 0), 6)
+
+
+# ============================================================
+# 2. 일하는 곳 (8종)
+# ============================================================
+
+# 2-1. solar_field_a: 태양 따라 기운 판 16x16m (2축 추적 태양광 어레이 9기 + 인버터 변전함 + 케이블 트렌치)
+static func _solar_field_a(k: MeshKit) -> void:
+	# 1) 16x16m 부지 기반 패드(15.8 x 15.8m)와 둘레 경계 연석
+	_concrete(k, PAD_GREY, 0.48)
+	k.box(Vector3(15.8, 0.24, 15.8), Vector3(0, 0.12, 0), 0.04)
+	if k.lod < 2:
+		_concrete(k, OFF_WHITE, 0.4)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(15.8, 0.14, 0.22), Vector3(0, 0.28, s * 7.78), 0.02)
+			k.box(Vector3(0.22, 0.14, 15.4), Vector3(s * 7.78, 0.28, 0), 0.02)
+
+	# 2) 3x3 배치 태양 추적기 9기 (전면 중앙-좌측 인버터 자리를 피하지 않고 전 구역을 고르게 채우되,
+	#    전면 -Z 가장자리 중앙에 컴팩트 인버터 변전실 배치)
+	var rows: Array = [-4.65, 0.25, 5.15]
+	var cols: Array = [-5.0, 0.0, 5.0]
+	for rz: float in rows:
+		for cx: float in cols:
+			var base_p := Vector3(cx, 0.24, rz)
+			var keep: Transform3D = k.xf
+			# 태양을 따라 일제히 기운 방위각(약 14도)
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, 0.24), base_p)
+			if k.lod < 2:
+				# 기초 앵커 받침 & 원통 추적 기둥
+				_concrete(k, OFF_WHITE, 0.4)
+				k.cyl(0.42, 0.28, Vector3(0, 0.14, 0), "y", 10)
+				k.paint(GREY, 0.38, 0.72, 0.25)
+				k.cyl(0.18, 1.75, Vector3(0, 1.05, 0), "y", 8)
+				# 2축 구동 기어박스(금박 보온 덮개)
+				k.paint(FOIL, 0.24, 0.92, 0.12)
+				k.box(Vector3(0.48, 0.36, 0.48), Vector3(0, 1.98, 0), 0.03)
+			else:
+				k.paint(GREY, 0.38, 0.72, 0.25)
+				k.box(Vector3(0.32, 1.95, 0.32), Vector3(0, 1.05, 0), 0.0)
+			if k.lod == 0:
+				# 유압 경사 액추에이터 실린더(추적 기구 디테일)
+				k.paint(DARK, 0.45, 0.65, 0.25)
+				k.tube([Vector3(0, 1.15, 0.18), Vector3(0, 1.75, 0.72)], 0.065, 6)
+				k.paint(Color("#c9ced3"), 0.25, 0.9, 0.1)
+				k.tube([Vector3(0, 1.72, 0.70), Vector3(0, 2.08, 1.02)], 0.042, 6)
+			# 기울어진 태양전지 날개(4.1 x 2.75m)
+			k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, -0.52), Vector3(0, 2.22, 0))
+			k.paint(GREY, 0.38, 0.72, 0.2)
+			k.box(Vector3(4.15, 0.09, 2.80), Vector3(0, -0.02, 0), 0.02)
+			k.paint(SOLAR_BLUE, 0.16, 0.32, 0.06)
+			k.box(Vector3(3.96, 0.06, 2.62), Vector3(0, 0.04, 0), 0.0)
+			if k.lod == 0:
+				# 알루미늄 셀 구획선(세로 4칸, 가로 2칸) 및 후면 보강 프레임
+				k.paint(Color("#c4cbd2"), 0.32, 0.78, 0.08)
+				for i: int in range(1, 4):
+					var lx: float = -1.98 + 3.96 * float(i) / 4.0
+					k.box(Vector3(0.04, 0.075, 2.62), Vector3(lx, 0.045, 0), 0.0)
+				k.box(Vector3(3.96, 0.075, 0.045), Vector3(0, 0.045, 0), 0.0)
+				# 하부 트러스 바 & 정션 박스
+				k.paint(DARK, 0.45, 0.65, 0.25)
+				k.box(Vector3(3.4, 0.12, 0.14), Vector3(0, -0.11, -0.65), 0.02)
+				k.box(Vector3(3.4, 0.12, 0.14), Vector3(0, -0.11, 0.65), 0.02)
+			k.xf = keep
+
+	# 3) 전면(-Z) 인버터·축전 변전함(3.6 x 1.85 x 1.55m) & 상태 비컨
+	var inv_p := Vector3(0.0, 0.24, -6.95)
+	_hull(k, OFF_WHITE, 0.3)
+	k.box(Vector3(3.6, 1.75, 1.35), inv_p + Vector3(0, 0.88, 0), 0.08)
+	k.livery(1, 0.36, 0.1, 0.2)
+	k.box(Vector3(3.66, 0.24, 1.40), inv_p + Vector3(0, 1.52, 0), 0.0)
+	if k.lod < 2:
+		# 변전함 방열 루버, 상태등, 고압 부싱
+		k.paint(DARK, 0.48, 0.58, 0.28)
+		k.box(Vector3(1.1, 0.85, 0.08), inv_p + Vector3(-0.95, 0.82, -0.68), 0.0)
+		k.box(Vector3(1.1, 0.85, 0.08), inv_p + Vector3(0.95, 0.82, -0.68), 0.0)
+		k.glow(Color("#5ce8ff"), 0.92, false)
+		k.box(Vector3(0.32, 0.14, 0.08), inv_p + Vector3(0.0, 1.18, -0.68), 0.0)
+		_beacon(k, inv_p + Vector3(1.55, 1.76, 0.0), Color("#ffb44a"), 0.75)
+
+	# LOD 0 전용: 각 열을 인버터로 모으는 지면 고압 케이블 덕트 및 안전 볼라드
+	if k.lod == 0:
+		k.paint(DARK, 0.52, 0.55, 0.35)
+		for cx: float in cols:
+			k.box(Vector3(0.28, 0.12, 11.4), Vector3(cx, 0.30, -0.35), 0.01)
+		k.box(Vector3(10.6, 0.14, 0.34), Vector3(0, 0.30, -6.05), 0.01)
+		# 모서리 안전 볼라드 4개
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.paint(ORANGE, 0.4, 0.08, 0.25)
+				k.cyl(0.09, 0.65, Vector3(sx * 7.35, 0.56, sz * 7.35), "y", 6)
+
+
+# 2-2. reactor_a: 방열판 달린 발전소 (중앙 방사선 차폐 원자로 + 양쪽 대형 방열판 날개 + 전면 터빈/제어 벙커)
+static func _reactor_a(k: MeshKit) -> void:
+	# 1) 기초 중량 콘크리트 패드(15.4 x 15.0m)
+	_concrete(k, PAD_GREY, 0.48)
+	k.box(Vector3(15.4, 0.38, 15.0), Vector3(0, 0.19, 0), 0.05)
+
+	# 2) 중앙 원자로 차폐 노심 격납 용기(z=+1.6, 반지름 2.95m, 높이 8.6m)
+	var rc := Vector3(0.0, 0.38, 1.65)
+	_concrete(k, Color("#969894"), 0.45)
+	k.lathe([[0.0, 3.65], [1.65, 3.35], [1.95, 2.95]], rc, "y", 16, 0.35)
+	k.paint(DARK, 0.48, 0.62, 0.35)
+	k.lathe([[1.95, 2.88], [5.85, 2.75], [6.45, 2.35]], rc, "y", 16, 0.4)
+	# 상부 금박 단열 돔 캡 & 제어봉 드라이브 타워
+	k.paint(FOIL, 0.22, 0.94, 0.12)
+	k.lathe([[6.45, 2.35], [7.25, 2.15], [7.85, 1.25], [8.15, 0.45]], rc, "y", 16, 0.5)
+	# 냉각 코어 발광 표시 링(청록빛 에너지 코어)
+	k.glow(Color("#48dcff"), 0.95, false)
+	k.lathe([[5.25, 2.85], [5.62, 2.84]], rc, "y", 16, 0.3, false)
+
+	# 3) 좌·우 대형 전개식 방열판 날개(방열판 달린 발전소의 핵심 실루엣!)
+	for s: float in [-1.0, 1.0]:
+		# 중앙 지지 붐 파이프 & 수직 지주
+		k.paint(GREY, 0.38, 0.75, 0.25)
+		k.cyl(0.28, 4.4, Vector3(s * 4.75, 3.95, 1.65), "x", 8)
+		k.cyl(0.22, 3.95, Vector3(s * 6.55, 2.35, 1.65), "y", 8)
+		# 앞·뒤 쌍둥이 V자 배치 방열판 패널(높이 4.6m, 폭 4.3m)
+		for dz: float in [-1.85, 1.85]:
+			var keep: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, s * (0.16 if dz < 0.0 else -0.16)), Vector3(s * 5.15, 4.65, 1.65 + dz))
+			k.paint(RAD_WHITE, 0.34, 0.08, 0.14)
+			k.box(Vector3(4.25, 4.45, 0.14), Vector3.ZERO, 0.03)
+			if k.lod < 2:
+				k.paint(GREY, 0.38, 0.75, 0.2)
+				k.box(Vector3(4.42, 0.18, 0.26), Vector3(0, 2.26, 0), 0.02)
+				k.box(Vector3(4.42, 0.18, 0.26), Vector3(0, -2.26, 0), 0.02)
+			if k.lod == 0:
+				# 방열판 세로 열교환 핀 6개
+				for i: int in range(6):
+					var fx: float = lerpf(-1.85, 1.85, float(i) / 5.0)
+					k.box(Vector3(0.06, 4.35, 0.24), Vector3(fx, 0, 0), 0.0)
+			k.xf = keep
+
+	# 4) 전면(-Z) 터빈 발전실 & 제어 벙커(8.2 x 3.4 x 4.2m)
+	_hull(k, WHITE, 0.26)
+	k.box(Vector3(8.2, 3.35, 4.2), Vector3(0.0, 2.05, -4.25), 0.12)
+	k.livery(1, 0.36, 0.1, 0.2)
+	k.box(Vector3(8.28, 0.34, 4.28), Vector3(0.0, 3.38, -4.25), 0.0)
+	_airlock(k, Vector3(-2.65, 0.18, -6.25), 0.0, 0.85)
+
+	if k.lod >= 2:
+		return
+
+	# ===== LOD 0 & LOD 1 세부 =====
+	# 전면 제어실 움푹 들어간 창 2개 & 좌·우 측면 창
+	_recessed_win(k, Vector3(0.45, 2.15, -6.38), 0.0, 1.85, 1.12, 0.24, true, 2)
+	_recessed_win(k, Vector3(2.85, 2.15, -6.38), 0.0, 1.65, 1.12, 0.24, true, 1)
+	_recessed_win(k, Vector3(4.12, 2.15, -4.25), -PI * 0.5, 1.85, 1.05, 0.24, true, 2)
+	_recessed_win(k, Vector3(-4.12, 2.15, -4.25), PI * 0.5, 1.85, 1.05, 0.24, true, 2)
+
+	# 원자로-방열판-터빈을 잇는 구리/강철 냉각수 고압 배관
+	for s: float in [-1.0, 1.0]:
+		k.paint(COPPER, 0.30, 0.86, 0.18)
+		k.tube([
+			Vector3(s * 2.45, 4.85, 1.65),
+			Vector3(s * 3.85, 4.85, 1.65),
+			Vector3(s * 4.45, 2.45, 1.65),
+		], 0.20, 6)
+		k.paint(GREY, 0.38, 0.78, 0.22)
+		k.tube([
+			Vector3(s * 1.45, 3.45, -2.25),
+			Vector3(s * 1.45, 4.15, -0.85),
+			Vector3(s * 1.85, 4.15, 0.35),
+		], 0.22, 6)
+
+	# 후면 보조 냉각 탱크 2기 & 고압 변압기
+	k.paint(OFF_WHITE, 0.38, 0.18, 0.25)
+	for s: float in [-1.0, 1.0]:
+		k.cyl(0.88, 3.4, Vector3(s * 2.45, 2.08, 5.85), "y", 12, 0.06)
+	# 원자로 꼭대기 제어봉 구동 마스트 & 항공 장애등
+	k.paint(GREY, 0.36, 0.78, 0.2)
+	k.cyl(0.26, 2.1, rc + Vector3(0, 9.05, 0), "y", 8)
+	_beacon(k, rc + Vector3(0, 10.10, 0), Color("#ff3b2a"), 0.55)
+	_beacon(k, Vector3(3.45, 3.74, -5.65), Color("#ffb44a"), 0.65)
+
+	# LOD 0 전용: 원자로 외벽 수직 방사선 차폐 리브 8개, 제어동 지붕 공조기 & 고압 애자
+	if k.lod == 0:
+		k.paint(GREY, 0.42, 0.68, 0.3)
+		for i: int in range(8):
+			var a: float = PI * 0.125 + TAU * float(i) / 8.0
+			var keep: Transform3D = k.xf
+			k.xf = k.xf * Transform3D(Basis(Vector3.UP, a), rc)
+			k.box(Vector3(0.26, 4.2, 0.38), Vector3(0, 3.95, -2.92), 0.03)
+			k.xf = keep
+		# 제어동 옥상 변압기 & 애자 3기
+		k.paint(DARK, 0.46, 0.62, 0.28)
+		k.box(Vector3(2.8, 0.95, 1.8), Vector3(-1.45, 4.20, -4.15), 0.05)
+		k.paint(Color("#c9cfd4"), 0.28, 0.2, 0.15)
+		for ix: float in [-2.25, -1.45, -0.65]:
+			k.cyl(0.14, 0.95, Vector3(ix, 5.10, -4.15), "y", 8)
+		# 전면 방열판 하단 보강 트러스
+		k.paint(ORANGE, 0.4, 0.08, 0.25)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.32, 0.18, 3.85), Vector3(s * 6.55, 0.50, 1.65), 0.02)
+
+
+# 2-3. fuel_farm_a: 둥근 탱크 여섯 (2x3 배열 극저온 구형 추진제 탱크 6기 + 중앙 매니폴드 배관 랙 + 펌프실 + 벤트 스택)
+static func _fuel_farm_a(k: MeshKit) -> void:
+	# 1) 누출 방지 제방이 둘러진 기초 콘크리트 패드(15.6 x 15.2m)
+	_concrete(k, PAD_GREY, 0.48)
+	k.box(Vector3(15.6, 0.32, 15.2), Vector3(0, 0.16, 0), 0.05)
+	# 둘레 방유턱(안전 제방)
+	_concrete(k, OFF_WHITE, 0.42)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(15.6, 0.32, 0.28), Vector3(0, 0.46, s * 7.45), 0.02)
+		k.box(Vector3(0.28, 0.32, 14.8), Vector3(s * 7.65, 0.46, 0), 0.02)
+
+	# 2) 둥근 극저온 탱크 정확히 6기(2행 x 3열: 앞줄 액체산소 청색 띠, 뒷줄 메탄/수소 주황·금박 띠)
+	var xs: Array = [-4.45, 0.0, 4.45]
+	var zs: Array = [-2.55, 3.35]
+	var r: float = 1.72
+	for row: int in range(2):
+		for col: int in range(3):
+			var tc := Vector3(xs[col], 2.55, zs[row])
+			# 구형 본체 (LOD 0: 18각, LOD 1/2: 경량화)
+			_hull(k, Color("#eef2f3") if row == 0 else Color("#e4e6e5"), 0.20)
+			k.ball(r, tc, 18 if k.lod == 0 else (12 if k.lod == 1 else 10))
+			if k.lod < 2:
+				# 적도 색 띠 (앞줄 하늘색=액체산소, 뒷줄 주황색=추진제)
+				k.paint(Color("#3a92cc") if row == 0 else ORANGE, 0.36, 0.12, 0.18)
+				k.cyl(r + 0.04, 0.34, tc, "y", 16 if k.lod == 0 else 10)
+			# 4족 지지 강철 다리(LOD 2는 받침 기둥 1개로 단순화)
+			k.paint(GREY, 0.38, 0.72, 0.28)
+			if k.lod == 0:
+				for li: int in range(4):
+					var la: float = PI * 0.25 + TAU * float(li) / 4.0
+					var top_p: Vector3 = tc + Vector3(cos(la) * (r * 0.86), -0.32, sin(la) * (r * 0.86))
+					var bot_p := Vector3(tc.x + cos(la) * (r * 0.96), 0.32, tc.z + sin(la) * (r * 0.96))
+					k.tube([bot_p, top_p], 0.13, 6)
+				# 다리 사이 X-가새 보강 & 상부 금박 밸브 돔
+				for li: int in range(4):
+					var a0: float = PI * 0.25 + TAU * float(li) / 4.0
+					var a1: float = PI * 0.25 + TAU * float((li + 1) % 4) / 4.0
+					k.tube([
+						Vector3(tc.x + cos(a0) * (r * 0.92), 1.15, tc.z + sin(a0) * (r * 0.92)),
+						Vector3(tc.x + cos(a1) * (r * 0.92), 1.15, tc.z + sin(a1) * (r * 0.92)),
+					], 0.06, 4)
+			elif k.lod == 1:
+				for li: int in range(2):
+					var la: float = PI * 0.25 + PI * float(li)
+					k.box(Vector3(0.24, 2.2, 0.24), Vector3(tc.x + cos(la) * (r * 0.88), 1.42, tc.z + sin(la) * (r * 0.88)), 0.0)
+			else:
+				k.box(Vector3(1.6, 1.4, 1.6), Vector3(tc.x, 1.02, tc.z), 0.0)
+			if k.lod == 0:
+				# 탱크 꼭대기 압력 밸브 돔 & 금박 보온 칼라 & 다리 하단 받침 패드
+				k.paint(FOIL, 0.24, 0.92, 0.12)
+				k.cyl(0.55, 0.22, tc + Vector3(0, r + 0.05, 0), "y", 10)
+				k.paint(GREY, 0.38, 0.75, 0.22)
+				k.cyl(0.22, 0.48, tc + Vector3(0, r + 0.34, 0), "y", 8)
+				_concrete(k, OFF_WHITE, 0.4)
+				k.cyl(1.45, 0.14, Vector3(tc.x, 0.38, tc.z), "y", 10)
+
+	# 3) 전면 펌프/계측 쉘터(x=-3.2, z=-5.85) & 기화기·벤트 플레어 스택(x=+5.4, z=-5.85)
+	_hull(k, WHITE, 0.26)
+	k.box(Vector3(4.6, 2.35, 2.15), Vector3(-3.45, 1.48, -5.85), 0.08)
+	k.livery(1, 0.36, 0.1, 0.2)
+	k.box(Vector3(4.66, 0.28, 2.20), Vector3(-3.45, 2.42, -5.85), 0.0)
+	# 벤트 스택 타워(높이 7.6m)
+	k.paint(GREY, 0.38, 0.74, 0.25)
+	k.cyl(0.32, 6.8, Vector3(5.65, 3.72, -5.75), "y", 10)
+	k.paint(ORANGE, 0.4, 0.1, 0.22)
+	k.cyl(0.38, 0.65, Vector3(5.65, 6.15, -5.75), "y", 10)
+	k.glow(Color("#ff9d3b"), 0.95, false)
+	k.ball(0.18, Vector3(5.65, 7.25, -5.75), 8)
+
+	if k.lod >= 2:
+		return
+
+	# ===== LOD 0 & LOD 1 세부 =====
+	# 중앙 고가 매니폴드 배관 랙 (z=+0.40, 6개 탱크를 연결하는 핵심 배관교)
+	k.paint(GREY, 0.4, 0.72, 0.26)
+	for px: float in [-5.6, -2.2, 2.2, 5.6]:
+		k.box(Vector3(0.18, 2.85, 0.18), Vector3(px, 1.75, 0.05), 0.0)
+		k.box(Vector3(0.18, 2.85, 0.18), Vector3(px, 1.75, 0.75), 0.0)
+		k.box(Vector3(0.20, 0.16, 0.95), Vector3(px, 3.10, 0.40), 0.0)
+	# 주 수평 추진제 배관 3가닥(하늘색 산소관, 은색 공용관, 구리 연료관)
+	var pipe_cols: Array = [Color("#3a92cc"), Color("#ced4d8"), COPPER]
+	for pi: int in range(3):
+		k.paint(pipe_cols[pi], 0.32, 0.75, 0.18)
+		k.cyl(0.14, 12.2, Vector3(0.0, 3.30, 0.12 + float(pi) * 0.28), "x", 8)
+
+	# 펌프실 움푹 들어간 제어창 & 출입문
+	_recessed_win(k, Vector3(-2.35, 1.55, -6.96), 0.0, 1.65, 0.95, 0.20, true, 1)
+	k.paint(ORANGE, 0.4, 0.08, 0.24)
+	k.box(Vector3(1.05, 1.72, 0.12), Vector3(-4.65, 1.18, -6.94), 0.02)
+	# 기화기 탱크(전면 중앙)
+	k.paint(FOIL, 0.24, 0.92, 0.12)
+	k.cyl(0.58, 2.8, Vector3(1.65, 1.15, -5.85), "x", 12, 0.05)
+
+	# LOD 0 전용: 각 탱크 분기 배관, 탱크 적도 사다리/지지 가새, 야간 안전등
+	if k.lod == 0:
+		for col: int in range(3):
+			var tx: float = xs[col]
+			# 앞줄 탱크 연결 분기관
+			k.paint(Color("#3a92cc"), 0.34, 0.72, 0.18)
+			k.tube([
+				Vector3(tx, 3.30, 0.12),
+				Vector3(tx, 3.30, -1.25),
+				Vector3(tx, 4.45, -2.55),
+			], 0.10, 6)
+			# 뒷줄 탱크 연결 분기관
+			k.paint(COPPER, 0.32, 0.85, 0.18)
+			k.tube([
+				Vector3(tx, 3.30, 0.68),
+				Vector3(tx, 3.30, 2.05),
+				Vector3(tx, 4.45, 3.35),
+			], 0.10, 6)
+		# 배관랙에서 펌프실·벤트스택 연결관
+		k.paint(Color("#ced4d8"), 0.32, 0.8, 0.18)
+		k.tube([
+			Vector3(-4.45, 3.30, 0.40),
+			Vector3(-5.85, 3.30, 0.40),
+			Vector3(-5.85, 2.25, -5.85),
+			Vector3(-5.65, 2.25, -5.85),
+		], 0.11, 6)
+		k.tube([
+			Vector3(4.45, 3.30, 0.40),
+			Vector3(5.65, 3.30, 0.40),
+			Vector3(5.65, 2.65, -5.75),
+		], 0.11, 6)
+		# 야간 안전 유도등 4개
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.glow(Color("#ffb44a"), 0.85, true)
+				k.ball(0.11, Vector3(sx * 7.25, 0.72, sz * 7.05), 6)
+
+
+# 대형 심우주 파라볼라 접시 안테나 도우미 (antenna_array_a 전용)
+static func _deep_dish(k: MeshKit, base_p: Vector3, ped_h: float, r: float, yaw: float, tilt: float) -> void:
+	# 콘크리트 기초 + 원통 페데스탈
+	if k.lod < 2:
+		_concrete(k, OFF_WHITE, 0.4)
+		k.lathe([[0.0, r * 0.56], [0.45, r * 0.48]], base_p, "y", 12, 0.35)
+		_hull(k, Color("#dce0e2"), 0.24)
+		k.lathe([[0.45, r * 0.34], [ped_h, r * 0.26]], base_p, "y", 12, 0.4)
+	else:
+		_hull(k, Color("#dce0e2"), 0.24)
+		k.cone(r * 0.48, r * 0.26, ped_h, base_p + Vector3(0, ped_h * 0.5, 0), "y", 9)
+	# 방위 회전부 + 고각 요크 암
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.UP, yaw), base_p + Vector3(0, ped_h, 0))
+	if k.lod < 2:
+		k.paint(GREY, 0.38, 0.74, 0.24)
+		k.box(Vector3(r * 0.56, 0.55, r * 0.44), Vector3(0, 0.28, 0), 0.04)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.22, r * 0.45, 0.34), Vector3(s * r * 0.24, 0.65, 0), 0.03)
+	# 틸트 접시 조립체
+	k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.85, 0))
+	# 후면 카운터웨이트 & 수신기 금박 하우징
+	if k.lod < 2:
+		k.paint(FOIL, 0.24, 0.92, 0.12)
+		k.cyl(r * 0.26, r * 0.28, Vector3(0, -r * 0.12, 0), "y", 12, 0.03)
+	# 파라볼라 반사판 본체
+	_hull(k, Color("#eef1f0"), 0.16)
+	if k.lod < 2:
+		var dn: int = 24 if k.lod == 0 else 14
+		k.lathe([
+			[0.0, 0.10],
+			[r * 0.09, r * 0.45],
+			[r * 0.28, r * 0.82],
+			[r * 0.40, r],
+			[r * 0.45, r],
+			[r * 0.33, r * 0.82],
+			[r * 0.14, r * 0.45],
+			[r * 0.06, 0.08],
+		], Vector3.ZERO, "y", dn, 0.65, false)
+	else:
+		k.lathe([
+			[0.0, 0.12],
+			[r * 0.38, r],
+			[r * 0.44, r],
+			[r * 0.08, 0.10],
+		], Vector3.ZERO, "y", 15, 0.65, false)
+	# 중앙 피드 혼 + 3~4가닥 지지 삼각대
+	if k.lod < 2:
+		k.paint(GREY, 0.36, 0.78, 0.2)
+		k.cyl(maxf(0.06, r * 0.04), r * 0.82, Vector3(0, r * 0.45, 0), "y", 6)
+		k.paint(ORANGE, 0.38, 0.1, 0.2)
+		k.cyl(maxf(0.14, r * 0.11), r * 0.22, Vector3(0, r * 0.88, 0), "y", 10, 0.02)
+	if k.lod == 0:
+		k.paint(GREY, 0.36, 0.78, 0.2)
+		for i: int in range(4):
+			var a: float = PI * 0.25 + PI * 0.5 * float(i)
+			k.tube([
+				Vector3(cos(a) * r * 0.76, r * 0.26, sin(a) * r * 0.76),
+				Vector3(0, r * 0.85, 0),
+			], maxf(0.032, r * 0.018), 4)
+		# 반사판 뒷면 방사형 보강 갈비 8개
+		for i: int in range(8):
+			var a: float = TAU * float(i) / 8.0
+			k.tube([
+				Vector3(cos(a) * r * 0.24, -r * 0.04, sin(a) * r * 0.24),
+				Vector3(cos(a) * r * 0.92, r * 0.34, sin(a) * r * 0.92),
+			], maxf(0.038, r * 0.022), 4)
+	k.xf = keep
+
+
+# 2-4. antenna_array_a: 접시 셋 (크기와 조준 각도가 다른 심우주 파라볼라 접시 3기 + 텔레메트리 벙커 + 교정 마스트)
+static func _antenna_array_a(k: MeshKit) -> void:
+	# 1) 기초 콘크리트 패드(15.2 x 15.0m)
+	_concrete(k, PAD_GREY, 0.45)
+	k.box(Vector3(15.2, 0.34, 15.0), Vector3(0, 0.17, 0), 0.05)
+
+	# 2) 파라볼라 접시 정확히 3기(대형 주 접시 1 + 중형 중계 접시 1 + 소형 추적 접시 1)
+	_deep_dish(k, Vector3(-1.45, 0.34, 2.75), 3.65, 3.25, 0.55, 0.72)
+	_deep_dish(k, Vector3(4.35, 0.34, -2.55), 2.55, 2.05, -0.75, 0.62)
+	_deep_dish(k, Vector3(-4.65, 0.34, -2.85), 2.15, 1.75, 0.25, 0.42)
+
+	# 3) 텔레메트리·신호 처리 제어 벙커(우측 후면 +X/+Z, 5.2 x 2.95 x 4.4m)
+	var bc := Vector3(4.45, 0.34, 3.95)
+	_hull(k, WHITE, 0.26)
+	k.box(Vector3(5.2, 2.95, 4.4), bc + Vector3(0, 1.48, 0), 0.10)
+	k.livery(1, 0.36, 0.1, 0.2)
+	k.box(Vector3(5.26, 0.32, 4.46), bc + Vector3(0, 2.68, 0), 0.0)
+	# 피뢰/교정 마스트 & 항공 장애등(높이 11.4m)
+	k.paint(GREY, 0.38, 0.76, 0.22)
+	k.cone(0.18, 0.06, 7.6, bc + Vector3(1.85, 6.75, 1.45), "y", 8)
+	k.glow(Color("#ff3b2a"), 1.0, false)
+	k.ball(0.16, bc + Vector3(1.85, 10.65, 1.45), 8)
+
+	if k.lod >= 2:
+		return
+
+	# ===== LOD 0 & LOD 1 세부 =====
+	# 벙커 전면/측면 움푹 들어간 관제 창 & 에어록 해치
+	_recessed_win(k, bc + Vector3(0.0, 1.62, -2.24), 0.0, 2.45, 1.15, 0.24, true, 2)
+	_recessed_win(k, bc + Vector3(2.64, 1.62, 0.0), -PI * 0.5, 1.85, 1.05, 0.24, true, 1)
+	_airlock(k, bc + Vector3(-2.65, 0.0, 0.0), PI * 0.5, 0.76)
+
+	# 벙커 지붕 냉각기, 소형 방열판 & 태양전지판
+	_radiator_wing(k, bc + Vector3(-0.65, 2.95, 1.15), 2.4, 1.15, 0.0)
+	_solar_panel(k, Vector3(-5.35, 0.34, 4.85), 2.8, 1.8, 0.50, 0.45, 1.1)
+
+	# 각 접시 페데스탈을 제어 벙커로 잇는 동축 케이블 덕트
+	k.paint(DARK, 0.5, 0.58, 0.32)
+	k.tube([
+		Vector3(-1.45, 0.52, 2.75),
+		Vector3(1.85, 0.52, 3.65),
+	], 0.16, 6)
+	k.tube([
+		Vector3(4.35, 0.52, -2.55),
+		Vector3(4.35, 0.52, 1.85),
+	], 0.14, 6)
+	k.tube([
+		Vector3(-4.65, 0.52, -2.85),
+		Vector3(-1.45, 0.52, -1.45),
+		Vector3(2.45, 0.52, 2.25),
+	], 0.14, 6)
+
+	# LOD 0 전용: 페데스탈 정비 사다리, 피뢰 마스트 가로 바, 야간 상태 비컨 & 볼라드
+	if k.lod == 0:
+		k.paint(GREY, 0.36, 0.76, 0.22)
+		for my: float in [6.2, 8.2]:
+			k.box(Vector3(1.15, 0.06, 0.06), bc + Vector3(1.85, my, 1.45), 0.0)
+		# 대형 접시 페데스탈 측면 정비 사다리
+		for ly: float in [0.9, 1.45, 2.0, 2.55, 3.1]:
+			k.box(Vector3(0.48, 0.05, 0.08), Vector3(-1.45, ly, 3.72), 0.0)
+		# 벙커 전면 신호 수신 상태등(청록/주황) & 패드 모서리 야간 유도등
+		k.glow(Color("#5ce8ff"), 0.9, false)
+		k.box(Vector3(0.65, 0.12, 0.10), bc + Vector3(0.0, 2.48, -2.24), 0.0)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.paint(DARK, 0.45, 0.6, 0.25)
+				k.cyl(0.09, 0.65, Vector3(sx * 7.05, 0.66, sz * 6.95), "y", 6)
+				k.glow(Color("#ffd68a"), 0.82, true)
+				k.ball(0.10, Vector3(sx * 7.05, 1.04, sz * 6.95), 6)
