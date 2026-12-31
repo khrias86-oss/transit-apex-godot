@@ -7,7 +7,7 @@ var won: bool = false
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(26, 26)
+	custom_minimum_size = Vector2(28, 28)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 

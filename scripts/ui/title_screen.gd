@@ -183,11 +183,9 @@ func _resume_summary() -> String:
 	var p: Dictionary = hud.engine.get_player()
 	if p.is_empty():
 		return ""
-	var date_d: Dictionary = hud.engine.state.get("date", {})
-	var year: int = int(date_d.get("year", 1950))
+	# 엔진은 연도를 state["year"]에 직접 저장한다(UX-33)
+	var year: int = int(hud.engine.state.get("year", 1950))
 	var cname: String = Names.company(p)
-	if cname == "Newway Transport" and TranslationServer.get_locale().begins_with("ko"):
-		cname = tr("UI_COMPANY_NAME")
 	return tr("UI_RESUME_META") % [cname, year, Msg.money(int(p.get("cash", 0)))]
 
 
@@ -268,7 +266,9 @@ func _sub_tabs() -> Control:
 	for g: Dictionary in GROUPS:
 		if String(g["id"]) == cur_group:
 			for p: String in g["pages"]:
-				picks.append([p, tr("UI_T_" + p.to_upper())])
+				# 설정 묶음 아래 첫 내부 탭이 '설정→설정'으로 겹치지 않도록 '화면·소리'로 구분한다(UX-40)
+				var key: String = "UI_T_DISPLAY_AUDIO" if p == "settings" else ("UI_T_" + p.to_upper())
+				picks.append([p, tr(key)])
 			break
 	if page == "arcade":
 		picks.append(["arcade", tr("UI_T_ARCADE")])
@@ -618,7 +618,7 @@ func _album(body: VBoxContainer, s: Vector2) -> void:
 		var have: bool = got.has(c["id"])
 		var items: Array = []
 		if c["set"] == "vehicle":
-			var ph: VehiclePhoto = VehiclePhoto.of_spec(c["key"], Vector2(120, 78))
+			var ph: VehiclePhoto = VehiclePhoto.of_spec(c["key"], Vector2(120, 80))
 			ph.spin = false
 			ph.once()
 			if not have:

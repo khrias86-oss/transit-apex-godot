@@ -5,8 +5,8 @@ extends RefCounted
 # 모든 장은 [1단 한 줄 답 → 2단 고르기/할 일 → 3단 자세한 숫자] 차례를 따르고,
 # 상단 고정 헤더의 [< 뒤로]·[× 닫기]를 그대로 쓴다.
 
-# 자료실 8장의 아이콘을 기능별로 구분한다(UX-18)
-const PAGES: Array = [["industry", "plant"], ["fare", "track"], ["firms", "company"], ["towns", "map"], ["history", "paper"], ["status", "goal"], ["lore", "world"], ["music", "sound"]]
+# 자료실 8장의 아이콘을 기능별로 구분하고 산업 사슬은 연결 기호(line)로 제조와 구분한다(UX-18)
+const PAGES: Array = [["industry", "line"], ["fare", "track"], ["firms", "company"], ["towns", "map"], ["history", "paper"], ["status", "goal"], ["lore", "world"], ["music", "sound"]]
 const MODE_COLOR: Dictionary = {"rail": Color("#ffc53d"), "road": Color("#ff8a5c"), "sea": Color("#58b4ff"), "air": Color("#c79bff"), "hyperloop": Color("#5fe0c4")}
 const HAUL: int = 40              # 운임을 견주는 거리(칸)
 const LOT: int = 10               # 운임을 견주는 양
@@ -14,10 +14,6 @@ const LOT: int = 10               # 운임을 견주는 양
 
 static func _t(k: String) -> String:
 	return String(TranslationServer.translate(k))
-
-
-static func _l(ko: String, en: String) -> String:
-	return ko if TranslationServer.get_locale().begins_with("ko") else en
 
 
 static func _signed(v: int) -> String:
@@ -38,7 +34,7 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 
 
 static func _front(hud: HudController, out: VBoxContainer) -> void:
-	out.add_child(UiKit.summary_card(_t("UI_W_INFO"), _l("산업 사슬, 운임, 회사·도시 현황을 한곳에서 살펴봅니다.", "Inspect industry chains, fares, companies, and cities."), UiKit.SKY, "goal"))
+	out.add_child(UiKit.summary_card(_t("UI_W_INFO"), _t("UI_INFO_FRONT_DESC"), UiKit.SKY, "goal"))
 	var tiles: Array = []
 	for p: Array in PAGES:
 		var b: Button = UiKit.tile(_t("UI_INFO_" + String(p[0]).to_upper()), "", p[1], func() -> void: hud.pick_page("info_page", p[0]))
@@ -108,7 +104,7 @@ static func _industry(hud: HudController, out: VBoxContainer) -> void:
 		var here: Array = raw.filter(func(k: String) -> bool: return count.has(k))
 		hud.info_pick = here[0] if not here.is_empty() else (raw[0] if not raw.is_empty() else "")
 	if hud.info_pick == "":
-		out.add_child(UiKit.empty(_l("이 시대의 산업 사슬이 없습니다", "No industry chains in this era")))
+		out.add_child(UiKit.empty(_t("UI_INFO_CHAIN_NONE")))
 		return
 
 	var links: Array = chain(eng, hud.info_pick)
@@ -123,8 +119,8 @@ static func _industry(hud: HudController, out: VBoxContainer) -> void:
 
 	# 1단: 한 줄 답 — 고른 사슬의 최종 가치 배수와 지도 현황
 	var verdict: String = "%s → %s (x%.1f)" % [Names.cargo(links[1]), Names.cargo(last_cargo), max_mult]
-	var detail: String = _l("총 %d단계 중 %d단계 공장이 지도에 있습니다.", "%d of %d chain stages exist on this map.") % [total_steps, on_map_steps]
-	out.add_child(UiKit.summary_card(verdict, detail, UiKit.GOLD, "plant"))
+	var detail: String = _t("UI_INFO_CHAIN_MAP") % [on_map_steps, total_steps]
+	out.add_child(UiKit.summary_card(verdict, detail, UiKit.GOLD, "line"))
 
 	# 2단: 원료 고르기
 	out.add_child(UiKit.label(_t("UI_CHAIN_PICK"), "Dim", true))
@@ -140,7 +136,7 @@ static func _industry(hud: HudController, out: VBoxContainer) -> void:
 		var cargo: String = links[i + 1]
 		var n: int = int(count.get(links[i], 0))
 		var locked: bool = int(def["era"]) > int(eng.state["era"])
-		var stage_lbl: String = _l("원료", "Raw") if i == 0 else (_l("최종", "Final") if i + 2 >= links.size() else _l("가공", "Process"))
+		var stage_lbl: String = _t("UI_STAGE_RAW") if i == 0 else (_t("UI_STAGE_FINAL") if i + 2 >= links.size() else _t("UI_STAGE_PROC"))
 		var stage_tone: Color = UiKit.DIM_LOCKED if locked else (UiKit.GOLD if i + 2 >= links.size() else UiKit.SKY)
 		var needs: Array = (def["accepts"] as Array).map(func(c: String) -> String: return Names.cargo(c))
 		var map_txt: String = _t("UI_ERA_N") % int(def["era"]) if locked else _t("UI_ON_MAP") % n
@@ -210,7 +206,7 @@ static func _fare(hud: HudController, out: VBoxContainer) -> void:
 
 	# 1단: 한 줄 답 — 경기와 지금 가장 값진 짐
 	var verdict: String = "%s (%s)" % [_t("UI_FARE_ECO") % _t("UI_ECO_" + String(eng.state["economy_phase"]).to_upper()), _pct(eco)]
-	var detail: String = _l("가장 비싼 짐: %s (%s) · 보조금 %d건", "Top demand: %s (%s) · %d subsidy(ies)") % [Names.cargo(hot_cargo), _pct(hot_mult), (eng.state["subsidies"] as Array).size()] if hot_cargo != "" else _t("UI_FARE_NOW")
+	var detail: String = _t("UI_INFO_FARE_DETAIL") % [Names.cargo(hot_cargo), _pct(hot_mult), (eng.state["subsidies"] as Array).size()] if hot_cargo != "" else _t("UI_FARE_NOW")
 	out.add_child(UiKit.summary_card(verdict, detail, _tone(eco), "track"))
 
 	# 지금 운임을 흔드는 일
@@ -243,7 +239,7 @@ static func _fare(hud: HudController, out: VBoxContainer) -> void:
 		graph.lines.append([mode, MODE_COLOR[mode], past.map(func(x: float) -> float: return x * base)])
 		var dot := ColorRect.new()
 		dot.color = MODE_COLOR[mode]
-		dot.custom_minimum_size = Vector2(10, 10)
+		dot.custom_minimum_size = Vector2(12, 12)
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		keys.append(UiKit.row([dot, UiKit.label("%s %s" % [_t("UI_MODE_" + mode.to_upper()), _cash(base * now)], "Strong")], UiKit.SP_1))
 	for r: HBoxContainer in keys:
@@ -252,7 +248,7 @@ static func _fare(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(_flow(keys))
 	out.add_child(UiKit.rule())
 
-	# 3단: 전체 화물 표 — 지금 시대에 열린 수단 열 제목을 명시해 색만으로 유추하지 않게 한다(UX-10, UX-16, UX-28)
+	# 3단: 전체 화물 표 — 영어 긴 화물명이나 많은 수단에서도 잘리지 않게 2줄 카드형/확장 열 폭을 자동 선택한다(UX-10, UX-16, UX-28)
 	out.add_child(UiKit.section_head(_t("UI_FARE_ALL")))
 	var active_modes: Array = []
 	for mode: String in MODE_COLOR:
@@ -260,22 +256,41 @@ static func _fare(hud: HudController, out: VBoxContainer) -> void:
 			if mode_fare(eng, c, mode) > 0.0:
 				active_modes.append(mode)
 				break
-	# 좁은 화면에서 열이 넘치지 않게 최대 3~4열만 정렬 표시한다
-	var header_cells: Array = []
-	var cargo_h: Label = UiKit.label(_l("화물", "Cargo"), "Dim")
-	cargo_h.custom_minimum_size.x = 76
-	header_cells.append(cargo_h)
-	for mode: String in active_modes:
-		var mh: Label = UiKit.label(_t("UI_MODE_" + mode.to_upper()), "Strong")
-		mh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		mh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mh.add_theme_color_override("font_color", MODE_COLOR[mode])
-		header_cells.append(mh)
-	var chg_h: Label = UiKit.label(_l("1년비", "1y"), "Dim")
-	chg_h.custom_minimum_size.x = 44
-	chg_h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	header_cells.append(chg_h)
-	out.add_child(UiKit.row(header_cells, UiKit.SP_1))
+	var is_ko: bool = TranslationServer.get_locale().begins_with("ko")
+	var panel_w: float = hud._panel.size.x if (hud._panel != null and hud._panel.size.x > 0.0) else (hud.get_viewport().get_visible_rect().size.x if hud.is_inside_tree() and hud.get_viewport() != null else 380.0)
+	var stacked_rows: bool = (not is_ko and panel_w < 420.0) or (active_modes.size() >= 4 and panel_w < 380.0)
+	var cargo_w: float = 120.0 if not is_ko else 88.0
+	if stacked_rows:
+		var mode_headers: Array = []
+		for mode: String in active_modes:
+			var mh: Label = UiKit.label(_t("UI_MODE_" + mode.to_upper()), "Strong")
+			mh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			mh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mh.add_theme_color_override("font_color", MODE_COLOR[mode])
+			mode_headers.append(mh)
+		# 카드 안쪽 좌우 여백(SP_3)과 정확히 맞춰 열 제목과 숫자의 우측 끝선을 1px까지 정렬한다(UX-10)
+		var hdr_margin := MarginContainer.new()
+		hdr_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hdr_margin.add_theme_constant_override("margin_left", UiKit.SP_3)
+		hdr_margin.add_theme_constant_override("margin_right", UiKit.SP_3)
+		hdr_margin.add_child(UiKit.row(mode_headers, UiKit.SP_2))
+		out.add_child(hdr_margin)
+	else:
+		var header_cells: Array = []
+		var cargo_h: Label = UiKit.label(_t("UI_COL_CARGO"), "Dim")
+		cargo_h.custom_minimum_size.x = cargo_w
+		header_cells.append(cargo_h)
+		for mode: String in active_modes:
+			var mh: Label = UiKit.label(_t("UI_MODE_" + mode.to_upper()), "Strong")
+			mh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			mh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mh.add_theme_color_override("font_color", MODE_COLOR[mode])
+			header_cells.append(mh)
+		var chg_h: Label = UiKit.label(_t("UI_COL_1Y"), "Dim")
+		chg_h.custom_minimum_size.x = 48
+		chg_h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		header_cells.append(chg_h)
+		out.add_child(UiKit.row(header_cells, UiKit.SP_1))
 	out.add_child(UiKit.rule())
 
 	for c: String in list:
@@ -293,17 +308,21 @@ static func _fare(hud: HudController, out: VBoxContainer) -> void:
 				l.add_theme_color_override("font_color", MODE_COLOR[mode])
 			cells.append(l)
 		# 화물 선택 단추 높이를 44pt(UiKit.TOUCH)로 맞춰 터치 기준을 지킨다(UX-10, UX-16)
-		var go: Button = UiKit.button(Names.cargo(c), func() -> void: hud.pick_page("info_cargo", c), "TabOn" if c == pick else "Tab", "", false)
+		var go: Button = UiKit.button(Names.cargo(c), func() -> void: hud.pick_page("info_cargo", c), "TabOn" if c == pick else "Tab", "", stacked_rows)
 		go.clip_text = true
 		go.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		go.custom_minimum_size = Vector2(76, UiKit.TOUCH)
+		go.alignment = HORIZONTAL_ALIGNMENT_LEFT if stacked_rows else HORIZONTAL_ALIGNMENT_CENTER
+		go.custom_minimum_size = Vector2(0.0 if stacked_rows else cargo_w, float(UiKit.TOUCH))
 		var chg: float = (i / maxf(0.01, old) - 1.0) * 100.0
 		var tag: Label = UiKit.label("%+.0f%%" % chg if absf(chg) >= 0.5 else "0%", "Strong")
 		tag.add_theme_color_override("font_color", UiKit.GOOD if chg > 0.5 else (UiKit.BAD if chg < -0.5 else UiKit.DIM))
-		tag.custom_minimum_size.x = 44
+		tag.custom_minimum_size.x = 48
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		out.add_child(UiKit.row([go] + cells + [tag], UiKit.SP_1))
+		if stacked_rows:
+			out.add_child(UiKit.card([UiKit.row([go, tag], UiKit.SP_2), UiKit.row(cells, UiKit.SP_2)]))
+		else:
+			out.add_child(UiKit.row([go] + cells + [tag], UiKit.SP_1))
 
 
 static func _pct(m: float) -> String:
@@ -342,7 +361,7 @@ static func _firms(hud: HudController, out: VBoxContainer) -> void:
 	# 1단: 한 줄 답
 	var net_val: int = int(rep.get("net", 0))
 	var verdict: String = "%s · %s" % [Names.company(c), _t("UI_CLOSED") if not active else Msg.money(val)]
-	var detail: String = _l("지난달 %s · 신용 %s · 노선 %d개 · 차량 %d대", "Last mo %s · %s · %d lines · %d vehicles") % [_signed(net_val), String(c["credit_rating"]), lines.size(), cars_total]
+	var detail: String = _t("UI_INFO_FIRM_DETAIL") % [_signed(net_val), String(c["credit_rating"]), lines.size(), cars_total]
 	var sum_tone: Color = UiKit.BAD if (not active or net_val < 0) else (UiKit.GOOD if net_val > 0 else UiKit.SKY)
 	out.add_child(UiKit.summary_card(verdict, detail, sum_tone, "company"))
 
@@ -353,7 +372,7 @@ static func _firms(hud: HudController, out: VBoxContainer) -> void:
 	# 3단: 자세한 숫자
 	if RivalSystem.PERSONA.has(c.get("persona", "")):
 		var who: String = RivalSystem.PERSONA[c["persona"]]["who"]
-		var face: Portrait = Portrait.make(who, 54.0)
+		var face: Portrait = Portrait.make(who, 56.0)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		out.add_child(UiKit.card([UiKit.row([face, UiKit.col([UiKit.label(Cast.t(Cast.PEOPLE[who]["name"]), "Strong"), UiKit.label(Cast.t(Cast.PEOPLE[who]["role"]), "Dim", true)], UiKit.SP_1)], UiKit.SP_2)]))
@@ -361,7 +380,7 @@ static func _firms(hud: HudController, out: VBoxContainer) -> void:
 	var head_rows: Array = [UiKit.stat(_t("UI_WORTH"), Msg.money(val), UiKit.GOLD)]
 	if (f.get("worth", []) as Array).size() >= 2:
 		var g := TrendChart.new()
-		g.custom_minimum_size = Vector2(0, 130)
+		g.custom_minimum_size = Vector2(0, 132)
 		g.lines = [["worth", UiKit.GOLD, f["worth"]]]
 		g.ends = [_t("UI_AGO") % ((f["worth"] as Array).size() - 1), _t("UI_THIS_MONTH")]
 		head_rows.append(g)
@@ -407,8 +426,9 @@ static func _firm_books(eng: TycoonEngine, c: Dictionary, out: VBoxContainer) ->
 	var staff_pay: int = Panels._monthly_staff_pay(eng) if c["id"] == "player" else 0
 	var rows: Array = Panels.build_ledger_rows(rep, staff_pay)
 	rows.append(UiKit.rule())
+	var upkeep_est: int = FinanceSystem.monthly_upkeep(eng, c["id"])
 	rows.append(UiKit.stat(_t("UI_FIRM_CASH"), Msg.money(int(c["cash"])), UiKit.BAD if int(c["cash"]) < 0 else UiKit.TEXT))
-	rows.append(UiKit.stat(_t("UI_FIRM_FLEET_COST"), "-" + Msg.money(FinanceSystem.monthly_upkeep(eng, c["id"])), UiKit.DIM))
+	rows.append(UiKit.stat(_t("UI_FIRM_FLEET_COST"), ("-" + Msg.money(upkeep_est)) if upkeep_est > 0 else Msg.money(0), UiKit.DIM))
 	out.add_child(UiKit.card(rows))
 
 
@@ -454,7 +474,7 @@ static func _firm_lines(hud: HudController, eng: TycoonEngine, id: String, lines
 			UiKit.label(_t("UI_FIRM_LINE_B") % [_t("UI_MODE_" + String(r["mode"]).to_upper()), spec, cars.size(), roundi(100.0 * float(full) / float(maxi(1, room)))], "Dim", true)
 		]
 		if r["status"] == "broken":
-			rows.append(UiKit.badge(_l("선로 끊김", "Track broken"), UiKit.BAD, "alert"))
+			rows.append(UiKit.badge(_t("UI_BADGE_TRACK_BROKEN"), UiKit.BAD, "alert"))
 		out.add_child(UiKit.card(rows))
 	if list.size() > 10:
 		out.add_child(UiKit.label(_t("UI_FIRM_MORE") % (list.size() - 10), "Dim"))
@@ -476,11 +496,11 @@ static func _history(hud: HudController, out: VBoxContainer) -> void:
 	var eng: TycoonEngine = hud.engine
 	var log: Array = Ext.MODULES["annals"].story(eng, hud.info_firm)
 	log.reverse()
-	var latest: String = "%s · %s" % [String(log[0]["date"]), _event(log[0])] if not log.is_empty() else _l("아직 기록이 없습니다.", "No events recorded yet.")
-	out.add_child(UiKit.summary_card(_l("기록 %d건", "%d recorded event(s)") % log.size(), latest, UiKit.SKY, "paper"))
+	var latest: String = "%s · %s" % [String(log[0]["date"]), _event(log[0])] if not log.is_empty() else _t("UI_INFO_HIST_NONE_SHORT")
+	out.add_child(UiKit.summary_card(_t("UI_INFO_HIST_COUNT") % log.size(), latest, UiKit.SKY, "paper"))
 	out.add_child(_firm_tabs(hud, true))
 	if log.is_empty():
-		out.add_child(UiKit.empty(_l("표시할 연혁이 없습니다", "No history to show")))
+		out.add_child(UiKit.empty(_t("UI_INFO_HIST_EMPTY")))
 		return
 	var year: String = ""
 	for e: Dictionary in log.slice(0, 80):
@@ -523,14 +543,14 @@ static func _towns(hud: HudController, out: VBoxContainer) -> void:
 			next_unlinked = t
 
 	# 1단: 한 줄 답 — 연결률과 아직 잇지 않은 가장 큰 도시
-	var verdict: String = _l("도시 %d곳 중 %d곳 연결", "%d of %d cities linked") % [list.size(), mine.size()]
-	var detail: String = _l("총 인구 %s · 미연결 최대 도시: %s", "Total pop. %s · Largest unlinked: %s") % [_t("UI_PEOPLE") % String.num_int64(sum), Names.t(next_unlinked["name"])] if not next_unlinked.is_empty() else _l("총 인구 %s · 모든 도시를 연결했습니다.", "Total pop. %s · Every city is linked.") % (_t("UI_PEOPLE") % String.num_int64(sum))
+	var verdict: String = _t("UI_INFO_TOWNS_LINKED") % [mine.size(), list.size()]
+	var detail: String = _t("UI_INFO_TOWNS_UNLINKED") % [_t("UI_PEOPLE") % String.num_int64(sum), Names.t(next_unlinked["name"])] if not next_unlinked.is_empty() else _t("UI_INFO_TOWNS_ALL_LINKED") % (_t("UI_PEOPLE") % String.num_int64(sum))
 	out.add_child(UiKit.summary_card(verdict, detail, UiKit.GOOD if next_unlinked.is_empty() else UiKit.SKY, "map"))
 
 	# 2단: 가장 큰 미연결 도시로 바로 이동
 	if not next_unlinked.is_empty():
 		var target_pos := Vector2(next_unlinked["x"], next_unlinked["y"])
-		out.add_child(UiKit.button(_l("미연결 최대 도시 보기 (%s)", "Find %s on map") % Names.t(next_unlinked["name"]), func() -> void:
+		out.add_child(UiKit.button(_t("UI_INFO_TOWNS_FIND") % Names.t(next_unlinked["name"]), func() -> void:
 			hud.minimap_jump_requested.emit(target_pos)
 			hud.close_panel(), "", "map", true))
 
@@ -547,7 +567,7 @@ static func _towns(hud: HudController, out: VBoxContainer) -> void:
 		if hist.size() >= 2:
 			var line := Sparkline.new()
 			line.values = hist
-			line.custom_minimum_size = Vector2(0, 26)
+			line.custom_minimum_size = Vector2(0, 28)
 			items.append(line)
 		items.append(UiKit.meter(_t("UI_TOWN_SERVICE"), float(t["service_score"]), 100.0, "%d%%" % int(t["service_score"]), UiKit.SKY))
 		var rivals: Array = (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool: return not c["is_human"] and c["active"] and GoalSystem.connected_towns(eng, c["id"]).any(func(x: Dictionary) -> bool: return x["id"] == t["id"]))
@@ -575,15 +595,15 @@ static func _status(hud: HudController, out: VBoxContainer) -> void:
 
 	# 1단: 한 줄 답
 	var delivered: int = int(me["lifetime_delivered"])
-	var verdict: String = _l("노선 %d개 · 누적 수송 %s", "%d lines · %s delivered") % [lines.size(), String.num_int64(delivered)]
-	var detail: String = _l("적자 노선 %d개 · 부속 사업 재산 %s", "%d losing line(s) · Side assets %s") % [losing.size(), Msg.money(side_total)] if not losing.is_empty() else _l("부속 사업 재산 %s", "Side business assets %s") % Msg.money(side_total)
+	var verdict: String = _t("UI_INFO_STATUS_SUM") % [lines.size(), String.num_int64(delivered)]
+	var detail: String = _t("UI_INFO_STATUS_LOSS") % [losing.size(), Msg.money(side_total)] if not losing.is_empty() else _t("UI_INFO_STATUS_SIDE") % Msg.money(side_total)
 	out.add_child(UiKit.summary_card(verdict, detail, UiKit.BAD if not losing.is_empty() else (UiKit.GOOD if not lines.is_empty() else UiKit.SKY), "goal"))
 
 	# 2단: 빈 상태 안내 또는 적자 노선 바로가기
 	if lines.is_empty():
 		out.add_child(UiKit.empty(_t("UI_ST_NO_LINE"), _t("UI_NO_LINES"), _t("UI_NEW_LINE"), func() -> void: hud.start_tool("line")))
 	elif not losing.is_empty():
-		out.add_child(UiKit.alert_strip(_l("지난달 손실을 낸 노선이 %d개 있습니다.", "%d line(s) lost money last month.") % losing.size(), UiKit.BAD, _t("UI_TAB_LINES"), func() -> void:
+		out.add_child(UiKit.alert_strip(_t("UI_INFO_STATUS_ALERT") % losing.size(), UiKit.BAD, _t("UI_TAB_LINES"), func() -> void:
 			hud.open_line = losing[0]["id"]
 			hud.open_tab = ""
 			hud.toggle_panel("lines")))
@@ -632,7 +652,7 @@ static func _lore(hud: HudController, out: VBoxContainer) -> void:
 	var text: Dictionary = (load("res://scripts/content/lore.gd") as GDScript).get_script_constant_map()["TEXT"]
 	var era_idx: int = clampi(int(eng.state["era"]) - 1, 0, Campaign.CHAPTERS.size() - 1)
 	var cur_ch: Dictionary = Campaign.CHAPTERS[era_idx]
-	out.add_child(UiKit.summary_card("%s (%s)" % [Cast.t(cur_ch["title"]), cur_ch["years"]], _l("현재 %d년 · %d시대", "Year %d · Era %d") % [int(eng.state["year"]), int(eng.state["era"])], UiKit.GOLD, "world"))
+	out.add_child(UiKit.summary_card("%s (%s)" % [Cast.t(cur_ch["title"]), cur_ch["years"]], _t("UI_INFO_LORE_NOW") % [int(eng.state["year"]), int(eng.state["era"])], UiKit.GOLD, "world"))
 	out.add_child(UiKit.label(_t("UI_LORE_INTRO"), "", true))
 	var land: String = "land/" + String(eng.state["config"].get("preset", "balanced"))
 	if text.has(land):
@@ -644,7 +664,7 @@ static func _lore(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.section_head(_t("UI_LORE_PEOPLE")))
 	for who: String in Cast.PEOPLE:
 		var p: Dictionary = Cast.PEOPLE[who]
-		var face: Portrait = Portrait.make(who, 50.0)
+		var face: Portrait = Portrait.make(who, 52.0)
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		out.add_child(UiKit.card([UiKit.row([face, UiKit.col([UiKit.label("%s, %s" % [Cast.t(p["name"]), Cast.t(p["role"])], "Strong", true), UiKit.label(_t("UI_WHO_" + who.to_upper()), "Dim", true)], UiKit.SP_1)], UiKit.SP_2)]))

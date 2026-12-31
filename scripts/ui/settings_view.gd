@@ -60,7 +60,7 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 	audio_items.append(UiKit.rule())
 	audio_items.append(UiKit.section_head(_tr("UI_INFO_MUSIC")))
 	var music_box: VBoxContainer = UiKit.col([], UiKit.SP_2)
-	MusicPanel.fill(hud, music_box)
+	MusicPanel.fill(hud, music_box, hud.title != null and hud.title.visible)
 	audio_items.append(music_box)
 	out.add_child(UiKit.card(audio_items))
 

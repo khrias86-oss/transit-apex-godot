@@ -36,7 +36,8 @@ func _ready() -> void:
 	add_child(_top)
 	_go = _hold(tr("UI_GO"), "Primary")
 	_stop = _hold(tr("UI_BRAKE"), "Danger")
-	_horn = UiKit.button("", func() -> void: horn.emit(), "", "horn")
+	# 스피커 아이콘 단독 오해를 막기 위해 '경적 / Horn' 라벨을 함께 표시한다(UX-24)
+	_horn = UiKit.button(tr("UI_HORN"), func() -> void: horn.emit(), "", "horn")
 	add_child(_horn)
 	_exit = UiKit.button(tr("UI_LEAVE"), func() -> void: leave.emit())
 	add_child(_exit)
@@ -76,22 +77,31 @@ func reset() -> void:
 	control_changed.emit(0.0, 0.0)
 
 
+func restyle() -> void:
+	_go.text = tr("UI_GO")
+	_stop.text = tr("UI_BRAKE")
+	_horn.text = tr("UI_HORN")
+	_exit.text = tr("UI_LEAVE")
+	_next.text = tr("UI_RIDE_NEXT")
+
+
 func layout(s: Vector2, m: Vector4) -> void:
-	# 좁은 세로 화면에서는 내리기 단추 오른쪽에 둔다
-	_top.position = Vector2(maxf(s.x * 0.5 - 130, m.x + 92), m.y)
-	_top.size = Vector2(minf(260, s.x - m.z - _top.position.x), 0)
-	_go.position = Vector2(m.x + 8, s.y - m.w - 108)
-	_go.size = Vector2(112, 100)
-	_stop.position = Vector2(s.x - m.z - 120, s.y - m.w - 108)
-	_stop.size = Vector2(112, 100)
-	_horn.position = Vector2(s.x - m.z - 60, s.y - m.w - 166)
-	_horn.size = Vector2(52, 50)
+	# 좁은 세로 화면에서는 내리기 단추 오른쪽에 둔다(4의 배수 정렬, UX-24, UX-32)
+	_top.position = Vector2(maxf(s.x * 0.5 - 132.0, m.x + 92.0), m.y)
+	_top.size = Vector2(minf(264.0, s.x - m.z - _top.position.x), 0.0)
+	_go.position = Vector2(m.x + 8.0, s.y - m.w - 108.0)
+	_go.size = Vector2(112.0, 100.0)
+	_stop.position = Vector2(s.x - m.z - 120.0, s.y - m.w - 108.0)
+	_stop.size = Vector2(112.0, 100.0)
+	var horn_w: float = maxf(112.0, _horn.get_combined_minimum_size().x)
+	_horn.size = Vector2(horn_w, float(UiKit.TOUCH_LG))
+	_horn.position = Vector2(s.x - m.z - 8.0 - horn_w, s.y - m.w - 164.0)
 	_exit.position = Vector2(m.x, m.y)
-	_exit.size = Vector2(84, 44)
-	_view.position = Vector2(m.x + 8, s.y - m.w - 60)
-	_view.size = Vector2(maxf(150.0, _view.get_combined_minimum_size().x), 50)
-	_next.size = Vector2(maxf(150.0, _next.get_combined_minimum_size().x), 50)
-	_next.position = Vector2(s.x - m.z - 8 - _next.size.x, s.y - m.w - 60)
+	_exit.size = Vector2(84.0, float(UiKit.TOUCH))
+	_view.position = Vector2(m.x + 8.0, s.y - m.w - 56.0)
+	_view.size = Vector2(maxf(152.0, _view.get_combined_minimum_size().x), float(UiKit.TOUCH_LG))
+	_next.size = Vector2(maxf(152.0, _next.get_combined_minimum_size().x), float(UiKit.TOUCH_LG))
+	_next.position = Vector2(s.x - m.z - 8.0 - _next.size.x, s.y - m.w - 56.0)
 
 
 func update(i: Dictionary) -> void:

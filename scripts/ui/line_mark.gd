@@ -8,7 +8,7 @@ var tone := Color.WHITE
 var broken: bool = false
 
 
-static func of(mode: String, cut: bool = false, wide: float = 26.0) -> LineMark:
+static func of(mode: String, cut: bool = false, wide: float = 28.0) -> LineMark:
 	var m := LineMark.new()
 	m.tone = TONES.get(mode, Color.WHITE)
 	m.broken = cut

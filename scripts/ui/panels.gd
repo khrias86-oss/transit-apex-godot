@@ -11,12 +11,12 @@ static func _tr(key: String) -> String:
 	return String(TranslationServer.translate(key))
 
 
-static func _l(ko: String, en: String) -> String:
-	return ko if TranslationServer.get_locale().begins_with("ko") else en
-
-
 static func _signed(v: int) -> String:
 	return ("+" if v > 0 else "") + Msg.money(v)
+
+
+static func _neg_or_zero(v: int) -> String:
+	return ("-" + Msg.money(v)) if v > 0 else Msg.money(0)
 
 
 static func fill(hud: HudController, tab: String, out: VBoxContainer) -> void:
@@ -40,7 +40,7 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 	if mine.is_empty():
 		# 빈 상태 카드가 0번 자식이 되도록 묶고, 카드 전체 탭과 안쪽 으뜸 단추 모두 새 노선 도구를 열게 한다(기존 시각 시험 호환)
 		var cta: Button = UiKit.button(_tr("UI_NEW_LINE"), func() -> void: hud.start_tool("line"), "Primary", "plus", true)
-		var head_row: HBoxContainer = UiKit.row([UiKit.pic("line", 20.0, UiKit.GOLD), UiKit.label(_l("운행 중인 노선이 없습니다", "No active lines yet"), "Subhead", true)], UiKit.SP_2)
+		var head_row: HBoxContainer = UiKit.row([UiKit.pic("line", 20.0, UiKit.GOLD), UiKit.label(_tr("UI_LINES_EMPTY_HEAD"), "Subhead", true)], UiKit.SP_2)
 		head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var empty_card := PanelContainer.new()
 		empty_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,17 +85,17 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 	# 1단: 한 줄 답
 	if problem_n > 0 or not bad_stations.is_empty():
 		var parts: Array = []
-		if broken_n > 0: parts.append(_l("끊김 %d", "%d broken") % broken_n)
-		if jam_n > 0: parts.append(_l("대기 %d", "%d jammed") % jam_n)
-		if loss_n > 0: parts.append(_l("적자 %d", "%d losing") % loss_n)
-		if mixed_n > 0: parts.append(_l("혼성 %d", "%d mixed") % mixed_n)
-		if not bad_stations.is_empty(): parts.append(_l("붐비는 역 %d", "%d crowded station") % bad_stations.size())
+		if broken_n > 0: parts.append(_tr("UI_LINES_STAT_BROKEN") % broken_n)
+		if jam_n > 0: parts.append(_tr("UI_LINES_STAT_JAM") % jam_n)
+		if loss_n > 0: parts.append(_tr("UI_LINES_STAT_LOSS") % loss_n)
+		if mixed_n > 0: parts.append(_tr("UI_LINES_STAT_MIXED") % mixed_n)
+		if not bad_stations.is_empty(): parts.append(_tr("UI_LINES_STAT_CROWD") % bad_stations.size())
 		var urgent: bool = broken_n > 0 or jam_n > 0 or loss_n > 0 or bad_stations.any(func(x: Dictionary) -> bool: return int(x["sev"]) >= 3)
-		var verdict: String = _l("운행 %d개 · 손볼 곳 먼저 표시", "%d lines · Attention needed") % mine.size()
+		var verdict: String = _tr("UI_LINES_SUM_ATTN") % mine.size()
 		out.add_child(UiKit.summary_card(verdict, " · ".join(parts), UiKit.BAD if urgent else UiKit.GOLD, "alert"))
 	else:
-		var verdict_ok: String = _l("노선 %d개 모두 잘 돌아갑니다", "All %d lines running well") % mine.size()
-		var detail_ok: String = _l("지난달 노선 순이익 %s", "Last month line net %s") % _signed(sum_net)
+		var verdict_ok: String = _tr("UI_LINES_SUM_OK") % mine.size()
+		var detail_ok: String = _tr("UI_LINES_SUM_NET") % _signed(sum_net)
 		out.add_child(UiKit.summary_card(verdict_ok, detail_ok, UiKit.GOOD, "check"))
 
 	# 2단: 할 수 있는 일 — 펼친 노선 안에 으뜸 해결 단추가 있으면 새 노선 단추는 보조로 양보해 단일 으뜸 원칙을 지킨다(UX-07)
@@ -112,7 +112,7 @@ static func _lines(hud: HudController, out: VBoxContainer) -> void:
 
 	# 문제가 있는 역을 노선 목록 바로 위에 먼저 보여 주고 바로 고치거나 이동한다(U4)
 	if not bad_stations.is_empty():
-		out.add_child(UiKit.section_head(_l("손볼 역 %d곳", "%d station(s) need attention") % bad_stations.size()))
+		out.add_child(UiKit.section_head(_tr("UI_LINES_STATIONS_ATTN") % bad_stations.size()))
 		for entry: Dictionary in bad_stations.slice(0, 3):
 			var st: Dictionary = entry["st"]
 			var why: String = "%s\n%s" % [Names.station(st), String(entry["why"])]
@@ -177,9 +177,9 @@ static func _troubled_stations(eng: TycoonEngine) -> Array:
 		var p_pct: int = int(plat_busy.get(sid, 0))
 		var score: int = int(st["rating"])
 		if p_pct >= 15:
-			out.append({"st": st, "sev": 3, "plat_issue": true, "why": _l("승강장 대기 %d%%", "Platform wait %d%%") % p_pct})
+			out.append({"st": st, "sev": 3, "plat_issue": true, "why": _tr("UI_ST_PLAT_WAIT_PCT") % p_pct})
 		elif top_w >= 160 or score < 35:
-			out.append({"st": st, "sev": 3 if top_w >= 240 or score < 35 else 2, "plat_issue": false, "why": _l("대기 %d · 평가 %d점", "%d waiting · rating %d") % [sum_w, score]})
+			out.append({"st": st, "sev": 3 if top_w >= 240 or score < 35 else 2, "plat_issue": false, "why": _tr("UI_ST_WAIT_RATING") % [sum_w, score]})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["sev"]) > int(b["sev"]))
 	return out
 
@@ -214,11 +214,11 @@ static func _line_row(hud: HudController, info: Dictionary) -> Control:
 		note.add_theme_color_override("font_color", UiKit.BAD)
 	var word_rows: Array = [names, note]
 	# 색만으로 상태를 알리지 않고 아이콘+문구 배지를 붙여 문제를 바로 구별하게 한다
-	var status_badge: Control = UiKit.badge(_l("끊김", "Broken"), UiKit.BAD, "alert") if cut else (
-		UiKit.badge(_l("승강장 대기 %d%%", "Platform %d%%") % plat_pct, UiKit.BAD, "alert") if plat_pct >= 15 else (
-		UiKit.badge(_l("신호 대기 %d%%", "Signals %d%%") % wait_pct, UiKit.BAD, "alert") if wait_pct >= 25 else (
-		UiKit.badge(_l("적자", "Loss"), UiKit.BAD, "alert") if losing else (
-		UiKit.badge(_l("혼성 편성", "Mixed"), UiKit.GOLD, "wrench") if mixed else null))))
+	var status_badge: Control = UiKit.badge(_tr("UI_BADGE_BROKEN"), UiKit.BAD, "alert") if cut else (
+		UiKit.badge(_tr("UI_BADGE_PLAT_PCT") % plat_pct, UiKit.BAD, "alert") if plat_pct >= 15 else (
+		UiKit.badge(_tr("UI_BADGE_SIG_PCT") % wait_pct, UiKit.BAD, "alert") if wait_pct >= 25 else (
+		UiKit.badge(_tr("UI_BADGE_LOSS"), UiKit.BAD, "alert") if losing else (
+		UiKit.badge(_tr("UI_BADGE_MIXED"), UiKit.GOLD, "wrench") if mixed else null))))
 	if status_badge != null:
 		var badge_wrap := HBoxContainer.new()
 		badge_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -267,7 +267,7 @@ static func _line_tools(hud: HudController, r: Dictionary, fleet: Array, cut: bo
 			var sid: String = st_fix["id"]
 			var st_pos := Vector2(st_fix["x"], st_fix["y"])
 			items.append(UiKit.alert_strip("%s %d%% · %s" % [_tr("UI_PLATFORM_WAIT"), plat_pct, Names.station(st_fix)], plat_tone, _tr("UI_ADD_PLATFORM") % Msg.money(int(GameData.COSTS["platform"])), _act(hud, {"type": "ADD_PLATFORM", "station_id": sid})))
-			items.append(UiKit.button(_l("%s 위치 보기", "Locate %s") % Names.station(st_fix), func() -> void:
+			items.append(UiKit.button(_tr("UI_LOCATE_PLACE") % Names.station(st_fix), func() -> void:
 				hud.minimap_jump_requested.emit(st_pos)
 				hud.close_panel(), "", "map", true))
 		else:
@@ -307,7 +307,7 @@ static func _line_tools(hud: HudController, r: Dictionary, fleet: Array, cut: bo
 		var oldest: Dictionary = fleet[0]
 		var resale_str: String = Msg.money(OpsSystem.resale_value(eng, oldest))
 		var sell_txt: String = _tr("UI_SELL_ONE") % resale_str
-		items.append(UiKit.button(sell_txt, func() -> void: hud.ask(sell_txt, _l("가장 오래된 차량 1대를 팔아 %s를 돌려받습니다. 되돌릴 수 없습니다.", "Sell the oldest vehicle for %s. This cannot be undone.") % resale_str, {"type": "SELL_VEHICLE", "vehicle_id": oldest["id"]}, "Danger"), "", "", true))
+		items.append(UiKit.button(sell_txt, func() -> void: hud.ask(sell_txt, _tr("UI_SELL_OLDEST_ASK") % resale_str, {"type": "SELL_VEHICLE", "vehicle_id": oldest["id"]}, "Danger"), "", "", true))
 	return items
 
 
@@ -379,18 +379,18 @@ static func _build(hud: HudController, out: VBoxContainer) -> void:
 	var items: Array = []
 	match hud.build_page:
 		"way":
-			out.add_child(UiKit.summary_card(_l("길 놓기 · %d시대", "Build ways · Era %d") % era, _tr("UI_PER_TILE") + " " + _l("보유 자금 %s", "Cash %s") % Msg.money(cash), UiKit.SKY, "track"))
+			out.add_child(UiKit.summary_card(_tr("UI_BUILD_WAY_HEAD") % era, _tr("UI_PER_TILE") + " " + _tr("UI_CASH_HAVE") % Msg.money(cash), UiKit.SKY, "track"))
 			for t: Array in [["track:rail", "UI_RAIL", "track", 1, "rail"], ["track:rail2", "UI_RAIL2", "track", 1, "rail2"], ["track:rail_tunnel", "UI_RAIL_TUNNEL", "track", 1, "tunnel_extra"], ["track:road", "UI_ROAD", "truck", 1, "road"], ["track:road_fast", "UI_ROAD_FAST", "truck", 2, "road_fast"], ["track:road_tunnel", "UI_ROAD_TUNNEL", "truck", 1, "tunnel_extra"], ["track:rail_fast", "UI_RAIL_FAST", "track", 3, "rail_fast"], ["track:hyperloop", "UI_TUBE", "tube", 5, "hyperloop"]]:
 				var cost: int = int(GameData.COSTS["rail"]) + int(GameData.COSTS["rail_double"]) if t[4] == "rail2" else int(GameData.COSTS[t[4]])
 				items.append(_tool(hud, t[0], _tr(t[1]), Msg.money(cost), t[2], int(t[3])))
 			out.add_child(UiKit.grid(2, items))
 		"stop":
-			out.add_child(UiKit.summary_card(_tr("UI_STATIONS"), _l("도시나 공장 옆에 놓으면 손님과 짐을 실어 나릅니다.", "Place near cities or plants to gather cargo and riders."), UiKit.SKY, "station"))
+			out.add_child(UiKit.summary_card(_tr("UI_STATIONS"), _tr("UI_BUILD_STOP_HINT"), UiKit.SKY, "station"))
 			for t: Array in [["rail", "UI_ST_RAIL", "station", 1], ["road", "UI_ST_ROAD", "truck", 1], ["port", "UI_ST_PORT", "ship", 1], ["airport", "UI_ST_AIR", "plane", 2], ["hyperloop", "UI_ST_TUBE", "tube", 5]]:
 				items.append(_tool(hud, "station:" + t[0], _tr(t[1]), Msg.money(int(GameData.COSTS["stations"][t[0]])), t[2], int(t[3])))
 			out.add_child(UiKit.grid(2, items))
 		"plant":
-			out.add_child(UiKit.summary_card(_tr("UI_NEW_PLANT"), _l("직접 세운 공장은 지분 100%로 시작합니다.", "Plants you fund start with 100% ownership."), UiKit.SKY, "plant"))
+			out.add_child(UiKit.summary_card(_tr("UI_NEW_PLANT"), _tr("UI_BUILD_PLANT_HINT"), UiKit.SKY, "plant"))
 			for kind: String in GameData.INDUSTRIES:
 				var def: Dictionary = GameData.INDUSTRIES[kind]
 				if int(def["era"]) <= era and String(def.get("world", "earth")) == Lands.world(hud.engine):
@@ -398,10 +398,10 @@ static func _build(hud: HudController, out: VBoxContainer) -> void:
 			out.add_child(UiKit.grid(2, items))
 		"fix":
 			var undo_n: int = (hud.engine.state["undo_stack"] as Array).size()
-			out.add_child(UiKit.summary_card(_tr("UI_OTHER"), _l("되돌릴 수 있는 작업 %d건", "%d action(s) available to undo") % undo_n, UiKit.SKY, "bulldoze"))
-			var undo_btn: Button = UiKit.tile(_tr("UI_UNDO"), _l("%d건 남음", "%d left") % undo_n if undo_n > 0 else _l("없음", "None"), "undo", _act(hud, {"type": "UNDO"}))
+			out.add_child(UiKit.summary_card(_tr("UI_OTHER"), _tr("UI_BUILD_FIX_UNDO") % undo_n, UiKit.SKY, "bulldoze"))
+			var undo_btn: Button = UiKit.tile(_tr("UI_UNDO"), _tr("UI_UNDO_LEFT") % undo_n if undo_n > 0 else _tr("UI_NONE"), "undo", _act(hud, {"type": "UNDO"}))
 			undo_btn.disabled = undo_n == 0
-			items = [_tool(hud, "bulldoze", _tr("UI_BULLDOZE"), _l("길·시설 철거", "Remove"), "bulldoze", 1), undo_btn]
+			items = [_tool(hud, "bulldoze", _tr("UI_BULLDOZE"), _tr("UI_BULLDOZE_NOTE"), "bulldoze", 1), undo_btn]
 			out.add_child(UiKit.grid(2, items))
 
 
@@ -431,18 +431,19 @@ static func _report(hud: HudController, out: VBoxContainer) -> void:
 	var staff_pay: int = _monthly_staff_pay(eng)
 
 	if rep.is_empty():
-		# 첫 달 결산 전: 빈 화면에서도 다음 할 일을 바로 제시한다(UX-31)
-		out.add_child(UiKit.summary_card(_l("첫 달 결산 전입니다", "First month in progress"), _l("회사 가치 %s · 가진 돈 %s", "Value %s · Cash %s") % [Msg.money(worth_val), Msg.money(cash_val)], UiKit.SKY, "company"))
+		# 첫 달 결산 전: 빈 화면에서도 다음 할 일을 바로 제시한다(UX-31, UX-39: 유지비 0원은 -$0 대신 $0)
+		out.add_child(UiKit.summary_card(_tr("UI_CO_FIRST_MONTH"), _tr("UI_CO_VAL_CASH") % [Msg.money(worth_val), Msg.money(cash_val)], UiKit.SKY, "company"))
 		var has_line: bool = (eng.state["routes"] as Array).any(func(r: Dictionary) -> bool: return r["owner_id"] == "player")
 		if has_line:
-			out.add_child(UiKit.empty(_tr("UI_NO_REPORT"), _l("빠르기를 올리면 첫 달 실적을 바로 볼 수 있습니다.", "Speed up time to view your first monthly results."), _l("4배속으로 보기", "Run at 4x"), func() -> void: hud.speed_selected.emit(4)))
+			out.add_child(UiKit.empty(_tr("UI_NO_REPORT"), _tr("UI_CO_SPEEDUP_HINT"), _tr("UI_CO_SPEEDUP_BTN"), func() -> void: hud.speed_selected.emit(4)))
 		else:
-			out.add_child(UiKit.empty(_tr("UI_NO_REPORT"), _l("첫 노선을 놓으면 수입과 비용이 기록됩니다.", "Build your first line to start earning revenue."), _tr("UI_NEW_LINE"), func() -> void: hud.start_tool("line")))
+			out.add_child(UiKit.empty(_tr("UI_NO_REPORT"), _tr("UI_CO_FIRST_LINE_HINT"), _tr("UI_NEW_LINE"), func() -> void: hud.start_tool("line")))
+		var upkeep_est: int = FinanceSystem.monthly_upkeep(eng, "player")
 		out.add_child(UiKit.card([
 			UiKit.stat(_tr("UI_WORTH"), Msg.money(worth_val), UiKit.GOLD),
 			UiKit.stat(_tr("UI_FIRM_CASH"), Msg.money(cash_val), UiKit.BAD if cash_val < 0 else UiKit.TEXT),
 			UiKit.stat(_tr("UI_CREDIT"), String(me["credit_rating"])),
-			UiKit.stat(_tr("UI_FIRM_FLEET_COST"), "-" + Msg.money(FinanceSystem.monthly_upkeep(eng, "player")), UiKit.DIM)
+			UiKit.stat(_tr("UI_FIRM_FLEET_COST"), _neg_or_zero(upkeep_est), UiKit.DIM)
 		]))
 		return
 
@@ -463,20 +464,20 @@ static func _report(hud: HudController, out: VBoxContainer) -> void:
 	var tone: Color
 	var icon_name: String
 	if net < 0:
-		verdict = _l("지난달 영업 %s 적자", "Operating loss %s last month") % _signed(net)
-		detail = _l("가장 큰 지출: %s", "Biggest drain: %s") % _top_drain_label(run, upkeep, interest, build, side)
+		verdict = _tr("UI_CO_LOSS_HEAD") % _signed(net)
+		detail = _tr("UI_CO_TOP_DRAIN") % _top_drain_label(run, upkeep, interest, build, side)
 		if not losing_lines.is_empty():
-			detail += _l(" · 적자 노선 %d개", " · %d losing line(s)") % losing_lines.size()
+			detail += _tr("UI_CO_LOSING_MORE") % losing_lines.size()
 		tone = UiKit.BAD
 		icon_name = "alert"
 	elif cash_delta < 0:
-		verdict = _l("영업 %s 흑자 · 투자로 현금 %s", "Operating %s · Cash %s after spending") % [_signed(net), _signed(cash_delta)]
-		detail = _l("노선은 돈을 벌고 있습니다. 현금이 줄어든 까닭은 %s입니다.", "Operations are profitable; cash fell due to %s.") % _top_drain_label(run, upkeep, interest, build, side)
+		verdict = _tr("UI_CO_INVEST_HEAD") % [_signed(net), _signed(cash_delta)]
+		detail = _tr("UI_CO_INVEST_DETAIL") % _top_drain_label(run, upkeep, interest, build, side)
 		tone = UiKit.GOLD
 		icon_name = "company"
 	else:
-		verdict = _l("지난달 영업 %s 흑자", "Operating profit %s last month") % _signed(net)
-		detail = _l("현금 변동 %s · 신용 등급 %s", "Cash change %s · Credit %s") % [_signed(cash_delta), String(me["credit_rating"])]
+		verdict = _tr("UI_CO_PROFIT_HEAD") % _signed(net)
+		detail = _tr("UI_CO_PROFIT_DETAIL") % [_signed(cash_delta), String(me["credit_rating"])]
 		tone = UiKit.GOOD
 		icon_name = "check"
 	out.add_child(UiKit.summary_card(verdict, detail, tone, icon_name))
@@ -489,13 +490,13 @@ static func _report(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.row(quick, UiKit.SP_2))
 
 	if not losing_lines.is_empty():
-		out.add_child(UiKit.section_head(_l("적자 노선 먼저 보기", "Losing lines")))
+		out.add_child(UiKit.section_head(_tr("UI_CO_LOSING_SEC")))
 		for r: Dictionary in losing_lines.slice(0, 3):
 			var rid: String = r["id"]
 			var r_net: int = int(r["last_rev"]) - int(r["last_cost"])
 			var tail: Label = UiKit.label(_signed(r_net), "Strong")
 			tail.add_theme_color_override("font_color", UiKit.BAD)
-			out.add_child(UiKit.row_button(RouteSystem.display_name(eng, r), _l("눌러서 노선 손보기", "Tap to inspect line"), func() -> void:
+			out.add_child(UiKit.row_button(RouteSystem.display_name(eng, r), _tr("UI_CO_TAP_LINE"), func() -> void:
 				hud.open_line = rid
 				hud.open_tab = ""
 				hud.toggle_panel("lines"), UiKit.pic("alert", 18.0, UiKit.BAD), tail))
@@ -516,7 +517,7 @@ static func _report(hud: HudController, out: VBoxContainer) -> void:
 	var ledger: Array = build_ledger_rows(rep, staff_pay)
 	ledger.append(UiKit.rule())
 	ledger.append(UiKit.stat(_tr("UI_NET"), _signed(net), UiKit.signed_tone(float(net))))
-	ledger.append(UiKit.stat(_l("실제 현금 변동", "Net cash change"), _signed(cash_delta), UiKit.signed_tone(float(cash_delta))))
+	ledger.append(UiKit.stat(_tr("UI_CO_CASH_DELTA"), _signed(cash_delta), UiKit.signed_tone(float(cash_delta))))
 	ledger.append(UiKit.stat(_tr("UI_FIRM_CASH"), Msg.money(cash_val), UiKit.BAD if cash_val < 0 else UiKit.TEXT))
 	out.add_child(UiKit.card(ledger))
 
@@ -547,7 +548,7 @@ static func build_ledger_rows(rep: Dictionary, staff_pay: int = 0) -> Array:
 			continue
 		rows.append(UiKit.meter(e[0], absf(float(val)), top, _signed(val), e[2]))
 	if staff_pay > 0:
-		rows.append(UiKit.stat(_l("임원 월급 (부속 사업 포함)", "Executive pay (in other)"), "-" + Msg.money(staff_pay), UiKit.DIM))
+		rows.append(UiKit.stat(_tr("UI_CO_STAFF_PAY"), "-" + Msg.money(staff_pay), UiKit.DIM))
 	return rows
 
 
@@ -593,11 +594,11 @@ static func _money(hud: HudController, out: VBoxContainer) -> void:
 
 	# 1단: 한 줄 답
 	if cash < 0 or String(me["credit_rating"]) == "B":
-		out.add_child(UiKit.summary_card(_l("재무 주의 · 신용 %s", "Finance warning · Rating %s") % String(me["credit_rating"]), _l("총 부채 %s · 월 이자 -%s", "Total debt %s · Monthly interest -%s") % [Msg.money(total_debt), Msg.money(cur_interest)], UiKit.BAD, "alert"))
+		out.add_child(UiKit.summary_card(_tr("UI_FIN_WARN_HEAD") % String(me["credit_rating"]), _tr("UI_FIN_DEBT_INT") % [Msg.money(total_debt), _neg_or_zero(cur_interest)], UiKit.BAD, "alert"))
 	elif total_debt == 0:
-		out.add_child(UiKit.summary_card(_l("빚이 없습니다 · 신용 %s", "Debt-free · Rating %s") % String(me["credit_rating"]), _l("추가 대출 한도 %s (연 %.1f%%)", "Credit room %s (%.1f%% APR)") % [Msg.money(spare), apr * 100.0], UiKit.GOOD, "check"))
+		out.add_child(UiKit.summary_card(_tr("UI_FIN_FREE_HEAD") % String(me["credit_rating"]), _tr("UI_FIN_FREE_DETAIL") % [Msg.money(spare), apr * 100.0], UiKit.GOOD, "check"))
 	else:
-		out.add_child(UiKit.summary_card(_l("총 부채 %s · 월 이자 -%s", "Debt %s · Interest -%s/mo") % [Msg.money(total_debt), Msg.money(cur_interest)], _l("신용 등급 %s · 대출 연 %.1f%%", "Credit %s · Loan %.1f%% APR") % [String(me["credit_rating"]), apr * 100.0], UiKit.SKY, "company"))
+		out.add_child(UiKit.summary_card(_tr("UI_FIN_DEBT_HEAD") % [Msg.money(total_debt), _neg_or_zero(cur_interest)], _tr("UI_FIN_DEBT_DETAIL") % [String(me["credit_rating"]), apr * 100.0], UiKit.SKY, "company"))
 
 	# 2단: 대출·채권·주식 상장 (할 수 있는 일 + 월 이자 안내)
 	var borrow_btn: Button = UiKit.button(_tr("UI_BORROW"), _act(hud, {"type": "TAKE_LOAN", "amount": 100000}), "", "", true)
@@ -608,7 +609,7 @@ static func _money(hud: HudController, out: VBoxContainer) -> void:
 		UiKit.meter(_tr("UI_LOAN"), float(loan), float(maxi(1, loan + spare)), Msg.money(loan), UiKit.SKY),
 		UiKit.stat(_tr("UI_LOAN_ROOM"), Msg.money(spare)),
 		UiKit.row([borrow_btn, repay_btn], UiKit.SP_2),
-		UiKit.label(_l("$100K 빌릴 때 월 이자 약 -%s (연 %.1f%%)", "Borrowing $100K adds ~-%s/mo (%.1f%% APR)") % [Msg.money(loan_step_mo), apr * 100.0], "Dim", true)
+		UiKit.label(_tr("UI_FIN_LOAN_HINT") % [Msg.money(loan_step_mo), apr * 100.0], "Dim", true)
 	]))
 
 	var bond_count: int = (me["bonds"] as Array).size()
@@ -617,7 +618,7 @@ static func _money(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.card([
 		UiKit.stat(_tr("UI_BOND_ROOM"), "%s (%d / %d)" % [Msg.money(bond_limit), bond_count, Balance.BOND_MAX_COUNT]),
 		bond_btn,
-		UiKit.label(_l("발행 시 월 이자 약 -%s (연 %.1f%% · %d개월 만기)", "Adds ~-%s/mo interest (%.1f%% APR · %d mo term)") % [Msg.money(bond_mo), bond_rate * 100.0, Balance.BOND_MONTHS], "Dim", true)
+		UiKit.label(_tr("UI_FIN_BOND_HINT") % [Msg.money(bond_mo), bond_rate * 100.0, Balance.BOND_MONTHS], "Dim", true)
 	]))
 
 	if not me["is_public"]:
@@ -654,7 +655,7 @@ static func _rivals(hud: HudController, out: VBoxContainer) -> void:
 
 	# 1단: 한 줄 답 — 업계 순위와 1위/2위와의 격차
 	if firms.size() < 2:
-		out.add_child(UiKit.summary_card(_l("경쟁사 없는 단독 시장입니다", "No active rivals on this map"), _tr("UI_NO_RIVALS"), UiKit.SKY, "company"))
+		out.add_child(UiKit.summary_card(_tr("UI_RIVAL_SOLO"), _tr("UI_NO_RIVALS"), UiKit.SKY, "company"))
 	else:
 		var my_rank: int = 1
 		for i: int in range(firms.size()):
@@ -664,11 +665,11 @@ static func _rivals(hud: HudController, out: VBoxContainer) -> void:
 		if my_rank == 1:
 			var runner: Dictionary = firms[1]
 			var lead: int = my_val - eng.get_valuation(runner)
-			out.add_child(UiKit.summary_card(_l("업계 1위 · 가치 %s", "#1 in market · Value %s") % Msg.money(my_val), _l("2위 %s보다 +%s 앞섭니다", "Ahead of %s by +%s") % [Names.company(runner), Msg.money(lead)], UiKit.GOOD, "check"))
+			out.add_child(UiKit.summary_card(_tr("UI_RIVAL_FIRST") % Msg.money(my_val), _tr("UI_RIVAL_LEAD") % [Names.company(runner), Msg.money(lead)], UiKit.GOOD, "check"))
 		else:
 			var leader: Dictionary = firms[0]
 			var gap_v: int = eng.get_valuation(leader) - my_val
-			out.add_child(UiKit.summary_card(_l("업계 %d위 / %d사", "Rank #%d of %d") % [my_rank, firms.size()], _l("1위 %s보다 -%s 뒤처져 있습니다", "Behind %s by -%s") % [Names.company(leader), Msg.money(gap_v)], UiKit.GOLD, "company"))
+			out.add_child(UiKit.summary_card(_tr("UI_RIVAL_RANK") % [my_rank, firms.size()], _tr("UI_RIVAL_BEHIND") % [Names.company(leader), Msg.money(gap_v)], UiKit.GOLD, "company"))
 
 	# 2단: 전체 순위 비교
 	var rank_rows: Array = []
@@ -708,7 +709,7 @@ static func _rivals(hud: HudController, out: VBoxContainer) -> void:
 				card_rows.append(UiKit.row([buy_btn, sell_btn], UiKit.SP_2))
 				if held >= Balance.TAKEOVER_STAKE:
 					card_rows.append(UiKit.button(_tr("UI_TAKEOVER"), func() -> void: hud.ask(_tr("UI_TAKEOVER"), _tr("UI_TAKEOVER_B") % Msg.money(FinanceSystem.takeover_price(eng, me, c)), {"type": "HOSTILE_TAKEOVER", "target_id": cid}), "Danger", "", true))
-			card_rows.append(UiKit.button(_l("상세 비교 보기", "Compare details"), func() -> void: _open_firm_info(hud, cid), "Ghost", "paper", true))
+			card_rows.append(UiKit.button(_tr("UI_RIVAL_COMPARE"), func() -> void: _open_firm_info(hud, cid), "Ghost", "paper", true))
 		out.add_child(UiKit.card(card_rows))
 
 
@@ -739,7 +740,7 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 	var eco_pct: String = "%+.0f%%" % ((eco_mult - 1.0) * 100.0) if absf(eco_mult - 1.0) >= 0.005 else "0%"
 	var eco_tone: Color = UiKit.GOOD if eco_mult > 1.005 else (UiKit.BAD if eco_mult < 0.995 else UiKit.SKY)
 	var verdict: String = "%s (%s) · %s" % [_tr("UI_ECO_" + phase.to_upper()), eco_pct, _tr("UI_WX_" + String(eng.state["weather"]).to_upper())]
-	var sub_note: String = _l("신청 가능한 보조금 %d건", "%d open subsidy offer(s)") % open_subs if open_subs > 0 else _l("진행 중인 보조금 %d건", "%d active subsidy(ies)") % subs.size()
+	var sub_note: String = _tr("UI_WORLD_SUB_OPEN") % open_subs if open_subs > 0 else _tr("UI_WORLD_SUB_ACTIVE") % subs.size()
 	out.add_child(UiKit.summary_card(verdict, sub_note, eco_tone, "world"))
 
 	# 2단: 할 수 있는 일 — 신문 보기, 자료실 바로가기
@@ -764,7 +765,7 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 	out.add_child(UiKit.section_head(_tr("UI_NEWS")))
 	var news_list: Array = eng.state["news"]
 	if news_list.is_empty():
-		out.add_child(UiKit.label(_l("아직 새 소식이 없습니다.", "No news yet."), "Dim", true))
+		out.add_child(UiKit.label(_tr("UI_WORLD_NEWS_EMPTY"), "Dim", true))
 	else:
 		var news_rows: Array = []
 		for n: Dictionary in news_list.slice(0, 8):
