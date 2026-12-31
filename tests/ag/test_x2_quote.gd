@@ -118,3 +118,101 @@ func test_05_preview_and_build_match_on_era2_rail_line() -> void:
 	assert_eq(int(q_preview["site_a"]["length"]), int(q_build["site_a"]["length"]))
 	assert_eq(int(q_preview["site_b"]["length"]), int(q_build["site_b"]["length"]))
 	assert_eq(int(q_preview["total_cost"]), int(q_build["total_cost"]))
+
+
+# ===== 8번: 유지비 증가분·공공 도로·역 칸·기존 언덕 터널 반영 =====
+func test_08_existing_line_quote_charges_no_duplicate_upkeep() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(4, 10), Vector2i(20, 10)], [], 5, 0, 90000000)
+	var base: Dictionary = {"mode": "hyperloop", "from": Vector2i(4, 10), "to": Vector2i(20, 10), "count": 1}
+	assert_true(bool(eng.dispatch(base.merged({"type": "BUILD_LINE"}))["ok"]))
+	var upkeep_before: int = FinanceSystem.monthly_upkeep(eng, "player")
+
+	var q_add: Dictionary = LinePlanner.quote(eng, "player", base)
+	assert_true(bool(q_add["valid"]), str(q_add))
+	assert_eq(int(q_add["upkeep"]), 0, "이미 보유한 선로·역에 차량만 증차할 때 유지비 증가분은 0이어야 한다")
+	assert_true(bool(eng.dispatch(base.merged({"type": "BUILD_LINE"}))["ok"]))
+	assert_eq(FinanceSystem.monthly_upkeep(eng, "player") - upkeep_before, 0)
+
+
+func test_08_upgrade_single_to_double_quotes_exact_upkeep_delta() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(4, 10), Vector2i(20, 10)], [], 2, 0, 90000000)
+	assert_true(bool(eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": Vector2i(4, 10), "to": Vector2i(20, 10), "double": false, "loops": 0, "count": 1})["ok"]))
+	var upkeep_before: int = FinanceSystem.monthly_upkeep(eng, "player")
+
+	var opts: Dictionary = {"mode": "rail", "from": Vector2i(4, 10), "to": Vector2i(20, 10), "double": true, "loops": 0, "count": 1}
+	var q_up: Dictionary = LinePlanner.quote(eng, "player", opts)
+	assert_true(bool(q_up["valid"]), str(q_up))
+	assert_true(bool(eng.dispatch(opts.merged({"type": "BUILD_LINE"}))["ok"]))
+	var actual_delta: int = FinanceSystem.monthly_upkeep(eng, "player") - upkeep_before
+	assert_eq(int(q_up["upkeep"]), actual_delta, "단선→복선 업그레이드 견적 유지비가 실제 월 유지비 증가분과 일치해야 한다")
+
+
+func test_08_public_road_and_station_tiles_match_actual_upkeep() -> void:
+	# (1) 큰 지도 철도 신규 건설 시 역 칸(station_id)에는 선로 유지비가 붙지 않아야 한다
+	var big: TycoonEngine = _big_flat_world([Vector2i(20, 45), Vector2i(42, 45)], [], 1)
+	var rail_opts: Dictionary = {"mode": "rail", "from": Vector2i(20, 45), "to": Vector2i(42, 45), "loops": 0, "count": 1}
+	var q_rail: Dictionary = LinePlanner.quote(big, "player", rail_opts)
+	assert_true(bool(q_rail["valid"]), str(q_rail))
+	var rail_before: int = FinanceSystem.monthly_upkeep(big, "player")
+	assert_true(bool(big.dispatch(_confirm_opts(rail_opts, q_rail).merged({"type": "BUILD_LINE"}))["ok"]))
+	assert_eq(int(q_rail["upkeep"]), FinanceSystem.monthly_upkeep(big, "player") - rail_before, "신규 철도 견적 유지비가 실제 월 유지비 증가분(역 칸 선로비 제외)과 같아야 한다")
+
+	# (2) 시내 공공 도로(TownSystem.PUBLIC) 칸은 유지비 $0이어야 한다
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 10), Vector2i(15, 10)], [], 1, 0, 90000000)
+	for x: int in range(5, 16):
+		eng.tile_at(Vector2i(x, 11))["road_owner"] = TownSystem.PUBLIC
+	var sa: String = WorldFixture.build_station(eng, Vector2i(5, 11), "road")
+	var sb: String = WorldFixture.build_station(eng, Vector2i(15, 11), "road")
+	assert_ne(sa, "")
+	assert_ne(sb, "")
+	var road_before: int = FinanceSystem.monthly_upkeep(eng, "player")
+	var road_opts: Dictionary = {"mode": "road", "from": Vector2i(5, 11), "to": Vector2i(15, 11), "count": 1}
+	var q_road: Dictionary = LinePlanner.quote(eng, "player", road_opts)
+	assert_true(bool(q_road["valid"]), str(q_road))
+	assert_eq(int(q_road["upkeep"]), 0, "공공 시내 도로와 기존 역만 쓰는 노선의 추가 유지비는 0이어야 한다")
+	assert_true(bool(eng.dispatch(road_opts.merged({"type": "BUILD_LINE"}))["ok"]))
+	assert_eq(FinanceSystem.monthly_upkeep(eng, "player") - road_before, 0)
+
+
+func test_08_existing_hill_tunnel_keeps_flat_pace_and_tunnel_upkeep() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(4, 10), Vector2i(20, 10)], [], 3, 0, 90000000)
+	for t: Dictionary in eng.state["tiles"]:
+		if int(t["y"]) in [9, 11] and int(t["x"]) >= 8 and int(t["x"]) <= 16:
+			t["town_id"] = "block"
+	for x: int in [11, 12, 13]:
+		eng.tile_at(Vector2i(x, 10)).merge({"terrain": "hill", "elevation": 3}, true)
+	var sa: String = WorldFixture.build_station(eng, Vector2i(5, 10), "rail")
+	var sb: String = WorldFixture.build_station(eng, Vector2i(19, 10), "rail")
+	assert_ne(sa, "")
+	assert_ne(sb, "")
+
+	var direct_opts: Dictionary = {"mode": "rail", "from": Vector2i(5, 10), "to": Vector2i(19, 10), "way": "direct", "double": true, "spec_id": "rail_electric_2", "count": 1, "loops": 0}
+	var q_direct: Dictionary = LinePlanner.quote(eng, "player", direct_opts)
+	assert_true(bool(q_direct["valid"]), str(q_direct))
+	assert_eq((q_direct["tunnels"] as Array).size(), 3, "직선 경로는 언덕 3칸을 터널로 뚫는다")
+	assert_true(bool(eng.dispatch(direct_opts.merged({"type": "BUILD_LINE"}))["ok"]))
+	assert_eq(String(eng.tile_at(Vector2i(12, 10))["tunnel"]), "rail")
+
+	# 이미 뚫린 언덕 터널을 balanced로 다시 견적 내도 경사 감속이 없어야 한다
+	var bal_opts: Dictionary = {"mode": "rail", "from": Vector2i(5, 10), "to": Vector2i(19, 10), "way": "balanced", "double": true, "spec_id": "rail_electric_2", "count": 1, "loops": 0}
+	var q_bal: Dictionary = LinePlanner.quote(eng, "player", bal_opts)
+	assert_true(bool(q_bal["valid"]), str(q_bal))
+	assert_almost_eq(float(q_bal["days"]), float(q_direct["days"]), 0.001, "기존 언덕 터널을 지날 때 경사 감속이 붙지 않아야 한다")
+	assert_eq(int(q_bal["upkeep"]), 0, "이미 보유한 터널 선로 재견적의 추가 유지비는 0이어야 한다")
+
+	# 기존 도로 터널(rail_owner=="") 위에 새 철도를 놓을 때는 터널 유지비가 실제와 일치해야 한다
+	var eng2: TycoonEngine = WorldFixture.flat_world([Vector2i(4, 10), Vector2i(20, 10)], [], 3, 0, 90000000)
+	for t: Dictionary in eng2.state["tiles"]:
+		if int(t["y"]) in [9, 11] and int(t["x"]) >= 8 and int(t["x"]) <= 16:
+			t["town_id"] = "block"
+	for x: int in [11, 12, 13]:
+		eng2.tile_at(Vector2i(x, 10)).merge({"terrain": "hill", "elevation": 3, "tunnel": "road"}, true)
+	WorldFixture.build_station(eng2, Vector2i(5, 10), "rail")
+	WorldFixture.build_station(eng2, Vector2i(19, 10), "rail")
+	var before2: int = FinanceSystem.monthly_upkeep(eng2, "player")
+	var opts2: Dictionary = {"mode": "rail", "from": Vector2i(5, 10), "to": Vector2i(19, 10), "way": "balanced", "spec_id": "rail_electric_2", "count": 1, "loops": 0}
+	var q2: Dictionary = LinePlanner.quote(eng2, "player", opts2)
+	assert_true(bool(q2["valid"]), str(q2))
+	assert_true(bool(eng2.dispatch(opts2.merged({"type": "BUILD_LINE"}))["ok"]))
+	assert_eq(int(q2["upkeep"]), FinanceSystem.monthly_upkeep(eng2, "player") - before2, "기존 언덕 터널 위 신규 철도 견적 유지비가 실제와 같아야 한다")
+

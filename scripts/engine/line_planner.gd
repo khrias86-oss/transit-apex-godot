@@ -96,14 +96,15 @@ static func _add_extras(eng: TycoonEngine, cid: String, q: Dictionary, platforms
 	q["platforms"] = Balance.PLATFORMS_START
 	q["loops"] = 0
 	q["loop_tiles"] = []
-	var extra: int = 0
+	var extra_plat: int = 0
 	if q["mode"] in ["rail", "hyperloop"]:
 		var want: int = clampi(platforms if platforms > 0 else Balance.PLATFORMS_START, Balance.PLATFORMS_START, Balance.PLATFORMS_MAX)
 		q["platforms"] = want
 		for key: String in ["site_a", "site_b"]:
 			var sid: String = q[key]["station_id"]
 			var have: int = Balance.PLATFORMS_START if sid == "" else Traffic.platform_count(eng._find_station(sid))
-			extra += maxi(0, want - have) * int(GameData.COSTS["platform"])
+			extra_plat += maxi(0, want - have) * int(GameData.COSTS["platform"])
+	var extra: int = extra_plat
 	if q["mode"] == "rail" and not bool(q["double"]) and loops != 0:
 		var n: int = loops if loops > 0 else maxi(0, int(q["count"]) - 1)
 		var spots: Array = BuildSystem.loop_spots(eng, (q["tiles"] as Array).filter(func(p: Vector2i) -> bool: return not (q["site_a"]["cells"] as Array).has(p) and not (q["site_b"]["cells"] as Array).has(p)), n, int(q["train_tiles"]))
@@ -111,6 +112,9 @@ static func _add_extras(eng: TycoonEngine, cid: String, q: Dictionary, platforms
 		for s: Array in spots:
 			(q["loop_tiles"] as Array).append_array(s)
 		extra += int(float((q["loop_tiles"] as Array).size() * int(GameData.COSTS["rail_double"])) * Perks.mult(eng, cid, "build"))
+	var extra_upkeep: int = int((float(extra_plat) * Balance.UPKEEP_STATION_RATE + float((q["loop_tiles"] as Array).size() * (Balance.UPKEEP_DOUBLE - Balance.UPKEEP_RAIL))) * Perks.mult(eng, cid, "upkeep"))
+	q["upkeep"] = int(q["upkeep"]) + extra_upkeep
+	q["net"] = int(q["net"]) - extra_upkeep
 	q["extra_cost"] = extra
 	q["total_cost"] = int(q["total_cost"]) + extra
 	q["payback"] = (float(q["total_cost"]) / float(q["net"])) if int(q["net"]) > 0 else -1.0
@@ -157,7 +161,7 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 			time += maxf(1.0, float(unit["speed"]) / cap)
 		unit["speed"] = float(unit["speed"]) * float(bend.size()) / time
 	var steps: int = maxi(1, int(way["steps"]))
-	var upkeep: int = int(way["upkeep"]) + int(float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE)
+	var upkeep: int = int((float(int(way["upkeep"])) + float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE) * Perks.mult(eng, cid, "upkeep"))
 	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
 	var running: int = 0
 	if sa["station_id"] != "" and sb["station_id"] != "":
@@ -376,20 +380,30 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 	var holes: Dictionary = {}
 	for p: Vector2i in way["tunnels"]:
 		holes[p] = true
+	var planned_st: Dictionary = {}
+	for p: Vector2i in sa["cells"]:
+		planned_st[p] = true
+	for p: Vector2i in sb["cells"]:
+		planned_st[p] = true
+	var seen_upkeep: Dictionary = {}
 	var quick: int = 0
 	for i: int in range(tiles.size()):
-		var t: Dictionary = eng.tile_at(tiles[i])
+		var p: Vector2i = tiles[i]
+		var t: Dictionary = eng.tile_at(p)
+		var is_tunnel: bool = t["tunnel"] != "" or holes.has(p) or t["terrain"] == "mountain"
 		if i > 0:
-			var before: Dictionary = eng.tile_at(tiles[i - 1])
-			var level: bool = t["terrain"] == "water" or before["terrain"] == "water" or holes.has(tiles[i]) or holes.has(tiles[i - 1])
+			var bp: Vector2i = tiles[i - 1]
+			var before: Dictionary = eng.tile_at(bp)
+			var b_tunnel: bool = before["tunnel"] != "" or holes.has(bp) or before["terrain"] == "mountain"
+			var level: bool = t["terrain"] == "water" or t["bridge"] != "" or before["terrain"] == "water" or before["bridge"] != "" or is_tunnel or b_tunnel
 			var rise: int = 0 if level else absi(int(t["elevation"]) - int(before["elevation"]))
 			pace_sum += 1.0 + Balance.GRADE_PENALTY * float(rise)
-		if t.get("fast_" + mode, false) or (fast and t["station_id"] == "" and t["road_owner"] != TownSystem.PUBLIC):
+		var is_station: bool = t["station_id"] != "" or planned_st.has(p)
+		if t.get("fast_" + mode, false) or (fast and not is_station and t["road_owner"] != TownSystem.PUBLIC):
 			quick += 1
-			upkeep += Balance.UPKEEP_FAST
-		upkeep += Balance.UPKEEP_ROAD if mode == "road" else (Balance.UPKEEP_HYPERLOOP if mode == "hyperloop" else (Balance.UPKEEP_DOUBLE if is_double else Balance.UPKEEP_RAIL))
-		if mode != "road":
-			upkeep += (Balance.UPKEEP_BRIDGE if t["terrain"] == "water" else 0) + (Balance.UPKEEP_TUNNEL if holes.has(tiles[i]) else 0)
+		if not seen_upkeep.has(p):
+			seen_upkeep[p] = true
+			upkeep += _tile_upkeep_delta(cid, mode, t, is_station, is_double, fast, is_tunnel)
 	way["cost"] = way["total_cost"]
 	way["steps"] = tiles.size() - 1
 	way["pace"] = float(tiles.size() - 1) / maxf(1.0, pace_sum)
@@ -399,6 +413,35 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 	way["fast"] = fast
 	way["fast_share"] = float(quick) / float(maxi(1, tiles.size()))
 	return way
+
+
+# 이 칸에 선로·도로를 새로 놓거나 업그레이드할 때 실제로 늘어나는 월 유지비(FinanceSystem.monthly_upkeep 기준)
+static func _tile_upkeep_delta(cid: String, mode: String, t: Dictionary, is_station: bool, is_double: bool, fast: bool, is_tunnel: bool) -> int:
+	if mode == "road":
+		if t["road_owner"] == TownSystem.PUBLIC:
+			return 0
+		var before_road: int = (Balance.UPKEEP_ROAD + (Balance.UPKEEP_FAST if t.get("fast_road", false) else 0)) if t["road_owner"] == cid else 0
+		if is_station:
+			if t["station_id"] != "":
+				return 0
+			# 빈 땅에 새 도로 정류장을 지으면 place_station이 road_owner를 회사로 바꾼다
+			var after_st: int = Balance.UPKEEP_ROAD + (Balance.UPKEEP_FAST if t.get("fast_road", false) else 0)
+			return maxi(0, after_st - before_road)
+		var after_road: int = Balance.UPKEEP_ROAD + (Balance.UPKEEP_FAST if (t.get("fast_road", false) or fast) else 0)
+		return maxi(0, after_road - before_road)
+	if is_station:
+		return 0
+	var levels: Array = [0, Balance.UPKEEP_RAIL, Balance.UPKEEP_DOUBLE, Balance.UPKEEP_HYPERLOOP]
+	var before_rail: int = 0
+	if t["rail_owner"] == cid:
+		before_rail = int(levels[int(t["rail_level"])])
+		before_rail += Balance.UPKEEP_FAST if t.get("fast_rail", false) else 0
+		before_rail += (Balance.UPKEEP_BRIDGE if t["bridge"] != "" else 0) + (Balance.UPKEEP_TUNNEL if t["tunnel"] != "" else 0)
+	var after_level: int = 3 if mode == "hyperloop" else maxi(int(t["rail_level"]), 2 if is_double or fast else 1)
+	var after_rail: int = int(levels[after_level])
+	after_rail += Balance.UPKEEP_FAST if (t.get("fast_rail", false) or (mode == "rail" and fast)) else 0
+	after_rail += (Balance.UPKEEP_BRIDGE if (t["bridge"] != "" or t["terrain"] == "water") else 0) + (Balance.UPKEEP_TUNNEL if is_tunnel else 0)
+	return maxi(0, after_rail - before_rail)
 
 
 static func _has_double(eng: TycoonEngine, tiles: Array) -> bool:
