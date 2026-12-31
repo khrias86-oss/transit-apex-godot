@@ -981,7 +981,7 @@ static func _arch_arcade(
 			k.paint(wall_col.lightened(0.06), 0.90, 0.0, 0.24)
 			k.box(Vector3(pillar_w + 0.12, 0.16, depth + 0.12), Vector3(px, spring_y, 0.0), 0.02)
 
-	# 아치 스팬드럴(좌·우 2조각 볼록 단면으로 뚫린 반원 아치 형성!) + 상부 보
+	# 아치 스팬드럴(볼록 사다리꼴 세그먼트 분해로 오목 캡 뒤집힘 0건 보장!) + 상부 보
 	var segs: int = 6 if k.lod == 0 else (3 if k.lod == 1 else 2)
 	k.paint(wall_col, 0.92, 0.0, 0.28)
 	for i: int in range(bays):
@@ -991,15 +991,20 @@ static func _arch_arcade(
 			# LOD 2는 단순 상부 보로 경량화
 			k.box(Vector3(span + 0.08, h - spring_y, depth), Vector3(cx, (h + spring_y) * 0.5, 0.0), 0.0)
 			continue
-		# 왼쪽 스팬드럴(기둥 위 ~ 아치 꼭대기) + 오른쪽 스팬드럴
+		# 좌·우 반원 아치 스팬드럴을 엄격히 볼록한 수직 사다리꼴 조각으로 나누어 extrude한다
 		for sx: float in [-1.0, 1.0]:
-			var prof: Array = []
-			prof.append(Vector2(cx + sx * (rx + 0.04), h))
-			prof.append(Vector2(cx, h))
-			for s: int in range(segs + 1):
-				var a: float = PI * 0.5 * (1.0 - float(s) / float(segs))
-				prof.append(Vector2(cx + sx * cos(a) * rx, spring_y + sin(a) * arch_r))
-			k.extrude(prof, -depth * 0.5, depth * 0.5, 0.35)
+			for s: int in range(segs):
+				var a0: float = PI * 0.5 * float(s) / float(segs)
+				var a1: float = PI * 0.5 * float(s + 1) / float(segs)
+				var x0: float = cx + sx * cos(a0) * rx
+				var y0_a: float = spring_y + sin(a0) * arch_r
+				var x1: float = cx + sx * cos(a1) * rx
+				var y1_a: float = spring_y + sin(a1) * arch_r
+				var quad_p: Array = [
+					Vector2(x0, y0_a), Vector2(x1, y1_a),
+					Vector2(x1, h), Vector2(x0, h)
+				]
+				k.extrude(quad_p, -depth * 0.5, depth * 0.5, 0.35)
 		# 아치 상단 기둥 사이 연결부 보강
 		k.box(Vector3(pillar_w + 0.08, h - spring_y, depth), Vector3(cx - rx - pillar_w * 0.5, (h + spring_y) * 0.5, 0.0), 0.0)
 	k.box(Vector3(pillar_w + 0.08, h - spring_y, depth), Vector3(total_w * 0.5 - pillar_w * 0.5, (h + spring_y) * 0.5, 0.0), 0.0)
@@ -1321,10 +1326,13 @@ static func _desert_shop_a(k: MeshKit) -> void:
 		for sx: float in [-1.0, 1.0]:
 			k.box(Vector3(0.32, 0.66, 2.25), Vector3(sx * 6.04, y2 + 0.33, -3.20), pb)
 
-	# LOD 2 초경량 실루엣
+	# LOD 2 초경량 실루엣 (차양 기둥 2본 포함해 떠 보이지 않게 마감)
 	if k.lod == 2:
-		k.paint(Color("#b54b2c"), 0.84, 0.0, 0.18)
-		k.box(Vector3(11.6, 0.26, 2.0), Vector3(0.0, y1 + 2.55, -5.45), 0.0)
+		k.paint(Color("#b54b2c"), 0.95, 0.0, 0.16)
+		k.box(Vector3(11.6, 0.26, 2.35), Vector3(0.0, y1 + 2.55, -5.30), 0.0)
+		k.wood(D_WOOD)
+		for px_a: float in [-5.5, 5.5]:
+			k.box(Vector3(0.18, y1 + 2.45 - base_y, 0.18), Vector3(px_a, (y1 + 2.45 + base_y) * 0.5, -6.35), 0.0)
 		_rooftop_water_barrel(k, Vector3(-3.0, roof2 + 0.05, 3.2), 0.68, 1.25, D_TANK, 0.44)
 		B.set_glass(k, true, 0, 0.28)
 		k.box(Vector3(8.2, 1.25, 0.08), Vector3(0.0, y2 + 1.55, -0.75), 0.0)
@@ -2752,6 +2760,11 @@ static func _vine_pergola(
 	flower_col: Color = I_FLOWER_A
 ) -> void:
 	if k.lod >= 2:
+		# LOD 2: 덩굴 지붕이 떠 보이지 않게 4모서리 기둥을 함께 세운다
+		k.wood(I_WOOD)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.box(Vector3(0.18, h, 0.18), Vector3(cx + sx * (w * 0.5 - 0.16), y0 + h * 0.5, cz + sz * (d * 0.5 - 0.16)), 0.0)
 		k.paint(I_VINE_A, 0.90, 0.0, 0.12)
 		k.box(Vector3(w + 0.2, 0.35, d + 0.2), Vector3(cx, y0 + h + 0.18, cz), 0.0)
 		return
@@ -3134,12 +3147,15 @@ static func _isle_shop_a(k: MeshKit) -> void:
 		k.paint(I_BLUE, 0.60, 0.0, 0.16)
 		k.box(Vector3(bw + 0.14, 0.16, bd + 0.14), Vector3(0.0, y2, cz), 0.0)
 
-	# LOD 2 초경량 실루엣
+	# LOD 2 초경량 실루엣 (차양 기둥 2본 포함해 떠 보이지 않게 마감)
 	if k.lod == 2:
 		k.paint(I_BLUE, 0.95, 0.0, 0.14)
-		k.box(Vector3(10.8, 0.24, 2.3), Vector3(0.0, y1 + 2.65, fz - 1.15), 0.0)
+		k.box(Vector3(10.8, 0.24, 2.35), Vector3(0.0, y1 + 2.65, fz - 1.15), 0.0)
+		k.wood(I_WOOD)
+		for px_a: float in [-5.1, 5.1]:
+			k.box(Vector3(0.18, y1 + 2.55 - base_y, 0.18), Vector3(px_a, (y1 + 2.55 + base_y) * 0.5, fz - 2.20), 0.0)
 		_rooftop_water_barrel(k, Vector3(-3.2, roof2 + 0.05, cz + 2.1), 0.66, 1.22, I_BLUE_LT, 0.44)
-		B.set_glass(k, true, 0, 0.30)
+		B.set_glass(k, true, 0, 0.28)
 		k.box(Vector3(8.4, 1.5, 0.08), Vector3(0.0, y1 + 1.55, fz - 0.06), 0.0)
 		k.box(Vector3(7.0, 1.1, 0.08), Vector3(-0.6, y2 + 1.55, cz - 2.55), 0.0)
 		return
@@ -3448,14 +3464,20 @@ static func _isle_hall_a(k: MeshKit) -> void:
 			k.box(Vector3(span_b + 0.08, 0.48, 0.48), Vector3(0.0, belfry_top - 0.24, bfz), 0.0)
 		else:
 			var segs: int = 6 if k.lod == 0 else 3
+			var rx_b: float = span_b * 0.5
 			for sx: float in [-1.0, 1.0]:
-				var prof: Array = []
-				prof.append(Vector2(sx * (span_b * 0.5 + 0.04), belfry_top))
-				prof.append(Vector2(0.0, belfry_top))
-				for s: int in range(segs + 1):
-					var a: float = PI * 0.5 * (1.0 - float(s) / float(segs))
-					prof.append(Vector2(sx * cos(a) * (span_b * 0.5), spring_y + sin(a) * arch_r))
-				k.extrude(prof, bfz - 0.24, bfz + 0.24, 0.35)
+				for s: int in range(segs):
+					var a0: float = PI * 0.5 * float(s) / float(segs)
+					var a1: float = PI * 0.5 * float(s + 1) / float(segs)
+					var x0: float = sx * cos(a0) * rx_b
+					var y0_a: float = spring_y + sin(a0) * arch_r
+					var x1: float = sx * cos(a1) * rx_b
+					var y1_a: float = spring_y + sin(a1) * arch_r
+					var quad_p: Array = [
+						Vector2(x0, y0_a), Vector2(x1, y1_a),
+						Vector2(x1, belfry_top), Vector2(x0, belfry_top)
+					]
+					k.extrude(quad_p, bfz - 0.24, bfz + 0.24, 0.35)
 		k.xf = bk
 
 	# 종루 안쪽 목재 횡목 + 매달린 청동 종 (lathe) + 은은한 야간 내부 조명
