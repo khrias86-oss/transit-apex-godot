@@ -86,3 +86,37 @@ func test_06_era2_rail_quote_ignores_locked_fast_and_mode_switch_clears_fast() -
 	hud.plan_opts["fast"] = true
 	mc._set_line_mode("rail")
 	assert_false(bool(hud.plan_opts["fast"]), "노선 수단을 바꿀 때 plan_opts['fast']도 초기화되어야 한다")
+
+
+# #10: 불러오기/새 판 시 길잡이가 꺼지고, 닫기·완료 시 탭 강조 색과 세로 지도 단추가 원복되어야 한다
+func test_10_guide_clears_on_rebuild_and_restores_rail_tint_and_map_btn() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	var hud: HudController = _make_hud(eng)
+	# (b-1) 말풍선 닫기(start_guide(false)) 시 탭 강조 색과 세로 지도 단추 복구
+	hud.start_guide(true)
+	hud._portrait = true
+	hud.guide_seen["camera"] = true
+	hud._guide_step(0.25)
+	assert_eq(hud.guide_at, 1)
+	assert_ne(hud._rail_btns["lines"].modulate, Color.WHITE, "길잡이 진행 중 lines 단추가 강조되어야 한다")
+	assert_false(hud._map_btn.visible, "세로 길잡이 표시 중에는 지도 단추가 숨겨져야 한다")
+	hud.start_guide(false)
+	assert_eq(hud._rail_btns["lines"].modulate, Color.WHITE, "길잡이를 닫으면 탭 강조 색이 원복되어야 한다")
+	assert_true(hud._map_btn.visible, "길잡이를 닫으면 세로 지도 단추가 복구되어야 한다")
+	# (b-2) 마지막 단계 완료 시 탭 강조 색 복구
+	hud.start_guide(true)
+	hud.guide_at = Guide.STEPS.size() - 1
+	hud._guide_step(0.25)
+	assert_ne(hud._rail_btns["company"].modulate, Color.WHITE)
+	hud.guide_seen["company"] = true
+	hud._guide_step(0.25)
+	assert_eq(hud.guide_at, -1)
+	assert_eq(hud._rail_btns["company"].modulate, Color.WHITE, "길잡이가 끝나면 탭 강조 색이 원복되어야 한다")
+	# (a) world_rebuilt(새 판·불러오기) 시 옛 길잡이 종료
+	hud.start_guide(true)
+	hud._guide_step(0.1)
+	assert_eq(hud.guide_at, 0)
+	assert_true(hud._coach.visible)
+	eng.new_game({"seed": 77, "width": 28, "height": 28, "ai_count": 0})
+	assert_eq(hud.guide_at, -1, "다른 판을 불러오거나 새로 시작하면 길잡이가 꺼져야 한다")
+	assert_false(hud._coach.visible, "길잡이 말풍선도 함께 닫혀야 한다")

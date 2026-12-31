@@ -198,7 +198,14 @@ func bind_engine(eng: TycoonEngine) -> void:
 			refresh_panel())
 	eng.game_ended.connect(func(_i: Dictionary) -> void: show_game_over())
 	eng.revenue_popup.connect(labels.add_popup)
+	eng.world_rebuilt.connect(_on_world_rebuilt)
 	refresh()
+
+
+func _on_world_rebuilt() -> void:
+	# 새 판 시작이나 저장 불러오기 뒤에는 이전 판의 길잡이를 정리한다
+	_goal_sig = ""
+	start_guide(false)
 
 
 # ===== 만들기 =====
@@ -543,6 +550,10 @@ func start_guide(on: bool) -> void:
 	guide_seen = {}
 	_coach_step = -1
 	_coach.visible = false
+	for k: String in _rail_btns:
+		_rail_btns[k].modulate = Color.WHITE
+	if engine != null:
+		refresh()
 
 
 func _guide_step(delta: float) -> void:
@@ -552,8 +563,7 @@ func _guide_step(delta: float) -> void:
 		guide_at += 1
 		engine.sfx_requested.emit("cash")
 	if guide_at >= Guide.STEPS.size():
-		guide_at = -1
-		_coach.visible = false
+		start_guide(false)
 		toast(tr("UI_GUIDE_DONE"), "goal")
 		return
 	var step: Dictionary = Guide.STEPS[guide_at]
