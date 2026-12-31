@@ -59,3 +59,30 @@ func test_04_title_close_during_redraw_does_not_touch_freed_scroll() -> void:
 	await wait_process_frames(2)
 	assert_false(hud.title.visible)
 	assert_null(hud.title._scroll, "close() 뒤 _scroll 참조가 비워져야 한다")
+
+
+# #6: 시대 2에서 고속도로 fast=true가 남은 채 철도로 바꿔도 ERR_ERA_LOCKED에 막히지 않아야 한다
+func test_06_era2_rail_quote_ignores_locked_fast_and_mode_switch_clears_fast() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 2)
+	var q: Dictionary = LinePlanner.quote(eng, "player", {
+		"mode": "rail",
+		"from": Vector2i(5, 14),
+		"to": Vector2i(23, 14),
+		"fast": true
+	})
+	assert_true(bool(q["valid"]), "시대 2 철도 견적이 fast=true 때문에 ERR_ERA_LOCKED로 막히면 안 된다")
+	assert_false(bool(q.get("fast", true)), "시대 2 철도 견적은 fast=false여야 한다")
+	var hud: HudController = _make_hud(eng)
+	var audio := AudioManager.new()
+	add_child_autofree(audio)
+	var mc := MainController.new()
+	autofree(mc)
+	mc.engine = eng
+	mc.hud = hud
+	mc.audio_mgr = audio
+	mc.tool = "line"
+	mc._mode = "road"
+	hud.line_mode = "road"
+	hud.plan_opts["fast"] = true
+	mc._set_line_mode("rail")
+	assert_false(bool(hud.plan_opts["fast"]), "노선 수단을 바꿀 때 plan_opts['fast']도 초기화되어야 한다")

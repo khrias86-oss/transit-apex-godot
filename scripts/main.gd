@@ -482,7 +482,7 @@ func _set_line_mode(mode: String) -> void:
 		return
 	_mode = "road" if mode == "truck" else mode  # 트럭은 도로를 쓰되 화물 차량만 고른다
 	hud.line_mode = mode
-	hud.plan_opts.merge({"spec_id": "", "cars": 0, "count": 0, "platforms": 0, "loops": -1}, true)
+	hud.plan_opts.merge({"fast": false, "spec_id": "", "cars": 0, "count": 0, "platforms": 0, "loops": -1}, true)
 	_via.clear()
 	audio_mgr.play("ui_click")
 	if _to.x >= 0:
