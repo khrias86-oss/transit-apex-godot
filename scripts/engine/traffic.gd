@@ -146,7 +146,7 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	if kinds[j] == STATION:
 		var leaving: bool = (route["stops"] as Array).has(j - dir) and (v["body"] as Array).is_empty()
 		# 이미 이 역 정차 칸을 떠나 남은 승강장 칸을 빠져나가는 중이면 승강장을 다시 요구하지 않는다
-		var exiting: bool = not leaving and (v["body"] as Array).is_empty() and _exiting_station(route, j, dir)
+		var exiting: bool = not leaving and (v["body"] as Array).is_empty() and kinds[j - dir] == STATION and route["halts"][j - dir] == route["halts"][j] and _past_stop(route, j - dir, dir)
 		# 짐을 다 싣고 대기선에 비켜 있던 열차는, 들어오는 열차가 승강장을 계속 채우면 영영 못 나간다. 오래 기다렸으면 대기선에서 바로 나간다
 		if not exiting and not _claim(eng, v, route["halts"][j]) and not _take_early(eng, v, route["halts"][j]) and not (leaving and int(v["waited"]) > KNOT_AFTER):
 			return false
@@ -173,6 +173,9 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 			return false
 	if kinds[j] == SINGLE and kinds[j - dir] != SINGLE and not _reserve_run(eng, v, route, j, dir):
 		return false
+	# 1칸 역(또는 정차하지 않고 지나는 역)에서 바로 복선으로 나갈 때도 짧은 복선 여유를 확인한다
+	if kinds[j] == DOUBLE and kinds[j - dir] == STATION and not _past_stop(route, j - dir, dir) and not _room_beyond(eng, v, route, j, dir):
+		return false
 	_occupy(eng, v, route, j, dir)
 	# 꼬리까지 빠져나온 뒤에야 승강장을 비운다
 	# (서 있는 열차는 역 가운데에 맞춰 서므로 길이의 절반만큼 더 나가야 비워진다)
@@ -182,18 +185,13 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	return true
 
 
-# 이미 이 역의 정차 칸을 지나 같은 역의 남은 승강장 칸을 빠져나가는 중인가
-static func _exiting_station(route: Dictionary, j: int, dir: int) -> bool:
+# 역 칸 at이 같은 역의 정차 칸을 이미 지나 빠져나가는 쪽에 있는가
+static func _past_stop(route: Dictionary, at: int, dir: int) -> bool:
 	var kinds: PackedByteArray = route["kinds"]
 	var halts: PackedStringArray = route["halts"]
-	var sid: String = halts[j]
-	var k: int = j - dir
-	if k < 0 or k >= kinds.size() or kinds[k] != STATION or halts[k] != sid:
-		return false
 	var stops: Array = route["stops"]
-	if stops.has(k):
-		return false
-	k -= dir
+	var sid: String = halts[at]
+	var k: int = at - dir
 	while k >= 0 and k < kinds.size() and kinds[k] == STATION and halts[k] == sid:
 		if stops.has(k):
 			return true

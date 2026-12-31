@@ -69,3 +69,53 @@ func test_1_multi_tile_station_yard_escape_exits_single_and_double() -> void:
 			assert_false(_over_capacity(eng), "승강장 정원 초과 없음")
 		# v1은 역 A의 둘째 칸(1)에서 멈추지 않고 바깥 선로(>= 3)로 빠져나가야 한다
 		assert_gt(int(v1["path_index"]), 2, "복선=%s: 대기선 탈출 열차가 역 안(index=%d, state=%s)에 갇히면 안 된다" % [str(is_double), int(v1["path_index"]), String(v1["state"])])
+
+
+# ===== #2: 1칸 역 사이의 짧은 복선에서 _room_beyond가 작동해 교착·후진 없이 달린다 =====
+func test_2_one_tile_stations_short_double_track_respects_room_beyond() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 8), Vector2i(11, 8)], [], 2, 0, 9000000)
+	var sid_a: String = WorldFixture.build_station(eng, Vector2i(5, 10))
+	var sid_b: String = WorldFixture.build_station(eng, Vector2i(11, 10))
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": Vector2i(5, 10), "to": Vector2i(11, 10), "strategy": "manual", "double": true})["ok"])
+	var rid: String = eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": [sid_a, sid_b]})["route_id"]
+	var route: Dictionary = eng._find_route(rid)
+	assert_eq(int(route["kinds"][0]), Traffic.STATION)
+	assert_eq(int(route["kinds"][1]), Traffic.DOUBLE)
+	assert_eq(int(route["kinds"][6]), Traffic.STATION)
+
+	# 5칸 길이 열차 4대: 2대는 A, 2대는 B. 복선 5칸 < need(5 + 3 + 2 = 10)
+	for _i: int in range(4):
+		assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": "rail_electric_2", "cars": 8})["ok"])
+	var v_a1: Dictionary = eng.state["vehicles"][0]
+	var v_a2: Dictionary = eng.state["vehicles"][1]
+	var v_b1: Dictionary = eng.state["vehicles"][2]
+	var v_b2: Dictionary = eng.state["vehicles"][3]
+	OpsSystem.place_at_stop(v_b1, route, 6)
+	OpsSystem.place_at_stop(v_b2, route, 6)
+
+	# B 승강장 2개가 모두 찼을 때 A에서 1칸 역을 떠나는 열차는 짧은 복선으로 미리 진입하면 안 된다
+	assert_true(Traffic.at_platform(eng, v_a1, route))
+	assert_true(Traffic.at_platform(eng, v_a2, route))
+	assert_true(Traffic.at_platform(eng, v_b1, route))
+	assert_true(Traffic.at_platform(eng, v_b2, route))
+	assert_false(Traffic.request(eng, v_a1, route, 1, 1), "짧은 복선 너머 역이 만석이면 1칸 역에서도 출발하면 안 된다")
+
+	# 4대 모두 동시에 출발을 시도하게 둔 뒤 3,000틱 운행: 후진(Unstick) 개입·충돌·장기 정체 없이 모든 열차가 돈을 번다
+	for v: Dictionary in eng.state["vehicles"]:
+		v["state"] = "moving"
+		v["timer"] = 0
+	var backed: int = 0
+	var worst_wait: int = 0
+	for _t: int in range(3000):
+		eng.step_tick()
+		if not _assert_no_collision(eng):
+			fail_test("짧은 복선에서 충돌 (틱 %d)" % int(eng.state["tick"]))
+			return
+		for v: Dictionary in eng.state["vehicles"]:
+			if v["state"] == "backing":
+				backed += 1
+			worst_wait = maxi(worst_wait, int(v["waited"]))
+	assert_eq(backed, 0, "짧은 복선 교착으로 Unstick 후진이 일어나면 안 된다(backed=%d)" % backed)
+	assert_lt(worst_wait, 300, "어떤 열차도 오래 막히지 않는다(최장 %d틱)" % worst_wait)
+	for v: Dictionary in eng.state["vehicles"]:
+		assert_gt(int(v["total_profit"]), 0, "%s 가 운행을 못 했다" % v["id"])
