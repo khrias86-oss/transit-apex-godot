@@ -159,7 +159,7 @@ func _connect_signals() -> void:
 		hud.close_panel()
 		_start_tool("line")
 		if not Trials.banned(engine, "player", "road"):
-			_set_line_mode("truck")
+			_set_line_mode("road" if Lands.world(engine) == "space" else "truck")
 		_pick_point(from)
 		_pick_point(to)
 		camera_rig.focus_pair(world_builder.grid_to_world(from.x, from.y), world_builder.grid_to_world(to.x, to.y)))

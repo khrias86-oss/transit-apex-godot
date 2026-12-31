@@ -797,6 +797,8 @@ func _add_mode_row() -> void:
 		return
 	var picks: Array = []
 	for m: String in ["rail", "road", "truck", "sea", "air", "hyperloop"]:
+		if m == "truck" and Lands.world(engine) == "space":
+			continue
 		if GameData.get_available_vehicles("road" if m == "truck" else m, int(engine.state["era"]), Lands.world(engine)).is_empty():
 			continue
 		if Trials.banned(engine, "player", "road" if m == "truck" else m):

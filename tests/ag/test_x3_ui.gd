@@ -228,3 +228,22 @@ func test_15_guide_bubble_updates_language_on_restyle() -> void:
 	hud.restyle()
 	hud._guide_step(0.1)
 	assert_true(_labels_text(hud._coach).contains(String(Guide.STEPS[0]["text"]["en"])), "언어를 바꾼 뒤 길잡이 말풍선이 영어로 바뀌어야 한다")
+
+
+# #16: 달/화성 노선 만들기에서는 중복되는 트럭 단추가 뜨지 않아야 한다(지구에서는 유지)
+func test_16_space_mode_row_hides_duplicate_truck_button() -> void:
+	var space_eng := TycoonEngine.new({"seed": 7, "width": 40, "height": 40, "preset": "moon", "start_era": 5, "ai_count": 0})
+	var space_hud: HudController = _make_hud(space_eng)
+	space_hud.line_mode = "rail"
+	space_hud.show_hint("pick")
+	var road_btns: Array = space_hud._plan_body.find_children("Mode_road", "Button", true, false)
+	var truck_btns: Array = space_hud._plan_body.find_children("Mode_truck", "Button", true, false)
+	assert_eq(road_btns.size(), 1, "달 지도에서는 로버(road) 단추가 하나 있어야 한다")
+	assert_eq(truck_btns.size(), 0, "달 지도에서는 중복되는 truck 단추가 뜨면 안 된다")
+
+	var earth_eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	var earth_hud: HudController = _make_hud(earth_eng)
+	earth_hud.line_mode = "rail"
+	earth_hud.show_hint("pick")
+	assert_eq(earth_hud._plan_body.find_children("Mode_road", "Button", true, false).size(), 1)
+	assert_eq(earth_hud._plan_body.find_children("Mode_truck", "Button", true, false).size(), 1)
