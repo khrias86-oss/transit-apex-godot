@@ -537,5 +537,18 @@ static func rebuild(eng: TycoonEngine) -> void:
 		for sid: String in v.get_or_add("plats", {}):
 			eng.occ_plat.get_or_add(sid, {})[v["id"]] = int(v["plats"][sid])
 	for route: Dictionary in eng.state["routes"]:
-		if applies_to(route) and not route.has("halts") and route["status"] == "ok":
-			describe_path(eng, route)
+		if route["status"] != "ok":
+			continue
+		if applies_to(route):
+			if not route.has("halts"):
+				describe_path(eng, route)
+			# 옛 저장(v2 및 bend 도입 이전 v3)에는 굽이 속도 제한이 비어 있으므로 경로에서 다시 셈한다
+			if not route.has("bend"):
+				route["bend"] = RouteSystem.bend_caps(route["path"], func(p: Vector2i) -> bool: return eng.tile_at(p)["station_id"] != "")
+		if not route.has("fast"):
+			var path: Array = route["path"]
+			var fast := PackedByteArray()
+			var key: String = "fast_" + String(route["mode"])
+			for i: int in range(path.size() - 1):
+				fast.append(1 if eng.tile_at(Vector2i(Vector2(path[i]).round())).get(key, false) and eng.tile_at(Vector2i(Vector2(path[i + 1]).round())).get(key, false) else 0)
+			route["fast"] = fast

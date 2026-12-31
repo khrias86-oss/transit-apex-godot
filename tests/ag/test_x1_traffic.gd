@@ -2,6 +2,24 @@ extends GutTest
 
 # X1: 기차가 서로 막혀 멈추는 문제 (#1, #2, #3, #12) 재현 및 회귀 시험
 
+const SAVE_PATH: String = "user://gut_x1_legacy.save"
+
+
+func after_each() -> void:
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(SAVE_PATH + suffix):
+			DirAccess.remove_absolute(SAVE_PATH + suffix)
+
+
+func _write_raw_save(st: Dictionary, version: int, rng_state: int = 7) -> void:
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	f.store_buffer(SaveCodec.MAGIC.to_ascii_buffer())
+	f.store_32(version)
+	var raw: PackedByteArray = var_to_bytes({"state": st, "rng_state": rng_state})
+	f.store_32(raw.size())
+	f.store_buffer(raw.compress(FileAccess.COMPRESSION_DEFLATE))
+	f.close()
+
 
 func _assert_no_collision(eng: TycoonEngine) -> bool:
 	var used: Dictionary = {}
@@ -177,3 +195,54 @@ func test_3_station_exit_crossing_yields_without_deadlock_or_overlap() -> void:
 	assert_lt(worst_wait, 400, "역 출구 교차에서 영영 막히지 않는다(최장 %d틱)" % worst_wait)
 	for v: Dictionary in eng.state["vehicles"]:
 		assert_gt(int(v["total_profit"]), 0, "%s 가 정상 운행했다" % v["id"])
+
+
+# ===== #12: 옛 저장(v2 및 bend/fast 없는 v3)을 불러올 때 노선의 bend·fast가 복원된다 =====
+func test_12_legacy_save_restores_bend_and_fast() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(4, 8), Vector2i(16, 18)], [], 3, 0, 9000000)
+	var sid_a: String = WorldFixture.build_station(eng, Vector2i(4, 10))
+	var sid_b: String = WorldFixture.build_station(eng, Vector2i(16, 16))
+	var pts: Array = [Vector2i(4, 10), Vector2i(10, 10), Vector2i(10, 16), Vector2i(16, 16)]
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "waypoints": pts, "strategy": "manual", "fast": true})["ok"])
+	var rid: String = eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": [sid_a, sid_b], "spec_id": "rail_hsr_3"})["route_id"]
+	var orig_route: Dictionary = eng._find_route(rid)
+	var orig_bend: PackedFloat32Array = (orig_route["bend"] as PackedFloat32Array).duplicate()
+	var orig_fast: PackedByteArray = (orig_route["fast"] as PackedByteArray).duplicate()
+	assert_gt(orig_bend.size(), 0)
+	assert_lt(orig_bend[6], 5.0, "90도 굽이에 감속 제한이 있어야 한다")
+	assert_true(orig_fast.has(1), "고속선로 표시가 있어야 한다")
+
+	WorldFixture.run(eng, 150)
+
+	# (a) bend 도입 이전 v3 저장
+	var st_v3: Dictionary = eng.state.duplicate(true)
+	st_v3["routes"][0].erase("bend")
+	st_v3["routes"][0].erase("fast")
+	_write_raw_save(st_v3, 3, eng.rng.state)
+	var loaded_v3 := TycoonEngine.new({"seed": 1})
+	assert_true(loaded_v3.load_from_file(SAVE_PATH)["ok"])
+	var r_v3: Dictionary = loaded_v3.state["routes"][0]
+	assert_true(r_v3.has("bend"), "옛 v3 저장에서도 bend가 복원되어야 한다")
+	assert_true(r_v3.has("fast"), "옛 v3 저장에서도 fast가 복원되어야 한다")
+	assert_eq(r_v3.get("bend", PackedFloat32Array()), orig_bend, "복원된 bend가 원래와 같아야 한다")
+	assert_eq(r_v3.get("fast", PackedByteArray()), orig_fast, "복원된 fast가 원래와 같아야 한다")
+
+	# (b) v2 저장
+	var st_v2: Dictionary = eng.state.duplicate(true)
+	st_v2["routes"][0].erase("bend")
+	st_v2["routes"][0].erase("fast")
+	for k: String in ["ext", "mission"]:
+		st_v2.erase(k)
+	_write_raw_save(st_v2, 2, eng.rng.state)
+	var loaded_v2 := TycoonEngine.new({"seed": 1})
+	assert_true(loaded_v2.load_from_file(SAVE_PATH)["ok"])
+	var r_v2: Dictionary = loaded_v2.state["routes"][0]
+	assert_true(r_v2.has("bend"), "v2 저장에서도 bend가 복원되어야 한다")
+	assert_true(r_v2.has("fast"), "v2 저장에서도 fast가 복원되어야 한다")
+	assert_eq(r_v2.get("bend", PackedFloat32Array()), orig_bend)
+	assert_eq(r_v2.get("fast", PackedByteArray()), orig_fast)
+
+	# 같은 씨앗·상태에서 불러온 v3와 원본이 1,000틱 뒤 완전히 같은 상태여야 한다(결정성)
+	WorldFixture.run(eng, 1000)
+	WorldFixture.run(loaded_v3, 1000)
+	assert_eq(loaded_v3.state_hash(), eng.state_hash(), "불러온 뒤 굽이 감속과 고속선로 속도가 원본과 완전히 같아야 한다")
