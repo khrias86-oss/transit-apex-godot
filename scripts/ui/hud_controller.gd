@@ -118,6 +118,7 @@ var _drive: DriveOverlay
 var _perf: Label
 var _portrait: bool = false
 var _modal_is_dilemma: bool = false
+var _modal_dilemma_sig: String = ""
 
 
 func _ready() -> void:
@@ -203,7 +204,11 @@ func bind_engine(eng: TycoonEngine) -> void:
 
 
 func _on_world_rebuilt() -> void:
-	# 새 판 시작이나 저장 불러오기 뒤에는 이전 판의 길잡이를 정리한다
+	# 새 판 시작이나 저장 불러오기 뒤에는 이전 판의 길잡이·선택 사건 창을 정리한다
+	if _modal_is_dilemma:
+		_modal_is_dilemma = false
+		_modal_dilemma_sig = ""
+		_modal.visible = false
 	_goal_sig = ""
 	start_guide(false)
 
@@ -496,12 +501,14 @@ func refresh() -> void:
 		_speed_btns[k].visible = k == 0 or not narrow or k == _last_speed
 	(_speed_btns[0] as Button).icon = UiKit.icon("play" if spd == 0 else "pause")
 	# 선택 사건은 운전이나 노선 계획 중에는 끼어들지 않고 끝난 뒤에 묻는다
-	var waiting: bool = not (st["active_dilemma"] as Dictionary).is_empty()
+	var dilemma: Dictionary = st["active_dilemma"]
+	var waiting: bool = not dilemma.is_empty()
+	if _modal_is_dilemma and (not waiting or _modal_dilemma_sig != var_to_str(dilemma)):
+		_modal_is_dilemma = false
+		_modal_dilemma_sig = ""
+		_modal.visible = false
 	if waiting and not _modal.visible and not title.visible and not story.visible and not paper.visible and not _drive.visible and not _plan.visible:
 		show_dilemma()
-	elif not waiting and _modal_is_dilemma:
-		_modal_is_dilemma = false
-		_modal.visible = false
 	var clear_side: bool = not (_portrait and _panel.visible)   # 세로 화면에서는 창 뒤로 작은 단추가 비친다
 	_paper_btn.visible = clear_side and not _drive.visible and not title.visible and not _plan.visible and Newspaper.unread(engine)
 	_map_btn.visible = clear_side and not _drive.visible and not title.visible and not (_portrait and _plan.visible)
@@ -1004,6 +1011,7 @@ func toast(text: String, cat: String = "info") -> void:
 
 func _open_modal(head: String, body: String, buttons: Array, width: float = 330.0) -> void:
 	_modal_is_dilemma = false
+	_modal_dilemma_sig = ""
 	UiKit.clear(_modal_box)
 	var box: PanelContainer = _modal_box.get_parent()
 	box.custom_minimum_size.x = minf(width, get_viewport().get_visible_rect().size.x - 24.0)
@@ -1344,6 +1352,7 @@ func show_dilemma() -> void:
 		_modal_box.add_child(card)
 		_modal_box.move_child(card, 1)
 	_modal_is_dilemma = true
+	_modal_dilemma_sig = var_to_str(d)
 
 
 func show_game_over() -> void:

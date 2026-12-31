@@ -120,3 +120,28 @@ func test_10_guide_clears_on_rebuild_and_restores_rail_tint_and_map_btn() -> voi
 	eng.new_game({"seed": 77, "width": 28, "height": 28, "ai_count": 0})
 	assert_eq(hud.guide_at, -1, "다른 판을 불러오거나 새로 시작하면 길잡이가 꺼져야 한다")
 	assert_false(hud._coach.visible, "길잡이 말풍선도 함께 닫혀야 한다")
+
+
+# #11: 선택 사건 창이 열린 채 다른 선택 사건이 있는 저장을 불러오면 새 선택 사건으로 바뀌어야 한다
+func test_11_dilemma_modal_updates_on_load_with_different_dilemma() -> void:
+	var eng_b: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	EventSystem.offer_dilemma(eng_b, "STRIKE")
+	assert_true(bool(eng_b.save_to_file(TEST_DILEMMA_PATH)["ok"]))
+
+	var eng_a: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	EventSystem.offer_dilemma(eng_a, "GRANT")
+	var hud: HudController = _make_hud(eng_a)
+	hud.refresh()
+	assert_true(hud._modal.visible)
+	assert_true(hud._modal_is_dilemma)
+	assert_true(_labels_text(hud._modal_box).contains(TranslationServer.translate("DIL_GRANT_T")))
+
+	assert_true(bool(eng_a.load_from_file(TEST_DILEMMA_PATH)["ok"]))
+	hud.refresh()
+	assert_true(hud._modal.visible)
+	assert_true(_labels_text(hud._modal_box).contains(TranslationServer.translate("DIL_STRIKE_T")), "불러온 저장의 새 선택 사건(STRIKE)이 떠야 한다")
+	assert_false(_labels_text(hud._modal_box).contains(TranslationServer.translate("DIL_GRANT_T")), "옛 판의 선택 사건(GRANT)이 남으면 안 된다")
+	var btns: Array = hud._modal_box.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return not b.is_queued_for_deletion())
+	assert_gt(btns.size(), 0)
+	(btns[0] as Button).pressed.emit()
+	assert_true((eng_a.state["active_dilemma"] as Dictionary).is_empty(), "새 선택 사건의 선택지가 정상 처리되어야 한다")
