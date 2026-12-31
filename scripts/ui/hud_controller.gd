@@ -66,10 +66,12 @@ var line_mode: String = ""  # 노선을 만드는 중일 때만 채워진다
 var _root: Control
 var _cash: Label
 var _net: Label
+var _money_box: BoxContainer
 var _top: PanelContainer
 var _date: Label
 var _mood: Label
 var _speed_btns: Dictionary = {}
+var _menu_btn: Button
 var _last_speed: int = 1            # 멈췄다 풀 때 돌아갈 빠르기
 var _rail_box: PanelContainer      # 아래(세로)나 오른쪽(가로)의 메뉴 막대
 var _rail_line: BoxContainer
@@ -87,6 +89,7 @@ var _goal_sig: String = ""
 var _goal_bar: ProgressBar
 var _minimap: MinimapControl
 var _map_card: PanelContainer
+var _map_legend: HBoxContainer
 var _map_btn: Button
 var _undo_btn: Button
 var _paper_btn: Button
@@ -107,18 +110,40 @@ var open_line: String = ""          # 펼쳐 놓은 노선
 var _haze: float = 1.0
 var _plan: PanelContainer
 var _plan_body: VBoxContainer
+var _plan_more: bool = false        # 노선 견적의 세부 설정(복선·곧게·승강장·교행지) 펼침 여부
 var _toast: PanelContainer
 var _toast_text: Label
 var _toast_left: float = 0.0
 var _toast_calm: bool = false
 var _toast_face: HBoxContainer
 var _modal: ColorRect
+var _modal_margin: MarginContainer
+var _modal_panel: PanelContainer
+var _modal_scroll: TouchScroll
 var _modal_box: VBoxContainer
 var _drive: DriveOverlay
 var _perf: Label
 var _portrait: bool = false
 var _modal_is_dilemma: bool = false
 var _modal_dilemma_sig: String = ""
+var _story_deferred: bool = false
+
+
+# 상단 메뉴 단추에 그리는 세 줄 기호(글꼴 의존 없이 모든 배율에서 또렷하게 그린다)
+class _MenuGlyph extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		var cx: float = size.x * 0.5
+		var cy: float = size.y * 0.5
+		for dy: float in [-5.0, 0.0, 5.0]:
+			draw_rect(Rect2(cx - 8.0, cy + dy - 1.0, 16.0, 2.0), UiKit.TEXT)
+
+
+static func _t(ko: String, en: String) -> String:
+	return ko if TranslationServer.get_locale().begins_with("ko") else en
 
 
 func _ready() -> void:
@@ -128,6 +153,7 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	labels = MapLabels.new()
+	labels.z_index = 0
 	labels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(labels)
 	_build_top()
@@ -135,21 +161,23 @@ func _ready() -> void:
 	_build_rail()
 	_build_panel()
 	_plan = PanelContainer.new()
-	_plan_body = UiKit.col([], 6)
+	_plan.z_index = 12
+	_plan_body = UiKit.col([], UiKit.SP_2)
 	_plan.add_child(_plan_body)
 	_plan.visible = false
 	_plan.minimum_size_changed.connect(func() -> void: _seat_plan.call_deferred())
 	_root.add_child(_plan)
 	_toast = PanelContainer.new()
-	_toast.z_index = 20   # 시작 화면 위에도 보이게
-	_toast_text = UiKit.label("", "Strong")
+	_toast.z_index = 24
+	_toast_text = UiKit.label("", "Strong", true)
 	_toast_face = HBoxContainer.new()
 	_toast_face.visible = false
-	_toast.add_child(UiKit.row([_toast_face, _toast_text], 10))
+	_toast.add_child(UiKit.row([_toast_face, _toast_text], UiKit.SP_3))
 	_toast.visible = false
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_toast)
 	_drive = DriveOverlay.new()
+	_drive.z_index = 10
 	_drive.control_changed.connect(func(t: float, b: float) -> void: drive_control.emit(t, b))
 	_drive.horn.connect(func() -> void: drive_horn.emit())
 	_drive.leave.connect(func() -> void: drive_exit.emit())
@@ -158,32 +186,47 @@ func _ready() -> void:
 	_drive.visible = false
 	_root.add_child(_drive)
 	_perf = UiKit.label("", "Dim")
+	_perf.z_index = 6
 	_perf.visible = false
 	_root.add_child(_perf)
 	_modal = ColorRect.new()
-	_modal.color = Color(0, 0, 0, 0.55)
+	_modal.z_index = 20
+	_modal.color = UiKit.SURFACE_SHADE
 	_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_modal.visible = false
+	_modal_margin = MarginContainer.new()
+	_modal_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(330, 0)
-	_modal_box = UiKit.col([], 10)
-	box.add_child(_modal_box)
-	center.add_child(box)
-	_modal.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_modal_panel = PanelContainer.new()
+	_modal_panel.custom_minimum_size = Vector2(320, 0)
+	_modal_box = UiKit.col([], UiKit.SP_3)
+	_modal_scroll = TouchScroll.new()
+	_modal_scroll.live = func() -> bool: return _modal.visible
+	_modal_scroll.add_child(_modal_box)
+	_modal_box.minimum_size_changed.connect(_fit_modal_scroll)
+	_modal_panel.add_child(_modal_scroll)
+	center.add_child(_modal_panel)
+	_modal_margin.add_child(center)
+	_modal.add_child(_modal_margin)
 	_root.add_child(_modal)
 	_coach = PanelContainer.new()
+	_coach.z_index = 14
 	_coach.visible = false
 	_root.add_child(_coach)
 	paper = Newspaper.new()
+	paper.z_index = 18
 	_root.add_child(paper)
 	title = TitleScreen.new()
+	title.z_index = 19
 	title.hud = self
 	_root.add_child(title)
 	story = StoryBox.new()
+	story.z_index = 16
 	_root.add_child(story)
 	_root.move_child(_modal, -1)
+	_root.move_child(_toast, -1)
 	get_viewport().size_changed.connect(layout)
 	layout()
 
@@ -192,6 +235,8 @@ func bind_engine(eng: TycoonEngine) -> void:
 	engine = eng
 	labels.engine = eng
 	labels.covered = covered
+	_minimap.world = labels.world
+	_minimap.camera = labels.camera
 	_minimap.bind_engine(eng)
 	eng.news_posted.connect(func(n: Dictionary) -> void: toast(Msg.text(n["code"], n["args"]), n["cat"]))
 	eng.month_passed.connect(func() -> void:
@@ -215,34 +260,104 @@ func _on_world_rebuilt() -> void:
 
 # ===== 만들기 =====
 func _build_top() -> void:
-	_cash = UiKit.label("", "Number")
-	_cash.add_theme_font_size_override("font_size", 17)
+	_cash = UiKit.label("", "Subhead")
 	_net = UiKit.label("", "Dim")
-	var money: HBoxContainer = UiKit.row([_cash, _net], 7)
-	money.mouse_filter = Control.MOUSE_FILTER_STOP
-	UiKit.on_tap(money, func() -> void: toggle_panel("company"))
-	_date = UiKit.label("", "Dim")
-	_date.add_theme_color_override("font_color", UiKit.TEXT)
+	_money_box = BoxContainer.new()
+	_money_box.add_theme_constant_override("separation", UiKit.SP_1)
+	_money_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_money_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_money_box.add_child(_cash)
+	_money_box.add_child(_net)
+	var money_hit := PanelContainer.new()
+	money_hit.add_theme_stylebox_override("panel", UiKit.box(Color(1, 1, 1, 0), UiKit.RAD_MD, UiKit.SP_1))
+	money_hit.custom_minimum_size.y = UiKit.TOUCH
+	money_hit.mouse_filter = Control.MOUSE_FILTER_STOP
+	money_hit.add_child(_money_box)
+	UiKit.on_tap(money_hit, func() -> void:
+		co_page = "report"
+		toggle_panel("company"))
+	_date = UiKit.label("", "Strong")
+	_date.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mood = UiKit.label("", "Dim")
+	_mood.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.custom_minimum_size.x = 8
+	gap.custom_minimum_size.x = UiKit.SP_1
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: HBoxContainer = UiKit.row([money, gap, _date, _mood], 7)
+	var box: HBoxContainer = UiKit.row([money_hit, gap, _date, _mood], UiKit.SP_2)
 	for s: Array in [[0, "", "pause"], [1, "1×", ""], [2, "2×", ""], [4, "4×", ""]]:
 		var b: Button = UiKit.button(s[1], func() -> void: _speed_tap(s[0]), "Tab", s[2])
-		b.custom_minimum_size = Vector2(44, 44)
+		b.custom_minimum_size = Vector2(UiKit.TOUCH, UiKit.TOUCH)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_speed_btns[s[0]] = b
 		box.add_child(b)
+	_menu_btn = UiKit.button("", _open_quick_menu, "Tab")
+	_menu_btn.name = "TopMenuBtn"
+	_menu_btn.custom_minimum_size = Vector2(UiKit.TOUCH, UiKit.TOUCH)
+	_menu_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_menu_btn.add_child(_MenuGlyph.new())
+	box.add_child(_menu_btn)
 	_top = PanelContainer.new()
-	var look: StyleBoxFlat = UiKit.box(Color(UiKit.PANEL, 0.86), 12, 2, UiKit.LINE)
-	look.content_margin_left = 12
+	_top.z_index = 5
+	var look: StyleBoxFlat = UiKit.box(Color(UiKit.PANEL, 0.90), UiKit.RAD_LG, UiKit.SP_1, UiKit.LINE)
+	look.content_margin_left = UiKit.SP_2
+	look.content_margin_right = UiKit.SP_1
 	_top.add_theme_stylebox_override("panel", look)
 	_top.add_child(box)
 	_root.add_child(_top)
 
 
-# 좁은 화면에는 멈춤과 지금 빠르기만 있다. 빠르기를 누르면 다음 빠르기로 넘어간다
+# 상단 [메뉴] 시트: 저장·불러오기·시간대·설정·처음 화면을 한 곳에 모은다(BLUEPRINT 1.1)
+func _open_quick_menu() -> void:
+	if _plan.visible:
+		plan_cancelled.emit()
+	var items: Array = [
+		UiKit.row([
+			UiKit.button(tr("UI_SAVE"), func() -> void:
+				_close_modal()
+				save_requested.emit(), "", "save", true),
+			UiKit.button(tr("UI_LOAD"), func() -> void:
+				_close_modal()
+				load_requested.emit(), "", "undo", true),
+		], UiKit.SP_2),
+		UiKit.row([
+			UiKit.button(tr("UI_LIGHT"), func() -> void:
+				_close_modal()
+				lighting_cycled.emit(), "", "sun", true),
+			UiKit.button(tr("UI_T_SETTINGS"), func() -> void:
+				_close_modal()
+				open_title("settings"), "", "wrench", true),
+		], UiKit.SP_2),
+		UiKit.button(tr("UI_MAIN_MENU"), func() -> void:
+			_close_modal()
+			open_title(), "", "goal", true),
+		UiKit.rule(),
+		UiKit.button(tr("UI_CLOSE"), _close_modal, "Ghost", "", true),
+	]
+	_open_modal(_t("메뉴", "Menu"), "", items, 340.0)
+
+
+# 상단 정보줄이 쓸 수 있는 최대 폭(가로에서 옆 패널·레일과 절대 겹치지 않게 계산한다, UX-02)
+func _rail_width(s: Vector2) -> float:
+	return 88.0 if s.x >= 900.0 else 84.0
+
+
+func _top_budget() -> float:
+	if not is_inside_tree():
+		return 560.0
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = _margins()
+	if s.y > s.x:
+		return minf(s.x - m.x - m.z, 560.0)
+	var rw: float = _rail_width(s)
+	if _panel != null and _panel.visible:
+		var pw: float = clampf(s.x * 0.36, 296.0, 400.0)
+		var panel_x: float = s.x - m.z - rw - float(UiKit.SP_2) - pw
+		return maxf(280.0, panel_x - float(UiKit.SP_2) - m.x)
+	return minf(600.0, s.x - m.x - m.z - rw - float(UiKit.SP_2))
+
+
+# 좁은 폭에서는 멈춤과 지금 빠르기만 둔다. 빠르기를 누르면 다음 빠르기로 넘어간다
 func _speed_tap(k: int) -> void:
 	var now: int = int(engine.state["speed"])
 	if k == 0:
@@ -254,28 +369,47 @@ func _speed_tap(k: int) -> void:
 
 
 func _narrow() -> bool:
-	return get_viewport().get_visible_rect().size.x < 700.0
+	return _top_budget() < 460.0
+
+
+func _sync_top_density() -> void:
+	if _money_box == null:
+		return
+	var budget: float = _top_budget()
+	var compact: bool = budget < 460.0
+	_money_box.vertical = compact
+	_money_box.add_theme_constant_override("separation", 0 if compact else UiKit.SP_2)
+	_mood.visible = budget >= 540.0
+	var spd: int = int(engine.state["speed"]) if engine != null and not engine.state.is_empty() else _last_speed
+	for k: int in _speed_btns:
+		_speed_btns[k].theme_type_variation = "TabOn" if spd == k else "Tab"
+		_speed_btns[k].visible = k == 0 or not compact or k == _last_speed
 
 
 func _build_goal_and_map() -> void:
 	_goal_text = UiKit.label("", "Strong", true)
 	_goal_bar = ProgressBar.new()
 	_goal_bar.show_percentage = false
-	_goal_bar.custom_minimum_size = Vector2(0, 6)
+	_goal_bar.custom_minimum_size = Vector2(0, UiKit.SP_1)
 	_goal = PanelContainer.new()
+	_goal.z_index = 5
+	_goal.custom_minimum_size.y = UiKit.TOUCH
 	_goal_head = UiKit.label(tr("UI_GOAL"), "Head")
-	_goal_list = UiKit.col([], 4)
-	_goal_full = UiKit.col([_goal_head, _goal_list, _goal_text, _goal_bar], 4)
+	_goal_list = UiKit.col([], UiKit.SP_2)
+	_goal_full = UiKit.col([_goal_head, _goal_list, _goal_text, _goal_bar], UiKit.SP_2)
 	_goal_ring = GoalRing.new()
-	_goal_short = UiKit.label("", "Dim")
-	_goal_short.add_theme_color_override("font_color", UiKit.TEXT)
+	_goal_short = UiKit.label("", "Strong")
 	_goal_short.clip_text = true
 	_goal_short.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_goal_short.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_goal_chip = UiKit.row([_goal_ring, _goal_short], 7)
+	_goal_short.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_goal_chip = UiKit.row([_goal_ring, _goal_short], UiKit.SP_2)
+	_goal_chip.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_goal_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal.add_child(UiKit.col([_goal_chip, _goal_full], 0))
-	var look: StyleBoxFlat = UiKit.box(Color(UiKit.PANEL, 0.86), 12, 8, UiKit.LINE)
+	var look: StyleBoxFlat = UiKit.box(Color(UiKit.PANEL, 0.90), UiKit.RAD_LG, UiKit.SP_2, UiKit.LINE)
+	look.content_margin_left = UiKit.SP_3
+	look.content_margin_right = UiKit.SP_3
 	_goal.add_theme_stylebox_override("panel", look)
 	UiKit.on_tap(_goal, func() -> void:
 		_goal_open = not _goal_open
@@ -285,60 +419,86 @@ func _build_goal_and_map() -> void:
 	_root.add_child(_goal)
 	_minimap = MinimapControl.new()
 	_minimap.map_jump_requested.connect(func(p: Vector2) -> void: minimap_jump_requested.emit(p))
+	_map_legend = UiKit.row([], UiKit.SP_2)
+	_map_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rebuild_map_legend()
 	_map_card = PanelContainer.new()
-	_map_card.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 10, 5, UiKit.LINE))
-	_map_card.add_child(_minimap)
+	_map_card.z_index = 5
+	_map_card.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, UiKit.RAD_LG, UiKit.SP_2, UiKit.LINE))
+	_map_card.add_child(UiKit.col([_minimap, _map_legend], UiKit.SP_1))
 	_map_card.visible = false
 	_root.add_child(_map_card)
 	_map_btn = UiKit.button("", func() -> void: _map_card.visible = not _map_card.visible, "", "map")
+	_map_btn.z_index = 5
 	_root.add_child(_map_btn)
 	_undo_btn = UiKit.button("", func() -> void: command({"type": "UNDO"}), "", "undo")
+	_undo_btn.z_index = 5
 	_root.add_child(_undo_btn)
 	_paper_btn = UiKit.button("", func() -> void: open_paper(), "On", "paper")
+	_paper_btn.z_index = 5
 	_paper_btn.visible = false
 	_root.add_child(_paper_btn)
 
 
+# 미니맵 하단 범례(내 차량·경쟁사·선로, 색약 팔레트 반영, UX-27)
+func _rebuild_map_legend() -> void:
+	if _map_legend == null:
+		return
+	UiKit.clear(_map_legend)
+	for entry: Array in [[UiKit.GOLD, _t("내 차", "You")], [UiKit.BAD, _t("경쟁", "AI")], [UiKit.SKY, _t("선로", "Rail")]]:
+		var dot := ColorRect.new()
+		dot.color = entry[0]
+		dot.custom_minimum_size = Vector2(8, 8)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lbl: Label = UiKit.label(entry[1], "Dim")
+		_map_legend.add_child(UiKit.row([dot, lbl], UiKit.SP_1))
+
+
 func _build_rail() -> void:
 	_rail_line = BoxContainer.new()
-	_rail_line.add_theme_constant_override("separation", 2)
+	_rail_line.add_theme_constant_override("separation", UiKit.SP_2)
 	for t: Array in [["lines", "line"], ["build", "build"], ["company", "company"], ["biz", "plant"], ["world", "world"]]:
 		var b: Button = UiKit.button(tr("UI_TAB_" + String(t[0]).to_upper()), func() -> void: toggle_panel(t[0]), "Rail", t[1])
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.custom_minimum_size = Vector2(54, 48)
-		b.add_theme_font_size_override("font_size", 12)
+		b.custom_minimum_size = Vector2(56, UiKit.TOUCH_LG)
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_rail_btns[t[0]] = b
 		_rail_line.add_child(b)
 	_rail_box = PanelContainer.new()
-	_rail_box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.PANEL, 0.90), 14, 3, UiKit.LINE))
+	_rail_box.z_index = 5
+	_rail_box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.PANEL, 0.92), UiKit.RAD_LG, UiKit.SP_1, UiKit.LINE))
 	_rail_box.add_child(_rail_line)
 	_root.add_child(_rail_box)
 
 
 func _build_panel() -> void:
 	_panel = PanelContainer.new()
+	_panel.z_index = 10
 	_panel_title = UiKit.label("", "Title")
 	_panel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_panel_back = UiKit.button("", func() -> void: pick_page("info_page", "") if open_tab == "world" else open_business(""), "Ghost", "back")
-	_panel_body = UiKit.col([], 8)
+	_panel_body = UiKit.col([], UiKit.SP_2)
 	_panel_scroll = TouchScroll.new()
 	_panel_scroll.live = func() -> bool: return not _modal.visible and not title.visible and not story.visible and not paper.visible
 	_panel_scroll.add_child(_panel_body)
 	# 세로 화면: 손잡이를 위로 끌면 창이 커지고 아래로 끌면 닫힌다
 	var bar := ColorRect.new()
 	bar.color = Color(1, 1, 1, 0.28)
-	bar.custom_minimum_size = Vector2(38, 4)
+	bar.custom_minimum_size = Vector2(40, UiKit.SP_1)
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var head: HBoxContainer = UiKit.row([_panel_back, _panel_title, UiKit.button("", close_panel, "Ghost", "close")], 2)
+	var head: HBoxContainer = UiKit.row([_panel_back, _panel_title, UiKit.button("", close_panel, "Ghost", "close")], UiKit.SP_2)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var grip: VBoxContainer = UiKit.col([bar, head], 0)
+	var grip: VBoxContainer = UiKit.col([bar, head], UiKit.SP_1)
 	grip.mouse_filter = Control.MOUSE_FILTER_STOP
 	grip.gui_input.connect(_on_grip)
 	_panel_grip = bar
-	_panel.add_child(UiKit.col([grip, _panel_scroll], 4))
+	_panel.add_child(UiKit.col([grip, _panel_scroll], UiKit.SP_2))
 	_panel.visible = false
 	_root.add_child(_panel)
 
@@ -365,17 +525,17 @@ func _on_grip(e: InputEvent) -> void:
 
 
 # ===== 배치 =====
-# 노치·둥근 모서리를 피한 여백(왼쪽, 위, 오른쪽, 아래)
+# 노치·둥근 모서리·홈 인디케이터를 100% 피한 여백(왼쪽, 위, 오른쪽, 아래, 4의 배수, UX-13)
 func _margins() -> Vector4:
 	var scale: Vector2 = get_viewport().get_screen_transform().get_scale()
-	var m := Vector4(10, 8, 10, 8)
+	var m := Vector4(UiKit.SP_3, UiKit.SP_2, UiKit.SP_3, UiKit.SP_2)
 	if OS.has_feature("mobile"):
 		var safe: Rect2i = DisplayServer.get_display_safe_area()
 		var win: Vector2i = DisplayServer.window_get_size()
 		m.x = maxf(m.x, float(safe.position.x) / scale.x)
 		m.y = maxf(m.y, float(safe.position.y) / scale.y)
 		m.z = maxf(m.z, float(win.x - safe.end.x) / scale.x)
-		m.w = maxf(m.w, float(win.y - safe.end.y) / scale.y * 0.6)
+		m.w = maxf(m.w, float(win.y - safe.end.y) / scale.y)
 	return m
 
 
@@ -388,52 +548,84 @@ func _place(c: Control, x: float, y: float, w: float = 0.0, h: float = 0.0) -> v
 var _dock: float = 56.0             # 아래 메뉴 막대의 높이(글자 크기에 따라 달라진다)
 
 
+func _plan_max_width() -> float:
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = _margins()
+	if s.y > s.x:
+		return s.x - m.x - m.z
+	var rw: float = _rail_width(s)
+	var left_x: float = m.x + float(UiKit.TOUCH) + float(UiKit.SP_2)
+	return minf(660.0, maxf(300.0, s.x - left_x - m.z - rw - float(UiKit.SP_2)))
+
+
 func layout() -> void:
 	var s: Vector2 = get_viewport().get_visible_rect().size
 	var m: Vector4 = _margins()
 	_portrait = s.y > s.x
-	var narrow: bool = _narrow()
+	var gap: float = float(UiKit.SP_2)
+	var side: float = float(UiKit.TOUCH)
+	# 모달 안전 영역 여백 갱신(UX-13)
+	if _modal_margin != null:
+		_modal_margin.add_theme_constant_override("margin_left", int(m.x))
+		_modal_margin.add_theme_constant_override("margin_top", int(m.y))
+		_modal_margin.add_theme_constant_override("margin_right", int(m.z))
+		_modal_margin.add_theme_constant_override("margin_bottom", int(m.w))
 	_rail_line.vertical = not _portrait
-	var low: bool = not _portrait and s.y - m.y - m.w < 5.0 * 54.0 + 20.0
+	var rw: float = _rail_width(s)
+	# 가로 화면(큰 글자 340pt 높이 포함)에서도 5개 레일 단추가 모두 44pt 이상·8pt 간격으로 화면 안에 들어가게 맞춘다(UX-16)
+	var avail_h: float = s.y - m.y - m.w - 8.0
+	var compact_rail: bool = not _portrait and avail_h < 336.0
+	var rail_gap: int = UiKit.SP_2
+	_rail_line.add_theme_constant_override("separation", rail_gap)
+	var land_h: float = clampf(floorf((avail_h - float(rail_gap) * 4.0) / 5.0), float(UiKit.TOUCH), 56.0 if s.x >= 900.0 else 52.0)
 	for k: String in _rail_btns:
 		var b: Button = _rail_btns[k]
-		b.custom_minimum_size = Vector2(0.0 if _portrait else 56.0, floorf((s.y - m.y - m.w - 16.0) / 5.0) if low else (48.0 if _portrait else 52.0))
-		b.clip_text = _portrait
+		b.custom_minimum_size = Vector2(0.0 if _portrait else rw - 8.0, float(UiKit.TOUCH_LG) if _portrait else land_h)
+		b.add_theme_constant_override("icon_max_width", 16 if compact_rail else 20)
+		b.size_flags_vertical = Control.SIZE_FILL if _portrait else Control.SIZE_EXPAND_FILL
+		b.clip_text = true
 	_panel_grip.visible = _portrait
-	_mood.visible = s.x > 460.0
-	var side: float = 44.0
 	for b: Button in [_map_btn, _undo_btn, _paper_btn]:
 		b.custom_minimum_size = Vector2(side, side)
-	_dock = maxf(52.0, _rail_box.get_combined_minimum_size().y) if _portrait else 0.0
+	_sync_top_density()
+	_dock = maxf(56.0, _rail_box.get_combined_minimum_size().y) if _portrait else 0.0
+	var map_w: float = 176.0
+	var map_h: float = 196.0 if (not _portrait and s.y < 440.0) else 204.0
+	_minimap.custom_minimum_size = Vector2(map_w - 16.0, map_h - 44.0)
+	var top_h: float = maxf(52.0, _top.get_combined_minimum_size().y)
 	if _portrait:
 		_top.visible = not _drive.visible
-		_place(_top, m.x, m.y, minf(s.x - m.x - m.z, 560.0), 0)
+		_place(_top, m.x, m.y, _top_budget(), 0)
 		_place(_rail_box, m.x, s.y - m.w - _dock, s.x - m.x - m.z, _dock)
-		_place(_goal, m.x, m.y + 54.0, 250 if _goal_open else 0, 0)
-		var by: float = s.y - m.w - _dock - side - 8.0
+		_place(_goal, m.x, m.y + top_h + gap, 264.0 if _goal_open else 0.0, 0)
+		var by: float = s.y - m.w - _dock - side - gap
 		_place(_map_btn, s.x - m.z - side, by, side, side)
-		_place(_undo_btn, s.x - m.z - side * 2.0 - 6.0, by, side, side)
-		_place(_paper_btn, s.x - m.z - side * 3.0 - 12.0, by, side, side)
-		_place(_map_card, s.x - m.z - 150, by - 156, 150, 150)
+		_place(_undo_btn, s.x - m.z - side * 2.0 - gap, by, side, side)
+		_place(_paper_btn, s.x - m.z - side * 3.0 - gap * 2.0, by, side, side)
+		_place(_map_card, s.x - m.z - map_w, by - map_h - gap, map_w, map_h)
 		var high: float = s.y * _sheet
-		_place(_panel, m.x, s.y - m.w - _dock - 6.0 - high + _dock, s.x - m.x - m.z, high - _dock)
-		_place(_plan, m.x, s.y - m.w - 200, s.x - m.x - m.z, 0)
+		_place(_panel, m.x, s.y - m.w - _dock - gap - high + _dock, s.x - m.x - m.z, high - _dock)
+		_place(_plan, m.x, s.y - m.w - 200.0, s.x - m.x - m.z, 0)
 	else:
-		var rw: float = 64.0
-		var rh: float = maxf(_rail_box.get_combined_minimum_size().y, 0.0)
-		_place(_rail_box, s.x - m.z - rw, minf((s.y - rh) * 0.5, s.y - m.w - rh), rw, rh)
+		var want_rh: float = 5.0 * land_h + float(rail_gap) * 4.0 + 8.0
+		var rh: float = minf(s.y - m.y - m.w, maxf(_rail_box.get_combined_minimum_size().y, want_rh))
+		_place(_rail_box, s.x - m.z - rw, clampf((s.y - rh) * 0.5, m.y, maxf(m.y, s.y - m.w - rh)), rw, rh)
 		_place(_map_btn, m.x, s.y - m.w - side, side, side)
-		_place(_undo_btn, m.x + side + 6.0, s.y - m.w - side, side, side)
-		_place(_paper_btn, m.x + side * 2.0 + 12.0, s.y - m.w - side, side, side)
-		_place(_map_card, m.x, s.y - m.w - side - 156, 150, 150)
-		var pw: float = clampf(s.x * 0.36, 296, 400)
-		_place(_panel, s.x - m.z - rw - 8 - pw, m.y, pw, s.y - m.y - m.w)
+		_place(_undo_btn, m.x + side + gap, s.y - m.w - side, side, side)
+		_place(_paper_btn, m.x + (side + gap) * 2.0, s.y - m.w - side, side, side)
+		_place(_map_card, m.x, s.y - m.w - side - map_h - gap, map_w, map_h)
+		var pw: float = clampf(s.x * 0.36, 296.0, 400.0)
+		_place(_panel, s.x - m.z - rw - gap - pw, m.y, pw, s.y - m.y - m.w)
 		_top.visible = not _drive.visible
-		_place(_top, m.x, m.y, minf(430.0 if narrow else 520.0, (_panel.position.x - 8.0 - m.x) if _panel.visible else s.x), 0)
-		_place(_goal, m.x, m.y + 54.0, 250 if _goal_open else 0, 0)
-		_place(_plan, m.x + 58, s.y - m.w - 118, minf(600, s.x - m.x - m.z - 58 - rw - 12), 0)
-	_place(_perf, m.x, s.y - m.w - _dock - 24)
+		var top_w: float = _top_budget()
+		_place(_top, m.x, m.y, top_w, 0)
+		_place(_goal, m.x, m.y + top_h + gap, 264.0 if _goal_open else 0.0, 0)
+		var plan_x: float = m.x + side + gap
+		_place(_plan, plan_x, s.y - m.w - 140.0, _plan_max_width(), 0)
+	_place(_perf, m.x, s.y - m.w - _dock - 24.0)
 	_fit_goal.call_deferred()
+	_seat_plan.call_deferred()
+	_fit_modal_scroll()
 	_drive.layout(s, m)
 	_place_toast()
 	if title.visible:
@@ -443,15 +635,37 @@ func layout() -> void:
 func _place_toast() -> void:
 	var s: Vector2 = get_viewport().get_visible_rect().size
 	var m: Vector4 = _margins()
+	var gap: float = float(UiKit.SP_2)
+	var free_right: float = (_panel.position.x - gap) if (_panel.visible and not _portrait and not _modal.visible) else (s.x - m.z)
+	var avail_w: float = maxf(180.0, free_right - m.x)
+	var max_w: float = minf(avail_w, 420.0)
+	# 텍스트 길이에 맞춰 자연 폭을 잡되 가용 폭을 넘지 않게 제한한다(UX-03)
+	_toast_text.custom_minimum_size.x = 0.0
+	var f: Font = _toast_text.get_theme_font("font")
+	var fs: int = _toast_text.get_theme_font_size("font_size")
+	var line_w: float = 0.0
+	for part: String in _toast_text.text.split("\n"):
+		line_w = maxf(line_w, f.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var face_w: float = 64.0 if _toast_face.visible else 0.0
+	var want_w: float = minf(max_w, line_w + face_w + 36.0)
+	_toast.custom_minimum_size.x = want_w
+	_toast.size = Vector2(want_w, 0.0)
 	_toast.reset_size()
-	var free: float = _panel.position.x if _panel.visible and not _portrait else s.x
-	var under: float = _goal.position.y + _goal.size.y + 8.0 if _goal.visible else 0.0
-	var top: float = maxf(m.y + (108.0 if _drive.visible else 60.0), under) if _portrait else m.y + (142.0 if _panel.visible else (112.0 if _drive.visible else 62.0))
-	# 세로 화면에서 창이 떠 있으면 창 제목을 가리지 않게 그 위로 올린다
-	for box: Control in [_panel, _plan]:
-		if _portrait and box.visible:
-			top = maxf(m.y + 54.0, box.position.y - _toast.size.y - 8.0)
-	_toast.position = Vector2((free - _toast.size.x) * 0.5, top)
+	var tw: float = minf(_toast.size.x, max_w)
+	var top: float
+	if _modal.visible:
+		# 모달이 열린 동안 긴급 알림은 맨 위 안전 여백 한 줄로만 띄워 본문을 가리지 않는다
+		top = m.y
+	else:
+		var under_top: float = _top.position.y + _top.size.y + gap if _top.visible else m.y + gap
+		var under_goal: float = _goal.position.y + _goal.size.y + gap if _goal.visible else under_top
+		top = maxf(m.y + 108.0 if _drive.visible else under_goal, under_top)
+		# 세로 화면에서 창·견적이 떠 있으면 그 위로 올려 제목을 가리지 않는다
+		for box: Control in [_panel, _plan]:
+			if _portrait and box.visible and top + _toast.size.y > box.position.y - gap:
+				top = maxf(under_top, box.position.y - _toast.size.y - gap)
+	var cx: float = m.x + (avail_w - tw) * 0.5
+	_toast.position = Vector2(clampf(cx, m.x, maxf(m.x, free_right - tw)), top)
 
 
 # 지금 화면을 덮고 있는 요소들의 자리. 이름표가 그 밑에 깔리지 않게 쓴다.
@@ -485,20 +699,19 @@ func refresh() -> void:
 		return
 	var st: Dictionary = engine.state
 	var me: Dictionary = engine.get_player()
-	_cash.text = Msg.money(int(me["cash"]))
-	_cash.modulate = UiKit.BAD if int(me["cash"]) < 0 else UiKit.TEXT
+	var cash: int = int(me["cash"])
+	_cash.text = Msg.money(cash)
+	_cash.add_theme_color_override("font_color", UiKit.BAD if cash < 0 else UiKit.TEXT)
 	var net: int = int(me["report"].get("net", 0))
-	_net.text = ("+" if net >= 0 else "") + Msg.money(net)
-	_net.modulate = UiKit.GOOD if net > 0 else (UiKit.BAD if net < 0 else Color.WHITE)
-	_date.text = "%d. %d. %d" % [st["year"], st["month"], st["day"]]
+	var net_sign: String = "+" if net > 0 else ""
+	_net.text = "%s%s%s" % [net_sign, Msg.money(net), _t("/월", "/mo")]
+	_net.add_theme_color_override("font_color", UiKit.signed_tone(float(net)))
+	_date.text = "%d.%d.%d" % [st["year"], st["month"], st["day"]]
 	_mood.text = "%s · %s" % [tr("UI_ECO_" + String(st["economy_phase"]).to_upper()), tr("UI_WX_" + String(st["weather"]).to_upper())]
 	var spd: int = int(st["speed"])
 	if spd > 0:
 		_last_speed = spd
-	var narrow: bool = _narrow()
-	for k: int in _speed_btns:
-		_speed_btns[k].theme_type_variation = "TabOn" if spd == k else "Tab"
-		_speed_btns[k].visible = k == 0 or not narrow or k == _last_speed
+	_sync_top_density()
 	(_speed_btns[0] as Button).icon = UiKit.icon("play" if spd == 0 else "pause")
 	# 선택 사건은 운전이나 노선 계획 중에는 끼어들지 않고 끝난 뒤에 묻는다
 	var dilemma: Dictionary = st["active_dilemma"]
@@ -580,11 +793,16 @@ func _guide_step(delta: float) -> void:
 		UiKit.clear(_coach)
 		var who: Dictionary = Cast.PEOPLE[step["who"]]
 		var name_l: Label = UiKit.label("%s  %d/%d" % [Cast.t(who["name"]), guide_at + 1, Guide.STEPS.size()], "Strong")
-		name_l.modulate = Color(String(who["color"]))
+		name_l.add_theme_color_override("font_color", Color(String(who["color"])))
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var skip_btn: Button = UiKit.button(_t("건너뛰기", "Skip"), func() -> void: start_guide(false), "Ghost")
 		var body: Label = UiKit.label(Cast.t(step["text"]), "", true)
-		_coach.add_child(UiKit.row([Portrait.make(step["who"], 44 if _portrait else 54), UiKit.col([UiKit.row([name_l, UiKit.button("", func() -> void: start_guide(false), "Ghost", "close")]), body], 0)], 10))
-		# 안내 위에서 끌거나 눌러도 지도가 받는다. 닫기 단추만 예외
+		var face: Portrait = Portrait.make(step["who"], 48 if _portrait else 56)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_coach.add_child(UiKit.row([face, UiKit.col([UiKit.row([name_l, skip_btn], UiKit.SP_2), body], UiKit.SP_1)], UiKit.SP_3))
+		# 안내 위에서 끌거나 눌러도 지도가 받는다. 건너뛰기 단추만 예외
 		for c: Node in [_coach] + _coach.find_children("*", "Control", true, false):
 			if not c is Button:
 				(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -593,22 +811,43 @@ func _guide_step(delta: float) -> void:
 	if _portrait:
 		# 세로 화면에서는 아래 단추 바로 위에 둔다. 가운데 지도를 가리지 않고 엄지에서도 가깝다
 		_coach.size = Vector2(s.x - m.x - m.z, 0)
-		_coach.position = Vector2(m.x, s.y - m.w - _dock - 6.0 - _coach.size.y)
+		_coach.position = Vector2(m.x, s.y - m.w - _dock - float(UiKit.SP_2) - _coach.size.y)
 	else:
-		_coach.size = Vector2(minf(330.0, s.x - m.x - m.z), 0)
-		_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + 8.0) if _goal.visible else m.y + 58.0)
+		_coach.size = Vector2(minf(340.0, s.x - m.x - m.z), 0)
+		_coach.position = Vector2(m.x, (_goal.position.y + _goal.size.y + float(UiKit.SP_2)) if _goal.visible else m.y + 60.0)
 	_map_btn.visible = not (_portrait and (_coach.visible or _plan.visible or _panel.visible)) and not _drive.visible and not title.visible
+	var still: bool = bool(Options.read("still"))
 	_pulse += delta * 4.0
 	for k: String in _rail_btns:
 		var hot: bool = step.get("point", "") == k and open_tab != k and _coach.visible
-		_rail_btns[k].modulate = Color.WHITE.lerp(Color(1.7, 1.45, 0.8), 0.5 + 0.5 * sin(_pulse)) if hot else Color.WHITE
+		if hot:
+			_rail_btns[k].modulate = Color(1.35, 1.22, 0.85) if still else Color.WHITE.lerp(Color(1.7, 1.45, 0.8), 0.5 + 0.5 * sin(_pulse))
+		else:
+			_rail_btns[k].modulate = Color.WHITE
+
+
+# 대화창은 모달·신문·시작 화면과 겹치지 않게 숨겼다가 닫히면 이어 보여 준다(UX-03)
+func _sync_story_exclusion() -> void:
+	if story == null:
+		return
+	var blocked: bool = (title != null and title.visible) or (paper != null and paper.visible) or (_modal != null and _modal.visible)
+	if blocked:
+		if story.visible:
+			story.visible = false
+			_story_deferred = true
+	elif _story_deferred:
+		_story_deferred = false
+		if not story._lines.is_empty() and story._at < story._lines.size():
+			story.visible = true
 
 
 func _process(delta: float) -> void:
+	_sync_story_exclusion()
 	_guide_step(delta)
-	# 지도를 움직이는 동안에는 화면 요소를 흐려 지도가 다 보이게 한다
-	var away: bool = map_moving.is_valid() and map_moving.call() and guide_at < 0
-	_haze = move_toward(_haze, 0.16 if away else 1.0, delta * (5.0 if away else 3.0))
+	# 지도를 움직이는 동안에는 화면 요소를 흐려 지도가 다 보이게 한다(흔들림 줄이기 시 고정, UX-20)
+	var still: bool = bool(Options.read("still"))
+	var away: bool = (not still) and map_moving.is_valid() and map_moving.call() and guide_at < 0
+	_haze = 1.0 if still else move_toward(_haze, 0.16 if away else 1.0, delta * (5.0 if away else 3.0))
 	for c: Control in [_top, _goal, _rail_box, _map_btn, _undo_btn, _paper_btn, _plan]:
 		c.modulate.a = _haze
 	if _toast_left > 0.0 and _toast_calm and (_modal.visible or story.visible or paper.visible):
@@ -752,6 +991,7 @@ func restyle() -> void:
 	is_muted = bool(Options.read("mute"))
 	for k: String in _rail_btns:
 		_rail_btns[k].text = tr("UI_TAB_" + k.to_upper())
+	_rebuild_map_legend()
 	_goal_sig = ""
 	_coach_step = -1
 	refresh()
@@ -781,13 +1021,55 @@ func cycle_cfg(key: String, options: Array) -> void:
 var _plan_deep: bool = false        # 노선이나 선로를 정하는 중. 정보 카드는 아니다
 
 
+# 노선 만들기 4단계 진행 줄: 어디서 → 어디로 → 견적 확인 → 짓기(U3)
+func _step_strip(active: int) -> HBoxContainer:
+	var labels_list: Array = [_t("출발", "From"), _t("도착", "To"), _t("견적", "Quote"), _t("짓기", "Build")]
+	var parts: Array = []
+	for i: int in range(labels_list.size()):
+		var step_no: int = i + 1
+		var done: bool = step_no < active
+		var cur: bool = step_no == active
+		var text: String = ("✓ " + String(labels_list[i])) if done else ("%d %s" % [step_no, labels_list[i]])
+		var lbl: Label = UiKit.label(text, "Strong" if (cur or done) else "Dim")
+		lbl.add_theme_color_override("font_color", UiKit.GOLD if cur else (UiKit.GOOD if done else UiKit.DIM))
+		parts.append(lbl)
+		if i < labels_list.size() - 1:
+			var sep: Label = UiKit.label("→", "Dim")
+			parts.append(sep)
+	var strip: HBoxContainer = UiKit.row(parts, UiKit.SP_1)
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return strip
+
+
+func _available_line_modes() -> Array[String]:
+	var out: Array[String] = []
+	if engine == null:
+		return out
+	for m: String in ["rail", "road", "truck", "sea", "air", "hyperloop"]:
+		if m == "truck" and Lands.world(engine) == "space":
+			continue
+		if GameData.get_available_vehicles("road" if m == "truck" else m, int(engine.state["era"]), Lands.world(engine)).is_empty():
+			continue
+		if Trials.banned(engine, "player", "road" if m == "truck" else m):
+			continue
+		out.append(m)
+	return out
+
+
 func show_hint(text: String) -> void:
 	_plan_deep = true
 	UiKit.clear(_plan_body)
-	var l: Label = UiKit.label(text, "Strong", true)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_plan_body.add_child(UiKit.row([l, UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit())]))
-	_add_mode_row()
+	if line_mode != "":
+		var step: int = 1 if (text == tr("UI_PICK_A") or text.contains("핀 1") or text.contains("pin 1")) else 2
+		_plan_body.add_child(UiKit.row([_step_strip(step), UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit(), "Ghost")], UiKit.SP_2))
+		var l: Label = UiKit.label(text, "Strong", true)
+		_plan_body.add_child(l)
+		_add_mode_row()
+	else:
+		var l: Label = UiKit.label(text, "Strong", true)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_plan_body.add_child(UiKit.row([l, UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit())], UiKit.SP_2))
 	_open_plan()
 
 
@@ -796,71 +1078,145 @@ func _add_mode_row() -> void:
 	if line_mode == "":
 		return
 	var picks: Array = []
-	for m: String in ["rail", "road", "truck", "sea", "air", "hyperloop"]:
-		if m == "truck" and Lands.world(engine) == "space":
-			continue
-		if GameData.get_available_vehicles("road" if m == "truck" else m, int(engine.state["era"]), Lands.world(engine)).is_empty():
-			continue
-		if Trials.banned(engine, "player", "road" if m == "truck" else m):
-			continue
+	for m: String in _available_line_modes():
 		var b: Button = UiKit.button(tr("UI_PICK_" + m.to_upper()), func() -> void: line_mode_picked.emit(m), "TabOn" if m == line_mode else "Tab", MODE_ICONS[m], true)
 		b.name = "Mode_" + m
-		# 좁은 화면에서도 이름이 잘리지 않게 그림 아래에 글자를 둔다
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.custom_minimum_size.y = 50
-		b.add_theme_font_size_override("font_size", UiKit.SIZE_SMALL)
+		# 세로에서는 그림 위·글 아래로 좁은 폭에 맞추고, 가로에서는 한 줄로 세로 높이를 아낀다
+		if _portrait:
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			b.custom_minimum_size.y = UiKit.TOUCH_LG
+		else:
+			b.custom_minimum_size.y = UiKit.TOUCH
 		picks.append(b)
 	if picks.size() > 1:
-		_plan_body.add_child(UiKit.row(picks, 3))
+		_plan_body.add_child(UiKit.row(picks, UiKit.SP_2))
+
+
+# 못 짓는 까닭과 바로 고치는 단추를 한 띠에 묶는다(UX-04)
+func _quote_error_strip(q: Dictionary) -> PanelContainer:
+	var code: String = String(q.get("code", ""))
+	var why: String = Msg.text(code, q.get("args", []))
+	var modes: Array[String] = _available_line_modes()
+	var alt: String = ""
+	for cand: String in ["road", "truck", "air", "sea"]:
+		if cand != line_mode and modes.has(cand):
+			alt = cand
+			break
+	match code:
+		"ERR_NO_SITE":
+			var msg: String = "%s %s" % [why, _t("가까운 빈 땅을 고르거나 다른 수단으로 바꿔 보세요.", "Tap nearby open land or switch mode.")]
+			if alt != "":
+				return UiKit.alert_strip(msg, UiKit.BAD, _t("%s로 바꾸기", "Try %s") % tr("UI_PICK_" + alt.to_upper()), func() -> void: line_mode_picked.emit(alt), "Primary")
+			return UiKit.alert_strip(msg, UiKit.BAD, _t("다시 고르기", "Pick again"), func() -> void: plan_cancelled.emit(), "Primary")
+		"ERR_NO_CORRIDOR", "ERR_PATH_BLOCKED", "ERR_BRIDGE_LONG", "ERR_MANUAL_BLOCKED":
+			var msg: String = "%s %s" % [why, _t("중간 땅을 눌러 돌아가거나 다른 수단을 써 보세요.", "Tap land in between to route around, or switch mode.")]
+			if alt != "":
+				return UiKit.alert_strip(msg, UiKit.BAD, _t("%s로 바꾸기", "Try %s") % tr("UI_PICK_" + alt.to_upper()), func() -> void: line_mode_picked.emit(alt), "Primary")
+			return UiKit.alert_strip(msg, UiKit.BAD, _t("다시 고르기", "Pick again"), func() -> void: plan_cancelled.emit(), "Primary")
+		"ERR_SAME_PLACE":
+			return UiKit.alert_strip("%s %s" % [why, _t("도착지를 다른 도시나 공장으로 고르세요.", "Pick a different destination.")], UiKit.BAD, _t("다시 고르기", "Pick again"), func() -> void: plan_cancelled.emit(), "Primary")
+		"ERR_BANNED", "ERR_NO_VEHICLE":
+			if alt != "":
+				return UiKit.alert_strip(why, UiKit.BAD, _t("%s로 바꾸기", "Try %s") % tr("UI_PICK_" + alt.to_upper()), func() -> void: line_mode_picked.emit(alt), "Primary")
+			return UiKit.alert_strip(why, UiKit.BAD, tr("UI_CANCEL"), func() -> void: plan_cancelled.emit(), "Primary")
+	return UiKit.alert_strip(why, UiKit.BAD, _t("다시 고르기", "Pick again"), func() -> void: plan_cancelled.emit(), "Primary")
+
+
+# 자금 부족 시 부족 금액과 그 자리에서 바로 고치는 단추를 만든다(UX-04)
+func _cash_short_strip(q: Dictionary, short: int) -> PanelContainer:
+	var msg: String = _t("자금이 %s 모자랍니다.", "Short by %s.") % Msg.money(short)
+	var n: int = int(q.get("count", 1))
+	if n > 1:
+		return UiKit.alert_strip(msg + " " + _t("차량 수를 줄이면 바로 지을 수 있습니다.", "Lower vehicle count to afford it."), UiKit.BAD, _t("1대로 줄이기", "Use 1"), func() -> void: _plan_set("count", 1), "Primary")
+	if bool(q.get("double", false)):
+		return UiKit.alert_strip(msg + " " + _t("단선으로 낮추면 건설비가 크게 줄어듭니다.", "Single track cuts build cost."), UiKit.BAD, _t("단선으로", "Single track"), func() -> void: _plan_set("double", false), "Primary")
+	var me: Dictionary = engine.get_player()
+	var spare: int = FinanceSystem.loan_limit(engine, me) - int(me["loan"])
+	if spare >= 100000:
+		return UiKit.alert_strip(msg + " " + _t("대출로 자금을 보태 바로 지을 수 있습니다.", "Borrow cash to build now."), UiKit.BAD, tr("UI_BORROW"), func() -> void:
+			if command({"type": "TAKE_LOAN", "amount": 100000})["ok"]:
+				plan_changed.emit(plan_opts), "Primary")
+	if line_mode != "road" and _available_line_modes().has("road"):
+		return UiKit.alert_strip(msg + " " + _t("도로 노선이 철도보다 훨씬 적게 듭니다.", "Road lines cost much less."), UiKit.BAD, _t("버스로 바꾸기", "Try bus"), func() -> void: line_mode_picked.emit("road"), "Primary")
+	return UiKit.alert_strip(msg + " " + _t("자금 창에서 대출이나 채권을 확인하세요.", "Check Funding for loans or bonds."), UiKit.BAD, tr("UI_C_MONEY"), func() -> void:
+		plan_cancelled.emit()
+		co_page = "money"
+		toggle_panel("company"), "Primary")
 
 
 func show_line_quote(q: Dictionary, title: String) -> void:
 	_plan_deep = true
 	UiKit.clear(_plan_body)
-	var head: Label = UiKit.label(title, "Strong", true)
+	var close_btn: Button = UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")
+	_plan_body.add_child(UiKit.row([_step_strip(3), close_btn], UiKit.SP_2))
+	var head: Label = UiKit.label(title, "Subhead", true)
 	if not q["valid"]:
-		var why: Label = UiKit.label(Msg.text(q["code"], q["args"]), "", true)
-		why.modulate = UiKit.BAD
-		_plan_body.add_child(UiKit.row([UiKit.col([head, why], 2), UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit())]))
+		_plan_body.add_child(head)
+		_plan_body.add_child(_quote_error_strip(q))
 		_add_mode_row()
 		_open_plan()
 		return
+	var net_val: int = int(q["net"])
+	var net_str: String = ("+" if net_val > 0 else "") + Msg.money(net_val)
 	var pay: String = tr("UI_PAYBACK") % roundi(q["payback"]) if float(q["payback"]) > 0.0 else tr("UI_NO_PAYBACK")
-	var facts: Label = UiKit.label("%s  ·  %s" % [tr("UI_EST") % Msg.money(int(q["net"])), pay + _way_facts(q)], "Dim")
-	facts.modulate = UiKit.BAD if int(q["net"]) <= 0 else (UiKit.GOLD if float(q["payback"]) > 60.0 else UiKit.GOOD)
-	var spec: String = q["spec_id"]
-	var n: int = q["count"]
-	var row1: HBoxContainer = UiKit.row([UiKit.col([head, facts], 2), UiKit.button("", func() -> void: plan_cancelled.emit(), "", "close")])
-	var ok: Button = UiKit.button(tr("UI_BUILD_FOR") % Msg.money(int(q["total_cost"])), func() -> void: plan_confirmed.emit(), "Primary", "", true)
-	ok.custom_minimum_size.x = 118
-	ok.disabled = int(engine.get_player()["cash"]) < int(q["total_cost"])
-	var tools: Array = []
-	if q["mode"] == "rail":
-		tools.append(UiKit.button(tr("UI_DOUBLE"), func() -> void: _plan_set("double", not plan_opts["double"]), "On" if q["double"] else ""))
-	if GameData.FAST_ERA.has(q["mode"]) and int(engine.state["era"]) >= int(GameData.FAST_ERA[q["mode"]]) and Lands.world(engine) != "space":
-		tools.append(UiKit.button(tr("UI_FAST_" + String(q["mode"]).to_upper()), func() -> void: _plan_set("fast", not plan_opts["fast"]), "On" if q["fast"] else ""))
-	if q["mode"] in ["rail", "road", "hyperloop"]:
-		tools.append(UiKit.button(tr("UI_WAY_DIRECT"), func() -> void: _plan_set("way", "balanced" if plan_opts["way"] == "direct" else "direct"), "On" if plan_opts["way"] == "direct" else ""))
-	var spec_name: String = Names.vehicle_spec(spec) + (" · %d" % int(q["cars"]) + tr("UI_CARS_SHORT") if int(GameData.get_vehicle_spec(spec).get("cars_max", 1)) > 1 else "")
-	tools.append(UiKit.button("%s ×%d" % [spec_name, n], func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS["truck" if line_mode == "truck" else q["mode"]], true))
-	tools.append(UiKit.button("", func() -> void: _plan_set("count", maxi(1, n - 1)), "", "minus"))
-	tools.append(UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus"))
-	_plan_body.add_child(row1)
+	var facts: Label = UiKit.label("%s  ·  %s" % [tr("UI_EST") % net_str, pay + _way_facts(q)], "Strong", true)
+	facts.add_theme_color_override("font_color", UiKit.BAD if net_val <= 0 else (UiKit.GOLD if float(q["payback"]) > 60.0 else UiKit.GOOD))
+	_plan_body.add_child(UiKit.col([head, facts], UiKit.SP_1))
+	var cash: int = int(engine.get_player()["cash"])
+	var total_cost: int = int(q["total_cost"])
+	var short: int = maxi(0, total_cost - cash)
+	if short > 0:
+		_plan_body.add_child(_cash_short_strip(q, short))
+	elif net_val <= 0:
+		_plan_body.add_child(UiKit.alert_strip(_t("적자가 예상됩니다. 차량 수를 줄이거나 다른 수단을 비교해 보세요.", "Projected loss. Try fewer vehicles or another mode."), UiKit.GOLD))
 	_add_mode_row()
-	if q["mode"] in ["rail", "hyperloop"]:
-		var steps: Array = [_stepper(tr("UI_N_PLATFORM") % int(q["platforms"]), int(q["platforms"]) > Balance.PLATFORMS_START, int(q["platforms"]) < Balance.PLATFORMS_MAX, func(by: int) -> void: _plan_set("platforms", int(q["platforms"]) + by))]
-		if q["mode"] == "rail" and not bool(q["double"]):
-			steps.append(_stepper(tr("UI_N_LOOP") % int(q["loops"]), int(q["loops"]) > 0, int(q["loops"]) < 6, func(by: int) -> void: _plan_set("loops", int(q["loops"]) + by)))
-		_plan_body.add_child(UiKit.row(steps, 10))
-	if _portrait:
-		# 좁은 화면: 차량 이름이 보이게 두 줄로 나눈다
-		var cut: int = tools.size() - 3
-		_plan_body.add_child(UiKit.row(tools.slice(cut), 6))
-		_plan_body.add_child(UiKit.row(tools.slice(0, cut) + [ok], 6))
+	var spec: String = q["spec_id"]
+	var n: int = int(q["count"])
+	var has_more: bool = q["mode"] in ["rail", "road", "hyperloop"]
+	var ok: Button = UiKit.button(tr("UI_BUILD_FOR") % Msg.money(total_cost), func() -> void: plan_confirmed.emit(), "Primary" if short == 0 else "", "", true)
+	ok.custom_minimum_size.x = 128
+	ok.disabled = short > 0
+	var spec_name: String = Names.vehicle_spec(spec) + (" (%d%s)" % [int(q["cars"]), tr("UI_CARS_SHORT")] if int(GameData.get_vehicle_spec(spec).get("cars_max", 1)) > 1 else "")
+	var veh_btn: Button = UiKit.button(spec_name, func() -> void: open_garage({"mode": q["mode"], "spec_id": spec, "cars": int(q["cars"])}), "", MODE_ICONS["truck" if line_mode == "truck" else q["mode"]], true)
+	var minus_btn: Button = UiKit.button("", func() -> void: _plan_set("count", maxi(1, n - 1)), "", "minus")
+	minus_btn.disabled = n <= 1
+	var plus_btn: Button = UiKit.button("", func() -> void: _plan_set("count", mini(8, n + 1)), "", "plus")
+	plus_btn.disabled = n >= 8
+	var count_lbl: Label = UiKit.label(_t("%d대", "×%d") % n, "Strong")
+	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count_lbl.custom_minimum_size.x = 36
+	var more_btn: Button = UiKit.button(_t("세부 닫기", "Less") if _plan_more else _t("세부", "More"), func() -> void:
+		_plan_more = not _plan_more
+		show_line_quote(q, title), "On" if _plan_more else "", "wrench")
+	var compact_bar: bool = _portrait or _plan_max_width() < 560.0
+	if compact_bar:
+		_plan_body.add_child(UiKit.row([veh_btn, minus_btn, count_lbl, plus_btn], UiKit.SP_2))
+		var act_row: Array = [more_btn, ok] if has_more else [ok]
+		_plan_body.add_child(UiKit.row(act_row, UiKit.SP_2))
 	else:
-		tools.append(ok)
-		_plan_body.add_child(UiKit.row(tools, 6))
+		var bar_items: Array = [veh_btn, minus_btn, count_lbl, plus_btn]
+		if has_more:
+			bar_items.append(more_btn)
+		bar_items.append(ok)
+		_plan_body.add_child(UiKit.row(bar_items, UiKit.SP_2))
+	# 세부 설정(복선·곧게·고속·승강장·교행지)은 필요할 때만 펼쳐 지도를 넓게 지킨다(UX-04, UX-21)
+	if has_more and _plan_more:
+		var detail_rows: Array = []
+		var toggles: Array = []
+		if q["mode"] == "rail":
+			toggles.append(UiKit.button("%s · %s" % [tr("UI_DOUBLE"), _t("기다림 줄임", "No wait")], func() -> void: _plan_set("double", not plan_opts["double"]), "On" if q["double"] else "", "", true))
+		if GameData.FAST_ERA.has(q["mode"]) and int(engine.state["era"]) >= int(GameData.FAST_ERA[q["mode"]]) and Lands.world(engine) != "space":
+			toggles.append(UiKit.button(tr("UI_FAST_" + String(q["mode"]).to_upper()), func() -> void: _plan_set("fast", not plan_opts["fast"]), "On" if q["fast"] else "", "", true))
+		toggles.append(UiKit.button("%s · %s" % [tr("UI_WAY_DIRECT"), _t("최단 경로", "Direct")], func() -> void: _plan_set("way", "balanced" if plan_opts["way"] == "direct" else "direct"), "On" if plan_opts["way"] == "direct" else "", "", true))
+		detail_rows.append(UiKit.row(toggles, UiKit.SP_2))
+		if q["mode"] in ["rail", "hyperloop"]:
+			var steps: Array = [_stepper(tr("UI_N_PLATFORM") % int(q["platforms"]), int(q["platforms"]) > Balance.PLATFORMS_START, int(q["platforms"]) < Balance.PLATFORMS_MAX, func(by: int) -> void: _plan_set("platforms", int(q["platforms"]) + by))]
+			if q["mode"] == "rail" and not bool(q["double"]):
+				steps.append(_stepper("%s (%s)" % [tr("UI_N_LOOP") % int(q["loops"]), _t("비켜가기", "Pass")], int(q["loops"]) > 0, int(q["loops"]) < 6, func(by: int) -> void: _plan_set("loops", int(q["loops"]) + by)))
+			detail_rows.append(UiKit.col(steps, UiKit.SP_2) if _portrait else UiKit.row(steps, UiKit.SP_3))
+		_plan_body.add_child(UiKit.card(detail_rows))
 	_open_plan()
 
 
@@ -879,22 +1235,39 @@ func _way_facts(q: Dictionary) -> String:
 func show_track_quote(q: Dictionary, title: String) -> void:
 	_plan_deep = true
 	UiKit.clear(_plan_body)
-	var info: String = Msg.text(q["code"], q["args"]) if not q["valid"] else tr("UI_TRACK_INFO") % [(q["tiles"] as Array).size(), (q["bridges"] as Array).size(), (q["tunnels"] as Array).size(), float(q["max_grade"]) * 2.0]
-	var ok: Button = UiKit.button(tr("UI_BUILD_FOR") % Msg.money(int(q.get("total_cost", 0))), func() -> void: plan_confirmed.emit(), "Primary")
-	ok.disabled = not q["valid"] or int(engine.get_player()["cash"]) < int(q.get("total_cost", 0))
-	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Strong", true), UiKit.label(info, "Dim", true)], 2), UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit()), ok]))
+	var cost: int = int(q.get("total_cost", 0))
+	var cash: int = int(engine.get_player()["cash"])
+	var short: int = maxi(0, cost - cash)
+	_plan_body.add_child(UiKit.row([UiKit.label(title, "Subhead", true), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")], UiKit.SP_2))
+	if not q["valid"]:
+		_plan_body.add_child(UiKit.alert_strip(Msg.text(q["code"], q["args"]), UiKit.BAD, _t("다시 고르기", "Pick again"), func() -> void: plan_cancelled.emit(), "Primary"))
+		_open_plan()
+		return
+	var info: String = tr("UI_TRACK_INFO") % [(q["tiles"] as Array).size(), (q["bridges"] as Array).size(), (q["tunnels"] as Array).size(), float(q["max_grade"]) * 2.0]
+	_plan_body.add_child(UiKit.label(info, "Dim", true))
+	if short > 0:
+		var me: Dictionary = engine.get_player()
+		if FinanceSystem.loan_limit(engine, me) - int(me["loan"]) >= 100000:
+			_plan_body.add_child(UiKit.alert_strip(_t("자금이 %s 모자랍니다.", "Short by %s.") % Msg.money(short), UiKit.BAD, tr("UI_BORROW"), func() -> void:
+				if command({"type": "TAKE_LOAN", "amount": 100000})["ok"]:
+					plan_changed.emit(plan_opts), "Primary"))
+		else:
+			_plan_body.add_child(UiKit.alert_strip(_t("자금이 %s 모자랍니다.", "Short by %s.") % Msg.money(short), UiKit.BAD))
+	var ok: Button = UiKit.button(tr("UI_BUILD_FOR") % Msg.money(cost), func() -> void: plan_confirmed.emit(), "Primary" if short == 0 else "", "", true)
+	ok.disabled = short > 0
+	_plan_body.add_child(UiKit.row([UiKit.button(tr("UI_CANCEL"), func() -> void: plan_cancelled.emit()), ok], UiKit.SP_2))
 	_open_plan()
 
 
-# 이름과 빼기·더하기
+# 이름과 빼기·더하기(간격 8pt, 단추 44pt, UX-16)
 func _stepper(text: String, less: bool, more: bool, act: Callable) -> HBoxContainer:
-	var l: Label = UiKit.label(text, "Strong")
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var l: Label = UiKit.label(text, "Strong", true)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var a: Button = UiKit.button("", act.bind(-1), "", "minus")
 	var b: Button = UiKit.button("", act.bind(1), "", "plus")
 	a.disabled = not less
 	b.disabled = not more
-	var box: HBoxContainer = UiKit.row([l, a, b], 4)
+	var box: HBoxContainer = UiKit.row([l, a, b], UiKit.SP_2)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return box
 
@@ -921,16 +1294,19 @@ func _dockless() -> bool:
 
 
 # 계획 창을 아래에 앉힌다. 줄바꿈 글자의 높이는 폭이 정해진 다음에야 맞으므로, 내용의 높이가 바뀔 때마다 다시 앉힌다.
-# 한 번만 맞추면 때에 따라 키가 큰 채로 남아 지도의 도시를 가린다
 func _seat_plan() -> void:
 	if not _plan.visible:
 		return
-	_plan.size.y = 0.0
-	_plan.position.y = get_viewport().get_visible_rect().size.y - _margins().w - _plan.size.y - (_dock + 6.0 if _portrait and not _dockless() else 0.0)
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = _margins()
+	_plan.size = Vector2(_plan_max_width(), 0.0)
+	var bottom_pad: float = (_dock + float(UiKit.SP_2)) if (_portrait and not _dockless()) else 0.0
+	_plan.position.y = maxf(m.y + 56.0, s.y - m.w - _plan.size.y - bottom_pad)
 
 
 func hide_plan() -> void:
 	_plan.visible = false
+	_plan_more = false
 	card_again = Callable()
 	_plan_deep = false
 	_rail_box.visible = not title.visible and not _drive.visible
@@ -951,8 +1327,8 @@ func show_card(title: String, sub: String, items: Array, actions: Array, again: 
 	UiKit.clear(_plan_body)
 	_card_title = title
 	card_again = again
-	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Title"), UiKit.label(sub, "Dim", true)], 2), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")]))
-	var body: VBoxContainer = UiKit.col(items, 6)
+	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Title"), UiKit.label(sub, "Dim", true)], UiKit.SP_1), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")], UiKit.SP_2))
+	var body: VBoxContainer = UiKit.col(items, UiKit.SP_2)
 	_card_scroll = TouchScroll.new()
 	_card_scroll.live = func() -> bool: return _plan.visible and not _modal.visible
 	_card_scroll.add_child(body)
@@ -965,8 +1341,8 @@ func show_card(title: String, sub: String, items: Array, actions: Array, again: 
 	fit.call()
 	if not actions.is_empty():
 		var line := HFlowContainer.new()
-		line.add_theme_constant_override("h_separation", 6)
-		line.add_theme_constant_override("v_separation", 6)
+		line.add_theme_constant_override("h_separation", UiKit.SP_2)
+		line.add_theme_constant_override("v_separation", UiKit.SP_2)
 		for a: Control in actions:
 			line.add_child(a)
 		_plan_body.add_child(line)
@@ -991,9 +1367,9 @@ func show_info(title: String, body: String, actions: Array) -> void:
 	card_again = Callable()
 	_plan_deep = false
 	UiKit.clear(_plan_body)
-	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Title"), UiKit.label(body, "Dim", true)], 2), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")]))
+	_plan_body.add_child(UiKit.row([UiKit.col([UiKit.label(title, "Title"), UiKit.label(body, "Dim", true)], UiKit.SP_1), UiKit.button("", func() -> void: plan_cancelled.emit(), "Ghost", "close")], UiKit.SP_2))
 	if not actions.is_empty():
-		_plan_body.add_child(UiKit.row(actions))
+		_plan_body.add_child(UiKit.row(actions, UiKit.SP_2))
 	_open_plan()
 
 
@@ -1003,42 +1379,69 @@ func toast(text: String, cat: String = "info") -> void:
 	UiKit.clear(_toast_face)
 	_toast_face.visible = who != ""
 	if who != "":
-		_toast_face.add_child(Portrait.make(who, 52.0))
+		var face: Portrait = Portrait.make(who, 52.0)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_toast_face.add_child(face)
 		text = "%s\n%s" % [Cast.t(Cast.PEOPLE[who]["name"]), text]
 	_toast_text.text = UiKit.keep(text)
-	_toast_text.modulate = UiKit.BAD if cat == "alert" else (UiKit.GOLD if cat == "goal" else UiKit.TEXT)
+	_toast_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if who != "" else HORIZONTAL_ALIGNMENT_CENTER
+	_toast_text.add_theme_color_override("font_color", UiKit.BAD if cat == "alert" else (UiKit.GOLD if cat == "goal" else UiKit.TEXT))
 	_toast.visible = true
 	_toast.modulate.a = 1.0
-	_toast_calm = cat == "info" and not _modal.visible
+	_toast_calm = cat != "alert"
 	_toast_left = 6.5 if who != "" else (4.5 if cat in ["alert", "goal"] else 2.6)
 	_place_toast()
 
 
-func _open_modal(head: String, body: String, buttons: Array, width: float = 330.0) -> void:
+func _close_modal() -> void:
+	_modal.visible = false
+	_modal_is_dilemma = false
+	_modal_dilemma_sig = ""
+	_sync_story_exclusion()
+
+
+func _fit_modal_scroll() -> void:
+	if _modal == null or not _modal.visible or _modal_scroll == null or _modal_box == null:
+		return
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = _margins()
+	var max_h: float = maxf(160.0, s.y - m.y - m.w - 48.0)
+	_modal_scroll.custom_minimum_size.y = minf(_modal_box.get_combined_minimum_size().y, max_h)
+
+
+func _open_modal(head: String, body: String, buttons: Array, width: float = 340.0) -> void:
 	_modal_is_dilemma = false
 	_modal_dilemma_sig = ""
 	UiKit.clear(_modal_box)
-	var box: PanelContainer = _modal_box.get_parent()
-	box.custom_minimum_size.x = minf(width, get_viewport().get_visible_rect().size.x - 24.0)
-	box.size = Vector2.ZERO
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = _margins()
+	_modal_panel.custom_minimum_size.x = minf(width, maxf(260.0, s.x - m.x - m.z - 24.0))
+	_modal_panel.size = Vector2.ZERO
 	_modal_box.add_child(UiKit.label(head, "Title", true))
 	if body != "":
 		_modal_box.add_child(UiKit.label(body, "", true))
 	for b: Control in buttons:
 		_modal_box.add_child(b)
 	_modal.visible = true
+	_modal_scroll.scroll_vertical = 0
+	_sync_story_exclusion()
+	_fit_modal_scroll.call_deferred()
 
 
 func ask(title: String, body: String, cmd: Dictionary, look: String = "Danger") -> void:
-	_open_modal(title, body, [UiKit.button(title, func() -> void:
-		_modal.visible = false
-		command(cmd), look), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
+	var confirm_btn: Button = UiKit.button(title, func() -> void:
+		_close_modal()
+		command(cmd), look, "", true)
+	var cancel_btn: Button = UiKit.button(tr("UI_CANCEL"), _close_modal, "", "", true)
+	# 되돌릴 수 없는 위험 행동은 취소와 12pt 이상 떨어뜨린다(BLUEPRINT 3.1)
+	_open_modal(title, body, [UiKit.col([confirm_btn, cancel_btn], UiKit.SP_3)])
 
 
 # 고를 것마다 [글, 할 일, 모양]
 func choose(title: String, body: String, picks: Array) -> void:
 	_open_modal(title, body, picks.map(func(p: Array) -> Button: return UiKit.button(p[0], func() -> void:
-		_modal.visible = false
+		_close_modal()
 		(p[1] as Callable).call(), p[2])))
 
 
@@ -1077,11 +1480,11 @@ func _draw_mission(m: Dictionary) -> void:
 		states = states.filter(func(g: Dictionary) -> bool: return not g["done"]).slice(0, 1)
 	for g: Dictionary in states:
 		var l: Label = UiKit.label(("✓  " if g["done"] else "") + goal_text(g["kind"], int(g["target"]), g["arg"]), "Strong", true)
-		l.modulate = UiKit.GOOD if g["done"] else UiKit.TEXT
+		l.add_theme_color_override("font_color", UiKit.GOOD if g["done"] else UiKit.TEXT)
 		if g["done"]:
 			_goal_list.add_child(l)
 		else:
-			# 누르면 어디에서 어디로 이으면 되는지 보여 준다
+			# 누르면 어디에서 어디로 이으면 되는지 보여 준다(44pt 터치 대상 보장, UX-16)
 			l.free()
 			var ask: Button = UiKit.button(goal_text(g["kind"], int(g["target"]), g["arg"]) + "  ›", func() -> void:
 				_goal_open = false
@@ -1091,19 +1494,19 @@ func _draw_mission(m: Dictionary) -> void:
 				goal_asked.emit(g["kind"], g["arg"]), "Ghost")
 			ask.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ask.custom_minimum_size.y = 36
+			ask.custom_minimum_size.y = UiKit.TOUCH
 			ask.add_theme_color_override("font_color", UiKit.TEXT)
 			_goal_list.add_child(ask)
 		if not g["done"]:
 			var bar := ProgressBar.new()
 			bar.show_percentage = false
-			bar.custom_minimum_size.y = 5
+			bar.custom_minimum_size.y = UiKit.SP_1
 			bar.max_value = float(g["target"])
 			bar.value = float(g["now"])
 			_goal_list.add_child(bar)
 	var left: int = int(m["gold"]) - months if medal == "gold" else (int(m["silver"]) - months if medal == "silver" else 0)
 	var t: Label = UiKit.label(tr("UI_MEDAL_" + medal.to_upper()) + ("  ·  " + tr("UI_MONTHS") % left if left > 0 else ""), "Dim")
-	t.modulate = TitleScreen.MEDALS[medal]
+	t.add_theme_color_override("font_color", TitleScreen.MEDALS[medal])
 	if small:
 		t.free()
 	else:
@@ -1114,7 +1517,7 @@ func _draw_mission(m: Dictionary) -> void:
 # 줄바꿈 글자의 높이는 폭이 정해진 다음에야 맞다
 func _fit_goal() -> void:
 	await get_tree().process_frame
-	_goal.size = Vector2(250.0 if _goal_open else 0.0, 0.0)
+	_goal.size = Vector2(264.0 if _goal_open else 0.0, 0.0)
 
 
 # 임무를 마쳤을 때
@@ -1124,30 +1527,30 @@ func show_result(info: Dictionary, gain: Dictionary) -> void:
 	dot.tone = TitleScreen.MEDALS[info["medal"]]
 	dot.won = true
 	var name_l: Label = UiKit.label(tr("UI_MEDAL_" + String(info["medal"]).to_upper()), "Title")
-	name_l.modulate = dot.tone
+	name_l.add_theme_color_override("font_color", dot.tone)
 	var book: Array = SideStories.MISSIONS if m.has("part") else Campaign.MISSIONS
 	var i: int = book.find(m)
-	var buttons: Array = [UiKit.row([dot, name_l], 10), UiKit.stat(tr("UI_TOOK"), tr("UI_MONTH_COUNT") % int(info["months"])), UiKit.stat(tr("UI_XP"), "+%d" % int(gain["xp"]), UiKit.GOLD)]
+	var buttons: Array = [UiKit.row([dot, name_l], UiKit.SP_3), UiKit.stat(tr("UI_TOOK"), tr("UI_MONTH_COUNT") % int(info["months"])), UiKit.stat(tr("UI_XP"), "+%d" % int(gain["xp"]), UiKit.GOLD)]
 	if int(gain["level_up"]) > 0:
 		buttons.append(UiKit.stat(tr("UI_LEVEL_UP"), "Lv.%d  %s" % [Career.level(), Career.rank()], UiKit.GOLD))
 	var trial: int = Trials.number(info["id"])
 	if trial > 0:
 		buttons.append(UiKit.button(tr("UI_MORE_TRIALS"), func() -> void:
-			_modal.visible = false
+			_close_modal()
 			open_title("trials"), "Primary"))
 	elif i + 1 < book.size() and (not m.has("part") or int(m["part"]) < 4):
 		var nx: Dictionary = book[i + 1]
 		if Carry.can(engine, nx):
 			buttons.append(UiKit.button("%s: %s" % [tr("UI_CARRY"), Cast.t(nx["title"])], func() -> void:
-				_modal.visible = false
+				_close_modal()
 				title.carry_requested.emit(nx["id"]), "Primary", "play"))
 			buttons.append(UiKit.label(tr("UI_CARRY_B"), "Dim", true))
 		buttons.append(UiKit.button("%s: %s" % [tr("UI_NEXT_MISSION"), Cast.t(nx["title"])], func() -> void:
-			_modal.visible = false
+			_close_modal()
 			title.picked = nx["id"]
 			title.chapter = int(nx["chapter"])
 			open_title("campaign"), "" if Carry.can(engine, nx) else "Primary"))
-	buttons.append(UiKit.button(tr("UI_KEEP_PLAYING"), func() -> void: _modal.visible = false))
+	buttons.append(UiKit.button(tr("UI_KEEP_PLAYING"), _close_modal))
 	_open_modal(Cast.t(m["title"]), "", buttons, 380.0)
 
 
@@ -1156,6 +1559,7 @@ func open_title(page: String = "") -> void:
 	if _plan.visible:
 		plan_cancelled.emit()
 	title.open(not engine.state.is_empty() and (engine.state["game_over"] as Dictionary).is_empty(), page)
+	_sync_story_exclusion()
 	title_opened.emit()
 	refresh()
 
@@ -1169,6 +1573,7 @@ func show_play_ui(on: bool) -> void:
 	else:
 		_map_card.visible = false
 		_toast.visible = false
+	_sync_story_exclusion()
 	refresh()
 
 
@@ -1250,43 +1655,58 @@ func open_garage(pick: Dictionary) -> void:
 	var go: Callable = func(step: int) -> void: open_garage(pick.merged({"spec_id": ids[posmod(at + step, ids.size())], "cars": 0}, true))
 	var count: Label = UiKit.label("%d / %d" % [at + 1, ids.size()], "Dim")
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var items: Array = [_photo_and_specs(spec["id"], cars), UiKit.row([UiKit.button("‹", func() -> void: go.call(-1)), count, UiKit.button("›", func() -> void: go.call(1))])]
+	var items: Array = [_photo_and_specs(spec["id"], cars), UiKit.row([UiKit.button("‹", func() -> void: go.call(-1)), count, UiKit.button("›", func() -> void: go.call(1))], UiKit.SP_2)]
 	if int(spec["cars_max"]) > int(spec["cars_min"]):
 		var n: Label = UiKit.label(tr("UI_CARS") % cars, "Strong")
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		items.append(UiKit.row([UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": maxi(int(spec["cars_min"]), cars - 1)}, true)), "", "minus"), n, UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": mini(int(spec["cars_max"]), cars + 1)}, true)), "", "plus")]))
-	# 이미 다니는 노선이면 한 대 더 넣거나, 다니는 차를 모두 이 차로 바꾼다
+		var less_btn: Button = UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": maxi(int(spec["cars_min"]), cars - 1)}, true)), "", "minus")
+		less_btn.disabled = cars <= int(spec["cars_min"])
+		var more_btn: Button = UiKit.button("", func() -> void: open_garage(pick.merged({"spec_id": spec["id"], "cars": mini(int(spec["cars_max"]), cars + 1)}, true)), "", "plus")
+		more_btn.disabled = cars >= int(spec["cars_max"])
+		items.append(UiKit.row([less_btn, n, more_btn], UiKit.SP_2))
+	# 이미 다니는 노선이면 교체와 추가의 으뜸 위계를 분리해 한 화면에 으뜸 단추 1개만 둔다(UX-08)
+	var cash: int = int(engine.get_player()["cash"])
+	var buy_cost: int = int(GameData.consist(spec, cars)["cost"])
+	var has_swap: bool = false
 	if pick.has("route_id"):
 		var swap: Dictionary = Renew.quote(engine, pick["route_id"], spec["id"], cars)
 		if int(swap["n"]) > 0:
-			var says: String = tr("UI_RENEW_ALL") % [int(swap["n"]), Msg.money(maxi(0, int(swap["cost"])))] if int(swap["cost"]) >= 0 else tr("UI_RENEW_BACK") % [int(swap["n"]), Msg.money(-int(swap["cost"]))]
+			has_swap = true
+			var swap_cost: int = int(swap["cost"])
+			if swap_cost > cash:
+				items.append(UiKit.alert_strip(_t("교체 자금이 %s 모자랍니다.", "Short by %s to swap all.") % Msg.money(swap_cost - cash), UiKit.BAD))
+			var says: String = tr("UI_RENEW_ALL") % [int(swap["n"]), Msg.money(maxi(0, swap_cost))] if swap_cost >= 0 else tr("UI_RENEW_BACK") % [int(swap["n"]), Msg.money(-swap_cost)]
 			items.append(UiKit.button(says, func() -> void:
-				_modal.visible = false
-				command({"type": "LINE_RENEW", "route_id": pick["route_id"], "spec_id": spec["id"], "cars": cars}), "Primary", "undo"))
+				_close_modal()
+				command({"type": "LINE_RENEW", "route_id": pick["route_id"], "spec_id": spec["id"], "cars": cars}), "Primary", "undo", true))
 			items.append(UiKit.label(tr("UI_RENEW_NOTE"), "Dim", true))
-	var label: String = tr("UI_BUY_MORE") % Msg.money(int(GameData.consist(spec, cars)["cost"])) if pick.has("route_id") else tr("UI_CHOOSE")
-	items.append(UiKit.row([UiKit.button(label, func() -> void:
-		_modal.visible = false
+		elif buy_cost > cash:
+			items.append(UiKit.alert_strip(_t("구입 자금이 %s 모자랍니다.", "Short by %s to buy.") % Msg.money(buy_cost - cash), UiKit.BAD))
+	var label_txt: String = tr("UI_BUY_MORE") % Msg.money(buy_cost) if pick.has("route_id") else tr("UI_CHOOSE")
+	var buy_look: String = "" if has_swap else "Primary"
+	items.append(UiKit.row([UiKit.button(label_txt, func() -> void:
+		_close_modal()
 		if pick.has("route_id"):
 			command({"type": "BUY_VEHICLE", "route_id": pick["route_id"], "spec_id": spec["id"], "cars": cars})
 		else:
 			plan_opts["spec_id"] = spec["id"]
 			plan_opts["cars"] = cars
-			plan_changed.emit(plan_opts), "Primary", "", true), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)]))
+			plan_changed.emit(plan_opts), buy_look, "", true), UiKit.button(tr("UI_CANCEL"), _close_modal)], UiKit.SP_2))
 	_open_modal(Names.vehicle_spec(spec["id"]), "", items, 620.0)
 
 
 # 수집첩에서 여는 사진과 제원
 func show_spec(spec_id: String) -> void:
-	_open_modal(Names.vehicle_spec(spec_id), "", [_photo_and_specs(spec_id, 0), UiKit.button(tr("UI_CLOSE"), func() -> void: _modal.visible = false)], 620.0)
+	_open_modal(Names.vehicle_spec(spec_id), "", [_photo_and_specs(spec_id, 0), UiKit.button(tr("UI_CLOSE"), _close_modal)], 620.0)
 
 
-# 달리는 차량을 눌렀을 때
+# 달리는 차량을 눌렀을 때(2줄 배치·단일 으뜸 단추·매각 확인 창 적용, UX-01)
 func show_vehicle(v: Dictionary) -> void:
 	guide_seen["card"] = true
-	var spec: Dictionary = GameData.get_vehicle_spec(v["spec_id"])
 	var route: Dictionary = engine._find_route(v["route_id"])
 	var load_n: int = 0
 	var what: String = "–"
@@ -1297,39 +1717,52 @@ func show_vehicle(v: Dictionary) -> void:
 	var mine: bool = v["owner_id"] == "player"
 	var extra: Array = [UiKit.stat(tr("UI_V_LOAD"), "%s %d / %d" % [what, load_n, int(v["capacity"])], UiKit.SKY), UiKit.stat(tr("UI_V_AGE"), tr("UI_YEARS") % years)]
 	if mine:
-		extra.append(UiKit.stat(tr("UI_V_PROFIT"), Msg.money(int(v["total_profit"])), UiKit.GOOD if int(v["total_profit"]) >= 0 else UiKit.BAD))
-	var buttons: Array = [UiKit.button(tr("UI_RIDE"), func() -> void:
-		_modal.visible = false
+		var prof: int = int(v["total_profit"])
+		extra.append(UiKit.stat(tr("UI_V_PROFIT"), ("+" if prof > 0 else "") + Msg.money(prof), UiKit.signed_tone(float(prof))))
+	var vtitle: String = "%s %d" % [Names.vehicle_spec(v["spec_id"]), int(v["num"])]
+	# 1줄: 함께 타기(으뜸) + 직접 운전(강조 보조, UX-01)
+	var main_row: Array = [UiKit.button(tr("UI_RIDE"), func() -> void:
+		_close_modal()
 		close_panel()
 		ride_requested.emit(v["id"]), "Primary", "play", true)]
-	if mine:
-		if v["mode"] in ["rail", "hyperloop"]:
-			buttons.append(UiKit.button(tr("UI_DRIVE"), func() -> void:
-				_modal.visible = false
-				start_drive(v["route_id"]), "Primary", "drive", true))
-		buttons.append(UiKit.button(tr("UI_SELL_ONE") % Msg.money(OpsSystem.resale_value(engine, v)), func() -> void:
-			_modal.visible = false
-			command({"type": "SELL_VEHICLE", "vehicle_id": v["id"]}), "", "", true))
-	buttons.append(UiKit.button(tr("UI_CLOSE"), func() -> void: _modal.visible = false))
+	if mine and v["mode"] in ["rail", "hyperloop"]:
+		main_row.append(UiKit.button(tr("UI_DRIVE"), func() -> void:
+			_close_modal()
+			start_drive(v["route_id"]), "On", "drive", true))
 	var rescue: Array = []
 	if mine and v["state"] != "loading" and v["mode"] in ["rail", "hyperloop", "road"]:
 		for k: Array in [["UI_TRAIN_BACK", "TRAIN_BACK", "back"], ["UI_TRAIN_HOME", "TRAIN_HOME", "station"]]:
 			rescue.append(UiKit.button(tr(k[0]), func() -> void:
-				_modal.visible = false
+				_close_modal()
 				command({"type": k[1], "vehicle_id": v["id"]}), "", k[2], true))
-	_open_modal("%s %d" % [Names.vehicle_spec(v["spec_id"]), int(v["num"])], RouteSystem.display_name(engine, route) if not route.is_empty() else "", [_photo_and_specs(v["spec_id"], int(v.get("cars", 0)), extra)] + ([UiKit.row(rescue)] if not rescue.is_empty() else []) + [UiKit.row(buttons)], 620.0)
+	# 2줄: 매각(확인 창 경유) + 닫기 — 4개 단추가 한 줄에 몰려 잘리지 않게 분리
+	var foot_row: Array = []
+	if mine:
+		var resale: String = Msg.money(OpsSystem.resale_value(engine, v))
+		var sell_label: String = tr("UI_SELL_ONE") % resale
+		foot_row.append(UiKit.button(sell_label, func() -> void:
+			ask(sell_label, _t("%s 차량을 팔아 %s를 돌려받습니다. 되돌릴 수 없습니다.", "Sell %s for %s. This cannot be undone.") % [vtitle, resale], {"type": "SELL_VEHICLE", "vehicle_id": v["id"]}, "Danger"), "", "", true))
+	foot_row.append(UiKit.button(tr("UI_CLOSE"), _close_modal, "Ghost", "", not mine))
+	var body_items: Array = [_photo_and_specs(v["spec_id"], int(v.get("cars", 0)), extra)]
+	if not rescue.is_empty():
+		body_items.append(UiKit.row(rescue, UiKit.SP_2))
+	body_items.append(UiKit.row(main_row, UiKit.SP_2))
+	body_items.append(UiKit.rule())
+	body_items.append(UiKit.row(foot_row, UiKit.SP_2))
+	_open_modal(vtitle, RouteSystem.display_name(engine, route) if not route.is_empty() else "", body_items, 620.0)
 
 
 func ask_new_game() -> void:
 	_open_modal(tr("UI_START"), tr("UI_START_B"), [UiKit.button(tr("UI_START"), func() -> void:
-		_modal.visible = false
+		_close_modal()
 		close_panel()
-		new_game_requested.emit(new_game_cfg.duplicate()), "Primary"), UiKit.button(tr("UI_CANCEL"), func() -> void: _modal.visible = false)])
+		new_game_requested.emit(new_game_cfg.duplicate()), "Primary"), UiKit.button(tr("UI_CANCEL"), _close_modal)])
 
 
 func open_paper(at: int = 0) -> void:
 	paper.open(engine, at)
 	_paper_btn.visible = false
+	_sync_story_exclusion()
 
 
 func show_dilemma() -> void:
@@ -1348,12 +1781,15 @@ func show_dilemma() -> void:
 			fx.append(tr("UI_MOD_TOWNS") % roundi(float(c["towns"]) * 100.0))
 		buttons.append(UiKit.button("%s\n%s" % [tr("DIL_%s_%s" % [d["id"], String(c["id"]).to_upper()]), " · ".join(fx)], func() -> void:
 			if command({"type": "RESOLVE_DILEMMA", "choice_id": c["id"]})["ok"]:
-				_modal.visible = false))
+				_close_modal()))
 	_open_modal(tr("DIL_%s_T" % d["id"]), tr("DIL_%s_B" % d["id"]), buttons)
 	if d.has("persona"):
 		var who: String = RivalSystem.PERSONA[d["persona"]]["who"]
 		var person: Dictionary = Cast.PEOPLE[who]
-		var card: HBoxContainer = UiKit.row([Portrait.make(who, 72.0), UiKit.col([UiKit.label(Cast.t(person["name"]), "Strong"), UiKit.label(Cast.t(person["role"]), "Dim")], 2)], 12)
+		var face: Portrait = Portrait.make(who, 72.0)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var card: HBoxContainer = UiKit.row([face, UiKit.col([UiKit.label(Cast.t(person["name"]), "Strong"), UiKit.label(Cast.t(person["role"]), "Dim")], UiKit.SP_1)], UiKit.SP_3)
 		_modal_box.add_child(card)
 		_modal_box.move_child(card, 1)
 	_modal_is_dilemma = true
@@ -1364,10 +1800,10 @@ func show_game_over() -> void:
 	var info: Dictionary = engine.state["game_over"]
 	_open_modal(tr("UI_OVER"), tr("UI_OVER_B") % [int(info["year"]), int(info["delivered"])], [
 		UiKit.button(tr("UI_START"), func() -> void:
-			_modal.visible = false
+			_close_modal()
 			new_game_requested.emit(new_game_cfg.duplicate()), "Primary"),
 		UiKit.button(tr("UI_LOAD"), func() -> void:
-			_modal.visible = false
+			_close_modal()
 			load_requested.emit())])
 
 
