@@ -6,6 +6,7 @@ extends Node3D
 var world: WorldBuilder3D
 var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
+var _extra_yards: Dictionary = {}  # 역 id → 부속 소품(격납고·기중기·컨테이너)이 차지하는 세계 네모 목록
 
 
 func setup(wb: WorldBuilder3D) -> void:
@@ -18,6 +19,7 @@ func clear() -> void:
 		c.queue_free()
 	_sig.clear()
 	_nodes.clear()
+	_extra_yards.clear()
 
 
 func refresh() -> void:
@@ -26,7 +28,7 @@ func refresh() -> void:
 		var key: String = st["id"]
 		alive[key] = true
 		var axis: String = axis_of(st)
-		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), _stop_z(st), world.engine.state["era"], world.station_y(st)])
+		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), _stop_z(st), world.engine.state["era"], world.station_y(st), world._detail])
 		if _sig.get(key, 0) == sig:
 			continue
 		_sig[key] = sig
@@ -35,6 +37,7 @@ func refresh() -> void:
 		var root := Node3D.new()
 		add_child(root)
 		_nodes[key] = root
+		_extra_yards[key] = []
 		_build(root, st, axis)
 		_crowd.erase(key)
 		if st["kind"] in ["rail", "road"] and Lands.world(world.engine) != "space":
@@ -45,6 +48,7 @@ func refresh() -> void:
 			_nodes.erase(key)
 			_sig.erase(key)
 			_crowd.erase(key)
+			_extra_yards.erase(key)
 
 
 # ===== 기다리는 사람들 =====
@@ -152,15 +156,63 @@ func _build(root: Node3D, st: Dictionary, axis: String) -> void:
 		"rail", "hyperloop": _rail(root, st, cells.size(), era, col)
 		"road": _road(root, st, era, col)
 		"port": _port(root, st, era, col)
-		"airport": _airport(root, axis, era, col)
+		"airport": _airport(root, st["id"], axis, era, col)
 
 
-func _put(root: Node3D, id: String, pos: Vector3, turn: float, col: Color, fit: float = 1.0) -> bool:
+func _put(root: Node3D, id: String, pos: Vector3, turn: float, col: Color, fit: float = 1.0, far: float = 0.0, shadow: bool = true) -> bool:
 	if not ModelLib.names().has(id):
 		return false
 	# ModelPlacer는 부모 좌표계에서 놓는다
-	ModelPlacer.place(root, id, [Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25 * fit), pos)], [col.srgb_to_linear()])
+	ModelPlacer.place(root, id, [Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25 * fit), pos)], [col.srgb_to_linear()], far, shadow)
 	return true
+
+
+# 같은 모형을 역 단위로 MultiMesh 한 묶음에 모아 그리기 호출을 줄인다
+func _place_group(root: Node3D, groups: Dictionary, col: Color, far: float, shadow: bool = true) -> void:
+	var lin: Color = col.srgb_to_linear()
+	for id: String in groups:
+		if not ModelLib.names().has(id):
+			continue
+		var list: Array = groups[id]
+		var tints: Array = []
+		tints.resize(list.size())
+		tints.fill(lin)
+		ModelPlacer.place(root, id, list, tints, far, shadow)
+
+
+# 역·항구·공항 옆 평평한 빈 땅인지 확인하고, 맞으면 바닥 높이에 맞춘 지역 좌표를 돌려준다
+func _land_spot(root: Node3D, local_pos: Vector3, max_diff: float = 0.55, allow_coast: bool = false, taken: Dictionary = {}) -> Variant:
+	var at: Vector3 = root.transform * local_pos
+	var g: Vector2i = world.world_to_grid(at)
+	if not world.on_map(Vector2(g)) or taken.has(g) or world._occupied(g.x, g.y):
+		return null
+	var terr: String = String(world.engine.tile_at(g)["terrain"])
+	if terr == "water" or terr == "mountain" or (terr == "coast" and not allow_coast):
+		return null
+	var ground: float = world.sample_height(at.x, at.z)
+	if ground < 0.25 or absf(ground - root.position.y) > max_diff:
+		return null
+	return Vector3(local_pos.x, ground - root.position.y, local_pos.z)
+
+
+# 항구 앞 뱃길을 가리지 않는 물 칸인지 확인하고, 수면 높이(세계 y=0)의 지역 좌표를 돌려준다
+func _water_spot(root: Node3D, local_pos: Vector3, sea_used: Dictionary, taken: Dictionary = {}) -> Variant:
+	var at: Vector3 = root.transform * local_pos
+	var g: Vector2i = world.world_to_grid(at)
+	if not world.on_map(Vector2(g)) or taken.has(g) or sea_used.has(g) or world._occupied(g.x, g.y):
+		return null
+	if String(world.engine.tile_at(g)["terrain"]) != "water":
+		return null
+	return Vector3(local_pos.x, -root.position.y, local_pos.z)
+
+
+func _sea_lane_tiles() -> Dictionary:
+	var used: Dictionary = {}
+	for r: Dictionary in world.engine.state["routes"]:
+		if r["mode"] == "sea":
+			for p: Vector2 in r["path"]:
+				used[Vector2i(p)] = true
+	return used
 
 
 # 역 건물이 땅에서 차지하는 네모들(세계 좌표). 나무와 시골 풍경이 건물을 뚫고 자라지 않게 한다.
@@ -182,7 +234,15 @@ func yards() -> Array:
 		var b: Vector3 = root.transform * Vector3(r.end.x, 0, r.end.y)
 		var box := Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), Vector2(absf(a.x - b.x), absf(a.z - b.z)))
 		out.append(Rect2(box.position.snapped(Vector2.ONE * 0.01), box.size.snapped(Vector2.ONE * 0.01)))
+		for extra: Rect2 in _extra_yards.get(st["id"], []):
+			out.append(extra)
 	return out
+
+
+func _reserve_yard(st_id: String, root: Node3D, local_pos: Vector3, half_size: float) -> void:
+	var at: Vector3 = root.transform * local_pos
+	var box := Rect2(Vector2(at.x - half_size, at.z - half_size), Vector2.ONE * half_size * 2.0)
+	(_extra_yards.get_or_add(st_id, []) as Array).append(Rect2(box.position.snapped(Vector2.ONE * 0.01), box.size.snapped(Vector2.ONE * 0.01)))
 
 
 # 승강장 가운데 자리: 선로 0·1 바깥, 2·3과 4·5 사이
@@ -241,6 +301,9 @@ func _forecourt(root: Node3D, bx: float, half: float, era: int, col: Color, trac
 	if era == 1:
 		items.append(["water_crane_a", Vector3(minf(-2.35, rim - 0.75), 0, half - 0.2), PI * 0.5])
 		items.append(["coal_stage_a", Vector3(minf(-3.3, rim - 1.5), 0, 1.2 - half), PI * 0.5])
+	var low: bool = world.low_detail()
+	var groups: Dictionary = {}
+	var idx: int = 0
 	for e: Array in items:
 		var at: Vector3 = root.transform * (e[1] as Vector3)
 		var g: Vector2i = world.world_to_grid(at)
@@ -249,11 +312,15 @@ func _forecourt(root: Node3D, bx: float, half: float, era: int, col: Color, trac
 		var ground: float = world.sample_height(at.x, at.z)
 		if absf(ground - root.position.y) > 0.5:
 			continue
-		_put(root, e[0], Vector3(e[1].x, ground - root.position.y, e[1].z), e[2], col)
+		idx += 1
+		if low and idx % 4 != 1:
+			continue
+		(groups.get_or_add(e[0], []) as Array).append(Transform3D(Basis(Vector3.UP, float(e[2])).scaled(Vector3.ONE * 0.25), Vector3(e[1].x, ground - root.position.y, e[1].z)))
 	# 승강장 끝의 짐꾼과 짐수레
-	if half >= 6.0:
-		_put(root, "porter_a" if era <= 2 else "luggage_cart_a", Vector3(1.75, 1.35 * 0.25, -half + 1.2), 0.0, col)
-		_put(root, "luggage_cart_a", Vector3(1.75, 1.35 * 0.25, half - 1.6), 0.4, col)
+	if half >= 6.0 and not low:
+		(groups.get_or_add("porter_a" if era <= 2 else "luggage_cart_a", []) as Array).append(Transform3D(Basis(Vector3.UP, 0.0).scaled(Vector3.ONE * 0.25), Vector3(1.75, 1.35 * 0.25, -half + 1.2)))
+		(groups.get_or_add("luggage_cart_a", []) as Array).append(Transform3D(Basis(Vector3.UP, 0.4).scaled(Vector3.ONE * 0.25), Vector3(1.75, 1.35 * 0.25, half - 1.6)))
+	_place_group(root, groups, col, 44.0 if low else 120.0)
 
 
 # 역 모형이 아직 없을 때 쓰는 승강장
@@ -312,17 +379,106 @@ func _port(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 			sea = d
 	root.rotation.y = atan2(-float(sea.x), -float(sea.y))
 	_put(root, "port_1975" if era >= 2 else "port_1950", Vector3.ZERO, 0.0, col, 0.8)
-	for e: Array in ([["container_stack_a", Vector3(-19.5, 0, -9.0), 0.0], ["reach_truck_a", Vector3(18.5, 0, -8.5), 2.4], ["forklift_a", Vector3(20.5, 0, -4.0), 0.6]] if era >= 2 else [["barrel_stack_a", Vector3(-20.0, 0, -9.0), 0.4], ["crate_stack_a", Vector3(-17.0, 0, -7.0), 0.0], ["crate_stack_a", Vector3(20.0, 0, -9.5), 1.2]]):
-		_put(root, e[0], (e[1] as Vector3) * 0.2, e[2], col, 0.8)
+	var low: bool = world.low_detail()
+	var groups: Dictionary = {}
+	var water_groups: Dictionary = {}
+	var quay_items: Array = [
+		["bollard_row_a", Vector3(1.5 if era >= 2 else 0.0, 0.24, -16.4), 0.0],
+	]
+	if era >= 2:
+		quay_items.append_array([
+			["container_stack_a", Vector3(-19.5, 0.24, -9.0), 0.0],
+			["reach_truck_a", Vector3(18.5, 0.24, -8.5), 2.4],
+			["forklift_a", Vector3(20.5, 0.24, -4.0), 0.6],
+		])
+	else:
+		quay_items.append_array([
+			["barrel_stack_a", Vector3(-20.0, 0.24, -9.0), 0.4],
+			["crate_stack_a", Vector3(-17.0, 0.24, -7.0), 0.0],
+			["crate_stack_a", Vector3(20.0, 0.24, -9.5), 1.2],
+		])
+	var idx: int = 0
+	for e: Array in quay_items:
+		idx += 1
+		if low and idx % 4 != 1:
+			continue
+		(groups.get_or_add(e[0], []) as Array).append(Transform3D(Basis(Vector3.UP, float(e[2])).scaled(Vector3.ONE * 0.2), (e[1] as Vector3) * 0.2))
+	# 부두 뒤·옆 빈 땅에 대형 컨테이너 더미와 소형 문형 기중기 배치(건물·길·물과 겹치지 않을 때만)
+	var taken_land: Dictionary = {}
+	var yard_list: Array = [
+		["container_stack_b", [Vector3(-13.0, 0, 14.5), Vector3(13.0, 0, 14.5), Vector3(0.0, 0, 14.5), Vector3(-28.0, 0, -2.0), Vector3(28.0, 0, -2.0)], 0.0] if era >= 2 else [],
+		["gantry_small_a", [Vector3(13.0, 0, 14.5), Vector3(-13.0, 0, 14.5), Vector3(28.0, 0, -5.0), Vector3(-28.0, 0, -5.0)], 0.0],
+	]
+	for entry: Array in yard_list:
+		if entry.is_empty():
+			continue
+		idx += 1
+		if low and idx % 4 != 1:
+			continue
+		for cand: Vector3 in entry[1]:
+			var spot: Variant = _land_spot(root, cand * 0.2, 0.55, true, taken_land)
+			if spot != null:
+				var g: Vector2i = world.world_to_grid(root.transform * (spot as Vector3))
+				taken_land[g] = true
+				_reserve_yard(st["id"], root, spot, 1.8)
+				(groups.get_or_add(entry[0], []) as Array).append(Transform3D(Basis(Vector3.UP, float(entry[2])).scaled(Vector3.ONE * 0.2), spot))
+				break
+	# 항구 앞 수로의 부표·방파제·나무 부두(뱃길과 겹치지 않는 물 칸에만 배치)
+	var sea_used: Dictionary = _sea_lane_tiles()
+	var taken_water: Dictionary = {}
+	var harbor_water: Array = [
+		["buoy_red_a", [Vector3(15.0, 0, -32.0), Vector3(18.0, 0, -26.0)], 0.0],
+		["buoy_green_a", [Vector3(-15.0, 0, -32.0), Vector3(-18.0, 0, -26.0)], 0.0],
+		["breakwater_a", [Vector3(-34.0, 0, -24.0), Vector3(34.0, 0, -24.0)], 0.0],
+		["pier_wood_a", [Vector3(32.0, 0, -14.0), Vector3(-32.0, 0, -14.0)], 0.0],
+	]
+	for entry: Array in harbor_water:
+		idx += 1
+		if low and idx % 4 != 1:
+			continue
+		for cand: Vector3 in entry[1]:
+			var spot: Variant = _water_spot(root, cand * 0.2, sea_used, taken_water)
+			if spot != null:
+				var g: Vector2i = world.world_to_grid(root.transform * (spot as Vector3))
+				taken_water[g] = true
+				(water_groups.get_or_add(entry[0], []) as Array).append(Transform3D(Basis(Vector3.UP, float(entry[2])).scaled(Vector3.ONE * 0.25), spot))
+				break
+	_place_group(root, groups, col, 52.0 if low else 140.0)
+	_place_group(root, water_groups, col, 60.0 if low else 160.0, false)
 
 
-func _airport(root: Node3D, axis: String, era: int, col: Color) -> void:
+func _airport(root: Node3D, st_id: String, axis: String, era: int, col: Color) -> void:
 	if Lands.world(world.engine) == "space":
 		_put(root, "space_port", Vector3.ZERO, PI * 0.5 if axis == "v" else -PI * 0.5, col)
 		return
 	# 활주로(모형의 z=-8)가 역의 기준 칸 위에 오도록 놓는다
-	_put(root, "airport_1975" if era >= 2 else "airport_1950", Vector3.ZERO, PI * 0.5 if axis == "v" else -PI * 0.5, col)
-	# 주기장의 일하는 차들(모형 좌표, 미터)
 	var turn: float = PI * 0.5 if axis == "v" else -PI * 0.5
-	for e: Array in [["fuel_truck_a", Vector3(8.0, 0, 9.5), 1.2], ["baggage_tug_a", Vector3(-10.0, 0, 11.5), 1.6], ["stairs_truck_a", Vector3(22.0, 0, 8.5), 0.3]]:
-		_put(root, e[0], Vector3(e[1]).rotated(Vector3.UP, turn) * 0.25, turn + float(e[2]), col)
+	_put(root, "airport_1975" if era >= 2 else "airport_1950", Vector3.ZERO, turn, col)
+	var low: bool = world.low_detail()
+	var groups: Dictionary = {}
+	# 주기장의 일하는 차들과 활주로 옆 풍향계·레이더(모형 좌표, 미터)
+	var items: Array = [
+		["fuel_truck_a", Vector3(8.0, 0, 9.5), 1.2],
+		["baggage_tug_a", Vector3(-10.0, 0, 11.5), 1.6],
+		["stairs_truck_a", Vector3(22.0, 0, 8.5), 0.3],
+		["windsock_a", Vector3(26.0, 0.03, -24.5), 0.0],
+		["radar_a", Vector3(-12.0, 0.03, -25.0), 0.4],
+	]
+	var idx: int = 0
+	for e: Array in items:
+		idx += 1
+		if low and idx % 4 != 1:
+			continue
+		(groups.get_or_add(e[0], []) as Array).append(Transform3D(Basis(Vector3.UP, turn + float(e[2])).scaled(Vector3.ONE * 0.25), Vector3(e[1]).rotated(Vector3.UP, turn) * 0.25))
+	# 소형 격납고: 터미널 옆이나 활주로 너머 빈 땅이 평평할 때만 놓는다
+	idx += 1
+	if not low or idx % 4 == 1:
+		for cand: Vector3 in [Vector3(-39.0, 0, 23.0), Vector3(47.0, 0, 23.0), Vector3(-24.0, 0, -39.0), Vector3(24.0, 0, -39.0)]:
+			var local_p: Vector3 = cand.rotated(Vector3.UP, turn) * 0.25
+			var spot: Variant = _land_spot(root, local_p, 0.55)
+			if spot != null:
+				var face_turn: float = turn + (PI if cand.z < 0.0 else 0.0)
+				_reserve_yard(st_id, root, spot, 2.2)
+				(groups.get_or_add("hangar_small_a", []) as Array).append(Transform3D(Basis(Vector3.UP, face_turn).scaled(Vector3.ONE * 0.25), spot))
+				break
+	_place_group(root, groups, col, 58.0 if low else 155.0)

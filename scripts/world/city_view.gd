@@ -22,7 +22,7 @@ const OFFICES: Dictionary = {
 	2: ["b1975_tower_a", "b1975_office_a", "b1950_office_a", "b1975_tower_b", "b1975_office_b", "b1975_office_c", "b1975_tower_c"],
 	3: ["b2000_office_a", "b1975_tower_a", "b2000_office_b", "b1975_office_c", "b2000_condo_a", "b2000_office_c", "b2000_condo_c"],
 	4: ["b2020_tower_a", "b2000_office_a", "b2020_tower_b", "b2020_tower_c", "b2000_office_b", "b2000_office_c", "b2020_condo_a"],
-	5: ["b2035_tower_a", "b2035_office_a", "b2020_tower_a", "b2035_tower_b", "b2020_tower_c", "b2035_tower_c", "b2035_farm_a", "b2035_office_a"]
+	5: ["b2035_tower_a", "b2035_office_a", "b2020_tower_a", "b2035_tower_b", "b2020_tower_c", "b2035_tower_c", "b2035_farm_a", "b2035_office_a", "b2035_dronepad_a"]
 }
 # 그 땅의 집과 가게. 시대가 흐르면 온 세상의 집이 섞이지만 그 땅의 집도 남는다. mix: 시대마다 그 땅의 집이 나오는 몫
 const NATIVE: Dictionary = {
@@ -42,11 +42,16 @@ const COLONY: Dictionary = {
 const PUBLIC: Array = ["b1950_townhall_a", "b1950_church_a", "b1950_school_a", "plaza_a", "b1950_warehouse_a", "b1950_gas_a"]
 
 # 도시마다 다른 명물. [모형, 나오는 시대]
-const LANDMARKS: Array = [["library_a", 1], ["university_a", 1], ["hospital_a", 1], ["market_hall_a", 1], ["fire_station_a", 1], ["cinema_a", 1], ["opera_a", 1], ["department_a", 1], ["b1950_church_a", 1], ["b1950_school_a", 1], ["tv_tower_a", 2], ["ferris_a", 2], ["hospital_b", 3], ["museum_a", 3]]
+const LANDMARKS: Array = [["library_a", 1], ["university_a", 1], ["hospital_a", 1], ["market_hall_a", 1], ["fire_station_a", 1], ["cinema_a", 1], ["opera_a", 1], ["department_a", 1], ["b1950_church_a", 1], ["b1950_school_a", 1], ["tv_tower_a", 2], ["ferris_a", 2], ["hospital_b", 3], ["museum_a", 3], ["b2035_station_plaza_a", 5], ["b2035_dronepad_a", 5]]
+# 마을 빈터(길 옆 빈 땅)에 놓는 거리 인물 소품
+const LOT_PEOPLE: Array = ["person_sit_a", "person_dog_a", "person_kid_a", "person_stroller_a", "busker_a", "worker_a"]
 
 var world: WorldBuilder3D
 var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
+var _prop_sig: Dictionary = {}
+var _prop_nodes: Dictionary = {}
+var _prop_boxes: Dictionary = {}  # 마을 id → 빈터 대형 소품(광고판·푸드트럭) 터 네모(나무 겹침 방지)
 
 
 # 건물 꼭대기 높이(칸 → y). 카메라가 건물 속으로 들어가지 않게 쓴다
@@ -63,16 +68,27 @@ func clear() -> void:
 		c.queue_free()
 	_sig.clear()
 	_nodes.clear()
+	_prop_sig.clear()
+	_prop_nodes.clear()
+	_prop_boxes.clear()
+
+
+func prop_yards() -> Array:
+	var out: Array = []
+	for list: Array in _prop_boxes.values():
+		out.append_array(list)
+	return out
 
 
 func refresh() -> void:
 	var eng: TycoonEngine = world.engine
 	var alive: Dictionary = {}
+	var future: bool = int(eng.state["era"]) >= 5 or int(eng.state.get("year", 1950)) >= 2035
 	for town: Dictionary in eng.state["towns"]:
 		var key: String = town["id"]
 		alive[key] = true
 		var lots: Array = town.get("lots", [int(town["y"]) * world._grid_w + int(town["x"])])
-		if _changed(key, hash(["b8", lots, town["era_style"], int(eng.state["era"]), town["x"], town["y"]])):
+		if _changed(key, hash(["b8", lots, town["era_style"], int(eng.state["era"]), future, town["x"], town["y"]])):
 			_town(_fresh(key), town, lots)
 	for ind: Dictionary in eng.state["industries"]:
 		var key: String = ind["id"]
@@ -84,6 +100,42 @@ func refresh() -> void:
 			_nodes[key].queue_free()
 			_nodes.erase(key)
 			_sig.erase(key)
+	refresh_props()
+
+
+# 마을 길 옆 빈터 소품. 선로나 역이 들어서면 비켜나도록 별도 마디로 관리한다
+func refresh_props() -> void:
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	var eng: TycoonEngine = world.engine
+	var era: int = clampi(int(eng.state["era"]), 1, 5)
+	var space: bool = Lands.world(eng) == "space"
+	var yards: Array = world.stations_view.yards() if world.stations_view != null else []
+	var alive: Dictionary = {}
+	for town: Dictionary in eng.state["towns"]:
+		var key: String = town["id"]
+		alive[key] = true
+		var spots: Array = [] if space else _empty_lots(town, yards)
+		var sig: int = hash([eng.state["config"]["seed"], spots, era, world._detail, space])
+		if _prop_sig.get(key, 0) == sig:
+			continue
+		_prop_sig[key] = sig
+		if _prop_nodes.has(key):
+			_prop_nodes[key].queue_free()
+			_prop_nodes.erase(key)
+		_prop_boxes[key] = []
+		if spots.is_empty():
+			continue
+		var root := Node3D.new()
+		add_child(root)
+		_prop_nodes[key] = root
+		_place_lot_props(root, town, spots, era)
+	for key: String in _prop_nodes.keys():
+		if not alive.has(key):
+			_prop_nodes[key].queue_free()
+			_prop_nodes.erase(key)
+			_prop_sig.erase(key)
+			_prop_boxes.erase(key)
 
 
 func _changed(key: String, sig: int) -> bool:
@@ -110,6 +162,7 @@ static func _known(list: Array) -> Array:
 
 func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 	var era: int = clampi(int(world.engine.state["era"]), 1, 5)
+	var future: bool = era >= 5 or int(world.engine.state.get("year", 1950)) >= 2035
 	var groups: Dictionary = {}
 	var w: int = world._grid_w
 	var space: bool = Lands.world(world.engine) == "space"
@@ -134,9 +187,19 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 			"shop": pool = SHOPS[era]
 			"office": pool = OFFICES[era]
 			"public":
-				pool = [PUBLIC[0] if hash(town["id"]) % 2 == 0 else "b1950_townhall_b"] if publics == 0 else [marks[(publics - 1) % marks.size()]]
+				if publics == 0:
+					if future and ModelLib.names().has("b2035_townhall_a"):
+						pool = ["b2035_townhall_a"]
+					else:
+						pool = [PUBLIC[0] if hash(town["id"]) % 2 == 0 else "b1950_townhall_b"]
+				else:
+					pool = [marks[(publics - 1) % marks.size()]]
 				publics += 1
-			_: pool = ["park_a", "park_b", "plaza_a"] if era < 2 else ["park_a", "playground_a", "park_b", "tennis_a", "plaza_a", "pool_a"]
+			_:
+				if future:
+					pool = ["b2035_station_plaza_a", "park_a", "playground_a", "park_b", "tennis_a", "plaza_a", "pool_a"]
+				else:
+					pool = ["park_a", "park_b", "plaza_a"] if era < 2 else ["park_a", "playground_a", "park_b", "tennis_a", "plaza_a", "pool_a"]
 		var native: Array = (NATIVE.get(world.engine.state["config"].get("preset", ""), {}) as Dictionary).get(kind, [])
 		if not native.is_empty() and absi(hash([town["id"], p.y, p.x, 7])) % 100 < int(NATIVE_MIX[era]):
 			pool = native
@@ -211,3 +274,100 @@ func _industry(root: Node3D, ind: Dictionary) -> void:
 		tops[p] = high
 	for p: Vector3 in ModelLib.anchors(id).get("smoke", []):
 		world.add_smoke(root, at * p, 1.0)
+
+
+# 마을 길과 맞닿은 비어 있는 평평한 땅(빈터)을 찾는다. 길·철길·역·건물과 겹치지 않는다
+func _empty_lots(town: Dictionary, yards: Array) -> Array:
+	var eng: TycoonEngine = world.engine
+	var w: int = world._grid_w
+	var seen: Dictionary = {}
+	var out: Array = []
+	for r: Variant in town.get("roads", []):
+		var rp := Vector2i(int(r) % w, int(r) / w)
+		var ry: float = world.road_y(eng.tile_at(rp))
+		for d: Vector2i in SmartPathfinder.DIRS:
+			var q: Vector2i = rp + d
+			if seen.has(q) or not world.on_map(Vector2(q)):
+				continue
+			seen[q] = true
+			if world._occupied(q.x, q.y) or world._under_flight(q.x, q.y):
+				continue
+			var t: Dictionary = eng.tile_at(q)
+			if String(t["terrain"]) != "grass" or String(t.get("lot_town", "")) != "":
+				continue
+			var c: Vector3 = world.tile_center(q.x, q.y)
+			var ground: float = world.sample_height(c.x, c.z)
+			if ground < 0.42 or absf(ground - ry) > 0.45:
+				continue
+			# 땅이 크게 기울지 않고 역 터와도 떨어져 있어야 한다
+			var flat: bool = true
+			for off: Vector2 in [Vector2(-1.4, -1.4), Vector2(1.4, -1.4), Vector2(-1.4, 1.4), Vector2(1.4, 1.4)]:
+				if absf(world.sample_height(c.x + off.x, c.z + off.y) - ground) > 0.35:
+					flat = false
+					break
+			if not flat:
+				continue
+			var in_yard: bool = false
+			for yrect: Rect2 in yards:
+				if yrect.grow(1.4).has_point(Vector2(c.x, c.z)):
+					in_yard = true
+					break
+			if in_yard:
+				continue
+			# [빈터 좌표, 길을 바라보는 방향]
+			out.append([q, Vector2i(-d.x, -d.y)])
+	return out
+
+
+# 빈터에 광고판, 푸드트럭, 산책·휴식 인물을 씨앗으로 정해 MultiMesh로 묶어 놓는다
+func _place_lot_props(root: Node3D, town: Dictionary, spots: Array, era: int) -> void:
+	var eng: TycoonEngine = world.engine
+	var map_seed: int = int(eng.state["config"]["seed"])
+	var low: bool = world.low_detail()
+	var groups: Dictionary = {}
+	# 마을마다 거리 인물 두 종류만 골라 그리기 호출 증가를 막는다
+	var people_pool: Array = _known(LOT_PEOPLE)
+	var town_people: Array = []
+	if not people_pool.is_empty():
+		var s0: int = absi(hash([map_seed, town["id"], "lot_people"])) % people_pool.size()
+		town_people.append(people_pool[s0])
+		if people_pool.size() > 1:
+			town_people.append(people_pool[(s0 + 1 + (s0 % 2)) % people_pool.size()])
+	var has_billboard: bool = era >= 2 and ModelLib.names().has("billboard_a")
+	var has_truck: bool = era >= 3 and ModelLib.names().has("food_truck_a")
+	var placed_idx: int = 0
+	for e: Array in spots:
+		var q: Vector2i = e[0]
+		var fd: Vector2i = e[1]
+		var roll: int = absi(hash([map_seed, town["id"], q.x, q.y, "lot_prop"]))
+		# 빈터 전부가 아니라 약 35%에만 놓아 여백을 남긴다
+		if roll % 100 >= 35:
+			continue
+		placed_idx += 1
+		# 휴대폰 화질에서는 빈터 소품 수를 4분의 1로 줄인다
+		if low and placed_idx % 4 != 1:
+			continue
+		var c: Vector3 = world.tile_center(q.x, q.y)
+		c.y = world.sample_height(c.x, c.z) + 0.02
+		var face := Vector3(fd.x, 0, fd.y)
+		var pick_n: int = (roll / 100) % 10
+		if has_truck and pick_n < 2:
+			# 푸드트럭은 길과 나란히 대고 서빙 창이 길 쪽을 향하게 둔다
+			var side := Vector3(-face.z, 0, face.x)
+			var pos: Vector3 = c - face * 0.25
+			(groups.get_or_add("food_truck_a", []) as Array).append(Transform3D(Basis.looking_at(side, Vector3.UP).scaled(Vector3.ONE * 0.25), pos))
+			(_prop_boxes.get_or_add(town["id"], []) as Array).append(Rect2(Vector2(pos.x - 1.5, pos.z - 1.5), Vector2(3.0, 3.0)))
+		elif has_billboard and pick_n < 4:
+			var pos: Vector3 = c - face * 0.35
+			(groups.get_or_add("billboard_a", []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * 0.25), pos))
+			(_prop_boxes.get_or_add(town["id"], []) as Array).append(Rect2(Vector2(pos.x - 1.6, pos.z - 1.6), Vector2(3.2, 3.2)))
+		elif not town_people.is_empty():
+			var pid: String = town_people[pick_n % town_people.size()]
+			var side := Vector3(-face.z, 0, face.x)
+			var jitter: float = float((roll / 1000) % 9 - 4) * 0.22
+			var look: Vector3 = side if pid in ["person_dog_a", "person_stroller_a"] else face
+			(groups.get_or_add(pid, []) as Array).append(Transform3D(Basis.looking_at(look, Vector3.UP).scaled(Vector3.ONE * 0.25), c + face * 0.65 + side * jitter))
+	for id: String in groups:
+		var big: bool = id in ["billboard_a", "food_truck_a"]
+		var far: float = (42.0 if big else 32.0) if low else (78.0 if big else 54.0)
+		ModelPlacer.place(root, id, groups[id], [], far, big)

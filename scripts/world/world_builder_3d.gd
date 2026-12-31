@@ -838,12 +838,21 @@ var _mesh_birch: ArrayMesh
 var _mat_rock: StandardMaterial3D
 
 
-# 0 낮음, 1 보통, 2 높음. 풀의 양과 보이는 거리를 정한다.
+# 0 낮음(휴대폰 화질), 1 보통, 2 높음. 풀과 소품의 양·보이는 거리를 정한다.
 func set_detail(level: int) -> void:
 	if level == _detail and not _chunk_sig.is_empty():
 		return
 	_detail = level
 	_mark_nature()
+	if engine != null and not engine.state.is_empty():
+		cities.refresh()
+		roads.refresh()
+		stations_view.refresh()
+		wildlife.clear()
+
+
+func low_detail() -> bool:
+	return _detail == 0
 
 
 # 건설 중에 땅 위에 칸 눈금을 켠다.
@@ -914,7 +923,9 @@ var _yards: Array = []
 
 func _yards_near(key: Vector2i) -> Array:
 	var here := Rect2(Vector2(key.x * CHUNK_TILES - _grid_w * 0.5, key.y * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE, Vector2.ONE * CHUNK_TILES * TILE_SIZE).grow(4.0)
-	return stations_view.yards().map(func(r: Rect2) -> Rect2: return r.grow(0.8)).filter(func(r: Rect2) -> bool: return r.intersects(here)) + _bends.get(key, [])
+	var out: Array = stations_view.yards().map(func(r: Rect2) -> Rect2: return r.grow(0.8)).filter(func(r: Rect2) -> bool: return r.intersects(here))
+	out += cities.prop_yards().filter(func(r: Rect2) -> bool: return r.intersects(here))
+	return out + _bends.get(key, [])
 
 
 # 크게 도는 선로는 모서리 칸을 가로질러 옆 칸으로 나간다. 그 자리의 나무를 치우도록 구역마다 적어 둔다
@@ -995,12 +1006,14 @@ const LAND_SPOTS: Dictionary = {
 	"balanced": [["boulder_a", "grass", 2], ["boulder_a", "hill", 3], ["waterfall_a", "hill", 2], ["chalet_a", "forest", 1]]
 }
 # 그 땅에서만 자라는 나무. share: 보통 나무 가운데 이만큼을 바꾼다. shore: 바닷가에 심는 나무
+# one_per_chunk: 구역마다 한 종류만 골라 군락처럼 보이게 하고 그리기 호출을 아낀다
 const FLORA: Dictionary = {
+	"balanced": {"share": 0.14, "trees": ["cherry_a", "maple_a", "apple_a"], "shore": ["willow_a"], "one_per_chunk": true},
 	"desert": {"share": 1.0, "trees": ["cactus_a", "cactus_b", "cactus_a", "joshua_a", "joshua_a", "dead_tree_a", "cactus_a"], "shore": ["palm_a", "palm_b"]},
 	"arctic": {"share": 0.22, "trees": ["snowpine_a", "snowpine_b"], "shore": []},
-	"delta": {"share": 0.26, "trees": ["bamboo_a", "banana_a", "bamboo_a", "palm_a"], "shore": ["mangrove_a", "mangrove_a", "palm_b"]},
+	"delta": {"share": 0.26, "trees": ["bamboo_a", "banana_a", "bamboo_a", "palm_a", "cherry_a"], "shore": ["mangrove_a", "mangrove_a", "palm_b", "willow_a"]},
 	"archipelago": {"share": 0.22, "trees": ["palm_a", "banana_a", "palm_b"], "shore": ["palm_a", "palm_b", "palm_b"]},
-	"highland": {"share": 0.18, "trees": ["alpine_fir_a"], "shore": []}
+	"highland": {"share": 0.20, "trees": ["alpine_fir_a", "maple_a", "apple_a"], "shore": [], "one_per_chunk": true}
 }
 
 
@@ -1056,8 +1069,16 @@ func _plant_chunk(key: Vector2i) -> void:
 	var flights: bool = (engine.state["stations"] as Array).any(func(st: Dictionary) -> bool: return st["kind"] == "airport")
 	var tuft_n: int = 0
 	var wood: float = Lands.of(engine)["look"].get("trees", 1.0)
+	var low: bool = low_detail()
 	var own: Dictionary = FLORA.get(engine.state["config"].get("preset", "balanced"), {})
 	var native: Array = (own.get("trees", []) as Array).filter(func(id: String) -> bool: return ModelLib.names().has(id))
+	# 온대·고원은 구역마다 한 종만 군락으로 심어 자연스럽고 그리기 호출도 늘리지 않는다
+	if bool(own.get("one_per_chunk", false)) and native.size() > 1:
+		var grove_roll: int = absi(hash([engine.state["config"]["seed"], key.x, key.y, "grove"]))
+		if engine.state["config"].get("preset", "balanced") == "balanced" and grove_roll % 2 == 1:
+			native = []
+		else:
+			native = [native[(grove_roll / 2) % native.size()]]
 	var shore: Array = (own.get("shore", []) as Array).filter(func(id: String) -> bool: return ModelLib.names().has(id))
 	var rng := RandomNumberGenerator.new()
 	for y: int in range(key.y * CHUNK_TILES, mini(_grid_h, (key.y + 1) * CHUNK_TILES)):
@@ -1070,6 +1091,9 @@ func _plant_chunk(key: Vector2i) -> void:
 			var c := Vector2(float(x) - _grid_w * 0.5 + 0.5, float(y) - _grid_h * 0.5 + 0.5) * TILE_SIZE
 			var spot: String = _country_at(x, y, t)
 			if spot != "":
+				# 가장 낮은 화질에서는 시골 장식 소품을 4분의 1로 줄인다
+				if low and absi(hash([x, y, "low_spot"])) % 4 != 0:
+					continue
 				var turn: float = float(rng.randi() % 4) * PI * 0.5 + (0.0 if spot == "rice_field_a" else rng.randf_range(-0.25, 0.25))
 				var ground: float = sample_height(c.x, c.y)
 				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, ground - 0.06, c.y) - center))
@@ -1090,6 +1114,8 @@ func _plant_chunk(key: Vector2i) -> void:
 					continue
 				var kinds: Array = shore if terr == "coast" else native
 				if not kinds.is_empty() and (terr == "coast" or fmod(pick * 53.0, 1.0) < float(own["share"])):
+					if low and absi(hash([x, y, _i, "low_flora"])) % 4 != 0:
+						continue
 					var id: String = kinds[int(pick * 991.0) % kinds.size()]
 					(spots.get_or_add(id, []) as Array).append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * (0.17 if id == "alpine_fir_a" else 0.25) * (0.75 + sc * 0.5)), Vector3(p.x, h - 0.04, p.y) - center))
 					continue
@@ -1118,7 +1144,8 @@ func _plant_chunk(key: Vector2i) -> void:
 					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, sample_height(p.x, p.y) - 0.16, p.y) - center), Color.WHITE])
 	_yards = []
 	for id: String in spots:
-		ModelPlacer.place(root, id, spots[id])
+		var far: float = 80.0 if low else (180.0 if id in ["cherry_a", "maple_a", "willow_a", "apple_a"] else 0.0)
+		ModelPlacer.place(root, id, spots[id], [], far)
 	var trunks: Array = []
 	for e: Array in oak + birch + pine:
 		var xf: Transform3D = e[0]
@@ -1198,6 +1225,7 @@ func rebuild_infra() -> void:
 	way_view.refresh()
 	crossing_view.refresh()
 	stations_view.refresh()
+	cities.refresh_props()
 	_mark_nature()
 
 

@@ -12,10 +12,12 @@ var _a: float = 0.0
 
 
 static func attach(root: Node3D, id: String, places: Array) -> void:
-	if not MotionModels.SPIN.has(id) or not ModelLib.names().has(MotionModels.SPIN[id]["part"]):
+	# 육지 회전체(MotionModels)와 해상 풍력(HarborProps) 모두 같은 규약으로 붙인다
+	var spin_def: Dictionary = MotionModels.SPIN.get(id, HarborProps.SPIN.get(id, {}))
+	if spin_def.is_empty() or not ModelLib.names().has(spin_def["part"]):
 		return
 	var s := Spinner.new()
-	s._spin = MotionModels.SPIN[id]
+	s._spin = spin_def
 	root.add_child(s)
 	for i: int in range(places.size()):
 		var node := MeshInstance3D.new()
