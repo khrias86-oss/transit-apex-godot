@@ -145,3 +145,31 @@ func test_11_dilemma_modal_updates_on_load_with_different_dilemma() -> void:
 	assert_gt(btns.size(), 0)
 	(btns[0] as Button).pressed.emit()
 	assert_true((eng_a.state["active_dilemma"] as Dictionary).is_empty(), "새 선택 사건의 선택지가 정상 처리되어야 한다")
+
+
+# #13: 신문을 열어도 엔진 state_hash()가 바뀌지 않고, 읽음·새 호·새 판 판별이 정확해야 한다
+func test_13_newspaper_open_keeps_state_hash_and_tracks_unread() -> void:
+	var eng_a := TycoonEngine.new({"seed": 19, "width": 40, "height": 40, "ai_count": 1})
+	var eng_b := TycoonEngine.new({"seed": 19, "width": 40, "height": 40, "ai_count": 1})
+	for _i: int in range(920):
+		eng_a.step_tick()
+		eng_b.step_tick()
+	assert_eq(eng_a.state_hash(), eng_b.state_hash())
+	assert_true(Newspaper.unread(eng_a))
+	assert_true(Newspaper.unread(eng_b))
+
+	var paper := Newspaper.new()
+	add_child_autofree(paper)
+	paper.open(eng_a)
+	assert_eq(eng_a.state_hash(), eng_b.state_hash(), "신문을 열어도 엔진 state_hash()가 달라지면 안 된다")
+	assert_false(Newspaper.unread(eng_a), "열어 본 판의 신문은 읽음 처리되어야 한다")
+	assert_true(Newspaper.unread(eng_b), "열지 않은 판의 신문은 여전히 안 읽음이어야 한다")
+
+	for _i: int in range(920):
+		eng_a.step_tick()
+	assert_true(Newspaper.unread(eng_a), "다음 호가 나오면 다시 안 읽음이 되어야 한다")
+
+	eng_a.new_game({"seed": 19, "width": 40, "height": 40, "ai_count": 1})
+	for _i: int in range(920):
+		eng_a.step_tick()
+	assert_true(Newspaper.unread(eng_a), "새 판의 첫 신문은 옛 판의 읽음 기록에 가려지면 안 된다")
