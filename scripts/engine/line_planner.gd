@@ -37,7 +37,7 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		return _invalid("ERR_SAME_PLACE")
 	var cars: int = int(opts.get("cars", 0))
 	var via: Array = opts.get("via", [])
-	var fast: bool = bool(opts.get("fast", false)) and GameData.FAST_ERA.has(mode)
+	var fast: bool = bool(opts.get("fast", false)) and GameData.FAST_ERA.has(mode) and int(eng.state["era"]) >= int(GameData.FAST_ERA[mode]) and Lands.world(eng) != "space"
 	var is_double: bool = (bool(opts.get("double", false)) or fast) and mode == "rail"
 	var strategy: String = String(opts.get("way", "balanced"))
 	var toward_a: Vector2i = via[0] if not via.is_empty() else b["pos"]

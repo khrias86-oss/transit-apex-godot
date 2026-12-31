@@ -19,13 +19,32 @@ func _init() -> void:
 	visible = false
 
 
+# UI 쪽에서만 읽은 호수를 기억한다. 엔진 상태(state_hash)를 직접 고치지 않기 위해서다.
+static var _read: Dictionary = {}   # TycoonEngine instance_id -> 읽은 최고 호수
+
+
+static func _forget_id(id: int) -> void:
+	_read.erase(id)
+
+
+static func _prune_read() -> void:
+	for k: int in _read.keys():
+		if not is_instance_id_valid(k):
+			_read.erase(k)
+
+
 func open(engine: TycoonEngine, at: int = 0) -> void:
 	eng = engine
 	var issues: Array = Ext.data(eng, "press")["issues"]
 	if issues.is_empty():
 		return
 	_at = clampi(at, 0, issues.size() - 1)
-	Ext.data(eng, "press")["read"] = maxi(int(Ext.data(eng, "press").get("read", 0)), int(issues[_at]["no"]))
+	_prune_read()
+	var id: int = eng.get_instance_id()
+	var clear_cb: Callable = Newspaper._forget_id.bind(id)
+	if not eng.world_rebuilt.is_connected(clear_cb):
+		eng.world_rebuilt.connect(clear_cb, CONNECT_ONE_SHOT)
+	_read[id] = maxi(int(_read.get(id, 0)), int(issues[_at]["no"]))
 	UiKit.clear(self)
 	_draw_page(issues[_at], issues.size())
 	visible = true
@@ -33,7 +52,9 @@ func open(engine: TycoonEngine, at: int = 0) -> void:
 
 static func unread(engine: TycoonEngine) -> bool:
 	var d: Dictionary = Ext.data(engine, "press")
-	return int(d["no"]) > int(d.get("read", 0))
+	var id: int = engine.get_instance_id()
+	var seen: int = maxi(int(_read.get(id, 0)), int(d.get("read", 0)))
+	return int(d["no"]) > seen
 
 
 # 기사 한 편의 제목과 본문. 빈칸을 도시, 회사, 연도로 채운다

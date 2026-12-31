@@ -118,6 +118,7 @@ var _drive: DriveOverlay
 var _perf: Label
 var _portrait: bool = false
 var _modal_is_dilemma: bool = false
+var _modal_dilemma_sig: String = ""
 
 
 func _ready() -> void:
@@ -198,7 +199,18 @@ func bind_engine(eng: TycoonEngine) -> void:
 			refresh_panel())
 	eng.game_ended.connect(func(_i: Dictionary) -> void: show_game_over())
 	eng.revenue_popup.connect(labels.add_popup)
+	eng.world_rebuilt.connect(_on_world_rebuilt)
 	refresh()
+
+
+func _on_world_rebuilt() -> void:
+	# 새 판 시작이나 저장 불러오기 뒤에는 이전 판의 길잡이·선택 사건 창을 정리한다
+	if _modal_is_dilemma:
+		_modal_is_dilemma = false
+		_modal_dilemma_sig = ""
+		_modal.visible = false
+	_goal_sig = ""
+	start_guide(false)
 
 
 # ===== 만들기 =====
@@ -489,12 +501,14 @@ func refresh() -> void:
 		_speed_btns[k].visible = k == 0 or not narrow or k == _last_speed
 	(_speed_btns[0] as Button).icon = UiKit.icon("play" if spd == 0 else "pause")
 	# 선택 사건은 운전이나 노선 계획 중에는 끼어들지 않고 끝난 뒤에 묻는다
-	var waiting: bool = not (st["active_dilemma"] as Dictionary).is_empty()
+	var dilemma: Dictionary = st["active_dilemma"]
+	var waiting: bool = not dilemma.is_empty()
+	if _modal_is_dilemma and (not waiting or _modal_dilemma_sig != var_to_str(dilemma)):
+		_modal_is_dilemma = false
+		_modal_dilemma_sig = ""
+		_modal.visible = false
 	if waiting and not _modal.visible and not title.visible and not story.visible and not paper.visible and not _drive.visible and not _plan.visible:
 		show_dilemma()
-	elif not waiting and _modal_is_dilemma:
-		_modal_is_dilemma = false
-		_modal.visible = false
 	var clear_side: bool = not (_portrait and _panel.visible)   # 세로 화면에서는 창 뒤로 작은 단추가 비친다
 	_paper_btn.visible = clear_side and not _drive.visible and not title.visible and not _plan.visible and Newspaper.unread(engine)
 	_map_btn.visible = clear_side and not _drive.visible and not title.visible and not (_portrait and _plan.visible)
@@ -543,6 +557,10 @@ func start_guide(on: bool) -> void:
 	guide_seen = {}
 	_coach_step = -1
 	_coach.visible = false
+	for k: String in _rail_btns:
+		_rail_btns[k].modulate = Color.WHITE
+	if engine != null:
+		refresh()
 
 
 func _guide_step(delta: float) -> void:
@@ -552,8 +570,7 @@ func _guide_step(delta: float) -> void:
 		guide_at += 1
 		engine.sfx_requested.emit("cash")
 	if guide_at >= Guide.STEPS.size():
-		guide_at = -1
-		_coach.visible = false
+		start_guide(false)
 		toast(tr("UI_GUIDE_DONE"), "goal")
 		return
 	var step: Dictionary = Guide.STEPS[guide_at]
@@ -731,9 +748,12 @@ func set_option(key: String, value: Variant) -> void:
 
 # 언어나 색이 바뀌면 이미 만들어 둔 단추와 글도 새로 쓴다
 func restyle() -> void:
+	quality = Options.quality()
+	is_muted = bool(Options.read("mute"))
 	for k: String in _rail_btns:
 		_rail_btns[k].text = tr("UI_TAB_" + k.to_upper())
 	_goal_sig = ""
+	_coach_step = -1
 	refresh()
 	layout()
 
@@ -777,6 +797,8 @@ func _add_mode_row() -> void:
 		return
 	var picks: Array = []
 	for m: String in ["rail", "road", "truck", "sea", "air", "hyperloop"]:
+		if m == "truck" and Lands.world(engine) == "space":
+			continue
 		if GameData.get_available_vehicles("road" if m == "truck" else m, int(engine.state["era"]), Lands.world(engine)).is_empty():
 			continue
 		if Trials.banned(engine, "player", "road" if m == "truck" else m):
@@ -994,6 +1016,7 @@ func toast(text: String, cat: String = "info") -> void:
 
 func _open_modal(head: String, body: String, buttons: Array, width: float = 330.0) -> void:
 	_modal_is_dilemma = false
+	_modal_dilemma_sig = ""
 	UiKit.clear(_modal_box)
 	var box: PanelContainer = _modal_box.get_parent()
 	box.custom_minimum_size.x = minf(width, get_viewport().get_visible_rect().size.x - 24.0)
@@ -1334,6 +1357,7 @@ func show_dilemma() -> void:
 		_modal_box.add_child(card)
 		_modal_box.move_child(card, 1)
 	_modal_is_dilemma = true
+	_modal_dilemma_sig = var_to_str(d)
 
 
 func show_game_over() -> void:

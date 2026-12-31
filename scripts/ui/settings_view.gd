@@ -7,7 +7,7 @@ extends RefCounted
 static func fill(hud: HudController, out: VBoxContainer) -> void:
 	_pick(out, "UI_S_LANG", [["ko", "한국어"], ["en", "English"]], TranslationServer.get_locale().substr(0, 2), func(v: Variant) -> void: hud.set_option("lang", v))
 	_pick(out, "UI_S_SIZE", [[0, _tr("UI_S_SIZE_0")], [1, _tr("UI_S_SIZE_1")], [2, _tr("UI_S_SIZE_2")]], int(Options.read("size")), func(v: Variant) -> void: hud.set_option("size", v))
-	_pick(out, "UI_S_GFX", [[0, _tr("UI_Q_0")], [1, _tr("UI_Q_1")], [2, _tr("UI_Q_2")]], hud.quality, func(v: Variant) -> void: hud.set_option("quality", v))
+	_pick(out, "UI_S_GFX", [[0, _tr("UI_Q_0")], [1, _tr("UI_Q_1")], [2, _tr("UI_Q_2")]], Options.quality(), func(v: Variant) -> void: hud.set_option("quality", v))
 	_pick(out, "UI_S_FLOW", [[0, _tr("UI_FLOW_0")], [1, _tr("UI_FLOW_1")], [2, _tr("UI_FLOW_2")], [3, _tr("UI_FLOW_3")]], int(Options.read("day_flow")), func(v: Variant) -> void: hud.set_option("day_flow", v))
 	out.add_child(UiKit.label(_tr("UI_S_TAGS"), "Title"))
 	_pick(out, "UI_S_TAG_PLANT", [[0, _tr("UI_TAG_OFF")], [1, _tr("UI_TAG_NAME")], [2, _tr("UI_TAG_MAKES")], [3, _tr("UI_TAG_ALL")]], int(Options.read("tag_plant")), func(v: Variant) -> void: hud.set_option("tag_plant", v))
@@ -20,7 +20,8 @@ static func fill(hud: HudController, out: VBoxContainer) -> void:
 	if OS.has_feature("mobile"):
 		_flag(hud, out, "buzz")
 	out.add_child(UiKit.label(_tr("UI_VOLUME"), "Head"))
-	out.add_child(UiKit.button(_tr("UI_SOUND_OFF") if hud.is_muted else _tr("UI_SOUND_ON"), func() -> void: hud.toggle_mute(), "" if hud.is_muted else "On", "sound"))
+	var muted: bool = bool(Options.read("mute"))
+	out.add_child(UiKit.button(_tr("UI_SOUND_OFF") if muted else _tr("UI_SOUND_ON"), func() -> void: hud.toggle_mute(), "" if muted else "On", "sound"))
 	var lv: Dictionary = Career.d.get("audio", {"music": 0.7, "world": 0.9, "sfx": 0.9})
 	for k: String in ["music", "world", "sfx"]:
 		var name_l: Label = UiKit.label("%s  %d%%" % [_tr("UI_VOL_" + k.to_upper()), roundi(float(lv.get(k, 0.8)) * 100.0)], "")

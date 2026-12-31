@@ -159,7 +159,7 @@ func _connect_signals() -> void:
 		hud.close_panel()
 		_start_tool("line")
 		if not Trials.banned(engine, "player", "road"):
-			_set_line_mode("truck")
+			_set_line_mode("road" if Lands.world(engine) == "space" else "truck")
 		_pick_point(from)
 		_pick_point(to)
 		camera_rig.focus_pair(world_builder.grid_to_world(from.x, from.y), world_builder.grid_to_world(to.x, to.y)))
@@ -218,10 +218,20 @@ func save_now() -> void:
 	_autosave()
 
 
-# 아이디로 받아 온 저장을 펼친다
-func reload_saves() -> void:
+# 경력·설정을 다시 읽었을 때 화면·소리·배율까지 한 번에 맞춘다
+func _apply_loaded_options() -> void:
 	audio_mgr.set_levels(Career.d.get("audio", {}))
 	Options.apply_global()
+	Quality.apply_scale(get_window())
+	hud.quality = Options.quality()
+	Quality.apply(self, hud.quality)
+	hud.is_muted = bool(Options.read("mute"))
+	audio_mgr.muted = hud.is_muted
+
+
+# 아이디로 받아 온 저장을 펼친다
+func reload_saves() -> void:
+	_apply_loaded_options()
 	if FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)
 	_focus_start()
@@ -232,8 +242,7 @@ func reload_saves() -> void:
 func _saves_loaded(ok: bool) -> void:
 	if ok:
 		Career.load_file()
-		audio_mgr.set_levels(Career.d.get("audio", {}))
-		Options.apply_global()
+		_apply_loaded_options()
 		ok = not FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH) or bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
 		_focus_start()
 		hud.restyle()
@@ -482,7 +491,7 @@ func _set_line_mode(mode: String) -> void:
 		return
 	_mode = "road" if mode == "truck" else mode  # 트럭은 도로를 쓰되 화물 차량만 고른다
 	hud.line_mode = mode
-	hud.plan_opts.merge({"spec_id": "", "cars": 0, "count": 0, "platforms": 0, "loops": -1}, true)
+	hud.plan_opts.merge({"fast": false, "spec_id": "", "cars": 0, "count": 0, "platforms": 0, "loops": -1}, true)
 	_via.clear()
 	audio_mgr.play("ui_click")
 	if _to.x >= 0:
