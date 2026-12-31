@@ -247,3 +247,29 @@ func test_16_space_mode_row_hides_duplicate_truck_button() -> void:
 	earth_hud.show_hint("pick")
 	assert_eq(earth_hud._plan_body.find_children("Mode_road", "Button", true, false).size(), 1)
 	assert_eq(earth_hud._plan_body.find_children("Mode_truck", "Button", true, false).size(), 1)
+
+
+# #17b: 우주 해금 경력에서 달을 고른 뒤 초보 경력으로 바뀌면 자유 경영 지도가 balanced로 되돌아가야 한다
+func test_17b_free_play_resets_locked_space_preset_after_career_downgrade() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	var hud: HudController = _make_hud(eng)
+	Career.d["xp"] = Career.xp_for(12)
+	hud.title.open(false, "free")
+	hud.title.cfg["preset"] = "moon"
+	hud.title.cfg["start_era"] = 5
+	hud.title.show_page()
+	assert_eq(String(hud.title.cfg["preset"]), "moon")
+
+	Career.d = Career.FRESH.duplicate(true)
+	hud.title.show_page()
+	assert_eq(String(hud.title.cfg["preset"]), "balanced", "우주 잠긴 경력에서는 달 지도가 balanced로 초기화되어야 한다")
+
+	var started: Array = []
+	hud.title.play_requested.connect(func(c: Dictionary) -> void: started.append(c))
+	for b: Node in hud.title.find_children("*", "Button", true, false):
+		var btn: Button = b as Button
+		if not btn.is_queued_for_deletion() and btn.text == TranslationServer.translate("UI_BEGIN"):
+			btn.pressed.emit()
+			break
+	assert_eq(started.size(), 1)
+	assert_eq(String(started[0]["preset"]), "balanced", "시작 단추로 잠긴 달 지도가 실행되면 안 된다")

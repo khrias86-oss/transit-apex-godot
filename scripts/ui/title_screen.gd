@@ -319,6 +319,9 @@ func _perks_ok() -> Array:
 
 # ===== 자유 경영 =====
 func _free(body: VBoxContainer, s: Vector2) -> void:
+	# 경력이 바뀌어 우주가 다시 잠겼으면 자유 경영 지도 선택도 기본 지도로 되돌린다
+	if not Lands.LIST.has(cfg["preset"]) or (Lands.LIST[cfg["preset"]]["world"] == "space" and not _space_open()):
+		cfg["preset"] = "balanced"
 	body.add_child(UiKit.label(tr("UI_FREE_LAND"), "Head"))
 	var grid := GridContainer.new()
 	grid.columns = 4 if s.x > 900.0 else 2
