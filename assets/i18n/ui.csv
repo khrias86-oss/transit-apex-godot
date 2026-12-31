@@ -350,7 +350,7 @@ UI_RAIL_TUNNEL,철도 터널,Rail tunnel
 UI_ROAD_TUNNEL,도로 터널,Road tunnel
 UI_FAST_ROAD,고속도로,Highway
 UI_FAST_RAIL,고속선로,High-speed
-UI_GAME_NAME,Trans Empire,Trans Empire
+UI_GAME_NAME,TRANSIT APEX,TRANSIT APEX
 UI_TAP_START,눌러서 시작,Tap to start
 UI_BIZ_LAB,연구소,Research lab
 UI_BIZ_STAFF,임원,Executives
@@ -739,3 +739,198 @@ UI_S_GRP_DISPLAY,화면과 조작,Display and controls
 UI_S_GRP_ACCESS,접근성과 절전,Accessibility and battery
 UI_S_GRP_AUDIO,소리와 음악,Sound and music
 UI_S_GRP_DATA,저장과 기타,Saves and more
+Newway Transport,새길운송,Newway Transport
+UI_TAB_COMPANY_SHORT,회사,Firm
+UI_TAB_BIZ_SHORT,사업,Biz
+UI_T_DISPLAY_AUDIO,화면·소리,Display & audio
+UI_HORN,경적,Horn
+UI_INFO_FRONT_DESC,"산업 사슬, 운임, 회사·도시 현황을 한곳에서 살펴봅니다.","Inspect industry chains, fares, companies, and cities."
+UI_INFO_CHAIN_NONE,이 시대의 산업 사슬이 없습니다,No industry chains in this era
+UI_INFO_CHAIN_MAP,지도에 %d / %d단계 공장 있음,%d of %d chain stages on map
+UI_STAGE_RAW,원료,Raw
+UI_STAGE_PROC,가공,Process
+UI_STAGE_FINAL,최종,Final
+UI_INFO_FARE_DETAIL,가장 비싼 짐: %s (%s) · 보조금 %d건,Top demand: %s (%s) · %d subsidy(ies)
+UI_COL_CARGO,화물,Cargo
+UI_COL_1Y,1년비,1y
+UI_INFO_FIRM_DETAIL,지난달 %s · 신용 %s · 노선 %d개 · 차량 %d대,Last mo %s · %s · %d lines · %d vehicles
+UI_BADGE_TRACK_BROKEN,선로 끊김,Track broken
+UI_INFO_HIST_NONE_SHORT,아직 기록이 없습니다.,No events recorded yet.
+UI_INFO_HIST_COUNT,기록 %d건,%d recorded event(s)
+UI_INFO_HIST_EMPTY,표시할 연혁이 없습니다,No history to show
+UI_INFO_TOWNS_LINKED,연결 도시 %d / %d곳,%d of %d cities linked
+UI_INFO_TOWNS_UNLINKED,총 인구 %s · 미연결 최대 도시: %s,Total pop. %s · Largest unlinked: %s
+UI_INFO_TOWNS_ALL_LINKED,총 인구 %s · 모든 도시를 연결했습니다.,Total pop. %s · Every city is linked.
+UI_INFO_TOWNS_FIND,미연결 최대 도시 보기 (%s),Find %s on map
+UI_INFO_STATUS_SUM,노선 %d개 · 누적 수송 %s,%d lines · %s delivered
+UI_INFO_STATUS_LOSS,적자 노선 %d개 · 부속 사업 재산 %s,%d losing line(s) · Side assets %s
+UI_INFO_STATUS_SIDE,부속 사업 재산 %s,Side business assets %s
+UI_INFO_STATUS_ALERT,지난달 손실을 낸 노선이 %d개 있습니다.,%d line(s) lost money last month.
+UI_INFO_LORE_NOW,현재 %d년 · %d시대,Year %d · Era %d
+UI_LINES_EMPTY_HEAD,운행 중인 노선이 없습니다,No active lines yet
+UI_LINES_STAT_BROKEN,끊김 %d,%d broken
+UI_LINES_STAT_JAM,대기 %d,%d jammed
+UI_LINES_STAT_LOSS,적자 %d,%d losing
+UI_LINES_STAT_MIXED,혼성 %d,%d mixed
+UI_LINES_STAT_CROWD,붐비는 역 %d,%d crowded station
+UI_LINES_SUM_ATTN,운행 %d개 · 손볼 곳 먼저 표시,%d lines · Attention needed
+UI_LINES_SUM_OK,노선 %d개 모두 잘 돌아갑니다,All %d lines running well
+UI_LINES_SUM_NET,지난달 노선 순이익 %s,Last month line net %s
+UI_LINES_STATIONS_ATTN,손볼 역 %d곳,%d station(s) need attention
+UI_ST_PLAT_WAIT_PCT,승강장 대기 %d%%,Platform wait %d%%
+UI_ST_WAIT_RATING,대기 %d · 평가 %d점,%d waiting · rating %d
+UI_BADGE_BROKEN,끊김,Broken
+UI_BADGE_PLAT_PCT,승강장 대기 %d%%,Platform %d%%
+UI_BADGE_SIG_PCT,신호 대기 %d%%,Signals %d%%
+UI_BADGE_LOSS,적자,Loss
+UI_BADGE_MIXED,혼성 편성,Mixed
+UI_LOCATE_PLACE,%s 위치 보기,Locate %s
+UI_SELL_OLDEST_ASK,가장 오래된 차량 1대를 팔아 %s를 돌려받습니다. 되돌릴 수 없습니다.,Sell the oldest vehicle for %s. This cannot be undone.
+UI_BUILD_WAY_HEAD,길 놓기 · %d시대,Build ways · Era %d
+UI_CASH_HAVE,보유 자금 %s,Cash %s
+UI_BUILD_STOP_HINT,도시나 공장 옆에 놓으면 손님과 짐을 실어 나릅니다.,Place near cities or plants to gather cargo and riders.
+UI_BUILD_PLANT_HINT,직접 세운 공장은 지분 100%로 시작합니다.,Plants you fund start with 100% ownership.
+UI_BUILD_FIX_UNDO,되돌릴 수 있는 작업 %d건,%d action(s) available to undo
+UI_UNDO_LEFT,%d건 남음,%d left
+UI_NONE,없음,None
+UI_BULLDOZE_NOTE,길·시설 철거,Remove
+UI_CO_FIRST_MONTH,첫 달 결산 전입니다,First month in progress
+UI_CO_VAL_CASH,회사 가치 %s · 가진 돈 %s,Value %s · Cash %s
+UI_CO_SPEEDUP_HINT,빠르기를 올리면 첫 달 실적을 바로 볼 수 있습니다.,Speed up time to view your first monthly results.
+UI_CO_SPEEDUP_BTN,4배속으로 보기,Run at 4x
+UI_CO_FIRST_LINE_HINT,첫 노선을 놓으면 수입과 비용이 기록됩니다.,Build your first line to start earning revenue.
+UI_CO_LOSS_HEAD,지난달 영업 %s 적자,Operating loss %s last month
+UI_CO_TOP_DRAIN,가장 큰 지출: %s,Biggest drain: %s
+UI_CO_LOSING_MORE, · 적자 노선 %d개, · %d losing line(s)
+UI_CO_INVEST_HEAD,영업 %s 흑자 · 투자로 현금 %s,Operating %s · Cash %s after spending
+UI_CO_INVEST_DETAIL,노선은 돈을 벌고 있습니다. 현금이 줄어든 까닭은 %s입니다.,Operations are profitable; cash fell due to %s.
+UI_CO_PROFIT_HEAD,지난달 영업 %s 흑자,Operating profit %s last month
+UI_CO_PROFIT_DETAIL,현금 변동 %s · 신용 등급 %s,Cash change %s · Credit %s
+UI_CO_LOSING_SEC,적자 노선 먼저 보기,Losing lines
+UI_CO_TAP_LINE,눌러서 노선 손보기,Tap to inspect line
+UI_CO_CASH_DELTA,실제 현금 변동,Net cash change
+UI_CO_STAFF_PAY,임원 월급 (부속 사업 포함),Executive pay (in other)
+UI_FIN_WARN_HEAD,재무 주의 · 신용 %s,Finance warning · Rating %s
+UI_FIN_DEBT_INT,총 부채 %s · 월 이자 %s,Total debt %s · Monthly interest %s
+UI_FIN_FREE_HEAD,빚이 없습니다 · 신용 %s,Debt-free · Rating %s
+UI_FIN_FREE_DETAIL,추가 대출 한도 %s (연 %.1f%%),Credit room %s (%.1f%% APR)
+UI_FIN_DEBT_HEAD,총 부채 %s · 월 이자 %s,Debt %s · Interest %s/mo
+UI_FIN_DEBT_DETAIL,신용 등급 %s · 대출 연 %.1f%%,Credit %s · Loan %.1f%% APR
+UI_FIN_LOAN_HINT,$100K 빌릴 때 월 이자 약 -%s (연 %.1f%%),Borrowing $100K adds ~-%s/mo (%.1f%% APR)
+UI_FIN_BOND_HINT,발행 시 월 이자 약 -%s (연 %.1f%% · %d개월 만기),Adds ~-%s/mo interest (%.1f%% APR · %d mo term)
+UI_RIVAL_SOLO,경쟁사 없는 단독 시장입니다,No active rivals on this map
+UI_RIVAL_FIRST,업계 1위 · 가치 %s,#1 in market · Value %s
+UI_RIVAL_LEAD,2위 %s보다 +%s 앞섭니다,Ahead of %s by +%s
+UI_RIVAL_RANK,업계 %d위 / %d사,Rank #%d of %d
+UI_RIVAL_BEHIND,1위 %s보다 -%s 뒤처져 있습니다,Behind %s by -%s
+UI_RIVAL_COMPARE,상세 비교 보기,Compare details
+UI_WORLD_SUB_OPEN,신청 가능한 보조금 %d건,%d open subsidy offer(s)
+UI_WORLD_SUB_ACTIVE,진행 중인 보조금 %d건,%d active subsidy(ies)
+UI_WORLD_NEWS_EMPTY,아직 새 소식이 없습니다.,No news yet.
+UI_BIZ_SIDE_NET,부속 사업 순수익 %s,Side net %s last month
+UI_BIZ_TRANSPORT_FIRST,운송이 본업입니다,Transport comes first
+UI_BIZ_FRONT_DETAIL,부속 사업 자산 %s · 부속 사업은 맡겨 두어도 됩니다.,Side assets %s · Side businesses can run themselves.
+UI_TRADE_NO_GATE,항구나 공항이 없어 수출할 수 없습니다,Build a port or airport to export
+UI_TRADE_BUILD_PORT,항구 짓기,Build port
+UI_TRADE_BUILD_AIRPORT,공항 짓기,Build airport
+UI_TRADE_NO_ACTIVE,진행 중인 수출 계약이 없습니다,No active export contracts
+UI_TRADE_SIGN_HINT,완료 %d건 · 아래 주문에서 계약을 고르세요.,%d completed · Sign an order below.
+UI_TRADE_URGENT,마감 임박 수출 계약이 있습니다,Export deadline approaching
+UI_TRADE_ACTIVE_N,수출 계약 %d건 진행 중,%d active export contract(s)
+UI_TRADE_EARNED,완료 %d건 · 누적 수입 +%s,%d done · Earned +%s
+UI_TRADE_FULL,동시에 진행할 수 있는 계약(최대 4건)이 꽉 찼습니다.,Maximum 4 active contracts reached.
+UI_TRADE_UNIT,개당 $%.0f,$%.0f each
+UI_MFG_EMPTY_HINT,"공장을 직접 세우거나, 지도에서 기존 공장의 지분 50% 이상을 사세요.",Fund a new plant or buy 50%+ stake in an existing plant on the map.
+UI_MFG_FIND_PLANT,지도에서 공장 찾아보기 (%s),Find a plant on map (%s)
+UI_MFG_OWNED_N,내 공장 %d곳 운영 중,%d owned plant(s)
+UI_MFG_RND_NOW,기술 개발 중: %s (%d개월 남음),Researching %s (%d mo left)
+UI_MFG_UNLINKED,가치사슬 미연결 공장 %d곳,%d plant(s) not linked in a chain
+UI_BANK_READY,은행 설립 가능,Ready to open bank
+UI_BANK_NOT_READY,아직 은행을 열 수 없습니다,Bank requirements not met
+UI_BANK_SHORT_WORTH,순자산이 %s 더 필요합니다.,Need %s more net worth.
+UI_BANK_SHORT_CASH,설립 자금이 %s 모자랍니다.,Short by %s in cash.
+UI_BANK_WARN,은행 수익 주의 · 지난달 %s,Bank caution · %s last month
+UI_BANK_WARN_HINT,부실 대출이 늘었습니다. 안전한 대출 태도로 낮춰 보세요.,Bad loans are rising. Consider switching to Safe policy.
+UI_BANK_OPEN_SUM,은행 운영 중 · 자본 %s,Bank open · Capital %s
+UI_BANK_OPEN_DETAIL,지난달 순이익 %s · 태도 %s,Last month %s · Policy %s
+UI_STOCK_SUM,보유 주식 %s · 평가 손익 %s,Shares %s · Unrealized %s
+UI_STOCK_NONE,보유 중인 주식이 없습니다,No shares held yet
+UI_STOCK_DETAIL,실현 손익 %s · 투자 가능 한도 %s,Realized %s · Room %s
+UI_GOODS_USED,창고 %d / %d 묶음 사용 중,Storage %d / %d lots used
+UI_GOODS_FULL,창고가 가득 찼습니다. 팔거나 창고를 늘리세요.,Storage is full. Sell stock or expand storage.
+UI_GOODS_LOW, (저가), (Low)
+UI_GOODS_HIGH, (고가), (High)
+UI_GOODS_SELL_ALL,전량 팔기,Sell all
+UI_LAB_RESEARCHING,연구 중: %s,Researching: %s
+UI_LAB_PROGRESS,%s · 전체 %d / %d 완료,%s · %d / %d complete
+UI_STAFF_EXPIRING,임원 %d명 계약 만료 임박,%d contract(s) expiring soon
+UI_STAFF_EXPIRING_HINT,월급 합계 %s · 아래에서 계약을 연장하세요.,Monthly payroll %s · Renew below.
+UI_STAFF_EMPTY,임원이 아직 없습니다 (0 / 4),No executives hired (0 / 4)
+UI_STAFF_PAY_SUM,월급 합계 %s · %s,Monthly payroll %s · %s
+UI_STAFF_FIRE_ASK,%s 임원을 내보내면 퇴직금 %s가 듭니다.,Letting %s go costs %s in severance.
+UI_ST_BROKEN_HEAD,끊긴 노선이 %d개 있습니다,%d broken line(s) stop here
+UI_ST_BROKEN_DETAIL,선로를 수리할 때까지 이 역의 열차가 서 있습니다.,Trains are stopped until broken tracks are repaired.
+UI_ST_BROKEN_HINT,지도에서 끊긴 선로를 누르거나 노선 창에서 위치를 찾으세요.,Tap the broken track on the map or locate it in Lines.
+UI_ST_NOLINE_HEAD,아직 오가는 노선이 없습니다,No lines stop here yet
+UI_ST_NOLINE_DETAIL,차량이 들러야 손님과 화물이 모입니다.,Passengers and cargo gather once a line serves this station.
+UI_ST_NOLINE_HINT,아래 '여기서 노선'을 눌러 다른 도시나 공장과 이으세요.,Tap 'Line from here' below to connect a city or plant.
+UI_ST_PLAT_FULL_HEAD,승강장이 붐벼 열차가 기다립니다,Platforms are full; trains wait
+UI_ST_PLAT_FULL_DETAIL,승강장 %d / %d 사용 중 · 대기 %d%%,%d / %d platforms in use · %d%% wait
+UI_ST_PLAT_ADD_HINT,아래 '승강장 추가'로 열차가 동시에 서는 자리를 늘리세요.,Use 'Add platform' below so more trains can load at once.
+UI_ST_PLAT_MAX_HINT,승강장이 최대입니다. 노선을 나누거나 열차 수를 줄여 보세요.,Platforms are maxed. Split lines or run fewer trains.
+UI_ST_CROWD_HEAD,대기 %d · 차량이 모자랍니다,%d waiting · Capacity short
+UI_ST_CROWD_DETAIL,역 평가 %d점(주의) · %s 짐이 가장 많이 쌓였습니다.,Rating %d/100 (low) · %s is piling up.
+UI_ST_CROWD_HINT,아래 노선에 차량을 더 넣거나 새 노선을 추가하세요.,Add vehicles to the lines below or open a new line.
+UI_ST_FAIR_HEAD,역 평가 %d점 · 보통,Rating %d/100 · Fair
+UI_ST_GOOD_HEAD,역 평가 %d점 · 잘 돌아갑니다,Rating %d/100 · Running well
+UI_ST_GOOD_DETAIL,노선 %d개 운행 · 대기 %d,%d lines active · %d waiting
+UI_ST_LINE_BROKEN_PFX,끊김 · ,Broken · 
+UI_ST_WEAK_CROWD,기다리는 짐이 쌓여 점수가 깎였습니다. 차량을 늘리세요.,Crowding lowers the rating. Add more capacity.
+UI_ST_WEAK_VISIT,차량이 드물게 들릅니다. 배차를 늘리면 평가가 오릅니다.,Vehicles visit rarely. Run more vehicles for a higher rating.
+UI_ST_WEAK_SPEED,더 빠른 차량으로 바꾸면 평가와 운임이 함께 오릅니다.,Faster vehicles improve both rating and fares.
+UI_PL_LOW_RES_HEAD,매장량이 %d%% 남았습니다,Only %d%% reserves left
+UI_PL_LOW_RES_DETAIL,생산: %s · 하루 %s,Makes %s · %s/day
+UI_PL_LOW_RES_HINT,지분을 확보해 기술에 투자하면 캘 수 있는 양이 늘어납니다.,Buy a stake and invest in tech to uncover more reserves.
+UI_PL_STARVED_HEAD,원료 부족 · 생산이 줄었습니다,Low supply · Output reduced
+UI_PL_STARVED_DETAIL,%s 공급이 끊겨 하루 %s만 만듭니다 (x%.1f).,Missing %s · only %s/day (x%.1f).
+UI_PL_STARVED_HINT,아래 '여기서 노선'으로 %s을(를) 실어 오면 생산이 크게 늡니다.,Use 'Line from here' below to deliver %s and boost output.
+UI_PL_UNLINKED_HEAD,연결된 역이 없습니다 · 하루 %s,No station linked · %s/day
+UI_PL_UNLINKED_DETAIL,%s을(를) 생산합니다. 역을 이으면 화물이 쌓입니다.,Produces %s. Link a station to start shipping.
+UI_PL_UNLINKED_HINT,아래 '여기서 노선'을 눌러 도시나 다음 공장과 이으세요.,Tap 'Line from here' below to connect a city or next plant.
+UI_PL_FAIR_HEAD,원료 보통 %d%% · 하루 %s,Supply %d%% · %s/day
+UI_PL_FAIR_DETAIL,%s 공급을 채우면 최대 x%.1f까지 늘어납니다.,Fill %s supply to reach up to x%.1f output.
+UI_PL_GOOD_HEAD,생산 원활 · 하루 %s,Producing well · %s/day
+UI_PL_GOOD_DETAIL,%s · 기술 %d/%d단계,%s · Tech %d/%d
+UI_MENU,메뉴,Menu
+UI_MAP_LEGEND_YOU,내 차,You
+UI_MAP_LEGEND_AI,경쟁,AI
+UI_MAP_LEGEND_RAIL,선로,Rail
+UI_PER_MO_SHORT,/월,/mo
+UI_STEP_FROM,출발,From
+UI_STEP_TO,도착,To
+UI_STEP_QUOTE,견적,Quote
+UI_STEP_BUILD,짓기,Build
+UI_ERR_SITE_HINT,가까운 빈 땅을 고르거나 다른 수단으로 바꿔 보세요.,Tap nearby open land or switch mode.
+UI_ERR_ROUTE_HINT,"중간 땅을 눌러 돌아가거나 다른 수단을 써 보세요.","Tap land in between to route around, or switch mode."
+UI_ERR_SAME_HINT,도착지를 다른 도시나 공장으로 고르세요.,Pick a different destination.
+UI_TRY_MODE,%s로 바꾸기,Try %s
+UI_PICK_AGAIN,다시 고르기,Pick again
+UI_CASH_SHORT,자금이 %s 모자랍니다.,Short by %s.
+UI_SHORT_COUNT_HINT,차량 수를 줄이면 바로 지을 수 있습니다.,Lower vehicle count to afford it.
+UI_SHORT_COUNT_BTN,1대로 줄이기,Use 1
+UI_SHORT_SINGLE_HINT,단선으로 낮추면 건설비가 크게 줄어듭니다.,Single track cuts build cost.
+UI_SHORT_SINGLE_BTN,단선으로,Single track
+UI_SHORT_LOAN_HINT,대출로 자금을 보태 바로 지을 수 있습니다.,Borrow cash to build now.
+UI_SHORT_ROAD_HINT,도로 노선이 철도보다 훨씬 적게 듭니다.,Road lines cost much less.
+UI_SHORT_ROAD_BTN,버스로 바꾸기,Try bus
+UI_SHORT_FUND_HINT,자금 창에서 대출이나 채권을 확인하세요.,Check Funding for loans or bonds.
+UI_QUOTE_LOSS_WARN,적자가 예상됩니다. 차량 수를 줄이거나 다른 수단을 비교해 보세요.,Projected loss. Try fewer vehicles or another mode.
+UI_COUNT_SHORT,%d대,×%d
+UI_MORE_OPEN,세부,More
+UI_MORE_CLOSE,세부 닫기,Less
+UI_DOUBLE_HINT,기다림 줄임,No wait
+UI_DIRECT_HINT,최단 경로,Direct
+UI_LOOP_HINT,비켜가기,Pass
+UI_GARAGE_SWAP_SHORT,교체 자금이 %s 모자랍니다.,Short by %s to swap all.
+UI_GARAGE_BUY_SHORT,구입 자금이 %s 모자랍니다.,Short by %s to buy.
+UI_SELL_VEH_ASK,%s 차량을 팔아 %s를 돌려받습니다. 되돌릴 수 없습니다.,Sell %s for %s. This cannot be undone.

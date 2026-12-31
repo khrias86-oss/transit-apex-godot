@@ -9,10 +9,6 @@ static func _t(k: String) -> String:
 	return String(TranslationServer.translate(k))
 
 
-static func _l(ko: String, en: String) -> String:
-	return ko if TranslationServer.get_locale().begins_with("ko") else en
-
-
 static func _signed(v: int) -> String:
 	return ("+" if v > 0 else "") + Msg.money(v)
 
@@ -57,42 +53,42 @@ static func station(eng: TycoonEngine, st: Dictionary) -> Array:
 	var icon_name: String
 	var action_hint: String = ""
 	if broken_lines > 0:
-		verdict = _l("끊긴 노선이 %d개 있습니다", "%d broken line(s) stop here") % broken_lines
-		detail = _l("선로를 수리할 때까지 이 역의 열차가 서 있습니다.", "Trains are stopped until broken tracks are repaired.")
+		verdict = _t("UI_ST_BROKEN_HEAD") % broken_lines
+		detail = _t("UI_ST_BROKEN_DETAIL")
 		tone = UiKit.BAD
 		icon_name = "alert"
-		action_hint = _l("지도에서 끊긴 선로를 누르거나 노선 창에서 위치를 찾으세요.", "Tap the broken track on the map or locate it in Lines.")
+		action_hint = _t("UI_ST_BROKEN_HINT")
 	elif lines.is_empty():
-		verdict = _l("아직 오가는 노선이 없습니다", "No lines stop here yet")
-		detail = _l("차량이 들러야 손님과 화물이 모입니다.", "Passengers and cargo gather once a line serves this station.")
+		verdict = _t("UI_ST_NOLINE_HEAD")
+		detail = _t("UI_ST_NOLINE_DETAIL")
 		tone = UiKit.GOLD
 		icon_name = "line"
 		if mine:
-			action_hint = _l("아래 '여기서 노선'을 눌러 다른 도시나 공장과 이으세요.", "Tap 'Line from here' below to connect a city or plant.")
+			action_hint = _t("UI_ST_NOLINE_HINT")
 	elif plat_full:
-		verdict = _l("승강장이 붐벼 열차가 기다립니다", "Platforms are full; trains wait")
-		detail = _l("승강장 %d / %d 사용 중 · 대기 %d%%", "%d / %d platforms in use · %d%% wait") % [used_plats, max_plats, max_plat_pct]
+		verdict = _t("UI_ST_PLAT_FULL_HEAD")
+		detail = _t("UI_ST_PLAT_FULL_DETAIL") % [used_plats, max_plats, max_plat_pct]
 		tone = UiKit.BAD
 		icon_name = "alert"
 		if mine and max_plats < Balance.PLATFORMS_MAX:
-			action_hint = _l("아래 '승강장 추가'로 열차가 동시에 서는 자리를 늘리세요.", "Use 'Add platform' below so more trains can load at once.")
+			action_hint = _t("UI_ST_PLAT_ADD_HINT")
 		else:
-			action_hint = _l("승강장이 최대입니다. 노선을 나누거나 열차 수를 줄여 보세요.", "Platforms are maxed. Split lines or run fewer trains.")
+			action_hint = _t("UI_ST_PLAT_MAX_HINT")
 	elif top_wait >= 140 or score < 35:
-		verdict = _l("대기 %d · 차량이 모자랍니다", "%d waiting · Capacity short") % total_wait
-		detail = _l("역 평가 %d점(주의) · %s 짐이 가장 많이 쌓였습니다.", "Rating %d/100 (low) · %s is piling up.") % [score, Names.cargo(kinds[0]) if not kinds.is_empty() else "–"]
+		verdict = _t("UI_ST_CROWD_HEAD") % total_wait
+		detail = _t("UI_ST_CROWD_DETAIL") % [score, Names.cargo(kinds[0]) if not kinds.is_empty() else "–"]
 		tone = UiKit.BAD
 		icon_name = "alert"
 		if mine:
-			action_hint = _l("아래 노선에 차량을 더 넣거나 새 노선을 추가하세요.", "Add vehicles to the lines below or open a new line.")
+			action_hint = _t("UI_ST_CROWD_HINT")
 	elif score < 60:
-		verdict = _l("역 평가 %d점 · 보통", "Rating %d/100 · Fair") % score
+		verdict = _t("UI_ST_FAIR_HEAD") % score
 		detail = _station_weakest(rp)
 		tone = UiKit.GOLD
 		icon_name = "goal"
 	else:
-		verdict = _l("역 평가 %d점 · 잘 돌아갑니다", "Rating %d/100 · Running well") % score
-		detail = _l("노선 %d개 운행 · 대기 %d", "%d lines active · %d waiting") % [lines.size(), total_wait]
+		verdict = _t("UI_ST_GOOD_HEAD") % score
+		detail = _t("UI_ST_GOOD_DETAIL") % [lines.size(), total_wait]
 		tone = UiKit.GOOD
 		icon_name = "check"
 	out.append(UiKit.summary_card(verdict, detail, tone, icon_name))
@@ -120,7 +116,7 @@ static func station(eng: TycoonEngine, st: Dictionary) -> Array:
 			var badge_txt: String = ""
 			var val_tone: Color = UiKit.TEXT
 			if r["status"] == "broken":
-				badge_txt = _l("끊김 · ", "Broken · ")
+				badge_txt = _t("UI_ST_LINE_BROKEN_PFX")
 				val_tone = UiKit.BAD
 			elif mine and (int(r["last_rev"]) > 0 or int(r["last_cost"]) > 0):
 				val_tone = UiKit.signed_tone(float(r_net))
@@ -176,10 +172,10 @@ static func station(eng: TycoonEngine, st: Dictionary) -> Array:
 
 static func _station_weakest(rp: Dictionary) -> String:
 	if int(rp["crowd"]) <= 0:
-		return _l("기다리는 짐이 쌓여 점수가 깎였습니다. 차량을 늘리세요.", "Crowding lowers the rating. Add more capacity.")
+		return _t("UI_ST_WEAK_CROWD")
 	if int(rp["visit"]) <= 15:
-		return _l("차량이 드물게 들릅니다. 배차를 늘리면 평가가 오릅니다.", "Vehicles visit rarely. Run more vehicles for a higher rating.")
-	return _l("더 빠른 차량으로 바꾸면 평가와 운임이 함께 오릅니다.", "Faster vehicles improve both rating and fares.")
+		return _t("UI_ST_WEAK_VISIT")
+	return _t("UI_ST_WEAK_SPEED")
 
 
 static func _route_severity(eng: TycoonEngine, r: Dictionary) -> int:
@@ -216,33 +212,33 @@ static func plant(eng: TycoonEngine, ind: Dictionary) -> Array:
 	var icon_name: String
 	var hint: String = ""
 	if has_left and mined and left_ratio <= 0.25:
-		verdict = _l("매장량이 %d%% 남았습니다", "Only %d%% reserves left") % roundi(left_ratio * 100.0)
-		detail = _l("생산: %s · 하루 %s", "Makes %s · %s/day") % [_names(ind["produces"]), day_str]
+		verdict = _t("UI_PL_LOW_RES_HEAD") % roundi(left_ratio * 100.0)
+		detail = _t("UI_PL_LOW_RES_DETAIL") % [_names(ind["produces"]), day_str]
 		tone = UiKit.BAD
 		icon_name = "alert"
-		hint = _l("지분을 확보해 기술에 투자하면 캘 수 있는 양이 늘어납니다.", "Buy a stake and invest in tech to uncover more reserves.")
+		hint = _t("UI_PL_LOW_RES_HINT")
 	elif not accepts.is_empty() and s < 0.2:
 		var missing: Array = accepts.filter(func(c: String) -> bool: return PlantTech.fed(ind, c) < 0.25)
 		var miss_names: String = _names(missing if not missing.is_empty() else accepts)
-		verdict = _l("원료 부족 · 생산이 줄었습니다", "Low supply · Output reduced")
-		detail = _l("%s 공급이 끊겨 하루 %s만 만듭니다 (x%.1f).", "Missing %s · only %s/day (x%.1f).") % [miss_names, day_str, PlantTech.supply_mult(ind)]
+		verdict = _t("UI_PL_STARVED_HEAD")
+		detail = _t("UI_PL_STARVED_DETAIL") % [miss_names, day_str, PlantTech.supply_mult(ind)]
 		tone = UiKit.BAD
 		icon_name = "alert"
-		hint = _l("아래 '여기서 노선'으로 %s을(를) 실어 오면 생산이 크게 늡니다.", "Use 'Line from here' below to deliver %s and boost output.") % miss_names
+		hint = _t("UI_PL_STARVED_HINT") % miss_names
 	elif not linked:
-		verdict = _l("연결된 역이 없습니다 · 하루 %s", "No station linked · %s/day") % day_str
-		detail = _l("%s을(를) 생산합니다. 역을 이으면 화물이 쌓입니다.", "Produces %s. Link a station to start shipping.") % _names(ind["produces"])
+		verdict = _t("UI_PL_UNLINKED_HEAD") % day_str
+		detail = _t("UI_PL_UNLINKED_DETAIL") % _names(ind["produces"])
 		tone = UiKit.GOLD
 		icon_name = "line"
-		hint = _l("아래 '여기서 노선'을 눌러 도시나 다음 공장과 이으세요.", "Tap 'Line from here' below to connect a city or next plant.")
+		hint = _t("UI_PL_UNLINKED_HINT")
 	elif not accepts.is_empty() and s < 0.6:
-		verdict = _l("원료 보통 %d%% · 하루 %s", "Supply %d%% · %s/day") % [roundi(s * 100.0), day_str]
-		detail = _l("%s 공급을 채우면 최대 x%.1f까지 늘어납니다.", "Fill %s supply to reach up to x%.1f output.") % [_names(accepts), Balance.SUPPLY_FULL if accepts.size() > 1 else Balance.SUPPLIED_BOOST]
+		verdict = _t("UI_PL_FAIR_HEAD") % [roundi(s * 100.0), day_str]
+		detail = _t("UI_PL_FAIR_DETAIL") % [_names(accepts), Balance.SUPPLY_FULL if accepts.size() > 1 else Balance.SUPPLIED_BOOST]
 		tone = UiKit.GOLD
 		icon_name = "plant"
 	else:
-		verdict = _l("생산 원활 · 하루 %s", "Producing well · %s/day") % day_str
-		detail = _l("%s · 기술 %d/%d단계", "%s · Tech %d/%d") % [_names(ind["produces"]), lv, PlantTech.TOP]
+		verdict = _t("UI_PL_GOOD_HEAD") % day_str
+		detail = _t("UI_PL_GOOD_DETAIL") % [_names(ind["produces"]), lv, PlantTech.TOP]
 		tone = UiKit.GOOD
 		icon_name = "check"
 	out.append(UiKit.summary_card(verdict, detail, tone, icon_name))
