@@ -18,6 +18,7 @@ static func names() -> Array:
 	return [
 		"person_1950_a", "person_1950_b", "person_1950_c", "person_1950_d",
 		"person_mod_a", "person_mod_b", "person_mod_c", "person_mod_d", "person_mod_e", "person_mod_f",
+		"person_space_a", "person_space_b",
 	]
 
 
@@ -57,6 +58,8 @@ static func build(id: String, lod: int) -> MeshKit:
 		"person_mod_d": _person_mod_d(k)
 		"person_mod_e": _person_mod_e(k)
 		"person_mod_f": _person_mod_f(k)
+		"person_space_a": _person_space_a(k)
+		"person_space_b": _person_space_b(k)
 	return k
 
 
@@ -1887,3 +1890,374 @@ static func _person_mod_f(k: MeshKit) -> void:
 	_bar(k, Vector3(dx, d_top, dz - 0.110 * sc), Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz - 0.045 * sc), 0.018 * sc, 0.016 * sc)
 	_bar(k, Vector3(dx, d_top, dz + 0.110 * sc), Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz + 0.045 * sc), 0.018 * sc, 0.016 * sc)
 	_bar(k, Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz - 0.048 * sc), Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz + 0.048 * sc), 0.024 * sc, 0.022 * sc)
+
+
+# =========================================================================
+# 우주복 LOD 1 / 2 공통 간략형(헬멧·바이저·생명유지 배낭 실루엣 유지)
+# =========================================================================
+static func _simple_space_person(k: MeshKit, h: float, suit_col: Color, joint_col: Color, gold_visor: bool, bulky: bool, with_case: bool) -> void:
+	var sc: float = h / 1.75
+	var sh_w: float = (0.258 if bulky else 0.218) * sc
+	var hip_w: float = (0.118 if bulky else 0.100) * sc
+	var y_ankle: float = 0.080 * sc
+	var y_hip: float = h * 0.495
+	var y_chest: float = h * 0.718
+	var y_sh: float = h * 0.794
+	var y_neck: float = h * 0.830
+	var head_r: float = (0.148 if bulky else 0.130) * sc
+	var y_head: float = h - head_r * 1.04
+	var stride: float = 0.72 if bulky else -0.88
+
+	if k.lod >= 2:
+		_fabric(k, suit_col, 0.04)
+		for idx: int in range(2):
+			var s: float = -1.0 if idx == 0 else 1.0
+			var fwd: float = -s * stride
+			_bar(k, Vector3(s * hip_w, y_hip, 0.0), Vector3(s * hip_w, 0.02, fwd * 0.15 * sc), (0.15 if bulky else 0.12) * sc, (0.16 if bulky else 0.13) * sc)
+		k.box(Vector3(sh_w * 2.05, y_sh - y_hip + 0.06 * sc, (0.34 if bulky else 0.26) * sc), Vector3(0.0, (y_sh + y_hip) * 0.5, 0.0), 0.0)
+		for idx: int in range(2):
+			var s: float = -1.0 if idx == 0 else 1.0
+			var af: float = 0.04 if (with_case and s > 0.0) else s * stride * 0.12 * sc
+			_bar(k, Vector3(s * sh_w, y_sh - 0.03 * sc, 0.0), Vector3(s * (sh_w + 0.04 * sc), y_hip, af), (0.11 if bulky else 0.09) * sc, (0.11 if bulky else 0.09) * sc)
+		k.box(Vector3(head_r * 2.0, head_r * 2.0, head_r * 2.0), Vector3(0.0, y_head, 0.0), 0.0)
+		# 생명유지 배낭
+		k.box(Vector3((0.36 if bulky else 0.28) * sc, (0.48 if bulky else 0.36) * sc, (0.20 if bulky else 0.14) * sc), Vector3(0.0, y_chest - 0.04 * sc, (0.26 if bulky else 0.20) * sc), 0.0)
+		# 바이저
+		if gold_visor:
+			k.paint(Color("#c99834"), 0.14, 0.90, 0.02)
+		else:
+			k.glass()
+		k.box(Vector3(head_r * 1.5, head_r * 1.1, head_r * 0.6), Vector3(0.0, y_head + 0.01 * sc, -head_r * 0.85), 0.0)
+		return
+
+	# LOD 1: <= 400 tris
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip, 0.0)
+		var knee := Vector3(s * hip_w, h * 0.270, (fwd * 0.09 - 0.02) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.018 * sc if fwd > 0.0 else 0.0), fwd * 0.17 * sc)
+		_fabric(k, suit_col, 0.04)
+		_limb_loft(k, [hip, knee, ankle], [(0.096 if bulky else 0.078) * sc, (0.082 if bulky else 0.066) * sc, (0.072 if bulky else 0.056) * sc], 5)
+		_fabric(k, joint_col, 0.06)
+		k.box(Vector3((0.135 if bulky else 0.110), 0.080, (0.29 if bulky else 0.25)) * sc, Vector3(ankle.x, maxf(0.040 * sc, ankle.y - 0.040 * sc), ankle.z - 0.03 * sc), 0.0)
+	_fabric(k, suit_col, 0.04)
+	_oval_loft(k, [
+		[y_hip - 0.04 * sc, 0.0, sh_w * 0.96, (0.195 if bulky else 0.155) * sc],
+		[y_chest, 0.0, sh_w * 1.04, (0.205 if bulky else 0.160) * sc],
+		[y_sh + 0.01 * sc, 0.0, sh_w * 0.94, (0.165 if bulky else 0.135) * sc],
+		[y_neck, 0.0, 0.115 * sc, 0.112 * sc],
+	], 6)
+	# livery 1 가슴 포인트 띠 + 생명유지 배낭
+	_coat_livery(k, 1, 1.0, 0.04)
+	k.box(Vector3(sh_w * 1.35, 0.065 * sc, (0.06 if bulky else 0.05) * sc), Vector3(0.0, y_chest + 0.02 * sc, -(0.205 if bulky else 0.160) * sc), 0.0)
+	_fabric(k, suit_col.darkened(0.05), 0.05)
+	k.box(Vector3((0.36 if bulky else 0.27) * sc, (0.48 if bulky else 0.36) * sc, (0.20 if bulky else 0.14) * sc), Vector3(0.0, y_chest - 0.02 * sc, (0.26 if bulky else 0.20) * sc), 0.0)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var carry: bool = with_case and s > 0.0
+		var af: float = 0.06 if carry else s * stride
+		var sh_p := Vector3(s * sh_w, y_sh - 0.04 * sc, 0.0)
+		var elb_p := Vector3(s * (sh_w + 0.04 * sc), h * 0.60, af * 0.08 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + 0.05 * sc), y_hip + 0.03 * sc, af * 0.18 * sc)
+		_fabric(k, suit_col, 0.04)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [(0.070 if bulky else 0.056) * sc, (0.062 if bulky else 0.048) * sc, (0.052 if bulky else 0.042) * sc], 5)
+		_fabric(k, joint_col, 0.05)
+		k.box(Vector3(0.078, 0.085, 0.080) * sc, wr_p + Vector3(0, -0.03 * sc, -0.01 * sc), 0.0)
+	# 목 연결 링 + 헬멧 + 바이저
+	k.steel()
+	k.cyl(0.118 * sc, 0.065 * sc, Vector3(0.0, y_neck + 0.015 * sc, 0.0), "y", 6)
+	_fabric(k, suit_col, 0.04)
+	k.ball(head_r, Vector3(0.0, y_head, 0.0), 6, Vector3(1.0, 1.05, 1.04))
+	if gold_visor:
+		k.paint(Color("#cf9c32"), 0.12, 0.92, 0.02)
+	else:
+		k.glass()
+	k.ball(head_r * 0.80, Vector3(0.0, y_head + 0.005 * sc, -head_r * 0.44), 6, Vector3(1.00, 0.80, 0.74))
+	if with_case:
+		_fabric(k, Color("#4a5564"), 0.05)
+		k.box(Vector3(0.15, 0.28, 0.38) * sc, Vector3(sh_w + 0.10 * sc, y_hip - 0.18 * sc, -0.02 * sc), 0.0)
+
+
+# =========================================================================
+# 11. person_space_a : 월면·궤도 탐사 선외 우주복 (1.84m, 중장비 벌키 체격)
+#     금빛 반사 바이저 헬멧 + 야간 헤드램프 + 금속 목 연결 링 + 가슴 제어 모듈(DCM)
+#     + 주름 관절(어깨·팔꿈치·무릎) + 잠금 손목 링·절연 장갑 + 중장비 월면 부츠
+#     + 대형 PLSS 생명유지 배낭(통신 안테나·산소 탱크 윤곽·livery 1 임무 띠)
+# =========================================================================
+static func _person_space_a(k: MeshKit) -> void:
+	var h: float = 1.84
+	var sc: float = h / 1.75
+	var sh_w: float = 0.256
+	var hip_w: float = 0.118
+	var stride: float = 0.76
+	var suit_col := Color("#e4e7ec")
+	var trim_dark := Color("#363d48")
+	var bellow_col := Color("#c6ccd5")
+	var boot_col := Color("#5b6370")
+
+	var y_ankle: float = 0.082 * sc
+	var y_knee: float = h * 0.272
+	var y_hip: float = h * 0.495
+	var y_waist: float = h * 0.592
+	var y_chest: float = h * 0.716
+	var y_sh: float = h * 0.790
+	var y_neck: float = h * 0.828
+	var head_r: float = 0.146 * sc
+	var y_head: float = h - head_r * 1.04
+
+	if k.lod > 0:
+		_simple_space_person(k, h, suit_col, trim_dark, true, true, false)
+		return
+
+	# === LOD 0 ===
+	# 1. 절연 우주복 다리 + 주름 무릎 관절 + 중장비 월면 부츠(발목 잠금 링 포함)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.03 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.10 - 0.015) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.018 * sc if fwd > 0.0 else 0.0), fwd * 0.175 * sc)
+		_fabric(k, suit_col, 0.05)
+		_limb_loft(k, [hip, knee, ankle], [0.102 * sc, 0.090 * sc, 0.078 * sc], 8)
+		# 무릎 주름 관절 링 2단
+		_fabric(k, bellow_col, 0.06)
+		for dy: float in [-0.025 * sc, 0.025 * sc]:
+			k.cyl(0.094 * sc, 0.024 * sc, knee + Vector3(0, dy, -0.008 * sc), "y", 8)
+		# 발목 금속 링 + 중장비 월면 부츠
+		k.steel()
+		k.cyl(0.080 * sc, 0.026 * sc, ankle + Vector3(0, 0.026 * sc, 0), "y", 8)
+		_shoe(k, ankle, sc, 0.12 if fwd > 0.0 else -0.02, boot_col, Color("#242830"), "space")
+	# 두꺼운 골반 압력 허리 링
+	_fabric(k, suit_col, 0.05)
+	_oval_ring(k, y_hip - 0.04 * sc, y_hip + 0.08 * sc, 0.0, 0.236 * sc, 0.184 * sc, 0.234 * sc, 0.184 * sc, 10)
+	_fabric(k, trim_dark, 0.05)
+	_oval_ring(k, y_waist - 0.024 * sc, y_waist + 0.024 * sc, 0.0, 0.244 * sc, 0.194 * sc, 0.244 * sc, 0.194 * sc, 10)
+
+	# 2. 단단한 상체 압력 셸(HUT, 골반에서 어깨까지 빈틈없이 연결) + livery 1 임무 띠 + 가슴 제어 모듈(DCM) + 야간 상태등
+	_fabric(k, suit_col, 0.04)
+	_oval_loft(k, [
+		[y_hip + 0.03 * sc,   0.002 * sc, 0.230 * sc, 0.180 * sc],
+		[y_waist,             0.002 * sc, 0.234 * sc, 0.186 * sc],
+		[y_chest,             0.000 * sc, 0.258 * sc, 0.205 * sc],
+		[y_sh - 0.018 * sc,   0.002 * sc, sh_w * 1.00, 0.180 * sc],
+		[y_sh + 0.018 * sc,   0.002 * sc, sh_w * 0.78, 0.150 * sc],
+		[y_neck,              0.000 * sc, 0.128 * sc, 0.126 * sc],
+	], 10)
+	# livery 1 가슴/어깨 포인트 띠
+	_coat_livery(k, 1, 1.0, 0.04)
+	_oval_ring(k, y_chest + 0.045 * sc, y_chest + 0.088 * sc, 0.0, 0.260 * sc, 0.204 * sc, 0.254 * sc, 0.194 * sc, 10)
+	# 가슴 디스플레이·제어 모듈(DCM) + 버튼·야간 LED
+	_fabric(k, Color("#cfd5de"), 0.04)
+	k.box(Vector3(0.205, 0.175, 0.088) * sc, Vector3(0.0, y_chest - 0.025 * sc, -0.210 * sc), 0.010 * sc)
+	_fabric(k, trim_dark, 0.05)
+	k.box(Vector3(0.160, 0.052, 0.020) * sc, Vector3(0.0, y_chest + 0.015 * sc, -0.254 * sc), 0.0)
+	k.glow(Color("#4ee8ff"), 0.72, true)
+	k.box(Vector3(0.048, 0.024, 0.016) * sc, Vector3(-0.045 * sc, y_chest - 0.045 * sc, -0.256 * sc), 0.0)
+	k.glow(Color("#ffaa38"), 0.65, true)
+	k.box(Vector3(0.026, 0.024, 0.016) * sc, Vector3(0.048 * sc, y_chest - 0.045 * sc, -0.256 * sc), 0.0)
+
+	# 3. 금속 목 연결 링 + 대형 구형 압력 헬멧 + 금빛 반사 바이저 + 양옆 헤드램프
+	k.steel()
+	_oval_ring(k, y_neck - 0.016 * sc, y_neck + 0.036 * sc, 0.004 * sc, 0.146 * sc, 0.146 * sc, 0.148 * sc, 0.148 * sc, 10)
+	# 흰 압력 헬멧 본체
+	_fabric(k, suit_col, 0.03)
+	k.ball(head_r, Vector3(0.0, y_head, 0.010 * sc), 10, Vector3(1.00, 1.04, 1.04))
+	# 헬멧 정수리 햇빛 가리개 셸(약간 돌출) + livery 1 띠
+	_coat_livery(k, 1, 1.0, 0.04)
+	k.box(Vector3(0.042, 0.028, head_r * 1.35) * sc, Vector3(0.0, y_head + head_r * 0.96, 0.02 * sc), 0.0)
+	# 금빛 금속 반사 바이저(어두운 베젤 안쪽에 금빛 돔이 겹침 없이 앞쪽으로 돌출)
+	_fabric(k, trim_dark, 0.04)
+	k.ball(head_r * 0.86, Vector3(0.0, y_head + 0.004 * sc, -head_r * 0.28), 10, Vector3(1.02, 0.84, 0.56))
+	k.paint(Color("#cf9c32"), 0.12, 0.92, 0.02)
+	k.ball(head_r * 0.78, Vector3(0.0, y_head + 0.004 * sc, -head_r * 0.44), 10, Vector3(0.98, 0.78, 0.68))
+	# 헬멧 양쪽 헤드램프 포드(야간 점등)
+	for s: float in [-1.0, 1.0]:
+		_fabric(k, trim_dark, 0.05)
+		k.box(Vector3(0.042, 0.044, 0.068) * sc, Vector3(s * (head_r + 0.014 * sc), y_head + 0.025 * sc, -0.015 * sc), 0.0)
+		k.glow(Color("#e8f6ff"), 0.78, true)
+		k.cyl(0.016 * sc, 0.016 * sc, Vector3(s * (head_r + 0.014 * sc), y_head + 0.025 * sc, -0.052 * sc), "z", 6)
+
+	# 4. 벌키 우주복 양팔(상박 livery 띠 + 주름 팔꿈치 + 금속 손목 링 + 절연 장갑)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var af: float = s * stride
+		var sh_p := Vector3(s * (sh_w * 0.92), y_sh - 0.048 * sc, 0.004 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.045 * sc), y_waist + 0.025 * sc, af * 0.08 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + 0.055 * sc), y_hip + 0.025 * sc, af * 0.19 * sc - 0.02 * sc)
+		_fabric(k, suit_col, 0.04)
+		k.ball(0.072 * sc, sh_p, 8)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.072 * sc, 0.064 * sc, 0.056 * sc], 8)
+		# 상박 임무 띠(livery 1)
+		var up_mid: Vector3 = sh_p.lerp(elb_p, 0.45)
+		var up_dir: Vector3 = (elb_p - sh_p).normalized()
+		_coat_livery(k, 1, 1.0, 0.04)
+		_limb_loft(k, [up_mid - up_dir * (0.028 * sc), up_mid + up_dir * (0.028 * sc)], [0.074 * sc, 0.072 * sc], 8)
+		# 주름 팔꿈치 관절
+		_fabric(k, bellow_col, 0.05)
+		k.ball(0.068 * sc, elb_p, 7)
+		# 금속 손목 잠금 링 + 두꺼운 절연 장갑
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		k.steel()
+		_limb_loft(k, [wr_p - arm_dir * (0.032 * sc), wr_p], [0.062 * sc, 0.062 * sc], 8)
+		_fabric(k, trim_dark, 0.06)
+		k.ball(0.048 * sc, wr_p + arm_dir * (0.040 * sc), 7, Vector3(0.85, 1.35, 1.05))
+
+	# 5. 대형 PLSS 생명유지 배낭(뒤통수 위까지 솟은 사각 모듈 + 산소 탱크 2기 + livery 띠 + 통신 안테나)
+	var bz: float = 0.275 * sc
+	var by: float = y_chest + 0.015 * sc
+	_fabric(k, suit_col, 0.04)
+	k.box(Vector3(0.365, 0.515, 0.195) * sc, Vector3(0.0, by, bz), 0.018 * sc)
+	# 배낭 상단 보호 턱 + livery 1 가로 띠 + 하단 냉각 그릴
+	_coat_livery(k, 1, 1.0, 0.04)
+	k.box(Vector3(0.372, 0.062, 0.202) * sc, Vector3(0.0, by + 0.135 * sc, bz), 0.0)
+	_fabric(k, bellow_col, 0.05)
+	for sx: float in [-0.095 * sc, 0.095 * sc]:
+		k.cyl(0.062 * sc, 0.340 * sc, Vector3(sx, by - 0.035 * sc, bz + 0.075 * sc), "y", 8)
+	_fabric(k, trim_dark, 0.06)
+	k.box(Vector3(0.240, 0.085, 0.025) * sc, Vector3(0.0, by - 0.175 * sc, bz + 0.098 * sc), 0.0)
+	# 왼쪽 상단 통신 안테나 + 끝단 작은 야간 표식등
+	k.steel()
+	k.cyl(0.008 * sc, 0.320 * sc, Vector3(-0.135 * sc, by + 0.405 * sc, bz + 0.020 * sc), "y", 6)
+	k.glow(Color("#ff5238"), 0.72, true)
+	k.ball(0.015 * sc, Vector3(-0.135 * sc, by + 0.570 * sc, bz + 0.020 * sc), 5)
+
+
+# =========================================================================
+# 12. person_space_b : 기지 활동 경량 우주복 (1.72m, 민첩한 슬림 체격)
+#     유선형 파노라마 유리 바이저 헬멧 + 양볼 작업등 + 실버·차콜 분할 수트
+#     + livery 1 어깨·가슴 패널 + 슬림 이중 공기팩 + 오른손 밀폐 시료 운반함
+# =========================================================================
+static func _person_space_b(k: MeshKit) -> void:
+	var h: float = 1.72
+	var sc: float = h / 1.75
+	var sh_w: float = 0.214
+	var hip_w: float = 0.098
+	var stride: float = -0.92
+	var suit_col := Color("#cfd6e0")
+	var flex_col := Color("#2f3640")
+	var boot_col := Color("#3a4350")
+	var case_col := Color("#546270")
+
+	var y_ankle: float = 0.074 * sc
+	var y_knee: float = h * 0.276
+	var y_hip: float = h * 0.502
+	var y_waist: float = h * 0.598
+	var y_chest: float = h * 0.726
+	var y_sh: float = h * 0.802
+	var y_neck: float = h * 0.836
+	var head_r: float = 0.128 * sc
+	var y_head: float = h - head_r * 1.06
+
+	if k.lod > 0:
+		_simple_space_person(k, h, suit_col, flex_col, false, false, true)
+		return
+
+	# === LOD 0 ===
+	# 1. 분할 패널 경량 수트 다리 + 무릎 보호대 + 자석 접지 부츠
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.10 - 0.02) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.018 * sc if fwd > 0.0 else 0.0), fwd * 0.19 * sc)
+		_fabric(k, suit_col, 0.04)
+		_limb_loft(k, [hip, knee, ankle], [0.084 * sc, 0.068 * sc, 0.056 * sc], 8)
+		# 무릎 보호 패드
+		_fabric(k, flex_col, 0.05)
+		k.box(Vector3(0.088, 0.095, 0.050) * sc, knee + Vector3(0, 0, -0.055 * sc), 0.0)
+		_shoe(k, ankle, sc, 0.14 if fwd > 0.0 else -0.02, boot_col, Color("#1b1f26"), "boot")
+	# 차콜 유연 골반·허리 유틸리티 벨트 + 왼쪽 소형 장비 파우치
+	_fabric(k, flex_col, 0.05)
+	_oval_ring(k, y_hip - 0.03 * sc, y_hip + 0.08 * sc, 0.0, 0.184 * sc, 0.138 * sc, 0.184 * sc, 0.140 * sc, 10)
+	_oval_ring(k, y_waist - 0.024 * sc, y_waist + 0.024 * sc, 0.0, 0.198 * sc, 0.154 * sc, 0.198 * sc, 0.154 * sc, 10)
+	k.steel()
+	k.box(Vector3(0.056, 0.042, 0.022) * sc, Vector3(0.0, y_waist, -0.156 * sc), 0.0)
+	_fabric(k, case_col, 0.05)
+	k.box(Vector3(0.052, 0.100, 0.088) * sc, Vector3(-0.208 * sc, y_waist - 0.01 * sc, 0.01 * sc), 0.0)
+
+	# 2. 슬림 유선형 상체(골반에서 어깨까지 빈틈없이 연결) + livery 1 가슴·어깨 아머 패널 + 야간 상태 바
+	_fabric(k, suit_col, 0.04)
+	_oval_loft(k, [
+		[y_hip + 0.03 * sc,   0.002 * sc, 0.180 * sc, 0.138 * sc],
+		[y_waist,             0.002 * sc, 0.186 * sc, 0.144 * sc],
+		[y_chest,             0.000 * sc, 0.212 * sc, 0.154 * sc],
+		[y_sh - 0.020 * sc,   0.002 * sc, sh_w * 0.98, 0.132 * sc],
+		[y_sh + 0.012 * sc,   0.002 * sc, sh_w * 0.72, 0.108 * sc],
+		[y_neck,              0.000 * sc, 0.104 * sc, 0.102 * sc],
+	], 10)
+	# livery 1 가슴 V자 아머 + 어깨 패드
+	_coat_livery(k, 1, 1.0, 0.04)
+	k.box(Vector3(0.240, 0.115, 0.052) * sc, Vector3(0.0, y_chest + 0.030 * sc, -0.138 * sc), 0.010 * sc)
+	for s: float in [-1.0, 1.0]:
+		k.at(Vector3(s * (sh_w * 0.88), y_sh - 0.020 * sc, 0.0), Vector3(0.0, 0.0, -s * 0.35))
+		k.box(Vector3(0.110, 0.044, 0.145) * sc, Vector3.ZERO, 0.0)
+		k.home()
+	# 가슴 중앙 발광 상태 바
+	k.glow(Color("#58f0c8"), 0.75, true)
+	k.box(Vector3(0.088, 0.018, 0.014) * sc, Vector3(0.0, y_chest + 0.035 * sc, -0.166 * sc), 0.0)
+
+	# 3. 금속 목 링 + 유선형 실버 헬멧 + 넓은 다크 유리 파노라마 바이저 + 양볼 LED
+	k.steel()
+	_oval_ring(k, y_neck - 0.012 * sc, y_neck + 0.026 * sc, 0.0, 0.112 * sc, 0.112 * sc, 0.116 * sc, 0.116 * sc, 10)
+	_fabric(k, suit_col, 0.03)
+	k.ball(head_r, Vector3(0.0, y_head, 0.010 * sc), 10, Vector3(0.96, 1.06, 1.08))
+	# 넓은 곡선 유리 바이저(glass() 재질) + livery 1 턱 가드
+	k.glass()
+	k.ball(head_r * 0.86, Vector3(0.0, y_head + 0.010 * sc, -head_r * 0.34), 10, Vector3(0.98, 0.86, 0.82))
+	_coat_livery(k, 1, 1.0, 0.04)
+	k.box(Vector3(0.115, 0.044, 0.068) * sc, Vector3(0.0, y_head - head_r * 0.68, -head_r * 0.68), 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.glow(Color("#9aeaff"), 0.72, true)
+		k.cyl(0.013 * sc, 0.016 * sc, Vector3(s * head_r * 0.82, y_head - 0.015 * sc, -head_r * 0.56), "z", 6)
+
+	# 4. 슬림 우주복 양팔 + 차콜 팔꿈치·손목 커프 + 장갑(오른손은 밀폐 시료 운반함)
+	var hand_r := Vector3.ZERO
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var carry: bool = (s > 0.0)
+		var af: float = 0.05 if carry else s * stride
+		var sh_p := Vector3(s * (sh_w * 0.88), y_sh - 0.048 * sc, 0.004 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.028 * sc), y_waist + 0.03 * sc, af * 0.08 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + (0.042 if carry else 0.028) * sc), y_hip + (0.008 if carry else 0.025) * sc, af * 0.21 * sc - (0.01 * sc if carry else 0.02 * sc))
+		_fabric(k, suit_col, 0.04)
+		k.ball(0.052 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.054 * sc, 0.046 * sc, 0.042 * sc], 8)
+		var elb_dir: Vector3 = (wr_p - sh_p).normalized()
+		_fabric(k, flex_col, 0.05)
+		_limb_loft(k, [elb_p - elb_dir * (0.022 * sc), elb_p + elb_dir * (0.022 * sc)], [0.053 * sc, 0.053 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		_coat_livery(k, 1, 1.0, 0.04)
+		_limb_loft(k, [wr_p - arm_dir * (0.034 * sc), wr_p], [0.047 * sc, 0.047 * sc], 8)
+		_fabric(k, flex_col, 0.05)
+		var h_pos: Vector3 = wr_p + arm_dir * (0.032 * sc)
+		k.ball(0.038 * sc, h_pos, 7, Vector3(0.80, 1.35, 1.00))
+		if carry:
+			hand_r = h_pos
+
+	# 5. 컴팩트 유선형 이중 공기팩(등) + 오른손 밀폐 시료 운반함
+	var bz: float = 0.205 * sc
+	var by: float = y_chest - 0.015 * sc
+	_fabric(k, suit_col.darkened(0.06), 0.04)
+	k.box(Vector3(0.260, 0.365, 0.125) * sc, Vector3(0.0, by, bz), 0.014 * sc)
+	_fabric(k, flex_col, 0.05)
+	for sx: float in [-0.072 * sc, 0.072 * sc]:
+		k.cyl(0.044 * sc, 0.310 * sc, Vector3(sx, by - 0.01 * sc, bz + 0.045 * sc), "y", 8)
+	k.glow(Color("#58f0c8"), 0.72, true)
+	k.box(Vector3(0.110, 0.020, 0.016) * sc, Vector3(0.0, by + 0.125 * sc, bz + 0.064 * sc), 0.0)
+
+	# 오른손 밀폐 시료 운반함(금속 프레임 + 손잡이 + 청록 상태등)
+	var cx: float = hand_r.x + 0.022 * sc
+	var cy: float = hand_r.y - 0.195 * sc
+	var cz: float = hand_r.z - 0.010 * sc
+	_fabric(k, case_col, 0.05)
+	k.box(Vector3(0.155, 0.275, 0.385) * sc, Vector3(cx, cy, cz), 0.012 * sc)
+	_coat_livery(k, 1, 1.0, 0.04)
+	k.box(Vector3(0.164, 0.036, 0.392) * sc, Vector3(cx, cy, cz), 0.0)
+	k.steel()
+	var c_top: float = cy + 0.138 * sc
+	_bar(k, Vector3(cx, c_top, cz - 0.065 * sc), Vector3(hand_r.x, hand_r.y - 0.008 * sc, cz - 0.048 * sc), 0.018 * sc, 0.018 * sc)
+	_bar(k, Vector3(cx, c_top, cz + 0.065 * sc), Vector3(hand_r.x, hand_r.y - 0.008 * sc, cz + 0.048 * sc), 0.018 * sc, 0.018 * sc)
+	_bar(k, Vector3(hand_r.x, hand_r.y - 0.008 * sc, cz - 0.052 * sc), Vector3(hand_r.x, hand_r.y - 0.008 * sc, cz + 0.052 * sc), 0.024 * sc, 0.022 * sc)
+	k.glow(Color("#4ee8ff"), 0.80, true)
+	k.box(Vector3(0.168, 0.024, 0.045) * sc, Vector3(cx, cy + 0.075 * sc, cz - 0.115 * sc), 0.0)

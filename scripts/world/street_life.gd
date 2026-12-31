@@ -8,6 +8,7 @@ const REACH: float = 95.0
 const CARS: Dictionary = {1: ["car_1950", "car_1950", "car_1950", "car_1950_pickup", "car_1950_van", "moto_a"], 2: ["car_1975", "car_1975", "car_1975", "car_1975_taxi", "car_1950_van", "car_1950_pickup", "moto_a"], 3: ["car_2000", "car_2000", "car_2000_suv", "car_2000_van", "car_1975_taxi", "car_1975", "moto_a"], 4: ["car_2020", "car_2020_ev", "car_2020", "car_2020_ev", "car_2000_suv", "car_2000_van", "car_1975_taxi", "moto_a"]}
 const PAINTS: Array = ["#7f1d1d", "#1e3a5f", "#e7e5dc", "#1c1f22", "#6b7075", "#2f5d4a", "#b08d57", "#8fa7b5"]
 const COATS: Array = ["#8a3b32", "#2e4a6b", "#c9b48a", "#3b3f46", "#5a7a56", "#a56a3a", "#6b4a78", "#d8d4c8"]
+const SPACE_ACCENTS: Array = ["#c63d28", "#2d6896", "#c48a2a", "#2e7a68", "#6b4a8c", "#9da4b0"]
 const CAR_SPEED: float = 2.7       # 시속 약 39km
 const WALK_SPEED: float = 0.36     # 시속 약 5km
 
@@ -30,10 +31,11 @@ func clear() -> void:
 		node.queue_free()
 	_nodes.clear()
 	_sets.clear()
+	PeopleModels.forget()
 
 
 func _process(delta: float) -> void:
-	if world == null or world.engine == null or world.engine.state.is_empty() or Lands.world(world.engine) == "space":
+	if world == null or world.engine == null or world.engine.state.is_empty():
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam == null:
@@ -68,7 +70,7 @@ func _choose_towns(cam: Camera3D) -> void:
 	var keep: Dictionary = {}
 	for e: Array in near.slice(0, 2):
 		var town: Dictionary = e[1]
-		var sig: int = hash([town["roads"], world.engine.state["era"], world.engine.infra_version])
+		var sig: int = hash([town["roads"], world.engine.state["era"], world.engine.infra_version, Lands.world(world.engine)])
 		if not _towns.has(town["id"]) or _towns[town["id"]]["sig"] != sig:
 			_towns[town["id"]] = _populate(town, sig, _towns.get(town["id"], {}))
 		keep[town["id"]] = true
@@ -93,21 +95,28 @@ func _populate(town: Dictionary, sig: int, old: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([town["id"], tiles.size()])
 	var light: float = 0.5 if OS.has_feature("web") else 1.0
-	var kinds: Array = CARS[clampi(int(world.engine.state["era"]), 1, 4)]
-	# 길이 바뀌어도 달리던 차와 사람은 그 자리에서 계속 간다
+	var space: bool = Lands.world(world.engine) == "space"
+	var era: int = clampi(int(world.engine.state["era"]), 1, 5)
+	var kinds: Array = [] if space else CARS[clampi(era, 1, 4)]
+	var people_pool: Array = PeopleModels.pool_for(era, space)
+	var coat_palette: Array = SPACE_ACCENTS if space else COATS
+	# 길이 바뀌어도 달리던 차와 사람은 그 자리에서 계속 간다(시대·행성이 바뀌면 새 옷차림으로 교체)
 	var used: Dictionary = {}
 	for kind: String in ["cars", "people"]:
+		var allowed: Array = kinds if kind == "cars" else people_pool
 		for a: Dictionary in old.get(kind, []):
-			if tiles.has(a["tile"]) and _dirs(a["tile"]).has(a["out"]):
+			if tiles.has(a["tile"]) and _dirs(a["tile"]).has(a["out"]) and allowed.has(a["model"]):
 				out[kind].append(a)
 				used[[a["tile"], a["in"]]] = true
-	for i: int in range(int(minf(tiles.size() * 0.85, 100.0) * light) - (out["cars"] as Array).size()):
-		var fresh: Dictionary = _agent(rng, tiles, kinds[rng.randi() % kinds.size()], Color(PAINTS[rng.randi() % PAINTS.size()]), 1.0, 0.56, CAR_SPEED * rng.randf_range(0.8, 1.15))
-		if not used.has([fresh["tile"], fresh["in"]]):
-			used[[fresh["tile"], fresh["in"]]] = true
-			out["cars"].append(fresh)
-	for i: int in range(int(minf(tiles.size() * 1.6, 110.0) * light) - (out["people"] as Array).size()):
-		out["people"].append(_agent(rng, tiles, ["walker_a", "walker_b", "walker_d", "walker_e", "walker_a", "walker_c"][rng.randi() % 6], Color(COATS[rng.randi() % COATS.size()]), 1.0 if rng.randf() < 0.5 else -1.0, rng.randf_range(1.42, 1.86), WALK_SPEED * rng.randf_range(0.75, 1.25)))
+	if not space:
+		for i: int in range(int(minf(tiles.size() * 0.85, 100.0) * light) - (out["cars"] as Array).size()):
+			var fresh: Dictionary = _agent(rng, tiles, kinds[rng.randi() % kinds.size()], Color(PAINTS[rng.randi() % PAINTS.size()]), 1.0, 0.56, CAR_SPEED * rng.randf_range(0.8, 1.15))
+			if not used.has([fresh["tile"], fresh["in"]]):
+				used[[fresh["tile"], fresh["in"]]] = true
+				out["cars"].append(fresh)
+	var want_people: int = int(minf(tiles.size() * (0.9 if space else 1.6), 48.0 if space else 110.0) * light)
+	for i: int in range(want_people - (out["people"] as Array).size()):
+		out["people"].append(_agent(rng, tiles, people_pool[rng.randi() % people_pool.size()], Color(coat_palette[rng.randi() % coat_palette.size()]), 1.0 if rng.randf() < 0.5 else -1.0, rng.randf_range(1.42, 1.86), WALK_SPEED * rng.randf_range(0.75, 1.25)))
 	return out
 
 
@@ -285,7 +294,8 @@ func _ready_set(id: String) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
-	mm.mesh = ModelLib.mesh(id, 1 if OS.has_feature("web") else 0)
+	var lod: int = 1 if OS.has_feature("web") else 0
+	mm.mesh = PeopleModels.mesh(id, lod) if PeopleModels.has_model(id) else ModelLib.mesh(id, lod)
 	mm.instance_count = 160
 	for i: int in range(160):
 		mm.set_instance_color(i, Color.WHITE)
