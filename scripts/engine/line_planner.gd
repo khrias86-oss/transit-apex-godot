@@ -36,23 +36,45 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 	if a["pos"] == b["pos"]:
 		return _invalid("ERR_SAME_PLACE")
 	var cars: int = int(opts.get("cars", 0))
-	# 승강장은 이 노선에서 가장 긴 열차가 들어갈 길이로 놓는다
-	var length: int = 1
-	if (mode == "rail" or mode == "hyperloop") and is_big(eng):
-		for s: Dictionary in specs:
-			length = maxi(length, int(GameData.consist(s, cars)["tiles"]))
 	var via: Array = opts.get("via", [])
 	var fast: bool = bool(opts.get("fast", false)) and GameData.FAST_ERA.has(mode)
 	var is_double: bool = (bool(opts.get("double", false)) or fast) and mode == "rail"
-	var best: Dictionary = {}
-	var fail: Dictionary = _invalid("ERR_NO_SITE")
+	var strategy: String = String(opts.get("way", "balanced"))
 	var toward_a: Vector2i = via[0] if not via.is_empty() else b["pos"]
 	var toward_b: Vector2i = via[-1] if not via.is_empty() else a["pos"]
+	var reach: int = BuildSystem.reach_of(eng, kind)
+	# 후보 차량마다 자기 편성 길이에 맞는 역 자리와 선로를 찾아 미리보기(spec_id="")와 실제 건설(spec_id 지정)이 일치하게 한다
+	var layouts: Dictionary = {}
+	var fail: Dictionary = _invalid("ERR_NO_SITE")
+	var pick: Dictionary = {}
+	for spec: Dictionary in specs:
+		var length: int = int(GameData.consist(spec, cars)["tiles"]) if (mode == "rail" or mode == "hyperloop") and is_big(eng) else 1
+		if not layouts.has(length):
+			layouts[length] = _find_layout(eng, cid, mode, kind, a, b, toward_a, toward_b, via, is_double, strategy, fast, length, reach)
+		var lay: Dictionary = layouts[length]
+		if not lay["ok"]:
+			fail = lay["fail"]
+			continue
+		var best: Dictionary = lay["best"]
+		var usable: Array = (lay["flows"] as Array).filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
+		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable)
+		# 5년 동안 남는 돈이 가장 많은 차량을 고른다(역·선로 길이가 달라질 수 있으므로 총건설비를 반영한다)
+		_add_extras(eng, cid, q, int(opts.get("platforms", 0)), int(opts.get("loops", 0)))
+		q["worth"] = int(q["net"]) * 60 - int(q["total_cost"])
+		if pick.is_empty() or int(q["worth"]) > int(pick["worth"]):
+			pick = q
+	return fail if pick.is_empty() else pick
+
+
+# 주어진 역 길이에 맞춰 역 후보와 선로를 고르고 화물 흐름까지 함께 구한다.
+static func _find_layout(eng: TycoonEngine, cid: String, mode: String, kind: String, a: Dictionary, b: Dictionary, toward_a: Vector2i, toward_b: Vector2i, via: Array, is_double: bool, strategy: String, fast: bool, length: int, reach: int) -> Dictionary:
+	var best: Dictionary = {}
+	var fail: Dictionary = _invalid("ERR_NO_SITE")
 	for sa: Dictionary in _sites(eng, cid, kind, a, toward_a, length):
 		for sb: Dictionary in _sites(eng, cid, kind, b, toward_b, length):
 			if sa["pos"] == sb["pos"] or _overlap(sa["cells"], sb["cells"]):
 				continue
-			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double, String(opts.get("way", "balanced")), fast)
+			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double, strategy, fast)
 			if not way["valid"]:
 				fail = way
 				continue
@@ -64,18 +86,9 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 			if best.is_empty() or rank < float(best["rank"]):
 				best = {"site_a": sa, "site_b": sb, "way": way, "infra_cost": total, "rank": rank}
 	if best.is_empty():
-		return fail
-	var pick: Dictionary = {}
-	var flows: Array = _flows(eng, cid, best["site_a"]["cells"], best["site_b"]["cells"], BuildSystem.reach_of(eng, kind))
-	for spec: Dictionary in specs:
-		var usable: Array = flows.filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
-		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable)
-		# 5년 동안 남는 돈이 가장 많은 차량을 고른다
-		_add_extras(eng, cid, q, int(opts.get("platforms", 0)), int(opts.get("loops", 0)))
-		q["worth"] = int(q["net"]) * 60 - int(q["vehicle_cost"])
-		if pick.is_empty() or int(q["worth"]) > int(pick["worth"]):
-			pick = q
-	return pick
+		return {"ok": false, "fail": fail}
+	var flows: Array = _flows(eng, cid, best["site_a"]["cells"], best["site_b"]["cells"], reach)
+	return {"ok": true, "best": best, "flows": flows}
 
 
 # 승강장과 교행지 값을 견적에 더한다
