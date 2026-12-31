@@ -1,4 +1,4 @@
-# 카드 줄: ID 모델 시간제한. 위에서부터 차례로 시작한다. 이미 시작한 것은 건너뛴다
+# 카드 줄: ID 모델 시간제한 [먼저 끝나 합쳐져야 할 카드들]. 위에서부터 차례로 시작한다. 이미 시작한 것은 건너뛴다
 # 한꺼번에 일곱 장을 돌리면 저마다 읽기만 하다 한도가 찬다. 네 장씩 끝까지 하게 한다(ag-work/SLOTS)
 K1 gemini-4-neon-high 90m
 K2 gemini-4-neon-medium 60m
@@ -10,7 +10,13 @@ H1 gemini-4-neon-high 120m
 D1 gemini-4-neon-high 120m
 X1 gemini-4-neon-high 120m
 X2 gemini-4-neon-high 120m
-X3 gemini-4-neon-high 120m
+U1 gemini-4-neon-high 120m
+X3 gemini-4-neon-high 120m X2
+U2 gemini-4-neon-high 120m U1,X3
+U3 gemini-4-neon-high 120m U2
+U4 gemini-4-neon-high 120m U3
+U5 gemini-4-neon-high 120m U4
+U6 gemini-4-neon-high 120m U5
 X4 gemini-4-neon-high 130m
 B9 gemini-4-neon-high 130m
 I5 gemini-4-neon-high 130m
@@ -19,4 +25,4 @@ P9 gemini-4-neon-high 110m
 V9 gemini-4-neon-high 120m
 L1 gemini-4-neon-medium 60m
 X5 gemini-4-neon-high 120m
-R3 gemini-4-neon-high 80m
+R3 gemini-4-neon-high 80m X4,U5

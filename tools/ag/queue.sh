@@ -18,7 +18,9 @@ gather() {
   [ -n "$(git -C "$W/$1" status --porcelain --untracked-files=no 2>/dev/null)" ] && return
   git -C "$N" merge-base --is-ancestor "ag-$1" HEAD && return
   echo "$1" >> "$DONE"
-  if ! git -C "$N" merge -q --no-ff --no-commit "ag-$1" >/dev/null 2>&1; then git -C "$N" merge --abort 2>/dev/null; say "$1 합치지 못함(부딪침)"; return; fi
+  # 모형 파일과 보고만 바꾼 카드는 새로 늘린 쪽을 고른다
+  side=""; git -C "$N" diff --name-only "HEAD...ag-$1" | grep -qv "^scripts/models/\|^docs/" || side="-X theirs"
+  if ! git -C "$N" merge -q --no-ff --no-commit $side "ag-$1" >/dev/null 2>&1; then git -C "$N" merge --abort 2>/dev/null; say "$1 합치지 못함(부딪침)"; return; fi
   if (cd "$N" && bash tools/ag/test.sh > "/tmp/ag-next-$1.log" 2>&1) && ! grep -q "SCRIPT ERROR\|Parse Error" "/tmp/ag-next-$1.log"; then
     git -C "$N" commit -qm "모음: $1" && push next && say "$1 합침"
   else git -C "$N" merge --abort; say "$1 시험에 떨어져 합치지 않음"; fi
@@ -64,9 +66,11 @@ while [ ! -f "$W/STOP" ]; do
   fi
   held=""
   if [ "$run" -lt "$SLOTS" ] && [ "$now" -ge "$(cat "$W/UNTIL" 2>/dev/null || echo 0)" ]; then
-    while read -r id model limit; do
+    while read -r id model limit need; do
       case "$id" in ""|"#"*) continue;; esac
       grep -qx "$id" "$ST" && continue
+      wait=""; for n in ${need//,/ }; do git merge-base --is-ancestor "refs/heads/ag-$n" ag-next 2>/dev/null && grep -qx "$n" "$DONE" || wait=1; done
+      [ -z "$wait" ] || continue
       conv=$(cat "$W/conv/$id" 2>/dev/null); more=""; [ -n "$conv" ] && more="한도가 차서 끊겼다가 다시 풀렸다. 작업 폴더에 남은 것을 확인하고 하던 일을 끝까지 이어서 한다."
       echo "$id" >> "$ST"; say "$id 시작 ($model)${conv:+ 이어서}"
       (CONV="$conv" LIMIT="$limit" bash tools/ag/run.sh "$id" "$model" "$more" > "/tmp/ag-$id.log" 2>&1 &)
