@@ -500,9 +500,9 @@ UI_N_PLATFORM,승강장 %d개,%d platforms
 UI_N_LOOP,교행지 %d곳,%d passing loops
 UI_ADD_LOOP,교행지 한 곳 놓기 (%s),Add loop (%s)
 UI_ADD_LOOP_B,외길이 가장 긴 곳 가운데에 두 열차가 비켜 갈 수 있는 짧은 복선을 놓습니다. 달리던 열차는 멈추지 않습니다.,Lays a short double track in the middle of the longest single stretch so two trains can pass. Trains keep running.
-UI_CARRY,이 회사로 이어서,Continue company
+UI_CARRY,회사 이어서 도전,Keep company
 UI_CARRY_B,노선과 돈은 그대로 두고 더 높은 과제에 도전합니다.,Keep your lines and cash for harder missions.
-UI_CARRY_GOALS,이어서 하면 받는 과제,Missions if continued
+UI_CARRY_GOALS,회사 이어서 도전 과제,Keep-company goals
 UI_FRESH,새 판,Fresh start
 UI_W_NEWS,소식,News
 UI_W_INFO,자료실,Library
@@ -673,7 +673,7 @@ UI_INTRO_1,"1950년, 증기기관차 한 대로 시작합니다",1950. It starts
 UI_INTRO_2,땅과 바다와 하늘을 하나로 잇고,"Link land, sea and sky"
 UI_INTRO_3,고속열차가 달리는 대도시로 키워서,Grow cities where bullet trains run
 UI_INTRO_4,마침내 달까지 갑니다,Then take it all the way to the Moon
-UI_T_ACCOUNT,이어 하기,Account
+UI_T_ACCOUNT,계정 동기화,Cloud sync
 CL_INTRO,아이디를 만들면 휴대폰과 태블릿과 컴퓨터에서 같은 회사를 이어서 할 수 있습니다. 아이디가 없어도 이 기기에서는 그대로 할 수 있습니다.,"Create an ID to continue your company across phone, tablet, and computer. You can also play on this device without one."
 CL_SIGNUP,새 아이디 만들기,Create ID
 CL_LOGIN,로그인,Log in
@@ -720,3 +720,22 @@ CL_E_BUSY,지금은 처리할 수 없습니다. 잠시 뒤에 다시 해 주세�
 CL_E_OFFLINE,서버에 닿지 못했습니다. 인터넷 연결을 확인해 주세요.,Could not reach the server. Check your connection.
 CL_E_TOKEN,로그인이 풀렸습니다. 다시 로그인해 주세요.,You were logged out. Please log in again.
 CL_E_BAD,받아 온 저장을 읽지 못했습니다. 이 기기의 게임은 그대로입니다.,Could not read the online save. Your local game is unchanged.
+UI_G_PLAY,플레이,Play
+UI_G_RECORD,기록,Records
+UI_G_CONFIG,설정,Settings
+UI_FIRST_BEGIN,첫 임무 시작하기,Start first mission
+UI_FIRST_SUB,1막 첫 임무로 바로 시작합니다,Jump straight into Act I
+UI_RESUME_META,%s · %d년 · %s,%s · %d · %s
+UI_ACT_PART,%d막 · %d편,Act %d · Mission %d
+UI_SIDE_PART,외전 · %d편,Side · Part %d
+UI_TRIAL_NO,도전 #%d,Trial #%d
+UI_TRIAL_DAILY_TAG,오늘,Daily
+UI_CARRY_MODE,회사 이어서,Keep company
+UI_FRESH_MODE,새 판으로,Fresh start
+UI_LOCKED_TAG,잠김,Locked
+UI_ALBUM_LOCKED,미발견,Undiscovered
+UI_STORY_SKIP,건너뛰기,Skip
+UI_S_GRP_DISPLAY,화면과 조작,Display and controls
+UI_S_GRP_ACCESS,접근성과 절전,Accessibility and battery
+UI_S_GRP_AUDIO,소리와 음악,Sound and music
+UI_S_GRP_DATA,저장과 기타,Saves and more
