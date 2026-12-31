@@ -1407,14 +1407,12 @@ static func _reactor_a(k: MeshKit) -> void:
 	_recessed_win(k, Vector3(4.12, 2.15, -4.25), -PI * 0.5, 1.85, 1.05, 0.24, true, 2)
 	_recessed_win(k, Vector3(-4.12, 2.15, -4.25), PI * 0.5, 1.85, 1.05, 0.24, true, 2)
 
-	# 원자로-방열판-터빈을 잇는 구리/강철 냉각수 고압 배관
+	# 원자로-방열판-터빈을 잇는 구리/강철 냉각수 고압 배관(수직 꺾임부 비틀림 방지를 위해 직관+엘보 분리)
 	for s: float in [-1.0, 1.0]:
 		k.paint(COPPER, 0.30, 0.86, 0.18)
-		k.tube([
-			Vector3(s * 2.45, 4.85, 1.65),
-			Vector3(s * 3.85, 4.85, 1.65),
-			Vector3(s * 4.45, 2.45, 1.65),
-		], 0.20, 6)
+		k.tube([Vector3(s * 2.45, 4.85, 1.65), Vector3(s * 4.05, 4.85, 1.65)], 0.20, 6)
+		k.ball(0.22, Vector3(s * 4.05, 4.85, 1.65), 8 if k.lod == 0 else 6)
+		k.tube([Vector3(s * 4.05, 4.85, 1.65), Vector3(s * 4.45, 2.45, 1.65)], 0.20, 6)
 		k.paint(GREY, 0.38, 0.78, 0.22)
 		k.tube([
 			Vector3(s * 1.45, 3.45, -2.25),
@@ -1746,8 +1744,8 @@ static func _printer_a(k: MeshKit) -> void:
 		var ridge: float = 0.09 if (i % 2 == 1 and k.lod == 0) else 0.0
 		prof.append([y, r_base + ridge])
 	k.lathe(prof, hc, "y", 20 if k.lod < 2 else 10, 0.45, false)
-	# 안쪽 속 빈 돔 내벽 마감(위에서 내려다볼 때 비어 있는 인쇄 중인 돔 실루엣!)
-	if k.lod < 2:
+	# 안쪽 속 빈 돔 내벽 마감(LOD 0: 정밀 내벽+테두리, LOD 1/2: 외벽 중심 경량화)
+	if k.lod == 0:
 		_concrete(k, Color("#736c63"), 0.5)
 		k.lathe([[0.16, 2.85], [3.26, 2.25]], hc, "y", 18, 0.45, false, true)
 		# 인쇄 벽체 윗면 테두리 링(막 쌓아 올린 따끈한 노즐 궤적)
@@ -1831,10 +1829,9 @@ static func _printer_a(k: MeshKit) -> void:
 		return
 
 	# ===== LOD 0 & LOD 1 세부 =====
-	# 관제실 움푹 들어간 창 2개 & 전면 에어록(16m 부지 안쪽에 깔끔히 수납)
+	# 관제실 움푹 들어간 창 2개
 	_recessed_win(k, Vector3(-4.65, 1.82, 2.91), 0.0, 1.95, 1.12, 0.22, true, 2)
 	_recessed_win(k, Vector3(-2.01, 1.82, 4.65), -PI * 0.5, 1.65, 1.05, 0.22, true, 1)
-	_airlock(k, Vector3(-4.15, 0.16, 6.45), PI, 0.72)
 	# 사일로 → 로봇팔 원료 공급 스크류 컨베이어 관 & 경고 비컨
 	k.paint(GREY, 0.38, 0.76, 0.25)
 	k.tube([Vector3(4.65, 1.45, -4.25), Vector3(3.65, 2.15, 0.85)], 0.24, 8)
@@ -1842,6 +1839,8 @@ static func _printer_a(k: MeshKit) -> void:
 	_beacon(k, Vector3(-4.15, 3.18, 4.65), Color("#ff3b2a"), 0.65)
 
 	if k.lod == 0:
+		# 관제실 후면 에어록(16m 부지 안쪽에 깔끔히 수납)
+		_airlock(k, Vector3(-4.15, 0.16, 6.45), PI, 0.72)
 		# 금박 결합제 탱크 & 작업 투광등 마스트 2기
 		k.paint(FOIL, 0.24, 0.92, 0.12)
 		k.cyl(0.65, 2.85, Vector3(2.25, 1.75, -5.25), "y", 12, 0.05)
