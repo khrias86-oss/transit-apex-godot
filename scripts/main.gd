@@ -218,10 +218,20 @@ func save_now() -> void:
 	_autosave()
 
 
-# 아이디로 받아 온 저장을 펼친다
-func reload_saves() -> void:
+# 경력·설정을 다시 읽었을 때 화면·소리·배율까지 한 번에 맞춘다
+func _apply_loaded_options() -> void:
 	audio_mgr.set_levels(Career.d.get("audio", {}))
 	Options.apply_global()
+	Quality.apply_scale(get_window())
+	hud.quality = Options.quality()
+	Quality.apply(self, hud.quality)
+	hud.is_muted = bool(Options.read("mute"))
+	audio_mgr.muted = hud.is_muted
+
+
+# 아이디로 받아 온 저장을 펼친다
+func reload_saves() -> void:
+	_apply_loaded_options()
 	if FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH):
 		engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)
 	_focus_start()
@@ -232,8 +242,7 @@ func reload_saves() -> void:
 func _saves_loaded(ok: bool) -> void:
 	if ok:
 		Career.load_file()
-		audio_mgr.set_levels(Career.d.get("audio", {}))
-		Options.apply_global()
+		_apply_loaded_options()
 		ok = not FileAccess.file_exists(TycoonEngine.AUTOSAVE_PATH) or bool(engine.load_from_file(TycoonEngine.AUTOSAVE_PATH)["ok"])
 		_focus_start()
 		hud.restyle()

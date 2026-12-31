@@ -173,3 +173,42 @@ func test_13_newspaper_open_keeps_state_hash_and_tracks_unread() -> void:
 	for _i: int in range(920):
 		eng_a.step_tick()
 	assert_true(Newspaper.unread(eng_a), "새 판의 첫 신문은 옛 판의 읽음 기록에 가려지면 안 된다")
+
+
+# #14: 저장 묶음 불러오기 후 바뀐 화질·음소거·글자 크기가 즉시 반영되고 설정 화면에도 표시되어야 한다
+func test_14_imported_options_sync_hud_audio_and_settings_view() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	var hud: HudController = _make_hud(eng)
+	Options.write("quality", 0)
+	Options.write("mute", false)
+	Options.write("size", 0)
+	hud.quality = 0
+	hud.is_muted = false
+	Options.apply_global()
+
+	# 다른 기기에서 내보낸 설정(화질 높음, 음소거 켜짐, 글자 크게)을 불러온 상황
+	Career.d["options"] = {"quality": 2, "mute": true, "size": 2, "lang": "ko", "safe": false, "saver": false}
+	Career.save_file()
+	Career.d = {}
+	Career.load_file()
+	Options.apply_global()
+	hud.restyle()
+
+	assert_true(AudioServer.is_bus_mute(0), "불러온 음소거 설정이 오디오 버스에 반영되어야 한다")
+	assert_eq(hud.quality, 2, "불러온 화질 설정이 hud.quality에 반영되어야 한다")
+	assert_true(hud.is_muted, "불러온 음소거 설정이 hud.is_muted에 반영되어야 한다")
+
+	var box := VBoxContainer.new()
+	add_child_autofree(box)
+	SettingsView.fill(hud, box)
+	var btns: Array = box.find_children("*", "Button", true, false)
+	var q2_on: bool = false
+	var sound_off: bool = false
+	for b: Node in btns:
+		var btn: Button = b as Button
+		if btn.text == TranslationServer.translate("UI_Q_2") and String(btn.theme_type_variation) == "On":
+			q2_on = true
+		if btn.text == TranslationServer.translate("UI_SOUND_OFF"):
+			sound_off = true
+	assert_true(q2_on, "설정 화면이 불러온 화질(높음)을 표시해야 한다")
+	assert_true(sound_off, "설정 화면이 불러온 음소거 상태를 표시해야 한다")

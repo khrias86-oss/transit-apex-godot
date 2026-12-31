@@ -748,6 +748,8 @@ func set_option(key: String, value: Variant) -> void:
 
 # 언어나 색이 바뀌면 이미 만들어 둔 단추와 글도 새로 쓴다
 func restyle() -> void:
+	quality = Options.quality()
+	is_muted = bool(Options.read("mute"))
 	for k: String in _rail_btns:
 		_rail_btns[k].text = tr("UI_TAB_" + k.to_upper())
 	_goal_sig = ""
