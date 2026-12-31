@@ -145,8 +145,10 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	var kinds: PackedByteArray = route["kinds"]
 	if kinds[j] == STATION:
 		var leaving: bool = (route["stops"] as Array).has(j - dir) and (v["body"] as Array).is_empty()
+		# 이미 이 역 정차 칸을 떠나 남은 승강장 칸을 빠져나가는 중이면 승강장을 다시 요구하지 않는다
+		var exiting: bool = not leaving and (v["body"] as Array).is_empty() and _exiting_station(route, j, dir)
 		# 짐을 다 싣고 대기선에 비켜 있던 열차는, 들어오는 열차가 승강장을 계속 채우면 영영 못 나간다. 오래 기다렸으면 대기선에서 바로 나간다
-		if not _claim(eng, v, route["halts"][j]) and not _take_early(eng, v, route["halts"][j]) and not (leaving and int(v["waited"]) > KNOT_AFTER):
+		if not exiting and not _claim(eng, v, route["halts"][j]) and not _take_early(eng, v, route["halts"][j]) and not (leaving and int(v["waited"]) > KNOT_AFTER):
 			return false
 		# 멈춰 있던 열차는 역을 나가는 길까지 비었을 때만 움직인다. 머리만 내밀고 서서 들어오는 열차를 막지 않는다
 		if leaving and not _way_out(eng, v, route, j, dir):
@@ -178,6 +180,25 @@ static func request(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int,
 	if tail >= 0 and tail < kinds.size() and kinds[tail] == STATION and kinds[tail + dir] != STATION:
 		_give_up(eng, v, route["halts"][tail])
 	return true
+
+
+# 이미 이 역의 정차 칸을 지나 같은 역의 남은 승강장 칸을 빠져나가는 중인가
+static func _exiting_station(route: Dictionary, j: int, dir: int) -> bool:
+	var kinds: PackedByteArray = route["kinds"]
+	var halts: PackedStringArray = route["halts"]
+	var sid: String = halts[j]
+	var k: int = j - dir
+	if k < 0 or k >= kinds.size() or kinds[k] != STATION or halts[k] != sid:
+		return false
+	var stops: Array = route["stops"]
+	if stops.has(k):
+		return false
+	k -= dir
+	while k >= 0 and k < kinds.size() and kinds[k] == STATION and halts[k] == sid:
+		if stops.has(k):
+			return true
+		k -= dir
+	return false
 
 
 static func _way_out(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int, dir: int) -> bool:
