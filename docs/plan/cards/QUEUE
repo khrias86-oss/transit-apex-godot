@@ -17,6 +17,8 @@ U3 gemini-4-neon-high 120m U2
 U4 gemini-4-neon-high 120m U3
 U5 gemini-4-neon-high 120m U4
 U6 gemini-4-neon-high 120m U5
+U7 gemini-4-neon-high 120m U6
+U8 gemini-4-neon-high 90m U7
 X4 gemini-4-neon-high 130m
 B9 gemini-4-neon-high 130m
 I5 gemini-4-neon-high 130m
