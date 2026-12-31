@@ -26,12 +26,29 @@ gather() {
   else git -C "$N" merge --abort; say "$1 시험에 떨어져 합치지 않음"; fi
 }
 
-# "Resets in 3h4m40s"를 초로
+# 안티그래비티의 사용량은 두 몫이다. g: 제미나이, c: Claude와 GPT. 서로 따로 줄고 채워지는 때도 다르다
+pool() { case "$1" in claude-*|gpt-*) echo c;; *) echo g;; esac; }
+name() { [ "$1" = c ] && echo "Claude 몫" || echo "제미나이 몫"; }
+model_of() { grep "^$1 " docs/plan/cards/QUEUE | head -1 | cut -d" " -f2; }
+measure() {
+  [ -n "$(find "$W/USAGE" -mmin -5 2>/dev/null)" ] && return
+  perl -e 'alarm 60; exec @ARGV' agy -p /usage --print-timeout 50s 2>/dev/null </dev/null | grep "Weekly" > "$W/USAGE.n"
+  [ -s "$W/USAGE.n" ] && mv "$W/USAGE.n" "$W/USAGE" || sleep 60
+}
+# 30분 안에 잰 주간 남은 양(%). 모르면 0
+left() {
+  local k="^Gemini"; [ "$1" = c ] && k="^Claude"
+  local v=""; [ -n "$(find "$W/USAGE" -mmin -30 2>/dev/null)" ] && v=$(grep "$k" "$W/USAGE" | grep -o "[0-9]*%" | head -1 | tr -d %)
+  echo "${v:-0}"
+}
+
+# "Resets in 2d3h4m40s"를 초로
 wait_of() {
-  local t h=0 m=0; t=$(grep -o "Resets in [0-9hms]*" "$1" | tail -1 | sed 's/Resets in //')
+  local t d=0 h=0 m=0; t=$(grep -o "Resets in [0-9dhms]*" "$1" | tail -1 | sed 's/Resets in //')
+  case "$t" in *d*) d=${t%%d*}; t=${t#*d};; esac
   case "$t" in *h*) h=${t%%h*}; t=${t#*h};; esac
   case "$t" in *m*) m=${t%%m*};; esac
-  echo $((h * 3600 + m * 60 + 90))
+  echo $((d * 86400 + h * 3600 + m * 60 + 90))
 }
 
 while [ ! -f "$W/STOP" ]; do
@@ -44,7 +61,8 @@ while [ ! -f "$W/STOP" ]; do
     [ -d "$W/$id" ] || continue
     busy "$id" && continue
     if grep -q "quota reached" "$OUT/$id.err" 2>/dev/null; then
-      until=$((now + $(wait_of "$OUT/$id.err") - (now - $(stat -f %m "$OUT/$id.err")))); [ "$until" -gt "$(cat "$W/UNTIL" 2>/dev/null || echo 0)" ] && echo "$until" > "$W/UNTIL"
+      U="$W/UNTIL-$(pool "$(model_of "$id")")"
+      until=$((now + $(wait_of "$OUT/$id.err") - (now - $(stat -f %m "$OUT/$id.err")))); [ "$until" -gt "$(cat "$U" 2>/dev/null || echo 0)" ] && echo "$until" > "$U"
       /usr/bin/plutil -extract conversation_id raw -o - "$OUT/$id.json" > "$W/conv/$id" 2>/dev/null
       mv "$OUT/$id.err" "$OUT/$id.err.old"; forget "$id"; say "$id 한도에 걸려 쉼. 다시 시작: $(date -r "$until" +%H:%M)"; continue
     fi
@@ -54,23 +72,22 @@ while [ ! -f "$W/STOP" ]; do
   done
   # 새 카드 맡기기
   run=$(pgrep -f "^bash tools/ag/run.sh" | wc -l); SLOTS=$(cat "$W/SLOTS" 2>/dev/null || echo 4)
-  # 남은 사용량을 10% 아래로 쓰지 않는다. LEFT에 적힌 값(%)이 30분 안의 것이고 10보다 클 때만 새 카드를 맡긴다. 모르면 맡기지 않는다
-  # 값은 agy가 알려 주는 주간 남은 양이다. 5분에 한 번만 묻는다
-  if [ -z "$(find "$W/LEFT" -mmin -5 2>/dev/null)" ]; then
-    got=$(perl -e 'alarm 60; exec @ARGV' agy -p /usage --print-timeout 50s 2>/dev/null </dev/null | grep "Gemini Models.*Weekly" | grep -o "[0-9]*%" | head -1 | tr -d %)
-    if [ -n "$got" ]; then echo "$got" > "$W/LEFT"; else rm -f "$W/LEFT"; sleep 60; fi
-  fi
-  left=0; [ -n "$(find "$W/LEFT" -mmin -30 2>/dev/null)" ] && left=$(tr -dc 0-9 < "$W/LEFT")
-  if [ "${left:-0}" -le 10 ]; then
-    [ -n "$held" ] || say "남은 사용량이 10% 이하이거나 확인되지 않아 새 카드를 맡기지 않음"; held=1
-    pkill -f "^bash tools/ag/run.sh" && say "돌던 카드도 멈춤"
-    sleep 60; continue
-  fi
-  held=""
-  if [ "$run" -lt "$SLOTS" ] && [ "$now" -ge "$(cat "$W/UNTIL" 2>/dev/null || echo 0)" ]; then
+  # 두 몫 모두 저마다 10%를 남긴다. 한 몫이 모자라면 그 몫을 쓰는 카드만 멈추고 다른 몫은 계속 쓴다. 모르면 맡기지 않는다
+  measure; open=""
+  for p in g c; do
+    if [ "$(left $p)" -gt 10 ]; then open="$open$p"; held=${held//$p/}; continue; fi
+    case "$held" in *$p*) ;; *) say "$(name $p)이 10% 이하이거나 확인되지 않아 맡기지 않음"; held="$held$p";; esac
+    pgrep -fl "^bash tools/ag/run.sh" | while read -r pid _ _ id model _; do
+      [ "$(pool "$model")" = $p ] && kill "$pid" && say "$id 멈춤($(name $p))"
+    done
+  done
+  [ -n "$open" ] || { sleep 60; continue; }
+  if [ "$run" -lt "$SLOTS" ]; then
     while read -r id model limit need; do
       case "$id" in ""|"#"*) continue;; esac
       grep -qx "$id" "$ST" && continue
+      p=$(pool "$model"); case "$open" in *$p*) ;; *) continue;; esac
+      [ "$now" -ge "$(cat "$W/UNTIL-$p" 2>/dev/null || echo 0)" ] || continue
       wait=""; for n in ${need//,/ }; do git merge-base --is-ancestor "refs/heads/ag-$n" ag-next 2>/dev/null && grep -qx "$n" "$DONE" || wait=1; done
       [ -z "$wait" ] || continue
       conv=$(cat "$W/conv/$id" 2>/dev/null); more=""; [ -n "$conv" ] && more="한도가 차서 끊겼다가 다시 풀렸다. 작업 폴더에 남은 것을 확인하고 하던 일을 끝까지 이어서 한다."
