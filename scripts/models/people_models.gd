@@ -17,6 +17,7 @@ static var _cache: Dictionary = {}
 static func names() -> Array:
 	return [
 		"person_1950_a", "person_1950_b", "person_1950_c", "person_1950_d",
+		"person_mod_a", "person_mod_b", "person_mod_c", "person_mod_d", "person_mod_e", "person_mod_f",
 	]
 
 
@@ -50,6 +51,12 @@ static func build(id: String, lod: int) -> MeshKit:
 		"person_1950_b": _person_1950_b(k)
 		"person_1950_c": _person_1950_c(k)
 		"person_1950_d": _person_1950_d(k)
+		"person_mod_a": _person_mod_a(k)
+		"person_mod_b": _person_mod_b(k)
+		"person_mod_c": _person_mod_c(k)
+		"person_mod_d": _person_mod_d(k)
+		"person_mod_e": _person_mod_e(k)
+		"person_mod_f": _person_mod_f(k)
 	return k
 
 
@@ -1059,3 +1066,824 @@ static func _person_1950_d(k: MeshKit) -> void:
 		_bar(k, Vector3(sx, by + 0.11 * sc, bz - 0.04 * sc), Vector3(sx, y_sh - 0.004 * sc, -0.02 * sc), 0.024 * sc, 0.014 * sc)
 		_bar(k, Vector3(sx, y_sh - 0.008 * sc, -0.02 * sc), Vector3(sx, y_waist + 0.03 * sc, -0.132 * sc), 0.024 * sc, 0.014 * sc)
 		_bar(k, Vector3(sx, y_waist + 0.03 * sc, -0.132 * sc), Vector3(sx, by - 0.08 * sc, bz - 0.04 * sc), 0.022 * sc, 0.014 * sc)
+
+
+# =========================================================================
+# 5. person_mod_a : 오늘날 청년 통근객 (1.78m, 키 크고 날씬한 체격)
+#    옆으로 넘긴 레이어드 헤어 + 슬림 모던 재킷(livery 1)·목폴라 니트·좁은 라펠
+#    + 손목시계·소매단 + 발목 드러나는 치노 바지 + 흰 밑창 미니멀 스니커즈
+#    + 가슴 가로지르는 끈의 크로스 노트북 메신저백
+# =========================================================================
+static func _person_mod_a(k: MeshKit) -> void:
+	var h: float = 1.78
+	var sc: float = h / 1.75
+	var head_r: float = 0.107
+	var sh_w: float = 0.222
+	var hip_w: float = 0.100
+	var stride: float = 1.02
+	var skin_col := Color("#dfa47a")
+	var hair_col := Color("#231c18")
+	var pants_col := Color("#9b8c76")
+	var inner_col := Color("#2d3138")
+	var shoe_col := Color("#e2e0da")
+	var bag_col := Color("#363d48")
+
+	var y_ankle: float = 0.068 * sc
+	var y_knee: float = h * 0.278
+	var y_hip: float = h * 0.506
+	var y_waist: float = h * 0.600
+	var y_chest: float = h * 0.730
+	var y_sh: float = h * 0.808
+	var y_neck: float = h * 0.844
+	var y_head: float = h - head_r * 1.14
+
+	if k.lod > 0:
+		_simple_person(k, {
+			"h": h, "head_r": head_r, "sh_w": sh_w, "hip_w": hip_w, "stride": stride,
+			"skin": skin_col, "hair": hair_col, "pants": pants_col,
+			"shoe": shoe_col, "hem_y": y_hip - 0.10 * sc, "coat_w": sh_w * 0.94,
+			"collar_col": inner_col,
+			"bag_box": [Vector3(0.11, 0.27, 0.36), Vector3(-sh_w - 0.05, y_hip - 0.08, 0.03), bag_col]
+		})
+		return
+
+	# === LOD 0 ===
+	# 1. 슬림 테이퍼드 치노 바지 + 발목 양말 + 미니멀 흰 밑창 스니커즈
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.11 - 0.02) * sc)
+		var hem := Vector3(s * hip_w, y_ankle + 0.055 * sc + (0.018 * sc if fwd > 0.0 else 0.0), fwd * 0.19 * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.020 * sc if fwd > 0.0 else 0.0), fwd * 0.205 * sc)
+		_fabric(k, pants_col, 0.06)
+		_limb_loft(k, [hip, knee, hem], [0.082 * sc, 0.064 * sc, 0.052 * sc], 8)
+		_fabric(k, Color("#242830"), 0.05)
+		_limb_loft(k, [hem, ankle], [0.044 * sc, 0.042 * sc], 7)
+		_shoe(k, ankle, sc, 0.16 if fwd > 0.0 else -0.02, shoe_col, Color("#f2f0ea"), "sneaker")
+	_fabric(k, pants_col, 0.06)
+	_oval_ring(k, y_hip - 0.03 * sc, y_hip + 0.06 * sc, 0.0, 0.180 * sc, 0.128 * sc, 0.184 * sc, 0.130 * sc, 10)
+
+	# 2. 슬림 모던 재킷(livery 1) + 짙은 목폴라 니트 + 좁은 모던 라펠
+	_coat_livery(k, 1, 1.0, 0.05)
+	_oval_loft(k, [
+		[y_hip - 0.09 * sc,   0.004 * sc, 0.200 * sc, 0.150 * sc],
+		[y_waist,             0.002 * sc, 0.178 * sc, 0.134 * sc],
+		[y_chest,             0.000 * sc, 0.208 * sc, 0.144 * sc],
+		[y_sh - 0.022 * sc,   0.002 * sc, sh_w * 0.98, 0.122 * sc],
+		[y_sh + 0.010 * sc,   0.004 * sc, sh_w * 0.70, 0.098 * sc],
+		[y_neck - 0.002 * sc, 0.006 * sc, 0.074 * sc, 0.070 * sc],
+	], 10)
+	# 높은 목폴라 니트 깃 + 가슴 V자 안감 + 좁은 라펠(가슴 곡선에 맞춰 겹침 없이 돌출)
+	_fabric(k, inner_col, 0.05)
+	_oval_ring(k, y_neck - 0.020 * sc, y_neck + 0.044 * sc, 0.004 * sc, 0.068 * sc, 0.066 * sc, 0.064 * sc, 0.062 * sc, 10)
+	_v_shirt_and_lapels(k, y_waist + 0.04 * sc, y_neck - 0.006 * sc, -0.150 * sc, -0.098 * sc, 0.058 * sc, sc, inner_col, inner_col, false, 0.86)
+	# 재킷 목 뒤 깃
+	_coat_livery(k, 1, 0.86, 0.05)
+	_oval_ring(k, y_neck - 0.022 * sc, y_neck + 0.018 * sc, 0.016 * sc, 0.086 * sc, 0.078 * sc, 0.092 * sc, 0.082 * sc, 10)
+
+	# 3. 양팔 + 소매단 + 왼손목 시계 + 손
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var af: float = s * stride
+		var sh_p := Vector3(s * (sh_w * 0.86), y_sh - 0.050 * sc, 0.004 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.024 * sc), y_waist + 0.03 * sc, af * 0.085 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + 0.026 * sc), y_hip + 0.025 * sc, af * 0.22 * sc - 0.02 * sc)
+		_coat_livery(k, 1, 1.0, 0.05)
+		k.ball(0.052 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.054 * sc, 0.045 * sc, 0.038 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		_coat_livery(k, 1, 0.86, 0.06)
+		_limb_loft(k, [wr_p - arm_dir * (0.042 * sc), wr_p], [0.042 * sc, 0.042 * sc], 8)
+		if s < 0.0:
+			# 왼손목 메탈 시계
+			k.steel()
+			_limb_loft(k, [wr_p, wr_p + arm_dir * (0.018 * sc)], [0.037 * sc, 0.037 * sc], 7)
+		_hand(k, wr_p + arm_dir * (0.014 * sc), arm_dir, s, sc * 0.96, skin_col)
+
+	# 4. 머리 + 옆으로 넘긴 현대식 레이어드 헤어
+	_head_base(k, y_neck, y_head, head_r, sc, skin_col)
+	_hair(k, hair_col)
+	_oval_loft(k, [
+		[y_head - head_r * 0.48, 0.040 * sc, head_r * 0.72, head_r * 0.68],
+		[y_head - head_r * 0.04, 0.028 * sc, head_r * 0.94, head_r * 0.96],
+		[y_head + head_r * 0.45, 0.014 * sc, head_r * 1.02, head_r * 1.06],
+		[y_head + head_r * 0.96, 0.004 * sc, head_r * 0.84, head_r * 0.90],
+		[y_head + head_r * 1.18, 0.000 * sc, head_r * 0.42, head_r * 0.48],
+	], 10)
+	# 비대칭으로 쓸어 넘긴 앞머리 볼륨
+	k.ball(head_r * 0.58, Vector3(-head_r * 0.24, y_head + head_r * 0.84, -head_r * 0.56), 6, Vector3(1.42, 0.66, 0.84))
+	k.ball(head_r * 0.44, Vector3(head_r * 0.42, y_head + head_r * 0.70, -head_r * 0.52), 6, Vector3(1.05, 0.58, 0.74))
+
+	# 5. 크로스 노트북 메신저백(왼쪽 골반 옆 + 오른쪽 어깨에서 대각선 스트랩)
+	var bx: float = -sh_w - 0.045 * sc
+	var by: float = y_hip - 0.085 * sc
+	var bz: float = 0.035 * sc
+	_fabric(k, bag_col, 0.07)
+	k.box(Vector3(0.105, 0.270, 0.365) * sc, Vector3(bx, by, bz), 0.012 * sc)
+	# 앞 덮개 + 금속 버클
+	_fabric(k, bag_col.darkened(0.16), 0.06)
+	k.box(Vector3(0.114, 0.140, 0.372) * sc, Vector3(bx - 0.004 * sc, by + 0.066 * sc, bz), 0.0)
+	k.steel()
+	for sz: float in [-0.095 * sc, 0.095 * sc]:
+		k.box(Vector3(0.120, 0.028, 0.028) * sc, Vector3(bx - 0.004 * sc, by - 0.005 * sc, bz + sz), 0.0)
+	# 대각선 크로스바디 스트랩(오른쪽 어깨 → 앞가슴·등 외곽 → 왼쪽 가방)
+	_fabric(k, Color("#20242a"), 0.06)
+	var sh_r := Vector3(0.130 * sc, y_sh - 0.004 * sc, 0.0)
+	_bar(k, sh_r, Vector3(0.02 * sc, y_chest - 0.03 * sc, -0.158 * sc), 0.036 * sc, 0.014 * sc)
+	_bar(k, Vector3(0.02 * sc, y_chest - 0.03 * sc, -0.158 * sc), Vector3(bx + 0.02 * sc, by + 0.11 * sc, bz - 0.12 * sc), 0.036 * sc, 0.014 * sc)
+	_bar(k, sh_r, Vector3(0.02 * sc, y_chest - 0.02 * sc, 0.156 * sc), 0.036 * sc, 0.014 * sc)
+	_bar(k, Vector3(0.02 * sc, y_chest - 0.02 * sc, 0.156 * sc), Vector3(bx + 0.02 * sc, by + 0.11 * sc, bz + 0.12 * sc), 0.036 * sc, 0.014 * sc)
+
+
+# =========================================================================
+# 6. person_mod_b : 오늘날 배낭 여행객/대학생 (1.72m, 탄탄한 보통 체격)
+#    높이 묶은 포니테일 + 후드 집업(livery 1, 뒤로 젖힌 후드 깃·흰 조임끈·골지 소매단)
+#    + 카고 바지(허벅지 옆 주머니·접힌 밑단) + 두툼한 러닝화 + 대형 데이팩 배낭
+# =========================================================================
+static func _person_mod_b(k: MeshKit) -> void:
+	var h: float = 1.72
+	var sc: float = h / 1.75
+	var head_r: float = 0.105
+	var sh_w: float = 0.208
+	var hip_w: float = 0.098
+	var stride: float = -0.98
+	var skin_col := Color("#c48a62")
+	var hair_col := Color("#1e1714")
+	var pants_col := Color("#4b5440")
+	var inner_col := Color("#e8e6de")
+	var shoe_col := Color("#364558")
+	var bag_col := Color("#2f4860")
+
+	var y_ankle: float = 0.068 * sc
+	var y_knee: float = h * 0.278
+	var y_hip: float = h * 0.504
+	var y_waist: float = h * 0.598
+	var y_chest: float = h * 0.728
+	var y_sh: float = h * 0.806
+	var y_neck: float = h * 0.842
+	var y_head: float = h - head_r * 1.14
+
+	if k.lod > 0:
+		_simple_person(k, {
+			"h": h, "head_r": head_r, "sh_w": sh_w, "hip_w": hip_w, "stride": stride,
+			"skin": skin_col, "hair": hair_col, "pants": pants_col,
+			"shoe": shoe_col, "hem_y": y_hip - 0.04 * sc, "coat_w": sh_w * 0.98,
+			"collar_col": inner_col,
+			"bag_box": [Vector3(0.30, 0.42, 0.17), Vector3(0.0, y_chest - 0.05, 0.20), bag_col]
+		})
+		return
+
+	# === LOD 0 ===
+	# 1. 카고 바지(허벅지 옆 패치 주머니 + 밑단 접힘) + 두툼한 러닝화
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.11 - 0.02) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.022 * sc if fwd > 0.0 else 0.0), fwd * 0.20 * sc)
+		_fabric(k, pants_col, 0.07)
+		_limb_loft(k, [hip, knee, ankle], [0.088 * sc, 0.074 * sc, 0.058 * sc], 8)
+		# 허벅지 옆 카고 주머니
+		_fabric(k, pants_col.darkened(0.10), 0.07)
+		k.box(Vector3(0.030, 0.125, 0.105) * sc, Vector3(s * (hip_w + 0.080 * sc), lerpf(y_hip, y_knee, 0.48), fwd * 0.045 * sc), 0.0)
+		_shoe(k, ankle, sc, 0.16 if fwd > 0.0 else -0.02, shoe_col, Color("#eceae2"), "sneaker")
+	_fabric(k, pants_col, 0.07)
+	_oval_ring(k, y_hip - 0.03 * sc, y_hip + 0.06 * sc, 0.0, 0.184 * sc, 0.136 * sc, 0.186 * sc, 0.138 * sc, 10)
+
+	# 2. 집업 후드티(livery 1) + 골지 밑단 + 안쪽 흰 티셔츠 + 뒤로 넘긴 후드 깃 + 조임끈
+	_coat_livery(k, 1, 1.0, 0.06)
+	_oval_loft(k, [
+		[y_hip - 0.04 * sc,   0.004 * sc, 0.194 * sc, 0.146 * sc],
+		[y_waist,             0.002 * sc, 0.190 * sc, 0.142 * sc],
+		[y_chest,             0.000 * sc, 0.202 * sc, 0.146 * sc],
+		[y_sh - 0.020 * sc,   0.002 * sc, sh_w * 0.98, 0.124 * sc],
+		[y_sh + 0.010 * sc,   0.004 * sc, sh_w * 0.72, 0.098 * sc],
+		[y_neck - 0.002 * sc, 0.006 * sc, 0.074 * sc, 0.072 * sc],
+	], 10)
+	# 골지 허리단
+	_coat_livery(k, 1, 0.84, 0.07)
+	_oval_ring(k, y_hip - 0.045 * sc, y_hip - 0.005 * sc, 0.004 * sc, 0.198 * sc, 0.150 * sc, 0.198 * sc, 0.150 * sc, 10)
+	# 중앙 지퍼 줄 + 안쪽 흰 라운드 티셔츠
+	_fabric(k, inner_col, 0.03)
+	k.box(Vector3(0.076, 0.082, 0.022) * sc, Vector3(0.0, y_neck - 0.025 * sc, -0.090 * sc), 0.0)
+	k.steel()
+	k.box(Vector3(0.012, y_sh - y_hip - 0.06 * sc, 0.012) * sc, Vector3(0.0, (y_chest + y_hip) * 0.5, -0.146 * sc), 0.0)
+	# 목 둘레 둥근 후드 깃(뒤쪽으로 풍성하게 접혀 있음) + 흰 후드 조임끈 2줄
+	_coat_livery(k, 1, 0.88, 0.06)
+	_oval_loft(k, [
+		[y_sh - 0.020 * sc,  0.042 * sc, 0.142 * sc, 0.128 * sc],
+		[y_neck + 0.006 * sc, 0.032 * sc, 0.128 * sc, 0.118 * sc],
+		[y_neck + 0.030 * sc, 0.022 * sc, 0.096 * sc, 0.094 * sc],
+	], 10)
+	_fabric(k, inner_col, 0.03)
+	for s: float in [-1.0, 1.0]:
+		_bar(k, Vector3(s * 0.038 * sc, y_neck - 0.018 * sc, -0.104 * sc), Vector3(s * 0.046 * sc, y_chest - 0.04 * sc, -0.148 * sc), 0.010 * sc, 0.010 * sc)
+
+	# 3. 래글런 후드 소매 + 골지 소매단 + 손
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var af: float = s * stride
+		var sh_p := Vector3(s * (sh_w * 0.86), y_sh - 0.048 * sc, 0.004 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.028 * sc), y_waist + 0.03 * sc, af * 0.09 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + 0.030 * sc), y_hip + 0.02 * sc, af * 0.23 * sc - 0.02 * sc)
+		_coat_livery(k, 1, 1.0, 0.06)
+		k.ball(0.052 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.054 * sc, 0.048 * sc, 0.043 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		_coat_livery(k, 1, 0.84, 0.07)
+		_limb_loft(k, [wr_p - arm_dir * (0.046 * sc), wr_p], [0.046 * sc, 0.042 * sc], 8)
+		_hand(k, wr_p, arm_dir, s, sc * 0.94, skin_col)
+
+	# 4. 머리 + 높이 묶은 포니테일 + 머리끈
+	_head_base(k, y_neck, y_head, head_r, sc, skin_col)
+	_hair(k, hair_col)
+	_oval_loft(k, [
+		[y_head - head_r * 0.42, 0.036 * sc, head_r * 0.78, head_r * 0.76],
+		[y_head + head_r * 0.15, 0.020 * sc, head_r * 0.98, head_r * 1.02],
+		[y_head + head_r * 0.78, 0.006 * sc, head_r * 0.92, head_r * 0.98],
+		[y_head + head_r * 1.12, 0.002 * sc, head_r * 0.50, head_r * 0.54],
+	], 10)
+	# 머리끈 + 뒤로 곡선 그리며 내려오는 포니테일 꼬리
+	_fabric(k, Color("#c45c44"), 0.04)
+	var tie_p := Vector3(0.0, y_head + head_r * 0.52, head_r * 1.04)
+	k.ball(0.024 * sc, tie_p, 6)
+	_hair(k, hair_col)
+	_limb_loft(k, [
+		tie_p,
+		tie_p + Vector3(0.0, 0.015 * sc, 0.068 * sc),
+		tie_p + Vector3(0.0, -0.085 * sc, 0.115 * sc),
+		tie_p + Vector3(0.0, -0.205 * sc, 0.105 * sc),
+	], [0.028 * sc, 0.046 * sc, 0.042 * sc, 0.018 * sc], 7)
+
+	# 5. 대형 현대식 데이팩 배낭(둥근 윗면·앞 주머니·상단 손잡이·쌍 어깨끈)
+	var bz: float = 0.215 * sc
+	var by: float = y_chest - 0.055 * sc
+	_fabric(k, bag_col, 0.07)
+	_oval_loft(k, [
+		[by - 0.195 * sc, bz, 0.155 * sc, 0.095 * sc],
+		[by - 0.060 * sc, bz, 0.165 * sc, 0.105 * sc],
+		[by + 0.120 * sc, bz - 0.008 * sc, 0.150 * sc, 0.095 * sc],
+		[by + 0.205 * sc, bz - 0.020 * sc, 0.105 * sc, 0.068 * sc],
+	], 10)
+	# 앞쪽 지퍼 주머니 + 포인트 지퍼줄
+	_fabric(k, bag_col.darkened(0.18), 0.07)
+	k.box(Vector3(0.220, 0.175, 0.058) * sc, Vector3(0.0, by - 0.075 * sc, bz + 0.102 * sc), 0.0)
+	_fabric(k, Color("#d4963c"), 0.05)
+	k.box(Vector3(0.200, 0.016, 0.016) * sc, Vector3(0.0, by - 0.010 * sc, bz + 0.132 * sc), 0.0)
+	# 상단 고리 + 쌍 어깨끈
+	_fabric(k, Color("#1f242c"), 0.06)
+	k.box(Vector3(0.070, 0.036, 0.020) * sc, Vector3(0.0, by + 0.220 * sc, bz - 0.020 * sc), 0.0)
+	for s: float in [-1.0, 1.0]:
+		var sx: float = s * 0.132 * sc
+		_bar(k, Vector3(sx, by + 0.15 * sc, bz - 0.06 * sc), Vector3(sx, y_sh - 0.006 * sc, -0.01 * sc), 0.036 * sc, 0.016 * sc)
+		_bar(k, Vector3(sx, y_sh - 0.010 * sc, -0.01 * sc), Vector3(sx, y_chest - 0.04 * sc, -0.142 * sc), 0.036 * sc, 0.016 * sc)
+		_bar(k, Vector3(sx, y_chest - 0.04 * sc, -0.142 * sc), Vector3(s * 0.185 * sc, y_waist + 0.01 * sc, 0.01 * sc), 0.028 * sc, 0.014 * sc)
+		_bar(k, Vector3(s * 0.185 * sc, y_waist + 0.01 * sc, 0.01 * sc), Vector3(sx, by - 0.14 * sc, bz - 0.05 * sc), 0.028 * sc, 0.014 * sc)
+
+
+# =========================================================================
+# 7. person_mod_c : 오늘날 중년 외출객 (1.74m, 다부지고 통통한 체격)
+#    풍성한 곱슬 헤어 실루엣 + 가로 퀼팅 다운 패딩 재킷(livery 1, 높은 하이넥 칼라·탄력 소매단)
+#    + 여유 있는 와이드 팬츠 + 발목 워킹 부츠 + 오른 어깨에 멘 장바구니 캔버스 토트백
+# =========================================================================
+static func _person_mod_c(k: MeshKit) -> void:
+	var h: float = 1.74
+	var sc: float = h / 1.75
+	var head_r: float = 0.108
+	var sh_w: float = 0.238
+	var hip_w: float = 0.112
+	var stride: float = 0.86
+	var skin_col := Color("#a8704e")
+	var hair_col := Color("#1a1513")
+	var pants_col := Color("#2a2f3a")
+	var shoe_col := Color("#3d2c22")
+	var tote_col := Color("#dcd2bc")
+
+	var y_ankle: float = 0.070 * sc
+	var y_knee: float = h * 0.276
+	var y_hip: float = h * 0.502
+	var y_waist: float = h * 0.596
+	var y_chest: float = h * 0.726
+	var y_sh: float = h * 0.804
+	var y_neck: float = h * 0.840
+	var y_head: float = h - head_r * 1.15
+
+	if k.lod > 0:
+		_simple_person(k, {
+			"h": h, "head_r": head_r, "sh_w": sh_w, "hip_w": hip_w, "stride": stride,
+			"skin": skin_col, "hair": hair_col, "pants": pants_col,
+			"shoe": shoe_col, "hem_y": y_hip - 0.06 * sc, "coat_w": sh_w * 1.04,
+			"carry_r": true,
+			"bag_box": [Vector3(0.14, 0.34, 0.32), Vector3(sh_w + 0.06, y_hip - 0.06, 0.02), tote_col]
+		})
+		return
+
+	# === LOD 0 ===
+	# 1. 와이드 팬츠 + 발목 워킹 부츠
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.10 - 0.02) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.018 * sc if fwd > 0.0 else 0.0), fwd * 0.185 * sc)
+		_fabric(k, pants_col, 0.07)
+		_limb_loft(k, [hip, knee, ankle], [0.098 * sc, 0.086 * sc, 0.074 * sc], 8)
+		_shoe(k, ankle, sc, 0.14 if fwd > 0.0 else -0.02, shoe_col, Color("#1c1614"), "boot")
+	_fabric(k, pants_col, 0.07)
+	_oval_ring(k, y_hip - 0.03 * sc, y_hip + 0.06 * sc, 0.0, 0.214 * sc, 0.162 * sc, 0.218 * sc, 0.165 * sc, 10)
+
+	# 2. 가로 퀼팅 다운 패딩 재킷(livery 1, 볼록한 가로 배플 4단 + 높은 스탠드 칼라)
+	_coat_livery(k, 1, 1.0, 0.05)
+	_oval_loft(k, [
+		[y_hip - 0.06 * sc,   0.004 * sc, 0.236 * sc, 0.186 * sc],
+		[y_hip + 0.02 * sc,   0.003 * sc, 0.246 * sc, 0.194 * sc],
+		[y_waist - 0.02 * sc, 0.002 * sc, 0.232 * sc, 0.182 * sc],
+		[y_waist + 0.05 * sc, 0.000 * sc, 0.248 * sc, 0.194 * sc],
+		[y_chest - 0.04 * sc, 0.000 * sc, 0.234 * sc, 0.182 * sc],
+		[y_chest + 0.04 * sc, 0.000 * sc, 0.248 * sc, 0.186 * sc],
+		[y_sh - 0.020 * sc,   0.002 * sc, sh_w * 1.02, 0.146 * sc],
+		[y_sh + 0.010 * sc,   0.004 * sc, sh_w * 0.72, 0.114 * sc],
+		[y_neck - 0.002 * sc, 0.006 * sc, 0.088 * sc, 0.084 * sc],
+	], 10)
+	# 높은 패딩 스탠드 칼라 + 앞 중앙 짙은 지퍼 여밈대
+	_coat_livery(k, 1, 0.88, 0.05)
+	_oval_loft(k, [
+		[y_neck - 0.018 * sc, 0.006 * sc, 0.096 * sc, 0.092 * sc],
+		[y_neck + 0.024 * sc, 0.004 * sc, 0.104 * sc, 0.100 * sc],
+		[y_neck + 0.052 * sc, 0.004 * sc, 0.098 * sc, 0.094 * sc],
+	], 10)
+	_fabric(k, Color("#20242a"), 0.05)
+	k.box(Vector3(0.022, y_neck - y_hip + 0.06 * sc, 0.016) * sc, Vector3(0.0, (y_neck + y_hip) * 0.5 - 0.01 * sc, -0.190 * sc), 0.0)
+
+	# 3. 도톰한 패딩 소매(배플 링 2단) + 탄력 밴드 소매단 + 손
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var af: float = 0.08 if s > 0.0 else s * stride
+		var sh_p := Vector3(s * (sh_w * 0.88), y_sh - 0.050 * sc, 0.004 * sc)
+		var mid_u := Vector3(s * (sh_w + 0.026 * sc), lerpf(y_sh, y_waist, 0.48), af * 0.04 * sc + 0.015 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.042 * sc), y_waist + 0.025 * sc, af * 0.09 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + 0.045 * sc), y_hip + 0.015 * sc, af * 0.21 * sc - 0.02 * sc)
+		_coat_livery(k, 1, 1.0, 0.05)
+		k.ball(0.066 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, mid_u, elb_p, wr_p], [0.066 * sc, 0.068 * sc, 0.058 * sc, 0.054 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		_fabric(k, Color("#22262c"), 0.06)
+		_limb_loft(k, [wr_p - arm_dir * (0.036 * sc), wr_p], [0.048 * sc, 0.044 * sc], 8)
+		_hand(k, wr_p, arm_dir, s, sc * 0.98, skin_col)
+
+	# 4. 머리 + 풍성한 곱슬 헤어 볼륨(아프로/컬리 헤일로 실루엣)
+	_head_base(k, y_neck, y_head, head_r, sc, skin_col)
+	_hair(k, hair_col)
+	_oval_loft(k, [
+		[y_head - head_r * 0.30, 0.036 * sc, head_r * 1.08, head_r * 1.08],
+		[y_head + head_r * 0.25, 0.022 * sc, head_r * 1.32, head_r * 1.32],
+		[y_head + head_r * 0.85, 0.010 * sc, head_r * 1.24, head_r * 1.26],
+		[y_head + head_r * 1.32, 0.004 * sc, head_r * 0.78, head_r * 0.82],
+	], 10)
+	# 곱슬 외곽 텍스처 덩어리(4개 보조 구체로 부드러운 곱슬 윤곽)
+	for pos: Vector3 in [
+		Vector3(-head_r * 0.85, y_head + head_r * 0.78, -head_r * 0.20),
+		Vector3(head_r * 0.85, y_head + head_r * 0.78, -head_r * 0.20),
+		Vector3(0.0, y_head + head_r * 1.12, -head_r * 0.38),
+		Vector3(0.0, y_head + head_r * 0.55, head_r * 0.98),
+	]:
+		k.ball(head_r * 0.54, pos, 6)
+
+	# 5. 오른 어깨에 멘 넓은 캔버스 토트백(장바구니 꾸러미·녹색 채소 잎 살짝 보임)
+	var tx: float = sh_w + 0.088 * sc
+	var ty: float = y_hip - 0.055 * sc
+	var tz: float = 0.030 * sc
+	_fabric(k, tote_col, 0.06)
+	k.loft([
+		[Vector3(tx - 0.062 * sc, ty - 0.165 * sc, tz - 0.145 * sc), Vector3(tx + 0.062 * sc, ty - 0.165 * sc, tz - 0.145 * sc), Vector3(tx + 0.062 * sc, ty - 0.165 * sc, tz + 0.145 * sc), Vector3(tx - 0.062 * sc, ty - 0.165 * sc, tz + 0.145 * sc)],
+		[Vector3(tx - 0.072 * sc, ty + 0.165 * sc, tz - 0.175 * sc), Vector3(tx + 0.072 * sc, ty + 0.165 * sc, tz - 0.175 * sc), Vector3(tx + 0.072 * sc, ty + 0.165 * sc, tz + 0.175 * sc), Vector3(tx - 0.072 * sc, ty + 0.165 * sc, tz + 0.175 * sc)],
+	], true, true, true, 0.5)
+	# 토트백 포인트 가로줄 + 안쪽 종이봉투·바게트/채소 끝
+	_fabric(k, Color("#3a5a48"), 0.06)
+	k.box(Vector3(0.142, 0.042, 0.325) * sc, Vector3(tx, ty + 0.04 * sc, tz), 0.0)
+	_fabric(k, Color("#c6985a"), 0.06)
+	k.at(Vector3(tx, ty + 0.195 * sc, tz - 0.05 * sc), Vector3(0.15, 0.0, -0.10))
+	k.cyl(0.032 * sc, 0.14 * sc, Vector3.ZERO, "y", 6)
+	k.home()
+	_fabric(k, Color("#4b7844"), 0.06)
+	k.ball(0.046 * sc, Vector3(tx, ty + 0.185 * sc, tz + 0.055 * sc), 6, Vector3(0.8, 1.1, 1.0))
+	# 어깨·팔 바깥쪽으로 자연스럽게 걸리는 캔버스 손잡이 끈 2줄
+	_fabric(k, tote_col.darkened(0.12), 0.06)
+	var sh_top := Vector3(sh_w * 0.92, y_sh - 0.010 * sc, 0.01 * sc)
+	_bar(k, Vector3(tx, ty + 0.155 * sc, tz - 0.095 * sc), sh_top + Vector3(0.025 * sc, -0.02 * sc, -0.045 * sc), 0.022 * sc, 0.012 * sc)
+	_bar(k, Vector3(tx, ty + 0.155 * sc, tz + 0.095 * sc), sh_top + Vector3(0.025 * sc, -0.02 * sc, 0.045 * sc), 0.022 * sc, 0.012 * sc)
+
+
+# =========================================================================
+# 8. person_mod_d : 오늘날 어르신 여행객 (1.62m, 아담하고 단정한 체격)
+#    단정한 은발 웨이브 단발 + 경량 방풍 재킷(livery 1)·접힌 셔츠 칼라·니트 머플러
+#    + 소매 탭 커프스 + 편한 일자 바지 + 쿠션 워킹화
+#    + 오른손으로 끌고 가는 현대식 바퀴 달린 기내용 캐리어(바퀴 y=0 접지!)
+# =========================================================================
+static func _person_mod_d(k: MeshKit) -> void:
+	var h: float = 1.62
+	var sc: float = h / 1.75
+	var head_r: float = 0.104
+	var sh_w: float = 0.198
+	var hip_w: float = 0.096
+	var stride: float = -0.74
+	var skin_col := Color("#e8bc9a")
+	var hair_col := Color("#d0cec8")
+	var pants_col := Color("#39404b")
+	var scarf_col := Color("#b85d48")
+	var shoe_col := Color("#2a2d34")
+	var case_col := Color("#3d6278")
+
+	var y_ankle: float = 0.068 * sc
+	var y_knee: float = h * 0.278
+	var y_hip: float = h * 0.502
+	var y_waist: float = h * 0.596
+	var y_chest: float = h * 0.726
+	var y_sh: float = h * 0.804
+	var y_neck: float = h * 0.840
+	var y_head: float = h - head_r * 1.14
+
+	if k.lod > 0:
+		_simple_person(k, {
+			"h": h, "head_r": head_r, "sh_w": sh_w, "hip_w": hip_w, "stride": stride,
+			"skin": skin_col, "hair": hair_col, "pants": pants_col,
+			"shoe": shoe_col, "hem_y": y_hip - 0.06 * sc, "coat_w": sh_w * 0.98,
+			"collar_col": scarf_col, "carry_r": true,
+			"bag_box": [Vector3(0.24, 0.44, 0.34), Vector3(sh_w + 0.11, 0.25, 0.38), case_col]
+		})
+		return
+
+	# === LOD 0 ===
+	# 1. 일자 바지 + 쿠션 워킹화
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.09 - 0.015) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.016 * sc if fwd > 0.0 else 0.0), fwd * 0.165 * sc)
+		_fabric(k, pants_col, 0.06)
+		_limb_loft(k, [hip, knee, ankle], [0.082 * sc, 0.070 * sc, 0.058 * sc], 8)
+		_shoe(k, ankle, sc, 0.12 if fwd > 0.0 else -0.02, shoe_col, Color("#e4e2dc"), "sneaker")
+	_fabric(k, pants_col, 0.06)
+	_oval_ring(k, y_hip - 0.03 * sc, y_hip + 0.06 * sc, 0.0, 0.178 * sc, 0.132 * sc, 0.180 * sc, 0.134 * sc, 10)
+
+	# 2. 경량 방풍 재킷(livery 1) + 접힌 칼라 + 따뜻한 니트 머플러
+	_coat_livery(k, 1, 1.0, 0.05)
+	_oval_loft(k, [
+		[y_hip - 0.06 * sc,   0.004 * sc, 0.198 * sc, 0.152 * sc],
+		[y_waist,             0.002 * sc, 0.190 * sc, 0.146 * sc],
+		[y_chest,             0.000 * sc, 0.198 * sc, 0.146 * sc],
+		[y_sh - 0.020 * sc,   0.002 * sc, sh_w * 0.98, 0.122 * sc],
+		[y_sh + 0.010 * sc,   0.004 * sc, sh_w * 0.70, 0.096 * sc],
+		[y_neck - 0.002 * sc, 0.006 * sc, 0.072 * sc, 0.068 * sc],
+	], 10)
+	# 접힌 재킷 칼라
+	_coat_livery(k, 1, 0.85, 0.05)
+	_oval_ring(k, y_neck - 0.022 * sc, y_neck + 0.022 * sc, 0.012 * sc, 0.088 * sc, 0.082 * sc, 0.096 * sc, 0.088 * sc, 10)
+	# 목에 둘러 앞으로 늘어뜨린 니트 머플러(줄무늬 끝장식 포함)
+	_fabric(k, scarf_col, 0.05)
+	_oval_ring(k, y_neck - 0.036 * sc, y_neck + 0.018 * sc, -0.002 * sc, 0.096 * sc, 0.092 * sc, 0.086 * sc, 0.084 * sc, 10)
+	_bar(k, Vector3(-0.022 * sc, y_neck - 0.022 * sc, -0.092 * sc), Vector3(-0.030 * sc, y_waist + 0.04 * sc, -0.155 * sc), 0.064 * sc, 0.022 * sc)
+	_fabric(k, Color("#e4d6be"), 0.04)
+	k.box(Vector3(0.066, 0.022, 0.024) * sc, Vector3(-0.028 * sc, y_waist + 0.06 * sc, -0.152 * sc), 0.0)
+
+	# 3. 양팔 + 탭 소매단 (오른손은 뒤로 살짝 뻗어 캐리어 손잡이를 쥠)
+	var grip_pos := Vector3.ZERO
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var sh_p := Vector3(s * (sh_w * 0.86), y_sh - 0.048 * sc, 0.004 * sc)
+		var elb_p: Vector3
+		var wr_p: Vector3
+		if s > 0.0:
+			elb_p = Vector3(sh_w + 0.030 * sc, y_waist + 0.025 * sc, 0.065 * sc)
+			wr_p = Vector3(sh_w + 0.042 * sc, y_hip + 0.025 * sc, 0.175 * sc)
+		else:
+			var af: float = s * stride
+			elb_p = Vector3(-sh_w - 0.024 * sc, y_waist + 0.03 * sc, af * 0.08 * sc + 0.02 * sc)
+			wr_p = Vector3(-sh_w - 0.028 * sc, y_hip + 0.02 * sc, af * 0.20 * sc - 0.02 * sc)
+		_coat_livery(k, 1, 1.0, 0.05)
+		k.ball(0.048 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.050 * sc, 0.044 * sc, 0.039 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		_coat_livery(k, 1, 0.84, 0.06)
+		_limb_loft(k, [wr_p - arm_dir * (0.042 * sc), wr_p], [0.044 * sc, 0.044 * sc], 8)
+		_hand(k, wr_p, arm_dir, s, sc * 0.94, skin_col)
+		if s > 0.0:
+			grip_pos = wr_p + arm_dir * (0.024 * sc)
+
+	# 4. 머리 + 단정한 은발 짧은 웨이브 단발
+	_head_base(k, y_neck, y_head, head_r, sc, skin_col)
+	_hair(k, hair_col)
+	_oval_loft(k, [
+		[y_head - head_r * 0.72, 0.034 * sc, head_r * 1.04, head_r * 1.02],
+		[y_head - head_r * 0.22, 0.026 * sc, head_r * 1.12, head_r * 1.10],
+		[y_head + head_r * 0.36, 0.014 * sc, head_r * 1.08, head_r * 1.08],
+		[y_head + head_r * 0.92, 0.004 * sc, head_r * 0.84, head_r * 0.88],
+		[y_head + head_r * 1.14, 0.002 * sc, head_r * 0.44, head_r * 0.48],
+	], 10)
+	k.ball(head_r * 0.52, Vector3(head_r * 0.30, y_head + head_r * 0.72, -head_r * 0.62), 6, Vector3(1.22, 0.64, 0.72))
+
+	# 5. 바퀴 달린 현대식 기내용 하드 캐리어(뒤쪽 기울임 + 2단 텔레스코픽 손잡이가 오른손에 정확히 연결 + 바퀴 y=0 접지)
+	var cx: float = grip_pos.x + 0.030 * sc
+	var wheel_r: float = 0.030 * sc
+	var wheel_z: float = grip_pos.z + 0.245 * sc
+	# 바퀴 2개(정확히 y=wheel_r 중심 -> 바닥 y=0 접지!)
+	k.rubber()
+	for sx: float in [-0.088 * sc, 0.088 * sc]:
+		k.cyl(wheel_r, 0.026 * sc, Vector3(cx + sx, wheel_r, wheel_z), "x", 8)
+	# 약간 기울어진 캐리어 본체(가로 리브 무늬)
+	var body_c := Vector3(cx, 0.245 * sc, wheel_z - 0.055 * sc)
+	k.at(body_c, Vector3(-0.34, 0.0, 0.0))
+	_fabric(k, case_col, 0.04)
+	k.box(Vector3(0.240, 0.410, 0.195) * sc, Vector3.ZERO, 0.014 * sc)
+	# 중앙 지퍼 테두리 + 가로 리브 2줄
+	_fabric(k, Color("#1f242a"), 0.05)
+	k.box(Vector3(0.246, 0.416, 0.018) * sc, Vector3.ZERO, 0.0)
+	_fabric(k, case_col.lightened(0.14), 0.04)
+	for ry: float in [-0.08 * sc, 0.08 * sc]:
+		k.box(Vector3(0.248, 0.022, 0.160) * sc, Vector3(0.0, ry, 0.0), 0.0)
+	k.home()
+	# 캐리어 상단에서 오른손까지 이어지는 쌍 알루미늄 텔레스코픽 손잡이 봉 + 그립
+	k.steel()
+	var top_case := Vector3(cx, 0.435 * sc, wheel_z - 0.125 * sc)
+	for sx: float in [-0.052 * sc, 0.052 * sc]:
+		_bar(k, top_case + Vector3(sx, 0, 0), grip_pos + Vector3(sx + 0.025 * sc, 0, 0), 0.013 * sc, 0.013 * sc)
+	k.rubber()
+	k.box(Vector3(0.130, 0.026, 0.026) * sc, grip_pos + Vector3(0.025 * sc, 0.0, 0.0), 0.0)
+
+
+# =========================================================================
+# 9. person_mod_e : 오늘날 청소년/학생 (1.38m, 활기찬 체격)
+#    접힌 니트 비니 모자 + 앞머리·뒷머리 + 투톤 래글런 점퍼(livery 1 몸통 + 크림 소매)
+#    + 줄무늬 골지 옷깃·소매단·허리단 + 접힌 데님 청바지 + 하이탑 캔버스 운동화
+#    + 등 뒤 드로스트링 슬링 짐색
+# =========================================================================
+static func _person_mod_e(k: MeshKit) -> void:
+	var h: float = 1.38
+	var sc: float = h / 1.75
+	var head_r: float = 0.104
+	var sh_w: float = 0.172
+	var hip_w: float = 0.086
+	var stride: float = 1.06
+	var skin_col := Color("#d59a72")
+	var hair_col := Color("#261c16")
+	var beanie_col := Color("#b86b2e")
+	var sleeve_col := Color("#e4dfd4")
+	var jeans_col := Color("#304c74")
+	var shoe_col := Color("#24272e")
+	var bag_col := Color("#2e6e7a")
+
+	var y_ankle: float = 0.068 * sc
+	var y_knee: float = h * 0.280
+	var y_hip: float = h * 0.498
+	var y_waist: float = h * 0.590
+	var y_chest: float = h * 0.716
+	var y_sh: float = h * 0.794
+	var y_neck: float = h * 0.830
+	var y_head: float = h - head_r * 1.13
+
+	if k.lod > 0:
+		_simple_person(k, {
+			"h": h, "head_r": head_r, "sh_w": sh_w, "hip_w": hip_w, "stride": stride,
+			"skin": skin_col, "hair": hair_col, "hat_col": beanie_col, "pants": jeans_col,
+			"shoe": shoe_col, "hem_y": y_hip - 0.03 * sc, "coat_w": sh_w * 1.02,
+			"collar_col": sleeve_col,
+			"bag_box": [Vector3(0.22, 0.28, 0.09), Vector3(0.0, y_chest - 0.04, 0.135), bag_col]
+		})
+		return
+
+	# === LOD 0 ===
+	# 1. 인디고 청바지(밑단 밝은 안감 롤업 커프) + 하이탑 캔버스 운동화(흰 앞코·흰 밑창)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.12 - 0.02) * sc)
+		var hem := Vector3(s * hip_w, y_ankle + 0.060 * sc + (0.020 * sc if fwd > 0.0 else 0.0), fwd * 0.20 * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.024 * sc if fwd > 0.0 else 0.0), fwd * 0.215 * sc)
+		_fabric(k, jeans_col, 0.07)
+		_limb_loft(k, [hip, knee, hem], [0.080 * sc, 0.066 * sc, 0.056 * sc], 8)
+		# 청바지 롤업 밑단
+		_fabric(k, Color("#8ea4c2"), 0.06)
+		_limb_loft(k, [hem - Vector3(0, 0.032 * sc, 0), hem], [0.060 * sc, 0.060 * sc], 8)
+		# 하이탑 발목 칼라 + 스니커즈
+		_fabric(k, shoe_col, 0.05)
+		_limb_loft(k, [hem - Vector3(0, 0.028 * sc, 0), ankle], [0.052 * sc, 0.050 * sc], 8)
+		_shoe(k, ankle, sc * 1.04, 0.18 if fwd > 0.0 else -0.04, shoe_col, Color("#f0eee8"), "sneaker")
+		# 흰 고무 앞코(캔버스화 특징)
+		_fabric(k, Color("#f0eee8"), 0.04)
+		k.ball(0.038 * sc, Vector3(ankle.x, maxf(0.040 * sc, ankle.y - 0.025 * sc), ankle.z - 0.125 * sc), 6, Vector3(1.1, 0.65, 0.9))
+	_fabric(k, jeans_col, 0.07)
+	_oval_ring(k, y_hip - 0.03 * sc, y_hip + 0.06 * sc, 0.0, 0.160 * sc, 0.120 * sc, 0.162 * sc, 0.122 * sc, 10)
+
+	# 2. 투톤 래글런 점퍼 몸통(livery 1) + 줄무늬 골지 칼라·허리단 + 스냅 단추줄
+	_coat_livery(k, 1, 1.0, 0.06)
+	_oval_loft(k, [
+		[y_hip - 0.02 * sc,   0.004 * sc, 0.178 * sc, 0.138 * sc],
+		[y_waist,             0.002 * sc, 0.176 * sc, 0.136 * sc],
+		[y_chest,             0.000 * sc, 0.186 * sc, 0.140 * sc],
+		[y_sh - 0.018 * sc,   0.002 * sc, sh_w * 1.00, 0.118 * sc],
+		[y_sh + 0.008 * sc,   0.004 * sc, sh_w * 0.72, 0.094 * sc],
+		[y_neck - 0.002 * sc, 0.006 * sc, 0.066 * sc, 0.064 * sc],
+	], 10)
+	# 줄무늬 골지 허리단·목깃
+	_fabric(k, Color("#242933"), 0.05)
+	_oval_ring(k, y_hip - 0.032 * sc, y_hip + 0.006 * sc, 0.004 * sc, 0.182 * sc, 0.142 * sc, 0.182 * sc, 0.142 * sc, 10)
+	_oval_ring(k, y_neck - 0.020 * sc, y_neck + 0.020 * sc, 0.006 * sc, 0.078 * sc, 0.076 * sc, 0.074 * sc, 0.072 * sc, 10)
+	_fabric(k, sleeve_col, 0.04)
+	_oval_ring(k, y_hip - 0.018 * sc, y_hip - 0.008 * sc, 0.004 * sc, 0.185 * sc, 0.145 * sc, 0.185 * sc, 0.145 * sc, 10)
+	_oval_ring(k, y_neck - 0.004 * sc, y_neck + 0.006 * sc, 0.006 * sc, 0.080 * sc, 0.078 * sc, 0.079 * sc, 0.077 * sc, 10)
+	# 앞 스냅 단추 4개
+	_fabric(k, sleeve_col, 0.04)
+	for i: int in range(4):
+		var by: float = lerpf(y_hip + 0.04 * sc, y_chest + 0.05 * sc, float(i) / 3.0)
+		k.cyl(0.010 * sc, 0.008 * sc, Vector3(0.0, by, -0.140 * sc), "z", 5)
+
+	# 3. 대비색 크림 래글런 소매 + 줄무늬 골지 소매단 + 손
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var af: float = s * stride
+		var sh_p := Vector3(s * (sh_w * 0.88), y_sh - 0.042 * sc, 0.004 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.024 * sc), y_waist + 0.03 * sc, af * 0.095 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + 0.030 * sc), y_hip + 0.03 * sc, af * 0.25 * sc - 0.02 * sc)
+		_fabric(k, sleeve_col, 0.05)
+		k.ball(0.050 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.050 * sc, 0.044 * sc, 0.040 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		_fabric(k, Color("#242933"), 0.05)
+		_limb_loft(k, [wr_p - arm_dir * (0.042 * sc), wr_p], [0.044 * sc, 0.040 * sc], 8)
+		_hand(k, wr_p, arm_dir, s, sc * 0.98, skin_col)
+
+	# 4. 머리 + 앞·뒷머리 살짝 보이는 접힌 니트 비니 모자
+	_head_base(k, y_neck, y_head, head_r, sc, skin_col)
+	_hair(k, hair_col)
+	_oval_loft(k, [
+		[y_head - head_r * 0.48, 0.036 * sc, head_r * 0.78, head_r * 0.74],
+		[y_head + head_r * 0.28, 0.022 * sc, head_r * 0.94, head_r * 0.96],
+	], 8)
+	k.ball(head_r * 0.48, Vector3(-head_r * 0.20, y_head + head_r * 0.46, -head_r * 0.68), 6, Vector3(1.35, 0.48, 0.68))
+	# 니트 비니 (접힌 테두리 띠 + 뒤로 살짝 늘어진 둥근 크라운)
+	k.at(Vector3(0.0, y_head + head_r * 0.45, 0.014 * sc), Vector3(0.18, 0.0, 0.0))
+	_fabric(k, beanie_col.darkened(0.12), 0.07)
+	_oval_ring(k, -0.010 * sc, 0.036 * sc, 0.0, head_r * 1.12, head_r * 1.16, head_r * 1.14, head_r * 1.18, 10)
+	_fabric(k, beanie_col, 0.07)
+	_oval_loft(k, [
+		[0.032 * sc, 0.000 * sc, head_r * 1.06, head_r * 1.10],
+		[0.088 * sc, 0.012 * sc, head_r * 0.94, head_r * 0.98],
+		[0.132 * sc, 0.024 * sc, head_r * 0.56, head_r * 0.60],
+	], 10)
+	k.home()
+
+	# 5. 등 뒤 드로스트링 짐색(삼각 주름 실루엣 + 조임 끈 2줄)
+	var bz: float = 0.145 * sc
+	var by: float = y_chest - 0.045 * sc
+	_fabric(k, bag_col, 0.06)
+	_oval_loft(k, [
+		[by - 0.135 * sc, bz, 0.135 * sc, 0.056 * sc],
+		[by + 0.010 * sc, bz, 0.122 * sc, 0.052 * sc],
+		[by + 0.125 * sc, bz - 0.012 * sc, 0.076 * sc, 0.038 * sc],
+	], 8)
+	_fabric(k, Color("#e8e4da"), 0.04)
+	for s: float in [-1.0, 1.0]:
+		var sx: float = s * 0.110 * sc
+		_bar(k, Vector3(s * 0.055 * sc, by + 0.115 * sc, bz - 0.01 * sc), Vector3(sx, y_sh - 0.008 * sc, -0.01 * sc), 0.014 * sc, 0.012 * sc)
+		_bar(k, Vector3(sx, y_sh - 0.012 * sc, -0.01 * sc), Vector3(sx, y_waist + 0.02 * sc, -0.136 * sc), 0.014 * sc, 0.012 * sc)
+		_bar(k, Vector3(sx, y_waist + 0.02 * sc, -0.136 * sc), Vector3(s * 0.115 * sc, by - 0.115 * sc, bz - 0.01 * sc), 0.014 * sc, 0.012 * sc)
+
+
+# =========================================================================
+# 10. person_mod_f : 오늘날 장거리 외출객 (1.82m, 키 크고 슬림한 체격)
+#     어깨 길이 생머리(가운데 가르마) + 긴 오픈 롱코트(livery 1)·안쪽 크림 니트+셔츠 깃
+#     + 접어 올린 대비색 소매 커프스 + 슬림 바지 + 가죽 첼시 부츠
+#     + 왼손에 든 원통형 캔버스 위켄더 더플백
+# =========================================================================
+static func _person_mod_f(k: MeshKit) -> void:
+	var h: float = 1.82
+	var sc: float = h / 1.75
+	var head_r: float = 0.106
+	var sh_w: float = 0.214
+	var hip_w: float = 0.098
+	var stride: float = -1.00
+	var skin_col := Color("#ebbfa0")
+	var hair_col := Color("#3d281b")
+	var pants_col := Color("#232730")
+	var knit_col := Color("#e4ddd0")
+	var cuff_col := Color("#c6bcac")
+	var shoe_col := Color("#2b1c15")
+	var bag_col := Color("#4e5a46")
+
+	var y_ankle: float = 0.070 * sc
+	var y_knee: float = h * 0.278
+	var y_hip: float = h * 0.506
+	var y_waist: float = h * 0.602
+	var y_chest: float = h * 0.732
+	var y_sh: float = h * 0.810
+	var y_neck: float = h * 0.846
+	var y_head: float = h - head_r * 1.14
+
+	if k.lod > 0:
+		_simple_person(k, {
+			"h": h, "head_r": head_r, "sh_w": sh_w, "hip_w": hip_w, "stride": stride,
+			"skin": skin_col, "hair": hair_col, "pants": pants_col,
+			"shoe": shoe_col, "hem_y": y_knee + 0.04 * sc, "coat_w": sh_w * 0.98,
+			"collar_col": knit_col, "carry_l": true,
+			"bag_box": [Vector3(0.20, 0.22, 0.46), Vector3(-sh_w - 0.10, y_hip - 0.18, 0.02), bag_col]
+		})
+		return
+
+	# === LOD 0 ===
+	# 1. 슬림 바지 + 가죽 첼시 부츠(옆면 탄력 고어 패널 표현)
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var fwd: float = -s * stride
+		var hip := Vector3(s * hip_w, y_hip + 0.02 * sc, 0.0)
+		var knee := Vector3(s * hip_w, y_knee, (fwd * 0.11 - 0.02) * sc)
+		var ankle := Vector3(s * hip_w, y_ankle + (0.020 * sc if fwd > 0.0 else 0.0), fwd * 0.20 * sc)
+		_fabric(k, pants_col, 0.06)
+		_limb_loft(k, [hip, knee, ankle], [0.080 * sc, 0.064 * sc, 0.050 * sc], 8)
+		_shoe(k, ankle, sc, 0.14 if fwd > 0.0 else -0.02, shoe_col, Color("#16110e"), "boot")
+
+	# 2. 종아리 윗선까지 내려오는 오픈 롱코트(livery 1) + 앞 중앙 크림 니트 세로 패널 + 라펠
+	_coat_livery(k, 1, 1.0, 0.06)
+	_oval_loft(k, [
+		[y_knee + 0.04 * sc,  0.008 * sc, 0.242 * sc, 0.206 * sc],
+		[y_hip - 0.02 * sc,   0.005 * sc, 0.206 * sc, 0.160 * sc],
+		[y_waist,             0.002 * sc, 0.182 * sc, 0.138 * sc],
+		[y_chest,             0.000 * sc, 0.204 * sc, 0.144 * sc],
+		[y_sh - 0.022 * sc,   0.002 * sc, sh_w * 0.98, 0.122 * sc],
+		[y_sh + 0.010 * sc,   0.004 * sc, sh_w * 0.70, 0.096 * sc],
+		[y_neck - 0.002 * sc, 0.006 * sc, 0.072 * sc, 0.068 * sc],
+	], 10)
+	# 오픈 코트 안쪽 크림 니트 스웨터(앞가슴~허리까지 열려 보임) + 셔츠 칼라 + 롱 라펠
+	_fabric(k, knit_col, 0.04)
+	k.loft([
+		[Vector3(-0.052 * sc, y_hip - 0.01 * sc, -0.145 * sc), Vector3(0.052 * sc, y_hip - 0.01 * sc, -0.145 * sc), Vector3(0.052 * sc, y_hip - 0.01 * sc, -0.168 * sc), Vector3(-0.052 * sc, y_hip - 0.01 * sc, -0.168 * sc)],
+		[Vector3(-0.056 * sc, y_waist, -0.125 * sc), Vector3(0.056 * sc, y_waist, -0.125 * sc), Vector3(0.056 * sc, y_waist, -0.152 * sc), Vector3(-0.056 * sc, y_waist, -0.152 * sc)],
+		[Vector3(-0.062 * sc, y_chest, -0.130 * sc), Vector3(0.062 * sc, y_chest, -0.130 * sc), Vector3(0.062 * sc, y_chest, -0.156 * sc), Vector3(-0.062 * sc, y_chest, -0.156 * sc)],
+		[Vector3(-0.056 * sc, y_neck - 0.01 * sc, -0.062 * sc), Vector3(0.056 * sc, y_neck - 0.01 * sc, -0.062 * sc), Vector3(0.056 * sc, y_neck - 0.01 * sc, -0.088 * sc), Vector3(-0.056 * sc, y_neck - 0.01 * sc, -0.088 * sc)],
+	], true, true, true, 0.5)
+	# 스웨터 목 둥근 크루넥 + 좌우 코트 롱 라펠
+	_fabric(k, Color("#f2efe6"), 0.03)
+	_oval_ring(k, y_neck - 0.018 * sc, y_neck + 0.014 * sc, 0.002 * sc, 0.072 * sc, 0.070 * sc, 0.066 * sc, 0.064 * sc, 10)
+	_coat_livery(k, 1, 0.85, 0.06)
+	_oval_ring(k, y_neck - 0.022 * sc, y_neck + 0.024 * sc, 0.018 * sc, 0.088 * sc, 0.080 * sc, 0.096 * sc, 0.086 * sc, 10)
+	for s: float in [-1.0, 1.0]:
+		_bar(k, Vector3(s * 0.072 * sc, y_neck - 0.008 * sc, -0.086 * sc), Vector3(s * 0.074 * sc, y_chest, -0.158 * sc), 0.044 * sc, 0.016 * sc)
+		_bar(k, Vector3(s * 0.074 * sc, y_chest, -0.158 * sc), Vector3(s * 0.066 * sc, y_hip - 0.01 * sc, -0.168 * sc), 0.038 * sc, 0.015 * sc)
+
+	# 3. 양팔 + 접어 올린 대비색 안감 커프스 (왼손에 위켄더 더플백 들기)
+	var hand_l := Vector3.ZERO
+	for idx: int in range(2):
+		var s: float = -1.0 if idx == 0 else 1.0
+		var carry: bool = (s < 0.0)
+		var af: float = 0.04 if carry else s * stride
+		var sh_p := Vector3(s * (sh_w * 0.86), y_sh - 0.048 * sc, 0.004 * sc)
+		var elb_p := Vector3(s * (sh_w + 0.026 * sc), y_waist + 0.03 * sc, af * 0.085 * sc + 0.02 * sc)
+		var wr_p := Vector3(s * (sh_w + (0.046 if carry else 0.026) * sc), y_hip + (0.005 if carry else 0.025) * sc, af * 0.21 * sc - (0.01 * sc if carry else 0.025 * sc))
+		_coat_livery(k, 1, 1.0, 0.06)
+		k.ball(0.050 * sc, sh_p, 7)
+		_limb_loft(k, [sh_p, elb_p, wr_p], [0.052 * sc, 0.046 * sc, 0.043 * sc], 8)
+		var arm_dir: Vector3 = (wr_p - elb_p).normalized()
+		# 접어 올린 대비색 커프스
+		_fabric(k, cuff_col, 0.05)
+		_limb_loft(k, [wr_p - arm_dir * (0.056 * sc), wr_p], [0.049 * sc, 0.050 * sc], 8)
+		var h_pos: Vector3 = wr_p + arm_dir * (0.012 * sc)
+		_hand(k, h_pos, arm_dir, s, sc * 0.94, skin_col)
+		if carry:
+			hand_l = h_pos + arm_dir * (0.028 * sc)
+
+	# 4. 머리 + 어깨까지 내려오는 생머리(양옆으로 부드럽게 흘러내려 목·어깨를 감쌈)
+	_head_base(k, y_neck, y_head, head_r, sc, skin_col)
+	_hair(k, hair_col)
+	_oval_loft(k, [
+		[y_sh + 0.005 * sc,  0.044 * sc, head_r * 1.18, head_r * 1.06],
+		[y_neck + 0.010 * sc, 0.036 * sc, head_r * 1.16, head_r * 1.08],
+		[y_head - head_r * 0.25, 0.026 * sc, head_r * 1.14, head_r * 1.10],
+		[y_head + head_r * 0.35, 0.014 * sc, head_r * 1.08, head_r * 1.08],
+		[y_head + head_r * 0.95, 0.004 * sc, head_r * 0.84, head_r * 0.88],
+		[y_head + head_r * 1.16, 0.002 * sc, head_r * 0.44, head_r * 0.48],
+	], 10)
+	# 양쪽 뺨 옆 앞머리 가닥(가운데 가르마)
+	for s: float in [-1.0, 1.0]:
+		_limb_loft(k, [
+			Vector3(s * head_r * 0.45, y_head + head_r * 0.82, -head_r * 0.48),
+			Vector3(s * head_r * 0.88, y_head + head_r * 0.12, -head_r * 0.36),
+			Vector3(s * head_r * 0.96, y_neck - 0.01 * sc, -head_r * 0.18),
+		], [0.024 * sc, 0.032 * sc, 0.026 * sc], 6)
+
+	# 5. 왼손 원통형 캔버스 위켄더 더플백(가죽 보강 띠 2줄 + 곡선 손잡이)
+	var dx: float = hand_l.x - 0.045 * sc
+	var dy: float = hand_l.y - 0.185 * sc
+	var dz: float = hand_l.z + 0.010 * sc
+	_fabric(k, bag_col, 0.07)
+	k.cyl(0.105 * sc, 0.450 * sc, Vector3(dx, dy, dz), "z", 10, 0.014 * sc)
+	# 가죽 보강 띠 2줄 + 양 끝 원형 패널
+	_leather(k, Color("#5a361e"), 0.08)
+	for sz: float in [-0.115 * sc, 0.115 * sc]:
+		k.cyl(0.110 * sc, 0.028 * sc, Vector3(dx, dy, dz + sz), "z", 10)
+	# 손잡이 아치(왼손에 정확히 연결)
+	var d_top: float = dy + 0.100 * sc
+	_bar(k, Vector3(dx, d_top, dz - 0.110 * sc), Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz - 0.045 * sc), 0.018 * sc, 0.016 * sc)
+	_bar(k, Vector3(dx, d_top, dz + 0.110 * sc), Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz + 0.045 * sc), 0.018 * sc, 0.016 * sc)
+	_bar(k, Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz - 0.048 * sc), Vector3(hand_l.x, hand_l.y - 0.008 * sc, dz + 0.048 * sc), 0.024 * sc, 0.022 * sc)
