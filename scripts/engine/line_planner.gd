@@ -152,7 +152,8 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var unit: Dictionary = GameData.consist(spec, cars)
 	var share: float = float(way.get("fast_share", 0.0))
 	var own: float = unit["speed"]
-	unit["speed"] = 1.0 / (share / RouteSystem.cruise(mode, own, true) + (1.0 - share) / RouteSystem.cruise(mode, own, false))
+	var spd_mult: float = maxf(0.05, EventSystem.modifier(eng, cid, "speed"))
+	unit["speed"] = 1.0 / (share / (RouteSystem.cruise(mode, own, true) * spd_mult) + (1.0 - share) / (RouteSystem.cruise(mode, own, false) * spd_mult))
 	# 굽이에서 줄이는 만큼 평균 속도를 낮춰 잡는다
 	var bend: PackedFloat32Array = way.get("bend", PackedFloat32Array())
 	if not bend.is_empty():
@@ -162,6 +163,8 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 		unit["speed"] = float(unit["speed"]) * float(bend.size()) / time
 	var steps: int = maxi(1, int(way["steps"]))
 	var upkeep: int = int((float(int(way["upkeep"])) + float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE) * Perks.mult(eng, cid, "upkeep"))
+	var comp: Dictionary = eng.get_company(cid)
+	var run_each: int = int(float(unit["run"]) * (1.0 - float(comp.get("cost_discount", 0.0))) * EventSystem.modifier(eng, cid, "run"))
 	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
 	var running: int = 0
 	if sa["station_id"] != "" and sb["station_id"] != "":
@@ -172,8 +175,8 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var picks: Array = [count] if count > 0 else range(1, MAX_AUTO_VEHICLES + 1)
 	var chosen: Dictionary = {}
 	for n: int in picks:
-		var est: Dictionary = estimate(flows, steps, float(way["pace"]), unit, n, sa["pos"], sb["pos"], single, running)
-		est["net"] = int(est["rev"]) - int(unit["run"]) * n - upkeep
+		var est: Dictionary = estimate(flows, steps, float(way["pace"]), unit, n, sa["pos"], sb["pos"], single, running, eng, cid)
+		est["net"] = int(est["rev"]) - run_each * n - upkeep
 		est["count"] = n
 		# 차량을 더 사는 돈이 18개월 안에 돌아올 때만 늘린다
 		if chosen.is_empty() or int(est["net"]) - int(chosen["net"]) > int(unit["cost"]) * (n - int(chosen["count"])) / 18:
@@ -187,7 +190,7 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 		"tiles": way["tiles"], "bridges": way["bridges"], "tunnels": way["tunnels"], "max_grade": way["max_grade"],
 		"track_cost": way["cost"], "station_cost": int(sa["cost"]) + int(sb["cost"]), "vehicle_cost": vehicles_cost,
 		"total_cost": total, "count": chosen["count"], "rev": chosen["rev"],
-		"run": int(unit["run"]) * int(chosen["count"]), "upkeep": upkeep, "net": chosen["net"],
+		"run": run_each * int(chosen["count"]), "upkeep": upkeep, "net": chosen["net"],
 		"cargo": chosen["cargo"], "days": chosen["days"],
 		"payback": (float(total) / float(chosen["net"])) if int(chosen["net"]) > 0 else -1.0
 	}
@@ -530,7 +533,19 @@ static func _share(eng: TycoonEngine, source: Dictionary, cells: Array) -> float
 	return RATING_GUESS * RATING_GUESS / (RATING_GUESS + others)
 
 
-static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i, single: bool = false, running: int = 0) -> Dictionary:
+# OpsSystem._settle_fare와 같은 경기·시세·시대 4+ 탄소세·회사 운임 배율을 구한다
+static func _fare_mult(eng: TycoonEngine, cid: String, cargo_id: String) -> float:
+	var mult: float = float(eng.state["market_mult"].get(cargo_id, 1.0)) * float(Balance.ECONOMY_MULT.get(eng.state["economy_phase"], 1.0))
+	if int(eng.state["era"]) >= 4:
+		var comp: Dictionary = eng.get_company(cid)
+		var carbon_scale: float = Ext.MODULES["mfg"].carbon_mult(eng) if bool(comp.get("is_human", cid == "player")) else 1.0
+		mult *= 1.0 - float(GameData.CARGOS[cargo_id]["carbon"]) * 0.9 * carbon_scale
+	var is_freight: bool = cargo_id != "passengers" and cargo_id != "mail"
+	mult *= EventSystem.modifier(eng, cid, "fare_freight" if is_freight else "fare_pax")
+	return mult
+
+
+static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i, single: bool = false, running: int = 0, eng: TycoonEngine = null, cid: String = "") -> Dictionary:
 	var dist: float = Vector2(a).distance_to(Vector2(b))
 	var travel: float = float(steps) / maxf(0.1, float(spec["speed"]) * pace) + 1.6
 	if single:
@@ -544,7 +559,8 @@ static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, co
 		if moved < 1.0:
 			continue
 		room[f["dir"]] -= moved
-		rev += Fare.quote(f["cargo"], 1, dist, travel) * moved
+		var mult: float = 1.0 if eng == null else _fare_mult(eng, cid, f["cargo"])
+		rev += Fare.quote(f["cargo"], 1, dist, travel) * mult * moved
 		cargo[f["cargo"]] = int(cargo.get(f["cargo"], 0)) + int(moved)
 	return {"rev": int(rev * 0.92), "cargo": cargo, "days": travel}
 

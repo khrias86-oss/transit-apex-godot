@@ -216,3 +216,87 @@ func test_08_existing_hill_tunnel_keeps_flat_pace_and_tunnel_upkeep() -> void:
 	assert_true(bool(eng2.dispatch(opts2.merged({"type": "BUILD_LINE"}))["ok"]))
 	assert_eq(int(q2["upkeep"]), FinanceSystem.monthly_upkeep(eng2, "player") - before2, "기존 언덕 터널 위 신규 철도 견적 유지비가 실제와 같아야 한다")
 
+
+# ===== 9번: 경기·시세·시대 4+ 탄소세·임무/도전 배율 반영 =====
+func test_09_economy_phase_and_market_mult_scale_quoted_rev() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(4, 10), Vector2i(20, 10)], [], 1, 0, 90000000)
+	var opts: Dictionary = {"mode": "rail", "from": Vector2i(4, 10), "to": Vector2i(20, 10), "spec_id": "rail_steam_1", "count": 1, "loops": 0}
+	eng.state["economy_phase"] = "stable"
+	eng.state["market_mult"]["passengers"] = 1.0
+	eng.state["market_mult"]["mail"] = 1.0
+	var q_stable: Dictionary = LinePlanner.quote(eng, "player", opts)
+	assert_true(bool(q_stable["valid"]))
+	assert_gt(int(q_stable["rev"]), 0)
+
+	eng.state["economy_phase"] = "recession"
+	var q_rec: Dictionary = LinePlanner.quote(eng, "player", opts)
+	assert_almost_eq(float(q_rec["rev"]) / float(q_stable["rev"]), float(Balance.ECONOMY_MULT["recession"]), 0.02, "불황 배율(0.86)이 예상 매출에 반영되어야 한다")
+
+	eng.state["economy_phase"] = "boom"
+	var q_boom: Dictionary = LinePlanner.quote(eng, "player", opts)
+	assert_almost_eq(float(q_boom["rev"]) / float(q_stable["rev"]), float(Balance.ECONOMY_MULT["boom"]), 0.02, "호황 배율(1.15)이 예상 매출에 반영되어야 한다")
+
+	eng.state["economy_phase"] = "stable"
+	eng.state["market_mult"]["passengers"] = 1.35
+	eng.state["market_mult"]["mail"] = 1.35
+	var q_mkt: Dictionary = LinePlanner.quote(eng, "player", opts)
+	assert_almost_eq(float(q_mkt["rev"]) / float(q_stable["rev"]), 1.35, 0.02, "화물 시세 배율이 예상 매출에 반영되어야 한다")
+
+
+func test_09_era4_carbon_tax_and_green_rnd_apply_to_coal_quote() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([], [["coal_mine", Vector2i(6, 10)], ["steel_mill", Vector2i(20, 10)]], 3, 1, 90000000)
+	eng.state["economy_phase"] = "stable"
+	eng.state["market_mult"]["coal"] = 1.0
+	var opts: Dictionary = {"mode": "rail", "from": Vector2i(6, 10), "to": Vector2i(20, 10), "spec_id": "rail_electric_2", "count": 1, "loops": 0}
+	var q_e3: Dictionary = LinePlanner.quote(eng, "player", opts)
+	assert_true(bool(q_e3["valid"]))
+	assert_gt(int(q_e3["rev"]), 0)
+
+	eng.state["era"] = 4
+	var q_e4: Dictionary = LinePlanner.quote(eng, "player", opts)
+	var expected_tax: float = 1.0 - float(GameData.CARGOS["coal"]["carbon"]) * 0.9
+	assert_almost_eq(float(q_e4["rev"]) / float(q_e3["rev"]), expected_tax, 0.02, "시대 4+ 석탄 탄소세가 견적 매출에 반영되어야 한다")
+
+	Ext.data(eng, "mfg")["level"]["green"] = 5
+	var q_e4_green: Dictionary = LinePlanner.quote(eng, "player", opts)
+	var expected_green: float = 1.0 - float(GameData.CARGOS["coal"]["carbon"]) * 0.9 * Ext.MODULES["mfg"].carbon_mult(eng)
+	assert_almost_eq(float(q_e4_green["rev"]) / float(q_e3["rev"]), expected_green, 0.02, "플레이어 친환경 R&D가 탄소세 감면에 반영되어야 한다")
+
+	var q_e4_ai: Dictionary = LinePlanner.quote(eng, "ai_1", opts)
+	assert_almost_eq(float(q_e4_ai["rev"]) / float(q_e3["rev"]), expected_tax, 0.02, "경쟁사에는 플레이어 친환경 R&D가 적용되지 않아야 한다")
+
+
+func test_09_event_modifiers_affect_fare_run_and_speed_in_quote() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world(
+		[Vector2i(4, 6), Vector2i(20, 6)],
+		[["coal_mine", Vector2i(4, 18)], ["steel_mill", Vector2i(20, 18)]],
+		2, 0, 90000000
+	)
+	eng.state["economy_phase"] = "stable"
+	for k: String in ["passengers", "mail", "coal"]:
+		eng.state["market_mult"][k] = 1.0
+	var pax_opts: Dictionary = {"mode": "rail", "from": Vector2i(4, 6), "to": Vector2i(20, 6), "spec_id": "rail_electric_2", "count": 1, "loops": 0}
+	var fr_opts: Dictionary = {"mode": "rail", "from": Vector2i(4, 18), "to": Vector2i(20, 18), "spec_id": "rail_electric_2", "count": 1, "loops": 0}
+	var q_pax_0: Dictionary = LinePlanner.quote(eng, "player", pax_opts)
+	var q_fr_0: Dictionary = LinePlanner.quote(eng, "player", fr_opts)
+	assert_true(bool(q_pax_0["valid"]) and bool(q_fr_0["valid"]))
+
+	EventSystem.add_modifier(eng, "player", "fare_pax", 1.3, 12)
+	EventSystem.add_modifier(eng, "player", "fare_freight", 0.8, 12)
+	var q_pax_mod: Dictionary = LinePlanner.quote(eng, "player", pax_opts)
+	var q_fr_mod: Dictionary = LinePlanner.quote(eng, "player", fr_opts)
+	assert_almost_eq(float(q_pax_mod["rev"]) / float(q_pax_0["rev"]), 1.3, 0.02, "여객 운임 배율(fare_pax)이 반영되어야 한다")
+	assert_almost_eq(float(q_fr_mod["rev"]) / float(q_fr_0["rev"]), 0.8, 0.02, "화물 운임 배율(fare_freight)이 반영되어야 한다")
+
+	EventSystem.add_modifier(eng, "player", "run", 1.35, 12)
+	var q_run: Dictionary = LinePlanner.quote(eng, "player", pax_opts)
+	var base_run: int = int(GameData.consist(GameData.get_vehicle_spec("rail_electric_2"), 0)["run"])
+	assert_eq(int(q_run["run"]), int(float(base_run) * 1.35), "차량 운영비 배율(run)이 견적 운영비에 반영되어야 한다")
+	assert_eq(int(q_pax_mod["net"]) - int(q_run["net"]), int(q_run["run"]) - int(q_pax_mod["run"]), "늘어난 운영비만큼 순이익이 줄어야 한다")
+
+	EventSystem.add_modifier(eng, "player", "speed", 0.85, 12)
+	var q_slow: Dictionary = LinePlanner.quote(eng, "player", pax_opts)
+	assert_gt(float(q_slow["days"]), float(q_run["days"]), "속도 배율(speed)이 1보다 작으면 예상 소요 일수가 늘어야 한다")
+	assert_lt(int(q_slow["rev"]), int(q_run["rev"]), "느려진 만큼 예상 매출이 줄어야 한다")
+
+
