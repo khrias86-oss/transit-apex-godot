@@ -119,3 +119,61 @@ func test_2_one_tile_stations_short_double_track_respects_room_beyond() -> void:
 	assert_lt(worst_wait, 300, "어떤 열차도 오래 막히지 않는다(최장 %d틱)" % worst_wait)
 	for v: Dictionary in eng.state["vehicles"]:
 		assert_gt(int(v["total_profit"]), 0, "%s 가 운행을 못 했다" % v["id"])
+
+
+# ===== #3(틀린 지적 검증): 역 출구 앞 교차에서 _way_out에 _crosses 예외를 두지 않아도 교착하지 않고 겹침도 막는다 =====
+func test_3_station_exit_crossing_yields_without_deadlock_or_overlap() -> void:
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(6, 7), Vector2i(22, 7), Vector2i(9, 3), Vector2i(9, 17)], [], 2, 0, 9000000)
+	var sid_a: String = _build_multi_station(eng, Vector2i(6, 10), 5, "h")
+	var sid_b: String = _build_multi_station(eng, Vector2i(22, 10), 5, "h")
+	var sid_c: String = WorldFixture.build_station(eng, Vector2i(9, 4))
+	var sid_d: String = WorldFixture.build_station(eng, Vector2i(9, 16))
+	# 역 A 출구 바로 앞 (9,10)에서 두 노선이 직교한다
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": Vector2i(6, 10), "to": Vector2i(22, 10), "strategy": "manual", "double": false})["ok"])
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "from": Vector2i(9, 4), "to": Vector2i(9, 16), "strategy": "manual", "double": false})["ok"])
+	assert_true(eng.dispatch({"type": "BUILD_PATH", "mode": "rail", "waypoints": [Vector2i(9, 16), Vector2i(2, 16), Vector2i(2, 10), Vector2i(4, 10)], "strategy": "manual", "double": false})["ok"])
+	var r1_id: String = eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": [sid_a, sid_b]})["route_id"]
+	var r2_id: String = eng.dispatch({"type": "CREATE_ROUTE", "mode": "rail", "station_ids": [sid_c, sid_d, sid_a]})["route_id"]
+	var r1: Dictionary = eng._find_route(r1_id)
+	var r2: Dictionary = eng._find_route(r2_id)
+	eng._find_station(sid_a)["platforms"] = 1
+
+	assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": r1_id, "spec_id": "rail_steam_1"})["ok"])
+	assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": r2_id, "spec_id": "rail_steam_1"})["ok"])
+	var v1: Dictionary = eng.state["vehicles"][0]
+	var v2: Dictionary = eng.state["vehicles"][1]
+
+	# 직접 재현: v2가 역 A 출구 교차 칸 (9,10)에 걸쳐 있고, v1은 역 A 정차 칸에서 KNOT_AFTER 넘게 대기 중이다
+	var cross_idx_r1: int = 3
+	var cross_idx_r2: int = (r2["path"] as Array).find(Vector2(9, 10))
+	assert_eq(Vector2i(r1["path"][cross_idx_r1]), Vector2i(9, 10))
+	assert_gt(cross_idx_r2, 0)
+	v2["path_index"] = cross_idx_r2
+	v2["next"] = -1
+	v2["direction"] = 1
+	v2["state"] = "waiting"
+	Traffic._occupy(eng, v2, r2, cross_idx_r2, 1)
+	assert_true(Traffic._crosses(eng, v2["id"], r1, cross_idx_r1, 1), "직교 교차로 판정되어야 한다")
+
+	assert_true(Traffic.at_platform(eng, v1, r1))
+	v1["state"] = "waiting"
+	v1["waited"] = Traffic.KNOT_AFTER + 4
+	# _way_out은 교차 칸에 다른 열차가 걸쳐 있을 때 역 밖으로 성급히 밀어내지 않으며(겹침·선점 방지),
+	# 대기 중이던 v1은 역 승강장을 비워(yield_platform) v2 진입을 절대 막지 않는다
+	assert_false(Traffic.request(eng, v1, r1, 1, 1), "교차 칸에 열차가 있으면 역에서 미리 출발하지 않는다")
+	assert_true((v1["run"] as Array).is_empty(), "바깥 단선을 미리 선점하지 않는다")
+	Traffic.yield_platform(eng, v1, r1)
+	assert_eq(Traffic.trains_at(eng, sid_a), 0, "오래 막힌 출발 열차는 승강장을 비워 교차 열차의 역 진입을 막지 않는다")
+
+	# 이어서 2,500틱 실제 운행: 교착도 열차 겹침도 없이 두 열차 모두 정상 운행한다
+	var worst_wait: int = 0
+	for _t: int in range(2500):
+		eng.step_tick()
+		if not _assert_no_collision(eng):
+			fail_test("역 출구 교차에서 열차 겹침 (틱 %d)" % int(eng.state["tick"]))
+			return
+		for v: Dictionary in eng.state["vehicles"]:
+			worst_wait = maxi(worst_wait, int(v["waited"]))
+	assert_lt(worst_wait, 400, "역 출구 교차에서 영영 막히지 않는다(최장 %d틱)" % worst_wait)
+	for v: Dictionary in eng.state["vehicles"]:
+		assert_gt(int(v["total_profit"]), 0, "%s 가 정상 운행했다" % v["id"])
