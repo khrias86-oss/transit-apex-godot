@@ -753,6 +753,7 @@ func restyle() -> void:
 	for k: String in _rail_btns:
 		_rail_btns[k].text = tr("UI_TAB_" + k.to_upper())
 	_goal_sig = ""
+	_coach_step = -1
 	refresh()
 	layout()
 

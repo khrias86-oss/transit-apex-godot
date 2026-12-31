@@ -212,3 +212,19 @@ func test_14_imported_options_sync_hud_audio_and_settings_view() -> void:
 			sound_off = true
 	assert_true(q2_on, "설정 화면이 불러온 화질(높음)을 표시해야 한다")
 	assert_true(sound_off, "설정 화면이 불러온 음소거 상태를 표시해야 한다")
+
+
+# #15: 길잡이 도중 언어를 바꾸면 말풍선 글도 새 언어로 다시 그려져야 한다
+func test_15_guide_bubble_updates_language_on_restyle() -> void:
+	TranslationServer.set_locale("ko")
+	var eng: TycoonEngine = WorldFixture.flat_world([Vector2i(5, 14), Vector2i(23, 14)], [], 1)
+	var hud: HudController = _make_hud(eng)
+	hud.start_guide(true)
+	hud._guide_step(0.1)
+	assert_true(_labels_text(hud._coach).contains(String(Guide.STEPS[0]["text"]["ko"])))
+
+	hud.set_option("lang", "en")
+	Options.apply_global()
+	hud.restyle()
+	hud._guide_step(0.1)
+	assert_true(_labels_text(hud._coach).contains(String(Guide.STEPS[0]["text"]["en"])), "언어를 바꾼 뒤 길잡이 말풍선이 영어로 바뀌어야 한다")
