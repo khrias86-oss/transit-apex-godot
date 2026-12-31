@@ -46,6 +46,8 @@ func open(resume: bool, at: String = "") -> void:
 
 func close() -> void:
 	visible = false
+	_scroll = null
+	_root = null
 	hud.show_play_ui(true)
 	UiKit.clear(self)
 
@@ -67,10 +69,14 @@ func _keep_picked(rail: ScrollContainer) -> void:
 
 # 보던 자리를 지키며 다시 그린다
 func redraw() -> void:
-	var at: int = _scroll.scroll_vertical
+	var at: int = _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	show_page()
+	var target: ScrollContainer = _scroll
+	if not is_inside_tree():
+		return
 	await get_tree().process_frame
-	_scroll.scroll_vertical = at
+	if visible and is_instance_valid(target) and _scroll == target:
+		target.scroll_vertical = at
 
 
 func show_page() -> void:
