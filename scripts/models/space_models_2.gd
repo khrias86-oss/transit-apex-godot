@@ -42,7 +42,16 @@ const WORKING: Array = [
 	"mass_driver_a",
 	"launch_tower_a",
 ]
-const PROPS: Array = []
+const PROPS: Array = [
+	"astronaut_a",
+	"astronaut_b",
+	"rover_small_a",
+	"crate_space_a",
+	"flag_pole_a",
+	"lander_old_a",
+	"crater_rock_a",
+	"mars_arch_a",
+]
 
 
 static func names() -> Array:
@@ -67,6 +76,14 @@ static func build(id: String, lod: int) -> MeshKit:
 		"rover_garage_a": _rover_garage_a(k)
 		"mass_driver_a": _mass_driver_a(k)
 		"launch_tower_a": _launch_tower_a(k)
+		"astronaut_a": _astronaut_a(k)
+		"astronaut_b": _astronaut_b(k)
+		"rover_small_a": _rover_small_a(k)
+		"crate_space_a": _crate_space_a(k)
+		"flag_pole_a": _flag_pole_a(k)
+		"lander_old_a": _lander_old_a(k)
+		"crater_rock_a": _crater_rock_a(k)
+		"mars_arch_a": _mars_arch_a(k)
 	return k
 
 
@@ -2258,3 +2275,530 @@ static func _launch_tower_a(k: MeshKit) -> void:
 			Vector3(4.35, 3.65, 2.25),
 			Vector3(4.35, 14.8, 1.25),
 		], 0.14, 6)
+
+
+# ============================================================
+# 3. 사람과 소품 (8종, LOD 0: 200~2,500, LOD 1: <=25%, LOD 2: <=120)
+# ============================================================
+
+# 우주인 공통 상체·헬멧·생명유지 배낭 도우미 (몸통 기울임 lean_x로 걷기/삽질 자세 전환)
+static func _astronaut_upper(k: MeshKit, hip_y: float, lean_x: float, orange_patch: bool) -> void:
+	var keep: Transform3D = k.xf
+	k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, -lean_x), Vector3(0, hip_y, 0))
+	if k.lod == 2:
+		# 먼 거리(<=120 삼각형): 몸통+배낭+헬멧 단순 덩어리
+		_hull(k, WHITE, 0.22)
+		k.box(Vector3(0.46, 0.62, 0.30), Vector3(0, 0.32, 0), 0.0)
+		k.box(Vector3(0.38, 0.52, 0.20), Vector3(0, 0.34, 0.24), 0.0)
+		k.box(Vector3(0.34, 0.34, 0.34), Vector3(0, 0.80, -0.02), 0.0)
+		k.xf = keep
+		return
+
+	var seg_n: int = 12 if k.lod == 0 else 6
+	# 1) 여압 우주복 상체(허리→가슴→어깨 볼륨)
+	_hull(k, WHITE, 0.20)
+	k.lathe([
+		[0.0, 0.19],
+		[0.14, 0.22],
+		[0.44, 0.24],
+		[0.58, 0.20],
+	], Vector3.ZERO, "y", seg_n, 0.6)
+	# 허리 관절 링(LOD 0 전용) & 가슴 텔레메트리 제어팩(DCM)
+	if k.lod == 0:
+		k.paint(GREY, 0.38, 0.68, 0.22)
+		k.cyl(0.21, 0.06, Vector3(0, 0.04, 0), "y", seg_n)
+	_hull(k, OFF_WHITE, 0.22)
+	k.box(Vector3(0.22, 0.20, 0.11), Vector3(0, 0.36, -0.24), 0.02)
+	# 회사 색 또는 EVA 주황 식별 띠
+	if orange_patch:
+		k.paint(ORANGE, 0.38, 0.08, 0.2)
+	else:
+		k.livery(1, 0.36, 0.1, 0.18)
+	k.box(Vector3(0.24, 0.05, 0.12), Vector3(0, 0.43, -0.24), 0.0)
+	if k.lod == 0:
+		k.glow(Color("#48dcff"), 0.85, false)
+		k.box(Vector3(0.08, 0.04, 0.04), Vector3(-0.04, 0.35, -0.29), 0.0)
+
+	# 2) 등쪽 생명유지 배낭(PLSS) & 통신 안테나
+	_hull(k, Color("#e4e7e8"), 0.24)
+	k.box(Vector3(0.40, 0.56, 0.22), Vector3(0, 0.34, 0.26), 0.04)
+	if k.lod == 0:
+		k.paint(GREY, 0.38, 0.74, 0.22)
+		k.box(Vector3(0.32, 0.10, 0.16), Vector3(0, 0.64, 0.25), 0.02)
+		k.cyl(0.015, 0.36, Vector3(0.14, 0.84, 0.28), "y", 5)
+		k.paint(FOIL, 0.24, 0.92, 0.12)
+		k.box(Vector3(0.26, 0.22, 0.04), Vector3(0, 0.24, 0.38), 0.0)
+
+	# 3) 버블 헬멧 + 넓은 금빛 반사 바이저(얼굴 전면이 시원하게 반사되도록 앞쪽 -0.082에 배치)
+	if k.lod == 0:
+		k.paint(GREY, 0.38, 0.74, 0.2)
+		k.cyl(0.14, 0.06, Vector3(0, 0.61, 0), "y", seg_n)
+	_hull(k, WHITE, 0.16)
+	k.ball(0.19, Vector3(0, 0.79, 0.0), 14 if k.lod == 0 else 6)
+	# 전면 금박 EVA 바이저(앞 -Z, LOD 1은 단순 상자로 경량화)
+	k.paint(FOIL, 0.12, 0.96, 0.05)
+	if k.lod == 0:
+		k.ball(0.168, Vector3(0, 0.79, -0.082), 12, Vector3(0.96, 0.80, 0.72))
+	else:
+		k.box(Vector3(0.24, 0.18, 0.10), Vector3(0, 0.79, -0.15), 0.0)
+	if k.lod == 0:
+		# 헬멧 측면 헤드램프
+		k.glow(Color("#fff3d6"), 0.95, true)
+		k.box(Vector3(0.05, 0.05, 0.06), Vector3(-0.18, 0.84, -0.04), 0.0)
+	k.xf = keep
+
+
+# 우주인 팔/다리 관절 도우미 (LOD 1에서는 단순 상자 팔다리로 25% 이하 예산 준수)
+static func _limb(k: MeshKit, pts: Array, r: float, col: Color = WHITE) -> void:
+	_hull(k, col, 0.22)
+	if k.lod == 0:
+		k.tube(pts, r, 8)
+	else:
+		k.tube([pts[0], pts[pts.size() - 1]], r, 4)
+
+
+# 3-1. astronaut_a: 걷는 모습 (높이 ~1.86m, 자연스러운 보행 보폭과 팔 흔들기)
+static func _astronaut_a(k: MeshKit) -> void:
+	_astronaut_upper(k, 0.90, 0.08, false)
+	if k.lod == 2:
+		# 먼 거리 다리+팔 단순 상자
+		_hull(k, WHITE, 0.22)
+		k.box(Vector3(0.14, 0.88, 0.16), Vector3(-0.12, 0.44, -0.10), 0.0)
+		k.box(Vector3(0.14, 0.88, 0.16), Vector3(0.12, 0.44, 0.10), 0.0)
+		k.box(Vector3(0.12, 0.56, 0.12), Vector3(-0.30, 1.12, 0.06), 0.0)
+		k.box(Vector3(0.12, 0.56, 0.12), Vector3(0.30, 1.12, -0.06), 0.0)
+		return
+
+	# 왼다리(앞 -Z로 내디딤) & 오른다리(뒤 +Z로 밀어냄)
+	_limb(k, [Vector3(-0.12, 0.92, -0.02), Vector3(-0.13, 0.48, -0.16), Vector3(-0.13, 0.12, -0.22)], 0.088)
+	_limb(k, [Vector3(0.12, 0.92, 0.02), Vector3(0.13, 0.46, 0.10), Vector3(0.13, 0.14, 0.24)], 0.088)
+	# 월면 부츠(y=0 정확 접지)
+	k.paint(GREY, 0.55, 0.35, 0.4)
+	k.box(Vector3(0.16, 0.13, 0.28), Vector3(-0.13, 0.065, -0.25), 0.02)
+	k.at(Vector3(0.13, 0.08, 0.24), Vector3(-0.22, 0, 0))
+	k.box(Vector3(0.16, 0.13, 0.28), Vector3.ZERO, 0.02)
+	k.home()
+	# 오른팔(앞으로 흔듦) & 왼팔(뒤로 흔듦)
+	_limb(k, [Vector3(0.24, 1.38, -0.02), Vector3(0.31, 1.12, -0.14), Vector3(0.28, 0.94, -0.32)], 0.068)
+	_limb(k, [Vector3(-0.24, 1.38, 0.02), Vector3(-0.31, 1.12, 0.14), Vector3(-0.28, 0.92, 0.26)], 0.068)
+	# EVA 장갑 & 무릎 패드(LOD 0)
+	k.paint(GREY, 0.48, 0.4, 0.3)
+	k.ball(0.068, Vector3(0.28, 0.93, -0.34), 8 if k.lod == 0 else 5)
+	k.ball(0.068, Vector3(-0.28, 0.91, 0.28), 8 if k.lod == 0 else 5)
+	if k.lod == 0:
+		k.paint(ORANGE, 0.4, 0.08, 0.24)
+		k.cyl(0.095, 0.09, Vector3(-0.13, 0.48, -0.16), "y", 8)
+		k.cyl(0.095, 0.09, Vector3(0.13, 0.46, 0.10), "y", 8)
+
+
+# 3-2. astronaut_b: 삽 든 모습 (높이 ~1.82m, 앞쪽으로 살짝 숙여 지질 채취용 삽을 두 손으로 쥔 작업 자세)
+static func _astronaut_b(k: MeshKit) -> void:
+	_astronaut_upper(k, 0.86, 0.22, true)
+	if k.lod == 2:
+		_hull(k, WHITE, 0.22)
+		k.box(Vector3(0.15, 0.84, 0.16), Vector3(-0.15, 0.42, -0.05), 0.0)
+		k.box(Vector3(0.15, 0.84, 0.16), Vector3(0.15, 0.42, 0.06), 0.0)
+		k.paint(GREY, 0.38, 0.72, 0.25)
+		k.box(Vector3(0.06, 1.35, 0.06), Vector3(0.12, 0.68, -0.52), 0.0)
+		k.box(Vector3(0.26, 0.06, 0.32), Vector3(0.12, 0.05, -0.62), 0.0)
+		return
+
+	# 작업 버팀 자세 다리(양발 넓게 디딤, y=0 접지)
+	_limb(k, [Vector3(-0.14, 0.88, 0.0), Vector3(-0.18, 0.45, -0.12), Vector3(-0.18, 0.12, -0.08)], 0.088)
+	_limb(k, [Vector3(0.14, 0.88, 0.02), Vector3(0.18, 0.45, 0.02), Vector3(0.18, 0.12, 0.12)], 0.088)
+	k.paint(GREY, 0.55, 0.35, 0.4)
+	k.box(Vector3(0.16, 0.13, 0.28), Vector3(-0.18, 0.065, -0.12), 0.02)
+	k.box(Vector3(0.16, 0.13, 0.28), Vector3(0.18, 0.065, 0.08), 0.02)
+
+	# 양팔을 앞으로 뻗어 삽 자루를 쥠
+	var grip_top := Vector3(-0.08, 1.06, -0.36)
+	var grip_bot := Vector3(0.12, 0.76, -0.50)
+	_limb(k, [Vector3(-0.24, 1.32, -0.10), Vector3(-0.26, 1.12, -0.24), grip_top], 0.068)
+	_limb(k, [Vector3(0.24, 1.32, -0.10), Vector3(0.28, 1.00, -0.30), grip_bot], 0.068)
+	k.paint(GREY, 0.48, 0.4, 0.3)
+	k.ball(0.068, grip_top, 8 if k.lod == 0 else 5)
+	k.ball(0.068, grip_bot, 8 if k.lod == 0 else 5)
+
+	# 긴 자루 우주 지질 채취용 삽(손잡이 T바 + 티타늄 샤프트 + 삽날 + 채취한 월면토)
+	var sh_top := Vector3(-0.18, 1.24, -0.28)
+	var sh_blade := Vector3(0.26, 0.18, -0.68)
+	k.paint(GREY, 0.34, 0.82, 0.2)
+	k.tube([sh_top, sh_blade], 0.026, 6)
+	# T자 손잡이
+	k.cyl(0.024, 0.20, sh_top, "x", 6)
+	# 삽날(살짝 기울여 지면 흙을 뜨는 모습)
+	k.at(sh_blade + Vector3(0.04, -0.09, -0.10), Vector3(0.55, -0.35, 0.0))
+	k.paint(Color("#a8b0b6"), 0.30, 0.86, 0.22)
+	k.box(Vector3(0.26, 0.035, 0.34), Vector3.ZERO, 0.01)
+	if k.lod == 0:
+		# 삽날 양옆 접힌 날개 & 떠 올린 흙 덩어리
+		k.box(Vector3(0.03, 0.07, 0.30), Vector3(-0.12, 0.035, 0.0), 0.0)
+		k.box(Vector3(0.03, 0.07, 0.30), Vector3(0.12, 0.035, 0.0), 0.0)
+		_regolith(k, Color("#73685e"), 0.5)
+		k.ball(0.095, Vector3(0, 0.06, -0.02), 6, Vector3(1.1, 0.6, 1.2))
+	k.home()
+	if k.lod == 0:
+		# 허리 옆 지질 시료 주머니
+		k.paint(FOIL, 0.28, 0.88, 0.16)
+		k.box(Vector3(0.10, 0.18, 0.16), Vector3(-0.24, 0.86, 0.04), 0.02)
+
+
+# 3-3. rover_small_a: 소형 탐사차 (길이 3.2m, 폭 2.0m, 4륜 개방형 월면·화성 정찰 버기)
+static func _rover_small_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		# 먼 거리(<=120 삼각형): 차대+좌석+바퀴 4개
+		k.paint(FOIL, 0.26, 0.9, 0.16)
+		k.box(Vector3(1.35, 0.34, 2.85), Vector3(0, 0.58, 0), 0.0)
+		k.livery(1, 0.36, 0.1, 0.2)
+		k.box(Vector3(1.25, 0.55, 0.95), Vector3(0, 0.98, 0.85), 0.0)
+		k.rubber()
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.box(Vector3(0.30, 0.72, 0.72), Vector3(sx * 0.88, 0.36, sz * 1.05), 0.0)
+		return
+
+	# 1) 4륜 메쉬/고무 바퀴 + 현가 위시본 + 주황 흙받이 휀더
+	var wn: int = 16 if k.lod == 0 else 8
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var wp := Vector3(sx * 0.90, 0.40, sz * 1.08)
+			k.rubber()
+			k.cyl(0.40, 0.28, wp, "x", wn, 0.03)
+			if k.lod == 0:
+				k.paint(GREY, 0.36, 0.78, 0.22)
+				k.cyl(0.20, 0.31, wp, "x", 8)
+				# 현가 서스펜션 암 & 주황색 휀더
+				k.paint(DARK, 0.46, 0.65, 0.28)
+				k.tube([Vector3(sx * 0.55, 0.52, sz * 1.02), wp], 0.042, 5)
+			k.paint(ORANGE, 0.38, 0.10, 0.22)
+			k.box(Vector3(0.34, 0.06, 0.58), wp + Vector3(0, 0.46, 0), 0.015)
+
+	# 2) 저상 튜브 섀시 & 금박 단열 본체 + 회사 색 노즈 카울
+	k.paint(FOIL, 0.24, 0.92, 0.14)
+	k.box(Vector3(1.28, 0.24, 2.75), Vector3(0, 0.54, 0.0), 0.04)
+	k.livery(1, 0.36, 0.12, 0.20)
+	k.box(Vector3(1.18, 0.36, 0.78), Vector3(0, 0.76, -1.06), 0.06)
+	# 후면 RTG 배터리·장비 팩
+	_hull(k, WHITE, 0.22)
+	k.box(Vector3(1.22, 0.64, 0.78), Vector3(0, 0.98, 1.04), 0.06)
+
+	# 3) 2인승 개방형 버킷 시트 & 조종 T-스틱
+	k.paint(DARK, 0.65, 0.2, 0.3)
+	for sx: float in [-0.34, 0.34]:
+		k.box(Vector3(0.46, 0.09, 0.48), Vector3(sx, 0.72, 0.08), 0.02)
+		k.at(Vector3(sx, 1.05, 0.32), Vector3(-0.18, 0, 0))
+		k.box(Vector3(0.44, 0.60, 0.09), Vector3.ZERO, 0.02)
+		k.home()
+	# 전조등 2개(야간 점등)
+	k.glow(Color("#fff3d6"), 1.0, true)
+	for sx: float in [-0.42, 0.42]:
+		k.cyl(0.08, 0.08, Vector3(sx, 0.78, -1.46), "z", 8)
+
+	# 4) 전방 카메라 마스트 & 고이득 파라볼라 접시 안테나
+	k.paint(GREY, 0.36, 0.78, 0.20)
+	k.cyl(0.04, 0.95, Vector3(-0.46, 1.38, -1.02), "y", 6)
+	_hull(k, WHITE, 0.20)
+	k.box(Vector3(0.32, 0.14, 0.18), Vector3(-0.46, 1.88, -1.04), 0.02)
+	if k.lod == 0:
+		k.glass()
+		k.cyl(0.045, 0.05, Vector3(-0.54, 1.88, -1.14), "z", 8)
+		k.cyl(0.045, 0.05, Vector3(-0.38, 1.88, -1.14), "z", 8)
+		_dish(k, Vector3(0.42, 1.30, 1.12), 0.46, 0.45, 0.55)
+	else:
+		_hull(k, Color("#ecefed"), 0.15)
+		k.cyl(0.42, 0.10, Vector3(0.42, 1.68, 1.12), "y", 8)
+
+	# LOD 0 전용: 안전 롤바 프레임, 조종 스틱, 후면 방열 핀
+	if k.lod == 0:
+		k.paint(GREY, 0.36, 0.76, 0.22)
+		k.tube([
+			Vector3(-0.62, 0.68, 0.55),
+			Vector3(-0.56, 1.56, 0.52),
+			Vector3(0.56, 1.56, 0.52),
+			Vector3(0.62, 0.68, 0.55),
+		], 0.032, 5)
+		k.tube([Vector3(0, 0.66, -0.42), Vector3(0, 1.04, -0.24)], 0.024, 5)
+		k.cyl(0.022, 0.26, Vector3(0, 1.05, -0.24), "x", 5)
+
+
+# 3-4. crate_space_a: 우주 화물 상자 (모서리 완충재·보강 리브·잠금 걸쇠·압력 밸브를 갖춘 여압 컨테이너)
+static func _crate_space_a(k: MeshKit) -> void:
+	if k.lod == 2:
+		_hull(k, OFF_WHITE, 0.28)
+		k.box(Vector3(2.20, 1.36, 1.60), Vector3(0, 0.80, 0), 0.0)
+		k.paint(DARK, 0.5, 0.55, 0.35)
+		k.box(Vector3(2.28, 0.14, 1.66), Vector3(0, 0.07, 0), 0.0)
+		return
+
+	# 1) 하부 알루미늄 팔레트 스키드(y=0 접지)
+	k.paint(GREY, 0.42, 0.72, 0.30)
+	for sx: float in [-0.88, 0.0, 0.88]:
+		k.box(Vector3(0.24, 0.16, 1.56), Vector3(sx, 0.08, 0), 0.02)
+	k.box(Vector3(2.14, 0.08, 1.56), Vector3(0, 0.19, 0), 0.01)
+
+	# 2) 모따기된 주 여압 컨테이너 본체 + 회사 색 식별 띠
+	_hull(k, Color("#dde0df"), 0.26)
+	k.box(Vector3(2.10, 1.18, 1.52), Vector3(0, 0.82, 0), 0.08)
+	k.livery(1, 0.36, 0.12, 0.20)
+	k.box(Vector3(2.14, 0.22, 1.56), Vector3(0, 1.14, 0), 0.0)
+
+	# 3) 4모서리 검은 고무 범퍼 가드 & 상단 보강 프레임
+	k.paint(DARK, 0.58, 0.35, 0.38)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			k.box(Vector3(0.18, 1.24, 0.18), Vector3(sx * 1.02, 0.82, sz * 0.73), 0.025)
+	# 상단 뚜껑 테두리
+	k.paint(GREY, 0.38, 0.72, 0.24)
+	k.box(Vector3(1.94, 0.10, 1.36), Vector3(0, 1.44, 0), 0.02)
+
+	# LOD 0 전용: 측면 보강 리브, 주황 잠금 래치, 금박 단열 패널, 압력 밸브, 밀봉 상태등
+	if k.lod == 0:
+		k.paint(OFF_WHITE, 0.40, 0.25, 0.28)
+		for rx: float in [-0.55, 0.0, 0.55]:
+			for sz: float in [-1.0, 1.0]:
+				k.box(Vector3(0.10, 0.78, 0.08), Vector3(rx, 0.74, sz * 0.77), 0.01)
+		# 주황 잠금 걸쇠 4개
+		k.paint(ORANGE, 0.40, 0.08, 0.24)
+		for rx: float in [-0.68, 0.68]:
+			for sz: float in [-1.0, 1.0]:
+				k.box(Vector3(0.12, 0.34, 0.09), Vector3(rx, 1.28, sz * 0.78), 0.01)
+		# 양옆 금박 단열재 패드 & 원형 압력 조절 밸브
+		k.paint(FOIL, 0.24, 0.92, 0.12)
+		for sx: float in [-1.0, 1.0]:
+			k.box(Vector3(0.05, 0.58, 0.88), Vector3(sx * 1.06, 0.72, 0), 0.0)
+		k.paint(GREY, 0.35, 0.78, 0.20)
+		k.cyl(0.12, 0.08, Vector3(-0.28, 0.78, -0.78), "z", 10)
+		k.glow(Color("#48f09c"), 0.90, false)
+		k.ball(0.045, Vector3(0.28, 0.96, -0.78), 6)
+
+
+# 3-5. flag_pole_a: 무늬 없는 깃발 (진공에서 펼쳐지는 상단 가로대 + 회사 색 무지(무늬 없는) 주름 깃발, 높이 ~3.45m)
+static func _flag_pole_a(k: MeshKit) -> void:
+	# 1) 지상 고정 삼각/원판 앵커 받침(y=0 접지)
+	k.paint(GREY, 0.40, 0.74, 0.26)
+	if k.lod == 2:
+		k.box(Vector3(0.75, 0.12, 0.75), Vector3(0, 0.06, 0), 0.0)
+		k.box(Vector3(0.08, 3.35, 0.08), Vector3(0, 1.72, 0), 0.0)
+		k.livery(1, 0.55, 0.0, 0.12)
+		k.box(Vector3(1.55, 0.92, 0.04), Vector3(0.80, 2.86, 0), 0.0)
+		return
+
+	if k.lod == 1:
+		k.box(Vector3(0.75, 0.14, 0.75), Vector3(0, 0.07, 0), 0.0)
+		k.paint(Color("#cfd4d8"), 0.28, 0.85, 0.14)
+		k.cyl(0.036, 3.35, Vector3(0, 1.75, 0), "y", 6)
+		k.box(Vector3(1.62, 0.05, 0.05), Vector3(0.81, 3.36, 0), 0.0)
+		k.livery(1, 0.62, 0.0, 0.12)
+		k.box(Vector3(1.54, 0.94, 0.03), Vector3(0.81, 2.86, 0.0), 0.0)
+		return
+
+	k.lathe([[0.0, 0.46], [0.10, 0.42], [0.22, 0.16]], Vector3.ZERO, "y", 12, 0.35)
+	# 신축식 알루미늄 깃대 + 마디 링 + 상단 가로대 + 꼭대기 구체
+	k.paint(Color("#cfd4d8"), 0.28, 0.85, 0.14)
+	k.cyl(0.036, 3.35, Vector3(0, 1.75, 0), "y", 10)
+	k.cyl(0.024, 1.62, Vector3(0.81, 3.36, 0), "x", 8)
+	k.paint(FOIL, 0.22, 0.94, 0.10)
+	k.ball(0.075, Vector3(0, 3.46, 0), 8)
+	if k.lod == 0:
+		k.paint(DARK, 0.48, 0.62, 0.25)
+		for y: float in [1.15, 2.25, 3.34]:
+			k.cyl(0.052, 0.08, Vector3(0, y, 0), "y", 8)
+		# 삼각 지지 지주 3개
+		k.paint(GREY, 0.38, 0.72, 0.24)
+		for i: int in range(3):
+			var a: float = TAU * float(i) / 3.0
+			k.tube([Vector3(cos(a) * 0.42, 0.08, sin(a) * 0.42), Vector3(0, 0.58, 0)], 0.024, 5)
+
+	# 2) 무늬 없는(단색 회사 색) 자연스러운 물결 주름 깃발 천(닫힌 얇은 로프트로 뒤집힌 면 0)
+	k.livery(1, 0.62, 0.0, 0.12)
+	var cols: int = 10 if k.lod == 0 else 4
+	var rings: Array = []
+	for i: int in range(cols + 1):
+		var t: float = float(i) / float(cols)
+		var x: float = 0.04 + t * 1.54
+		var wave: float = sin(t * TAU * 1.15) * 0.065 * t
+		var sag: float = -0.04 * t * t
+		var y0: float = 2.40 + sag
+		var y1: float = 3.34 + sag * 0.2
+		var th: float = 0.014
+		rings.append([
+			Vector3(x, y0, wave - th),
+			Vector3(x, y1, wave - th),
+			Vector3(x, y1, wave + th),
+			Vector3(x, y0, wave + th),
+		])
+	k.loft(rings, true, true, true, 0.4)
+
+
+# 3-6. lander_old_a: 오래된 착륙선 (먼지 앉은 금박 팔각 하강단 + 4족 착륙다리 + 사다리 + 각진 상승선, 폭 5.2m x 높이 4.4m)
+static func _lander_old_a(k: MeshKit) -> void:
+	# 오래된 기념물 느낌의 바랜 금박·먼지 낀 외장
+	var old_foil := Color("#a88332")
+	var old_hull := Color("#b8b9b4")
+
+	if k.lod == 2:
+		k.paint(old_foil, 0.36, 0.80, 0.55)
+		k.lathe([[0.95, 1.55], [2.05, 1.55]], Vector3.ZERO, "y", 8, 0.25)
+		k.paint(old_hull, 0.58, 0.22, 0.58)
+		k.box(Vector3(2.25, 1.65, 2.05), Vector3(0, 2.90, 0), 0.0)
+		k.paint(GREY, 0.48, 0.65, 0.50)
+		for i: int in range(4):
+			var a: float = PI * 0.25 + PI * 0.5 * float(i)
+			k.box(Vector3(0.45, 1.05, 0.45), Vector3(cos(a) * 1.95, 0.52, sin(a) * 1.95), 0.0)
+		return
+
+	# 1) 팔각 금박 단열 하강단(y=0.95..2.10m) & 하부 하강 엔진 노즐
+	k.paint(old_foil, 0.32, 0.84, 0.55)
+	k.lathe([[0.95, 1.58], [2.08, 1.62]], Vector3.ZERO, "y", 8, 0.25)
+	k.paint(DARK, 0.55, 0.68, 0.60)
+	k.cone(0.58, 0.28, 0.72, Vector3(0, 0.65, 0), "y", 12)
+
+	# 2) 4족 착륙 다리 + 원반형 발판(y=0 정확 접지) + 앞쪽 EVA 사다리
+	for i: int in range(4):
+		var a: float = PI * 0.25 + PI * 0.5 * float(i)
+		var d := Vector3(cos(a), 0, sin(a))
+		k.paint(GREY, 0.46, 0.72, 0.48)
+		k.tube([d * 1.48 + Vector3(0, 1.95, 0), d * 2.48 + Vector3(0, 0.14, 0)], 0.075, 6 if k.lod == 0 else 4)
+		if k.lod == 0:
+			k.tube([d * 1.45 + Vector3(0, 1.05, 0), d * 2.18 + Vector3(0, 0.72, 0)], 0.055, 5)
+		# 발판 접시(오랜 먼지가 앉은 금박/회색)
+		k.paint(old_foil, 0.42, 0.75, 0.60)
+		k.cyl(0.42, 0.10, d * 2.48 + Vector3(0, 0.05, 0), "y", 10 if k.lod == 0 else 6)
+
+	# 3) 각진 다면체 상승선 승무원실(y=2.10..3.95m, 오래된 우주선 고유의 비대칭 실루엣)
+	k.paint(old_hull, 0.52, 0.24, 0.56)
+	k.box(Vector3(2.25, 1.68, 1.95), Vector3(0, 2.95, 0.05), 0.14)
+	# 뒤쪽 연료/장비 돌출부 & 상단 도킹 해치
+	k.paint(Color("#8c8e8a"), 0.55, 0.32, 0.55)
+	k.box(Vector3(1.65, 1.25, 0.85), Vector3(0, 2.85, 1.22), 0.08)
+	if k.lod == 0:
+		k.cyl(0.55, 0.32, Vector3(0, 3.92, 0.0), "y", 12, 0.03)
+
+	# 전면 각진 조종석 유리창 2개(전원 꺼진 어두운 glass, 안으로 0.15m 들어감) & 앞쪽 승하차 해치
+	for sx: float in [-0.46, 0.46]:
+		k.paint(DARK, 0.48, 0.58, 0.45)
+		k.box(Vector3(0.58, 0.52, 0.18), Vector3(sx, 3.35, -0.96), 0.02)
+		k.glass()
+		k.box(Vector3(0.46, 0.40, 0.06), Vector3(sx, 3.35, -1.01), 0.0)
+	k.paint(DARK, 0.55, 0.52, 0.50)
+	k.box(Vector3(0.76, 0.78, 0.10), Vector3(0, 2.52, -0.96), 0.02)
+
+	# 상단 낡은 파라볼라 안테나(LOD 0 전용 정밀 접시, LOD 1은 단순 원반)
+	if k.lod == 0:
+		_dish(k, Vector3(0.68, 3.80, -0.35), 0.52, -0.45, 0.78)
+	else:
+		_hull(k, old_hull, 0.4)
+		k.cyl(0.45, 0.12, Vector3(0.68, 4.10, -0.35), "y", 8)
+
+	# LOD 0 전용: 앞다리 사다리(양쪽 세로 레일+가로 발판), 측면 RCS 추력기 쿼드, 휜 채찍 안테나
+	if k.lod == 0:
+		k.paint(GREY, 0.42, 0.75, 0.45)
+		# 앞쪽 착륙 현관 플랫폼 & 양쪽 세로 난간이 지면까지 이어진 사다리
+		k.box(Vector3(0.95, 0.08, 0.58), Vector3(0, 2.08, -1.68), 0.01)
+		for sx: float in [-0.21, 0.21]:
+			k.tube([Vector3(sx, 2.08, -1.72), Vector3(sx, 0.04, -2.14)], 0.028, 5)
+		for ri: int in range(6):
+			var t: float = float(ri) / 5.0
+			var lz: float = lerpf(-1.76, -2.08, t)
+			var ly: float = lerpf(1.88, 0.35, t)
+			k.box(Vector3(0.42, 0.04, 0.045), Vector3(0, ly, lz), 0.0)
+		# 측면 RCS 자세제어 추력기 포드
+		for sx: float in [-1.0, 1.0]:
+			k.box(Vector3(0.24, 0.24, 0.24), Vector3(sx * 1.24, 3.15, -0.42), 0.02)
+			k.cone(0.08, 0.03, 0.18, Vector3(sx * 1.24, 3.36, -0.42), "y", 6)
+			k.cone(0.08, 0.03, 0.18, Vector3(sx * 1.24, 2.94, -0.42), "y", 6)
+		# 약간 휜 통신 막대 안테나
+		k.tube([Vector3(-0.72, 3.78, 0.35), Vector3(-0.82, 4.35, 0.45), Vector3(-0.98, 4.62, 0.58)], 0.022, 4)
+
+
+# 각진 자연 암석 생성 도우미(뒤집힌 면 0 보장, 결정적 시드 기반 평탄·각진 바위 로프트)
+static func _sculpt_rock(k: MeshKit, center: Vector3, rx: float, ry: float, rz: float, seed_v: float, col: Color) -> void:
+	_regolith(k, col, 0.48)
+	var stacks: int = 5 if k.lod == 0 else (3 if k.lod == 1 else 2)
+	var slices: int = 10 if k.lod == 0 else (6 if k.lod == 1 else 5)
+	var rings: Array = []
+	for si: int in range(stacks + 1):
+		var v: float = float(si) / float(stacks)
+		# 꼭대기가 뾰족한 원뿔이나 오목 구멍이 되지 않도록 elev 상한을 0.41*PI로 제한(자연스러운 평탄 암반 능선)
+		var elev: float = v * (PI * 0.41)
+		var y: float = sin(elev) * ry * 1.04
+		var rad_scale: float = maxf(0.28, cos(elev))
+		var ring: Array = []
+		for j: int in range(slices):
+			var a: float = TAU * float(j) / float(slices)
+			var n1: float = 1.0 + 0.20 * sin(a * 3.0 + seed_v + v * 1.8) + 0.12 * cos(a * 4.0 - seed_v * 1.5 + v * 2.2)
+			var px: float = cos(a) * rx * rad_scale * n1
+			var pz: float = sin(a) * rz * rad_scale * n1
+			var py: float = y * (0.94 + 0.08 * sin(a * 2.0 + seed_v)) if si > 0 else 0.0
+			ring.append(center + Vector3(px, py, pz))
+		rings.append(ring)
+	k.loft(rings, true, true, true, 0.42)
+
+
+# 3-7. crater_rock_a: 분화구 바위 (각진 현무암 주 바위 + 옆 돌무더기 + 어두운 암석 기단, ~3.4 x 1.8 x 3.0m)
+static func _crater_rock_a(k: MeshKit) -> void:
+	var rock_a := Color("#65615b")
+	var rock_b := Color("#54514c")
+	var rock_c := Color("#746f68")
+	# 주 거대 분화구 현무암
+	_sculpt_rock(k, Vector3(-0.18, 0.0, 0.10), 1.38, 1.72, 1.22, 1.3, rock_a)
+	if k.lod == 2:
+		_sculpt_rock(k, Vector3(1.05, 0.0, -0.52), 0.72, 0.85, 0.68, 4.1, rock_b)
+		return
+	# 보조 바위(LOD 1은 1개, LOD 0은 4개 군락으로 자연스러운 크레이터 파편 형성)
+	_sculpt_rock(k, Vector3(1.05, 0.0, -0.48), 0.82, 0.96, 0.74, 4.1, rock_b)
+	if k.lod == 0:
+		_sculpt_rock(k, Vector3(-0.98, 0.0, -0.78), 0.68, 0.72, 0.62, 7.2, rock_c)
+		_sculpt_rock(k, Vector3(0.45, 0.0, 1.05), 0.58, 0.52, 0.54, 9.5, rock_b)
+		_sculpt_rock(k, Vector3(-1.12, 0.0, 0.65), 0.46, 0.42, 0.48, 2.7, rock_b)
+		_sculpt_rock(k, Vector3(1.38, 0.0, 0.42), 0.42, 0.36, 0.38, 6.4, rock_c)
+
+
+# 3-8. mars_arch_a: 화성 자연 아치 (바람에 깎인 붉은 사암 자연 석교, 폭 ~12.4m x 높이 ~7.3m x 깊이 ~4.6m)
+static func _mars_arch_a(k: MeshKit) -> void:
+	# 1) 아치 본체: 왼기둥(-4.85, 0) → 평탄한 풍화 석교 정상(0, 6.5) → 오른기둥(+4.85, 0)
+	var rust_main := Color("#8e4226")
+	var rust_dark := Color("#612b18")
+	var rust_ochre := Color("#a45934")
+	_regolith(k, rust_main, 0.48)
+	var span_steps: int = 16 if k.lod == 0 else (8 if k.lod == 1 else 5)
+	var ring_n: int = 10 if k.lod == 0 else (6 if k.lod == 1 else 5)
+	var rings: Array = []
+	for i: int in range(span_steps + 1):
+		var t: float = float(i) / float(span_steps)
+		var ang: float = PI * (1.0 - t)
+		var cx: float = cos(ang) * 4.95
+		var cy: float = sin(ang) * 6.35
+		# 양쪽 기둥은 굵고 아치 꼭대기는 두툼한 풍화 사암 브리지로 자연스럽게 이어짐
+		var thick_r: float = lerpf(1.85, 1.08, pow(sin(ang), 0.85)) * (0.94 + 0.14 * t)
+		var depth_r: float = lerpf(2.05, 1.32, sin(ang))
+		# 아치 중심에서 바깥으로 향하는 연속 법선(정상부 꼬임 방지)
+		var nrm_v := Vector3(cos(ang) * 6.35, sin(ang) * 4.95, 0.0).normalized()
+		var ring: Array = []
+		for j: int in range(ring_n):
+			var a: float = TAU * float(j) / float(ring_n)
+			var rough_f: float = 1.0 + 0.16 * sin(a * 3.0 + t * 8.0) + 0.09 * cos(a * 4.0 - t * 5.5)
+			var local_n: float = cos(a) * thick_r * rough_f
+			var local_z: float = sin(a) * depth_r * rough_f
+			var p: Vector3 = Vector3(cx, cy, 0.0) + nrm_v * local_n + Vector3(0.0, 0.0, local_z)
+			if i == 0 or i == span_steps:
+				p.y = 0.0
+			ring.append(p)
+		rings.append(ring)
+	k.loft(rings, true, true, true, 0.55)
+
+	if k.lod == 2:
+		return
+
+	# 2) 양쪽 기둥 바닥의 붉은 퇴적암 층리 단차 & 암설(테일러스) 바위 무더기(별도 뜬 지붕 바위 제거!)
+	_sculpt_rock(k, Vector3(-5.25, 0.0, 0.35), 2.15, 2.35, 1.95, 2.2, rust_dark)
+	_sculpt_rock(k, Vector3(5.15, 0.0, -0.25), 2.35, 2.65, 2.05, 5.4, rust_dark)
+
+	if k.lod == 0:
+		# 기둥 주변 작은 퇴적 바위 조각 & 지층 돌출부
+		_sculpt_rock(k, Vector3(-3.35, 0.0, -1.25), 1.05, 0.92, 0.95, 8.1, rust_ochre)
+		_sculpt_rock(k, Vector3(3.45, 0.0, 1.35), 1.15, 1.05, 1.02, 6.3, rust_main)
+		_sculpt_rock(k, Vector3(-5.95, 0.0, -1.25), 0.95, 1.25, 0.88, 1.9, rust_main)
+		_sculpt_rock(k, Vector3(6.15, 0.0, 1.05), 0.92, 1.05, 0.92, 4.8, rust_ochre)
+		_sculpt_rock(k, Vector3(-4.55, 0.0, 1.65), 0.85, 0.78, 0.82, 3.1, rust_ochre)
+		_sculpt_rock(k, Vector3(4.45, 0.0, -1.65), 0.82, 0.72, 0.85, 7.7, rust_main)
