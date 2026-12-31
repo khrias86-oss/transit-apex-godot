@@ -10,9 +10,16 @@ const FAST_HALF: float = 1.72    # 고속도로(왕복 4차로, 14m)
 const FAST_LANE: float = 0.98
 const LANE: float = 0.55         # 차가 도로 가운데서 비켜 달리는 거리
 
-# 길가 소품: [모형, 나오기 시작하는 시대, 사라지는 시대, 차도 끝에서 떨어진 거리]
-const PROPS: Array = [["phone_box_a", 1, 3, 0.34], ["bench_a", 1, 5, 0.40], ["fruit_stall_a", 1, 2, 0.48], ["post_box_a", 1, 3, 0.26], ["hydrant_a", 1, 5, 0.22], ["street_clock_a", 1, 3, 0.26], ["bin_a", 1, 5, 0.24], ["food_cart_a", 1, 3, 0.44], ["barber_pole_a", 1, 2, 0.56], ["kiosk_a", 2, 4, 0.50],
-	["bench_b", 2, 5, 0.40], ["bus_shelter_ad_a", 2, 5, 0.44], ["crossing_sign_a", 2, 5, 0.22], ["atm_a", 3, 5, 0.54], ["bike_share_a", 3, 5, 0.40], ["cafe_table_a", 3, 5, 0.46], ["ev_charger_a", 4, 5, 0.24], ["sculpture_a", 3, 5, 0.46], ["delivery_bot_a", 5, 5, 0.36], ["scooter_a", 4, 5, 0.30], ["solar_lamp_a", 5, 5, 0.26]]
+# 길가 소품: [모형, 나오기 시작하는 시대, 사라지는 시대, 차도 끝에서 떨어진 거리, 길 방향 정렬 여부]
+const PROPS: Array = [
+	["phone_box_a", 1, 3, 0.34, false], ["bench_a", 1, 5, 0.40, false], ["fruit_stall_a", 1, 2, 0.48, false], ["post_box_a", 1, 3, 0.26, false], ["hydrant_a", 1, 5, 0.22, false],
+	["street_clock_a", 1, 3, 0.26, false], ["bin_a", 1, 5, 0.24, false], ["food_cart_a", 1, 3, 0.44, false], ["barber_pole_a", 1, 2, 0.56, false], ["manhole_steam_a", 1, 5, -0.18, false],
+	["person_sit_a", 1, 5, 0.42, false], ["person_dog_a", 1, 5, 0.36, true], ["person_kid_a", 1, 5, 0.40, false], ["person_bike_a", 1, 5, 0.16, true],
+	["person_stroller_a", 1, 5, 0.38, true], ["busker_a", 1, 5, 0.48, false], ["worker_a", 1, 5, 0.26, false],
+	["kiosk_a", 2, 4, 0.50, false], ["bench_b", 2, 5, 0.40, false], ["bus_shelter_ad_a", 2, 5, 0.44, false], ["crossing_sign_a", 2, 5, 0.22, false],
+	["atm_a", 3, 5, 0.54, false], ["bike_share_a", 3, 5, 0.40, false], ["cafe_table_a", 3, 5, 0.46, false], ["sculpture_a", 3, 5, 0.46, false],
+	["ev_charger_a", 4, 5, 0.24, false], ["scooter_a", 4, 5, 0.30, false], ["delivery_bot_a", 5, 5, 0.36, true], ["solar_lamp_a", 5, 5, 0.26, false]
+]
 
 var world: WorldBuilder3D
 var _mat: ShaderMaterial
@@ -52,7 +59,7 @@ func refresh() -> void:
 		var parts: Array = []
 		for t: Dictionary in blocks[key]:
 			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false), snappedf(world.road_y(t), 0.01), _flanks(t), eng.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"]))])
-		var sig: int = hash([parts, eng.state["era"]])
+		var sig: int = hash([parts, eng.state["era"], eng.state["config"]["seed"], world._detail])
 		if _sig.get(key, 0) == sig:
 			continue
 		_sig[key] = sig
@@ -91,12 +98,22 @@ func _build(root: Node3D, tiles: Array) -> void:
 	var lamps: Array = []
 	var trees: Array = []
 	var era: int = int(world.engine.state["era"])
+	var low: bool = world.low_detail()
+	var map_seed: int = int(world.engine.state["config"]["seed"])
 	var props: Dictionary = {}
-	# 한 구역에는 네 가지만 골라 그리는 횟수를 아낀다
+	# 한 구역에는 네 가지만 골라 그리는 횟수를 아낀다(같은 모형이 중복되지 않게 서로소 간격 사용)
 	var kinds: Array = PROPS.filter(func(p: Array) -> bool: return era >= int(p[1]) and era <= int(p[2]) and ModelLib.names().has(p[0])) if Lands.world(world.engine) != "space" and not tiles.is_empty() else []
 	if not kinds.is_empty():
-		var start: int = absi(hash([tiles[0]["x"], tiles[0]["y"], "props"])) % kinds.size()
-		kinds = range(mini(4, kinds.size())).map(func(i: int) -> Array: return kinds[(start + i * 5) % kinds.size()])
+		var start: int = absi(hash([map_seed, tiles[0]["x"], tiles[0]["y"], "props"])) % kinds.size()
+		var step: int = 7
+		while step > 1 and kinds.size() % step == 0:
+			step -= 2
+		var chosen: Array = []
+		for i: int in range(mini(4, kinds.size())):
+			var cand: Array = kinds[(start + i * step) % kinds.size()]
+			if not chosen.has(cand):
+				chosen.append(cand)
+		kinds = chosen
 	for t: Dictionary in tiles:
 		var c: Vector3 = world.tile_center(t["x"], t["y"])
 		c.y = world.road_y(t) + LIFT
@@ -161,19 +178,30 @@ func _build(root: Node3D, tiles: Array) -> void:
 			var along := Vector3(1, 0, 0) if straight_h else Vector3(0, 0, 1)
 			for k: float in [-1.0, 1.0]:
 				for z: float in [-1.1, 1.1]:
-					if not kinds.is_empty() and hash([t["y"], z, k, t["x"]]) % 5 < 2:
-						var pick: Array = kinds[absi(hash([t["x"], k, t["y"], z])) % kinds.size()]
+					var p_roll: int = absi(hash([map_seed, t["y"], z, k, t["x"]]))
+					# 휴대폰 화질(낮음)에서는 길가 소품 수를 4분의 1로 줄인다(40% -> 10%)
+					var put_prop: bool = (p_roll % 10 == 0) if low else (p_roll % 5 < 2)
+					if not kinds.is_empty() and put_prop:
+						var pick: Array = kinds[absi(hash([map_seed, t["x"], k, t["y"], z])) % kinds.size()]
 						var spot: Vector3 = c + side * k * (half + float(pick[3])) + along * z * 0.5
-						(props.get_or_add(pick[0], []) as Array).append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), spot))
+						var look: Vector3 = (along * k) if bool(pick[4]) else (-side * k)
+						(props.get_or_add(pick[0], []) as Array).append(Transform3D(Basis.looking_at(look, Vector3.UP).scaled(Vector3.ONE * 0.25), spot))
 					trees.append(Transform3D(Basis(Vector3.UP, float(hash([t["x"], z, k]) % 628) * 0.01).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.42) + along * z))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
-	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 150.0)
+	ModelPlacer.place(root, "lamp_2000" if era >= 3 else "lamp_1950", lamps, [], 95.0 if low else 150.0)
+	var steam_added: bool = false
 	for id: String in props:
-		ModelPlacer.place(root, id, props[id], [], 75.0 if id == "traffic_light_a" else 52.0, id == "traffic_light_a")
+		var far: float = (48.0 if id == "traffic_light_a" else 32.0) if low else (75.0 if id == "traffic_light_a" else 52.0)
+		ModelPlacer.place(root, id, props[id], [], far, id == "traffic_light_a")
+		if not low and not steam_added and id in ["manhole_steam_a", "food_cart_a"]:
+			var smoke_pts: Array = ModelLib.anchors(id).get("smoke", [])
+			if not smoke_pts.is_empty():
+				world.add_smoke(root, (props[id][0] as Transform3D) * (smoke_pts[0] as Vector3), 0.35)
+				steam_added = true
 	if Lands.world(world.engine) != "space":
 		world.plant_street(root, trees)
 
