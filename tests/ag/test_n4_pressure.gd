@@ -61,10 +61,10 @@ func test_pressure_level_chapters_difficulties_and_worth_curve() -> void:
 		var eng := _flat_world({"ai_difficulty": diff})
 		_set_player_worth(eng, 2000000)
 		assert_almost_eq(PressureSystem.level(eng), 0.0, 0.0001, "가치 200만 이하는 0")
-		_set_player_worth(eng, 8500000)
+		_set_player_worth(eng, 5000000)
 		assert_almost_eq(PressureSystem.level(eng), float(diffs[diff]) * 0.5, 0.001, "%s 중간 가치 선형 보간" % diff)
 		_set_player_worth(eng, 20000000)
-		assert_almost_eq(PressureSystem.level(eng), float(diffs[diff]), 0.0001, "%s 가치 1500만 이상 최대" % diff)
+		assert_almost_eq(PressureSystem.level(eng), float(diffs[diff]), 0.0001, "%s 가치 800만 이상 최대" % diff)
 
 	# 임무 장별 세기 (1~5장)
 	var missions: Array = [["m01", 0.0], ["m05", 0.5], ["m09", 1.0], ["m13", 1.25], ["m17", 1.5]]
