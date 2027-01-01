@@ -11,6 +11,9 @@ const RIVAL_RATIO: Array[float] = [0.5, 0.6, 0.7, 0.8, 0.9]
 const SUMS: Array = ["delivered", "freight", "cargo", "mode", "trade_done", "survive", "stock_profit", "goods_profit"]
 const GROW: Dictionary = {"net_month": 1.3, "worth": 1.5, "fleet": 1.35, "trains": 1.2, "double": 1.12, "city": 1.15, "tunnels": 1.25, "bridges": 1.25, "track": 1.3, "highway": 1.3, "fastrail": 1.3, "hsr": 1.3, "electric": 1.15, "stations": 1.3, "bank_deposits": 1.5}
 const STEP: Dictionary = {"lines": 2, "towns": 2, "airports": 2, "supplied": 2, "takeover": 1, "chain": 1, "plants": 1, "rnd": 1, "techs": 2, "staff": 1}
+const SHARE_STEP: int = 5
+const SHARE_MAX: int = 75
+const LEAD_MAX: int = 24
 
 
 # 이 세상에서 그대로 이어 갈 수 있는가. 달이나 화성으로 떠나는 편처럼 세상이 다르면 새로 시작한다
@@ -195,7 +198,15 @@ static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 				arg = ""
 				now = GoalSystem.measure(eng, kind)
 				want = 300000 if kind == "worth" else 30000
-		if SUMS.has(kind):
+		if kind == "share":
+			# 점유율 목표는 지금 값 + 5와 기본 목표 중 큰 쪽(최대 75%)
+			want = mini(SHARE_MAX, maxi(want, now + SHARE_STEP))
+			cap = SHARE_MAX
+		elif kind == "lead":
+			# 연속 1등 목표는 기본 목표 그대로(최대 24개월)
+			want = mini(LEAD_MAX, want)
+			cap = LEAD_MAX
+		elif SUMS.has(kind):
 			# 지금까지의 속도로 금메달 기한 동안 나를 양보다 더 많이
 			var pace: float = float(now) / months * float(m["gold"])
 			want = maxi(ceili(float(want) * 1.25), roundi(pace * 0.95)) if kind != "survive" else want

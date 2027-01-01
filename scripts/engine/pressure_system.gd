@@ -7,7 +7,7 @@ extends RefCounted
 const CHAPTER_LEVEL: Dictionary = {1: 0.0, 2: 0.5, 3: 1.0, 4: 1.25, 5: 1.5}
 const DIFF_LEVEL: Dictionary = {"passive": 0.0, "balanced": 0.6, "aggressive": 1.0, "cutthroat": 1.4}
 const WORTH_MIN: float = 2000000.0
-const WORTH_MAX: float = 15000000.0
+const WORTH_MAX: float = 8000000.0
 
 const CONTEST_PROB_PER_LEVEL: float = 0.30
 const CONTEST_PROB_MAX: float = 0.50
@@ -28,6 +28,8 @@ const OVERHEAD_FREE_VEHICLES: int = 25
 const OVERHEAD_PER_VEHICLE: float = 120.0
 const OVERHEAD_EXPONENT: float = 0.5
 const OVERHEAD_REV_CAP: float = 0.12
+
+const SHARE_MONTHS: int = 3
 
 
 # 현재 회사 크기와 임무 장/자유 경영 난이도로 압박 세기를 구한다.
@@ -52,12 +54,92 @@ static func active_level(eng: TycoonEngine) -> float:
 	return float(eng.state.get("pressure", 0.0))
 
 
-# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 관리비와 포화 배율을 갱신한다.
+# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 관리비·포화·경쟁 지표를 갱신한다.
 static func on_month(eng: TycoonEngine) -> void:
 	var lvl: float = level(eng)
 	eng.state["pressure"] = lvl
 	_apply_overhead(eng, lvl)
 	_roll_glut(eng, lvl)
+	_roll_share(eng)
+	_roll_lead(eng)
+
+
+# 최근 석 달 수송 점유율(%). 경쟁사가 없으면 100, 석 달이 안 찼거나 옛 저장이면 0.
+static func share_pct(eng: TycoonEngine) -> int:
+	if _living_rivals(eng).is_empty():
+		return 100
+	return clampi(int(eng.state.get("share", 0)), 0, 100)
+
+
+# 현재 임무(또는 자유 경영)에서 플레이어 가치가 모든 살아 있는 경쟁사보다 높은 연속 달수.
+static func lead_months(eng: TycoonEngine) -> int:
+	var mem: Dictionary = _mem(eng, false)
+	if String(mem.get("lead_mission", "")) != _mission_key(eng):
+		return 0
+	return maxi(0, int(eng.state.get("lead", 0)))
+
+
+static func _living_rivals(eng: TycoonEngine) -> Array:
+	return (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool:
+		return not bool(c.get("is_human", false)) and bool(c.get("active", false)) and String(c.get("acquired_by", "")) == "")
+
+
+static func _mission_key(eng: TycoonEngine) -> String:
+	var m: Dictionary = eng.state.get("mission", {})
+	if m.is_empty():
+		return ""
+	return "%s:%d" % [String(m.get("id", "")), int(m.get("from", 0))]
+
+
+# 달마다 회사별 수송 증가량을 쌓고, 최근 석 달 합에서 플레이어 점유율(%)을 계산한다.
+static func _roll_share(eng: TycoonEngine) -> void:
+	var mem: Dictionary = _mem(eng, true)
+	var prev_deliv: Dictionary = mem.get_or_add("share_prev", {})
+	var history: Array = mem.get_or_add("share_months", [])
+	var row: Dictionary = {}
+	for c: Dictionary in eng.state["companies"]:
+		var cid: String = String(c["id"])
+		var cur: int = int(c.get("lifetime_delivered", 0))
+		var prev: int = int(prev_deliv.get(cid, 0))
+		row[cid] = maxi(0, cur - prev)
+		prev_deliv[cid] = cur
+	history.append(row)
+	while history.size() > SHARE_MONTHS:
+		history.remove_at(0)
+	mem["share_prev"] = prev_deliv
+	mem["share_months"] = history
+	var share: int = 0
+	if _living_rivals(eng).is_empty():
+		share = 100
+	elif history.size() >= SHARE_MONTHS:
+		var total: int = 0
+		var mine: int = 0
+		for mrow: Dictionary in history:
+			for cid: String in mrow:
+				var amt: int = int(mrow[cid])
+				total += amt
+				if cid == "player":
+					mine += amt
+		if total > 0:
+			share = clampi(roundi(float(mine) * 100.0 / float(total)), 0, 100)
+	eng.state["share"] = share
+
+
+# 임무가 바뀌거나 이어 가면 0부터 다시 세고, 모든 살아 있는 경쟁사보다 가치가 높을 때만 1씩 늘린다.
+static func _roll_lead(eng: TycoonEngine) -> void:
+	var mem: Dictionary = _mem(eng, true)
+	var mkey: String = _mission_key(eng)
+	var streak: int = maxi(0, int(eng.state.get("lead", 0))) if String(mem.get("lead_mission", "")) == mkey else 0
+	mem["lead_mission"] = mkey
+	var me: Dictionary = eng.get_player()
+	var leading: bool = not me.is_empty() and bool(me.get("active", false))
+	if leading:
+		var my_worth: int = eng.get_valuation(me)
+		for c: Dictionary in _living_rivals(eng):
+			if my_worth <= eng.get_valuation(c):
+				leading = false
+				break
+	eng.state["lead"] = streak + 1 if leading else 0
 
 
 # 플레이어 차량이 기준 대수를 넘을 때 붙는 달 관리비(지난달 수입 상한 적용).
