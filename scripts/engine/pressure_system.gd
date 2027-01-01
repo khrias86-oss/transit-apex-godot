@@ -7,7 +7,7 @@ extends RefCounted
 const CHAPTER_LEVEL: Dictionary = {1: 0.0, 2: 0.5, 3: 1.0, 4: 1.25, 5: 1.5}
 const DIFF_LEVEL: Dictionary = {"passive": 0.0, "balanced": 0.6, "aggressive": 1.0, "cutthroat": 1.4}
 const WORTH_MIN: float = 2000000.0
-const WORTH_MAX: float = 15000000.0
+const WORTH_MAX: float = 8000000.0
 
 const CONTEST_PROB_PER_LEVEL: float = 0.30
 const CONTEST_PROB_MAX: float = 0.50
