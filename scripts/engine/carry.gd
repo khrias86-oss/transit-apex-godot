@@ -60,8 +60,14 @@ static func _living_rivals(eng: TycoonEngine) -> Array:
 		return not c["is_human"] and bool(c["active"]) and String(c.get("acquired_by", "")) == "")
 
 
-# 다음 편에서 요구하는 경쟁사 수만큼 모자란 회사를 새로 들인다(살아 있는 경쟁사는 최대 3곳)
+# 다음 편에서 요구하는 경쟁사 수와 난이도를 맞춘다(살아 있는 경쟁사는 최대 3곳, 난이도는 오르기만 한다)
 static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
+	var chapter: int = int(m.get("chapter", 1))
+	var target_diff: String = Campaign.difficulty_of(chapter)
+	for c: Dictionary in _living_rivals(eng):
+		c["difficulty"] = Campaign.max_difficulty(String(c.get("difficulty", "passive")), target_diff)
+	if eng.state.has("config"):
+		eng.state["config"]["ai_difficulty"] = Campaign.max_difficulty(String(eng.state["config"].get("ai_difficulty", "passive")), target_diff)
 	var want: int = mini(MAX_RIVALS, int(m.get("rivals", 0)))
 	if want <= 0:
 		return
@@ -69,14 +75,12 @@ static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
 	var need: int = maxi(0, mini(MAX_RIVALS - alive, want - alive))
 	if need <= 0:
 		return
-	var chapter: int = int(m.get("chapter", 1))
 	var player_worth: int = eng.get_valuation(eng.get_player())
-	var diff: String = String((eng.state["config"] as Dictionary).get("ai_difficulty", "balanced"))
 	for i: int in range(need):
 		var idx: int = alive + i
 		var preset: Dictionary = GameData.AI_PRESETS[idx % GameData.AI_PRESETS.size()]
 		var start_cash: int = _rival_start_cash(eng, chapter, player_worth)
-		var rival: Dictionary = eng.make_company("ai_%d" % (idx + 1), preset["name"], preset["color"], false, preset["persona"], diff, start_cash)
+		var rival: Dictionary = eng.make_company("ai_%d" % (idx + 1), preset["name"], preset["color"], false, preset["persona"], target_diff, start_cash)
 		eng.state["companies"].append(rival)
 		_seed_rival_lines(eng, rival, chapter)
 

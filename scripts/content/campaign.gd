@@ -173,8 +173,28 @@ static func find(id: String) -> Dictionary:
 	return side if not side.is_empty() else Trials.make(Trials.number(id))
 
 
+const CHAPTER_DIFFICULTIES: Array[String] = ["passive", "balanced", "aggressive", "aggressive", "cutthroat"]
+const DIFFICULTY_ORDER: Array[String] = ["passive", "balanced", "aggressive", "cutthroat"]
+
+
+# 장별 기본 경쟁사 난이도(1장 passive, 2장 balanced, 3~4장 aggressive, 5장 cutthroat)
+static func difficulty_of(chapter: int) -> String:
+	return CHAPTER_DIFFICULTIES[clampi(chapter - 1, 0, CHAPTER_DIFFICULTIES.size() - 1)]
+
+
+# 두 난이도 중 더 높은 쪽을 돌려준다. 이어 가기에서 난이도가 낮아지지 않게 보장한다.
+static func max_difficulty(current: String, target: String) -> String:
+	var a: int = DIFFICULTY_ORDER.find(current)
+	var b: int = DIFFICULTY_ORDER.find(target)
+	if a < 0:
+		return target
+	if b < 0:
+		return current
+	return DIFFICULTY_ORDER[maxi(a, b)]
+
+
 static func config_of(m: Dictionary) -> Dictionary:
 	return {
 		"seed": int(m["seed"]), "preset": m["map"], "start_era": int(m["era"]), "ai_count": int(m["rivals"]),
-		"ai_difficulty": ["passive", "balanced", "balanced", "aggressive", "aggressive"][int(m["chapter"]) - 1], "mission": m["id"]
+		"ai_difficulty": difficulty_of(int(m["chapter"])), "mission": m["id"]
 	}
