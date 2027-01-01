@@ -741,3 +741,4 @@ ERR_TECH_TOP,이미 가장 높은 기술입니다,Technology is already at the t
 MSG_TECH_UP,%s의 기술이 %d단계가 됐습니다,%s is now at technology level %d
 NEWS_RIVAL_ENTERED,새 경쟁사 %s이(가) 들어왔습니다,New rival %s has entered the market
 NEWS_RIVAL_CONTEST,"%s이(가) 우리 %s 노선에 뛰어들었습니다. 더 자주, 더 빠르게 다녀 손님을 지키세요.","%s has entered our %s line. Run faster and more often to keep your customers."
+NEWS_GLUT,%s에 %s이(가) 넘쳐 운임이 내려갔습니다. 다른 도시나 물건으로 길을 넓혀 보세요.,"%s is oversupplied with %s, lowering fares. Try expanding to other cities or goods."

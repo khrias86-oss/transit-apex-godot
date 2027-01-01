@@ -22,10 +22,10 @@ func _flat_world(cfg: Dictionary = {}) -> TycoonEngine:
 			"bridge": "", "tunnel": "", "lot": "", "lot_town": ""
 		}, true)
 	eng.state["towns"] = [
-		{"id": "town_1", "name": "Seoul", "x": 5, "y": 14, "population": 3500, "served": 0},
-		{"id": "town_2", "name": "Busan", "x": 20, "y": 14, "population": 3500, "served": 0},
-		{"id": "town_3", "name": "Daegu", "x": 5, "y": 4, "population": 6500, "served": 0},
-		{"id": "town_4", "name": "Incheon", "x": 20, "y": 4, "population": 6500, "served": 0}
+		{"id": "town_1", "name": "Seoul", "x": 5, "y": 14, "population": 3500, "service_score": 0, "served": 0, "era_style": 2},
+		{"id": "town_2", "name": "Busan", "x": 20, "y": 14, "population": 3500, "service_score": 0, "served": 0, "era_style": 2},
+		{"id": "town_3", "name": "Daegu", "x": 5, "y": 4, "population": 6500, "service_score": 0, "served": 0, "era_style": 2},
+		{"id": "town_4", "name": "Incheon", "x": 20, "y": 4, "population": 6500, "service_score": 0, "served": 0, "era_style": 2}
 	]
 	eng.state["industries"] = [
 		{"id": "ind_1", "kind": "coal_mine", "name": "Coal Mine", "x": 5, "y": 22, "level": 2, "base_rate": 16.0, "produces": ["coal"], "accepts": [], "input_buffer": {}, "owner_shares": {}, "priority_company": "", "valuation": 200000, "quarterly_profit": 0},
@@ -159,3 +159,85 @@ func test_contest_links_same_places_caps_rivals_and_respects_24m_cooldown() -> v
 	r3["cash"] = 5000000
 	for _try: int in range(25):
 		assert_true(PressureSystem.pick_contest(eng2, r3, "rail").is_empty(), "이미 잇는 경쟁사가 둘이면 건너뛴다")
+
+
+func test_glut_thresholds_cap_quote_match_news_once_and_save_reload() -> void:
+	# 세기 1.5(5장 임무 m17 + 가치 2000만)로 상한 35% 검증
+	var m17: Dictionary = Campaign.find("m17")
+	var eng := _flat_world({"start_era": 2, "ai_count": 0, "mission": "m17"})
+	eng.state["mission"] = {"id": m17["id"], "done": [], "medal": "", "months": 0}
+	eng.state["subsidies"] = []
+	_set_player_worth(eng, 20000000)
+	assert_almost_eq(PressureSystem.level(eng), 1.5, 0.0001)
+
+	# 서울(인구 3500) 승객 기준량 = 3500 * 0.05 = 175, 상품 기준량 = 3500 * 0.02 = 70
+	# 제철소(level 2) 석탄 기준량 = 300 * 2 = 600
+	var b_pax: Dictionary = eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": Vector2i(5, 14), "to": Vector2i(20, 14)})
+	assert_true(b_pax["ok"])
+	var b_coal: Dictionary = eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": Vector2i(5, 22), "to": Vector2i(20, 22)})
+	assert_true(b_coal["ok"])
+	var st_seoul: Dictionary = eng._find_station(String(b_pax["station_ids"][0]))
+	var st_mill: Dictionary = eng._find_station(String(b_coal["station_ids"][1]))
+	var me: Dictionary = eng.get_player()
+
+	# 1배 이하(승객 175) -> 다음 달 포화 없음
+	var load_pax_1x: Dictionary = {"cargo": "passengers", "qty": 175, "from": String(b_pax["station_ids"][1]), "to": st_seoul["id"], "from_ind": "", "tick": int(eng.state["tick"]), "dist": 15.0}
+	OpsSystem._settle_fare(eng, me, load_pax_1x, st_seoul)
+	CalendarSystem._on_new_month(eng)
+	assert_true((eng.state["glut"] as Dictionary).is_empty(), "기준량 1배 이하는 운임 하락 없음")
+
+	# 4배 이상(승객 900, 제철소 석탄 3000) -> 최대 하락 35%(세기 1.5여도 35% 상한)
+	var load_pax_5x: Dictionary = {"cargo": "passengers", "qty": 900, "from": String(b_pax["station_ids"][1]), "to": st_seoul["id"], "from_ind": "", "tick": int(eng.state["tick"]), "dist": 15.0}
+	var load_coal_5x: Dictionary = {"cargo": "coal", "qty": 3000, "from": String(b_coal["station_ids"][0]), "to": st_mill["id"], "from_ind": "ind_1", "tick": int(eng.state["tick"]), "dist": 15.0}
+	OpsSystem._settle_fare(eng, me, load_pax_5x, st_seoul)
+	OpsSystem._settle_fare(eng, me, load_coal_5x, st_mill)
+	CalendarSystem._on_new_month(eng)
+	# 월말 이벤트로 바뀔 수 있는 시세·경기·보조금을 기준값으로 고정해 포화 배율만 순수하게 검증한다
+	eng.state["market_mult"]["passengers"] = 1.0
+	eng.state["market_mult"]["coal"] = 1.0
+	eng.state["economy_phase"] = "stable"
+	eng.state["subsidies"] = []
+
+	var glut: Dictionary = eng.state["glut"]
+	assert_almost_eq(float(glut.get("town_1/passengers", 1.0)), 0.65, 0.0001, "도시 승객 하락 상한 35%(배율 0.65)")
+	assert_almost_eq(float(glut.get("ind_2/coal", 1.0)), 0.65, 0.0001, "공장 석탄 하락 상한 35%(배율 0.65)")
+
+	# 소식은 처음 15% 넘게 내려갈 때 한 번만 뜬다(한·영 번역 확인)
+	var gnews: Array = (eng.state["news"] as Array).filter(func(n: Dictionary) -> bool: return n["code"] == "NEWS_GLUT")
+	assert_eq(gnews.size(), 2, "서울 승객과 제철소 석탄 각각 1회씩 소식 발생")
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("ko")
+	assert_true(Msg.text(String(gnews[0]["code"]), gnews[0]["args"]).contains("운임이 내려갔습니다"))
+	TranslationServer.set_locale("en")
+	assert_true(Msg.text(String(gnews[0]["code"]), gnews[0]["args"]).to_lower().contains("oversupplied"))
+	TranslationServer.set_locale(prev_locale)
+
+	# 실제 운임(_settle_fare)과 견적(_fare_mult)의 배율이 정확히 일치하는지 검증
+	var seoul_pos := Vector2i(int(st_seoul["x"]), int(st_seoul["y"]))
+	var mill_pos := Vector2i(int(st_mill["x"]), int(st_mill["y"]))
+	assert_almost_eq(LinePlanner._fare_mult(eng, "player", "passengers", seoul_pos), PressureSystem.glut_mult(eng, st_seoul, "passengers"), 0.0001, "기존 역 견적과 실제 포화 배율 일치")
+	assert_almost_eq(LinePlanner._fare_mult(eng, "player", "passengers", Vector2i(6, 14)), 0.65, 0.0001, "새 역 자리 견적도 같은 포화 배율")
+	assert_almost_eq(LinePlanner._fare_mult(eng, "player", "coal", mill_pos), PressureSystem.glut_mult(eng, st_mill, "coal"), 0.0001, "공장 역 견적과 실제 포화 배율 일치")
+
+	# 실제 운임 금액이 포화 배율 0.65를 정확히 반영하는지 검증
+	var expected_base: float = Fare.quote("passengers", 10, 15.0, 0.0) * LinePlanner._fare_mult(eng, "player", "passengers", seoul_pos)
+	var settled: Dictionary = OpsSystem._settle_fare(eng, me, {"cargo": "passengers", "qty": 10, "from": String(b_pax["station_ids"][1]), "to": st_seoul["id"], "from_ind": "", "tick": int(eng.state["tick"]), "dist": 15.0}, st_seoul)
+	assert_eq(int(settled["amount"]), int(expected_base), "실제 _settle_fare 금액과 견적 배율 일치")
+
+	# 저장했다 열어도 state["glut"]와 배율이 그대로 유지된다
+	assert_true(eng.save_to_file(TEST_SAVE)["ok"])
+	var eng2 := TycoonEngine.new({"seed": 1, "width": 28, "height": 28, "ai_count": 0})
+	assert_true(eng2.load_from_file(TEST_SAVE)["ok"])
+	assert_almost_eq(float((eng2.state["glut"] as Dictionary).get("town_1/passengers", 1.0)), 0.65, 0.0001)
+	assert_almost_eq(LinePlanner._fare_mult(eng2, "player", "passengers", seoul_pos), 0.65, 0.0001)
+
+	# 다음 달에 다시 넘치게 내려도 소식은 두 번 뜨지 않는다
+	var st_seoul2: Dictionary = eng2._find_station(st_seoul["id"])
+	OpsSystem._settle_fare(eng2, eng2.get_player(), {"cargo": "passengers", "qty": 800, "from": String(b_pax["station_ids"][1]), "to": st_seoul["id"], "from_ind": "", "tick": int(eng2.state["tick"]), "dist": 15.0}, st_seoul2)
+	CalendarSystem._on_new_month(eng2)
+	var gnews_after: Array = (eng2.state["news"] as Array).filter(func(n: Dictionary) -> bool: return n["code"] == "NEWS_GLUT")
+	assert_eq(gnews_after.size(), 2, "같은 곳·화물 포화 소식은 최초 1회만 뜬다")
+
+	# 그다음 달에 안 내리면 포화가 풀린다
+	CalendarSystem._on_new_month(eng2)
+	assert_true((eng2.state["glut"] as Dictionary).is_empty(), "배달 없으면 다음 달 포화 해제")

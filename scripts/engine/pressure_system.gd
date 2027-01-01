@@ -15,6 +15,15 @@ const CONTEST_TOP_ROUTES: int = 5
 const CONTEST_MAX_RIVALS: int = 2
 const CONTEST_COOLDOWN_MONTHS: int = 24
 
+const GLUT_TOWN_PAX_RATE: float = 0.05
+const GLUT_TOWN_GOODS_RATE: float = 0.02
+const GLUT_IND_BASE: float = 300.0
+const GLUT_START_RATIO: float = 1.0
+const GLUT_FULL_RATIO: float = 4.0
+const GLUT_DROP_PER_LEVEL: float = 0.25
+const GLUT_DROP_MAX: float = 0.35
+const GLUT_NEWS_DROP: float = 0.15
+
 
 # 현재 회사 크기와 임무 장/자유 경영 난이도로 압박 세기를 구한다.
 static func level(eng: TycoonEngine) -> float:
@@ -38,10 +47,145 @@ static func active_level(eng: TycoonEngine) -> float:
 	return float(eng.state.get("pressure", 0.0))
 
 
-# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 둔다.
+# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 포화 배율을 갱신한다.
 static func on_month(eng: TycoonEngine) -> void:
 	var lvl: float = level(eng)
 	eng.state["pressure"] = lvl
+	_roll_glut(eng, lvl)
+
+
+# 플레이어가 화물을 내릴 때 이번 달 해당 곳·화물의 배달량을 누적한다.
+static func record_delivery(eng: TycoonEngine, comp: Dictionary, st: Dictionary, cargo_id: String, qty: int) -> void:
+	if not bool(comp.get("is_human", false)) or qty <= 0:
+		return
+	var places: Array = _delivery_places(eng, st, cargo_id)
+	if places.is_empty():
+		return
+	var mem: Dictionary = _mem(eng, true)
+	var deliv: Dictionary = mem.get_or_add("month_deliv", {})
+	var share: float = float(qty) / float(places.size())
+	for p: Dictionary in places:
+		var key: String = "%s/%s" % [String(p["id"]), cargo_id]
+		deliv[key] = float(deliv.get(key, 0.0)) + share
+
+
+# 역 도착 시 적용되는 포화 운임 배율(실제 운임과 견적이 같은 state["glut"] 값을 쓴다).
+static func glut_mult(eng: TycoonEngine, st: Dictionary, cargo_id: String) -> float:
+	var glut: Dictionary = eng.state.get("glut", {})
+	if glut.is_empty():
+		return 1.0
+	var mult: float = 1.0
+	for p: Dictionary in _delivery_places(eng, st, cargo_id):
+		mult = minf(mult, float(glut.get("%s/%s" % [String(p["id"]), cargo_id], 1.0)))
+	return mult
+
+
+# 견적용 포화 운임 배율. 해당 칸에 역이 있으면 그 역을, 없으면 새 역 자리 기준으로 같은 배율을 구한다.
+static func glut_mult_at(eng: TycoonEngine, dest: Vector2i, cargo_id: String) -> float:
+	var glut: Dictionary = eng.state.get("glut", {})
+	if glut.is_empty() or not BuildSystem._on_map(eng, dest):
+		return 1.0
+	var sid: String = String(eng.tile_at(dest).get("station_id", ""))
+	if sid != "":
+		var st: Dictionary = eng._find_station(sid)
+		if not st.is_empty():
+			return glut_mult(eng, st, cargo_id)
+	var mult: float = 1.0
+	for p: Dictionary in _delivery_places_at(eng, dest, cargo_id):
+		mult = minf(mult, float(glut.get("%s/%s" % [String(p["id"]), cargo_id], 1.0)))
+	return mult
+
+
+static func _roll_glut(eng: TycoonEngine, lvl: float) -> void:
+	var mem: Dictionary = _mem(eng, false)
+	var deliv: Dictionary = mem.get("month_deliv", {})
+	var next_glut: Dictionary = {}
+	if lvl > 0.0 and not deliv.is_empty():
+		var max_drop: float = minf(GLUT_DROP_MAX, GLUT_DROP_PER_LEVEL * lvl)
+		var keys: Array = deliv.keys()
+		keys.sort()
+		for key: String in keys:
+			var parts: PackedStringArray = key.split("/", false, 1)
+			if parts.size() != 2:
+				continue
+			var place_id: String = parts[0]
+			var cargo_id: String = parts[1]
+			var quota: float = _glut_quota(eng, place_id, cargo_id)
+			if quota <= 0.0:
+				continue
+			var ratio: float = float(deliv[key]) / quota
+			if ratio <= GLUT_START_RATIO:
+				continue
+			var t: float = clampf((ratio - GLUT_START_RATIO) / (GLUT_FULL_RATIO - GLUT_START_RATIO), 0.0, 1.0)
+			var drop: float = max_drop * t
+			if drop <= 0.0:
+				continue
+			next_glut[key] = 1.0 - drop
+			if drop > GLUT_NEWS_DROP:
+				var notified: Dictionary = _mem(eng, true).get_or_add("glut_notified", {})
+				if not notified.has(key):
+					notified[key] = true
+					var place_name: String = _place_name_key(eng, place_id)
+					if place_name != "" and GameData.CARGOS.has(cargo_id):
+						eng._push_news("NEWS_GLUT", ["@" + place_name, "@" + String(GameData.CARGOS[cargo_id]["name"])], "market")
+	eng.state["glut"] = next_glut
+	if mem.has("month_deliv"):
+		mem["month_deliv"] = {}
+
+
+static func _glut_quota(eng: TycoonEngine, place_id: String, cargo_id: String) -> float:
+	for town: Dictionary in eng.state["towns"]:
+		if String(town["id"]) == place_id:
+			var rate: float = GLUT_TOWN_PAX_RATE if (cargo_id == "passengers" or cargo_id == "mail") else GLUT_TOWN_GOODS_RATE
+			return maxf(1.0, float(town["population"]) * rate)
+	for ind: Dictionary in eng.state["industries"]:
+		if String(ind["id"]) == place_id:
+			return GLUT_IND_BASE * float(maxi(1, int(ind.get("level", 1))))
+	return 0.0
+
+
+static func _place_name_key(eng: TycoonEngine, place_id: String) -> String:
+	for town: Dictionary in eng.state["towns"]:
+		if String(town["id"]) == place_id:
+			return String(town["name"])
+	for ind: Dictionary in eng.state["industries"]:
+		if String(ind["id"]) == place_id:
+			return String(GameData.INDUSTRIES[ind["kind"]]["name"])
+	return ""
+
+
+static func _delivery_places(eng: TycoonEngine, st: Dictionary, cargo_id: String) -> Array:
+	var out: Array = []
+	for ind: Dictionary in eng.state["industries"]:
+		if (ind["accepts"] as Array).has(cargo_id) and Hub.reaches(eng, st, Vector2(int(ind["x"]), int(ind["y"]))):
+			out.append({"id": String(ind["id"]), "kind": "industry"})
+	if GameData.accepted_by_towns(Lands.world(eng)).has(cargo_id):
+		var whole: Array = Hub.whole(eng, st)
+		for town: Dictionary in eng.state["towns"]:
+			var tid: String = String(town["id"])
+			if whole.any(func(s: Dictionary) -> bool: return (s.get("cover", {}) as Dictionary).has(tid)):
+				out.append({"id": tid, "kind": "town"})
+	return out
+
+
+static func _delivery_places_at(eng: TycoonEngine, dest: Vector2i, cargo_id: String) -> Array:
+	var reaches: Array = [3, 4]
+	if String(eng.tile_at(dest).get("terrain", "")) == "coast" and LinePlanner.is_big(eng):
+		reaches.append(7)
+	var town_ok: bool = GameData.accepted_by_towns(Lands.world(eng)).has(cargo_id)
+	var width: int = int(eng.state["width"])
+	for r: int in reaches:
+		var out: Array = []
+		for ind: Dictionary in eng.state["industries"]:
+			if (ind["accepts"] as Array).has(cargo_id) and Vector2(int(ind["x"]), int(ind["y"])).distance_to(Vector2(dest)) <= float(r) + 0.6:
+				out.append({"id": String(ind["id"]), "kind": "industry"})
+		if town_ok:
+			for town: Dictionary in eng.state["towns"]:
+				if TownSystem.cover(town, [dest], float(r), width) > 0.0:
+					out.append({"id": String(town["id"]), "kind": "town"})
+		if not out.is_empty():
+			return out
+	return []
 
 
 # 경쟁사가 새 노선을 열 때 정면 대결 대상을 고른다. 세기 0이면 난수를 쓰지 않고 빈 사전을 돌려준다.
