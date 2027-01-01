@@ -24,6 +24,11 @@ const GLUT_DROP_PER_LEVEL: float = 0.25
 const GLUT_DROP_MAX: float = 0.35
 const GLUT_NEWS_DROP: float = 0.15
 
+const OVERHEAD_FREE_VEHICLES: int = 25
+const OVERHEAD_PER_VEHICLE: float = 120.0
+const OVERHEAD_EXPONENT: float = 0.5
+const OVERHEAD_REV_CAP: float = 0.12
+
 
 # 현재 회사 크기와 임무 장/자유 경영 난이도로 압박 세기를 구한다.
 static func level(eng: TycoonEngine) -> float:
@@ -47,11 +52,50 @@ static func active_level(eng: TycoonEngine) -> float:
 	return float(eng.state.get("pressure", 0.0))
 
 
-# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 포화 배율을 갱신한다.
+# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 관리비와 포화 배율을 갱신한다.
 static func on_month(eng: TycoonEngine) -> void:
 	var lvl: float = level(eng)
 	eng.state["pressure"] = lvl
+	_apply_overhead(eng, lvl)
 	_roll_glut(eng, lvl)
+
+
+# 플레이어 차량이 기준 대수를 넘을 때 붙는 달 관리비(지난달 수입 상한 적용).
+static func monthly_overhead(eng: TycoonEngine, lvl: float, last_rev: int) -> int:
+	if lvl <= 0.0 or last_rev <= 0:
+		return 0
+	var count: int = 0
+	for v: Dictionary in eng.state["vehicles"]:
+		if v["owner_id"] == "player":
+			count += 1
+	var excess: int = count - OVERHEAD_FREE_VEHICLES
+	if excess <= 0:
+		return 0
+	var raw: float = float(excess) * OVERHEAD_PER_VEHICLE * lvl * pow(float(excess), OVERHEAD_EXPONENT)
+	var cap: float = float(last_rev) * OVERHEAD_REV_CAP
+	return int(minf(raw, cap))
+
+
+static func _apply_overhead(eng: TycoonEngine, lvl: float) -> void:
+	if lvl <= 0.0:
+		return
+	var me: Dictionary = eng.get_player()
+	if me.is_empty() or not bool(me.get("active", false)):
+		return
+	var report: Dictionary = me.get("report", {})
+	if report.is_empty():
+		return
+	var overhead: int = monthly_overhead(eng, lvl, int(report.get("rev", 0)))
+	if overhead <= 0:
+		return
+	me["cash"] = int(me["cash"]) - overhead
+	report["run"] = int(report.get("run", 0)) + overhead
+	report["net"] = int(report.get("net", 0)) - overhead
+	me["quarterly_profit"] = int(me["quarterly_profit"]) - overhead
+	me["credit_rating"] = FinanceSystem.credit_rating(eng, me)
+	var worth_log: Array = me.get("worth_history", [])
+	if not worth_log.is_empty():
+		worth_log[worth_log.size() - 1] = eng.get_valuation(me)
 
 
 # 플레이어가 화물을 내릴 때 이번 달 해당 곳·화물의 배달량을 누적한다.
