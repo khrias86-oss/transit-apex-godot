@@ -49,7 +49,7 @@ const MISSIONS: Array = [
 	{"id": "m05", "chapter": 2, "era": 1, "map": "highland", "seed": 47, "cash": 1500000, "rivals": 1, "gold": 40, "silver": 64, "xp": 170,
 		"title": {"ko": "산을 넘는 법", "en": "How to Cross a Mountain"},
 		"brief": {"ko": "가파른 비탈은 무거운 열차를 세운다. 터널과 완만한 길로 산맥을 넘는다.", "en": "Steep grades stop heavy trains. Cross the range with tunnels and gentle lines."},
-		"goals": [["tunnels", 6], ["freight", 1500], ["net_month", 60000]],
+		"goals": [["tunnels", 3], ["freight", 1500], ["net_month", 60000]],
 		"talk": [["ines", {"ko": "백 톤을 끌고 비탈을 오르면 기관차가 울어요. 돌아가는 길이 더 빠를 때도 있죠.", "en": "Drag a hundred tons up a grade and the engine weeps. Sometimes the long way is faster."}]],
 		"mid": [["yoon", {"ko": "터널이 뚫렸습니다. 반대쪽에서 바람이 불어옵니다.", "en": "We are through. I can feel wind from the other side."}]],
 		"done": [["ines", {"ko": "산이 우리에게 자리를 내줬어요. 이긴 게 아니라 허락받은 거예요.", "en": "The mountain made room for us. We did not win. We were allowed."}]]},
