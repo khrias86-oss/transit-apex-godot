@@ -28,3 +28,6 @@ V9 gemini-4-neon-high 120m
 L1 gemini-4-neon-medium 60m
 X5 gemini-4-neon-high 120m
 R3 gemini-4-neon-high 80m X4,U5
+# 2027-01-01 21:41 사용자 지시: 남은 사용량 안에서 먼저 해 본다(쓸 수 있는 양 약 7%)
+N1 gemini-4-neon-high 90m
+N2 gemini-4-neon-high 90m
