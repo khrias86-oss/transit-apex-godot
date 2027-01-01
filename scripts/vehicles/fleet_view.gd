@@ -791,18 +791,50 @@ func _line_up(v: Dictionary, route: Dictionary, rec: Dictionary, i: int, n: int,
 
 # 역 근처에서 머리 위치를 열차 가운데 위치로 바꾼다
 func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -> float:
-	var near: float = INF
-	var at: int = 0
-	for stop: int in route["stops"]:
-		var d: float = absf(s - lp.dist_at(float(stop)))
-		if d < near:
-			near = d
-			at = stop
-	if not lp.mids.has(at):
-		lp.mids[at] = _platform_mid(route, lp, at) - lp.dist_at(float(at))
-	# 짧은 거리에서 바꾸면 들어올 때 두 배로 빨라지고 나갈 때 잠깐 멈춰 보인다. 넉넉히 나누어 바꾼다
-	var here: float = 1.0 - smoothstep(0.0, maxf(half, 4.0) * 1.8, near)
-	return s + float(dir) * half * (here - 1.0) + float(lp.mids[at]) * here
+	var stops: Array = route["stops"]
+	if stops.is_empty():
+		return s - float(dir) * half
+	# 현재 위치를 사이에 둔 앞뒤 두 역을 찾아, 짧은 구간에서는 불필요하게 뒤로 물러났다가 급가속하지 않게 잇는다
+	var a: int = stops[0]
+	var b: int = stops[-1]
+	var sa: float = lp.dist_at(float(a))
+	var sb: float = lp.dist_at(float(b))
+	if s <= sa:
+		b = a
+		sb = sa
+	elif s >= sb:
+		a = b
+		sa = sb
+	else:
+		for k: int in range(stops.size() - 1):
+			var s0: float = lp.dist_at(float(stops[k]))
+			var s1: float = lp.dist_at(float(stops[k + 1]))
+			if s <= s1:
+				a = stops[k]
+				b = stops[k + 1]
+				sa = s0
+				sb = s1
+				break
+	for stop: int in [a, b]:
+		if not lp.mids.has(stop):
+			lp.mids[stop] = _platform_mid(route, lp, stop) - lp.dist_at(float(stop))
+	var ma: float = float(lp.mids[a])
+	var mb: float = float(lp.mids[b])
+	var leg: float = sb - sa
+	if leg <= 0.001:
+		return s + ma
+	# 나가는 쪽은 기존 거리(1.8배)를 지켜 앞차·대기선과 겹치지 않게 하고, 들어오는 쪽은 넉넉히(3.6배) 나누어 역 앞 급커브에서 속도가 두 배로 튀지 않게 한다
+	var span_a: float = minf(maxf(half, 4.0) * (1.8 if dir > 0 else 3.6), leg)
+	var span_b: float = minf(maxf(half, 4.0) * (3.6 if dir > 0 else 1.8), leg)
+	var wa: float = 1.0 - smoothstep(0.0, span_a, s - sa)
+	var wb: float = 1.0 - smoothstep(0.0, span_b, sb - s)
+	var wsum: float = wa + wb
+	if wsum > 1.0:
+		wa /= wsum
+		wb /= wsum
+		wsum = 1.0
+	var rest: float = 1.0 - wsum
+	return s + wa * ma + wb * mb - float(dir) * half * rest
 
 
 # 승강장의 한가운데. 멈추는 칸은 칸 수가 짝수이면 가운데에서 반 칸 비켜 있어, 그대로 세우면 꼬리가 승강장 밖으로 나온다

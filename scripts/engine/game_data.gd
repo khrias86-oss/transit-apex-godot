@@ -22,7 +22,13 @@ const COLONIES: Array[String] = ["Tranquility", "Tycho Rim", "Aitken", "Copernic
 const AI_PRESETS: Array[Dictionary] = [
 	{"name": "Continental Rail Group", "color": Color("#ef4444"), "persona": "rail_baron"},
 	{"name": "SkyBridge Global", "color": Color("#8b5cf6"), "persona": "aero_logistics"},
-	{"name": "Meridian Capital Freight", "color": Color("#f59e0b"), "persona": "apex_financier"}
+	{"name": "Meridian Capital Freight", "color": Color("#f59e0b"), "persona": "apex_financier"},
+	{"name": "Ironvale Transit Co.", "color": Color("#e11d48"), "persona": "rail_baron"},
+	{"name": "Windcrest Air & Sea", "color": Color("#6366f1"), "persona": "aero_logistics"},
+	{"name": "Cinderhill Haulage", "color": Color("#d97706"), "persona": "apex_financier"},
+	{"name": "Redpine Railworks", "color": Color("#16a34a"), "persona": "rail_baron"},
+	{"name": "Saltwind Carriers", "color": Color("#0891b2"), "persona": "aero_logistics"},
+	{"name": "Copperline Logistics", "color": Color("#c026d3"), "persona": "apex_financier"}
 ]
 
 const ERAS: Dictionary = {

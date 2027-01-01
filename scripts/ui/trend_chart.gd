@@ -9,7 +9,7 @@ var ends: Array = ["", ""]
 
 
 func _get_minimum_size() -> Vector2:
-	return Vector2(0, 150)
+	return Vector2(0, 152)
 
 
 func _draw() -> void:
@@ -25,15 +25,17 @@ func _draw() -> void:
 		hi += maxf(1.0, absf(hi) * 0.05)
 		lo -= maxf(1.0, absf(hi) * 0.05)
 	var font: Font = get_theme_default_font()
-	var left: float = 50.0
-	var box := Rect2(left, 6.0, size.x - left - 8.0, size.y - 26.0)
+	var fs: int = UiKit.SIZE_BODY
+	# 14pt 축 라벨이 겹치거나 잘리지 않도록 왼쪽·위·아래 여백을 4의 배수로 확보한다(UX-10, UX-19, UX-32)
+	var left: float = 64.0
+	var box := Rect2(left, 12.0, maxf(16.0, size.x - left - 8.0), maxf(16.0, size.y - 36.0))
 	for i: int in range(3):
 		var y: float = box.position.y + box.size.y * float(i) / 2.0
 		draw_line(Vector2(left, y), Vector2(box.end.x, y), Color(UiKit.DIM, 0.22), 1.0)
 		var v: float = lerpf(hi, lo, float(i) / 2.0)
-		draw_string(font, Vector2(0, y + 4.0), InfoPanel._cash(v) if money else String.num_int64(int(v)), HORIZONTAL_ALIGNMENT_RIGHT, left - 6.0, 11, UiKit.DIM)
-	draw_string(font, Vector2(left, size.y - 4.0), ends[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.DIM)
-	draw_string(font, Vector2(left, size.y - 4.0), ends[1], HORIZONTAL_ALIGNMENT_RIGHT, box.size.x, 11, UiKit.DIM)
+		draw_string(font, Vector2(0.0, y + 4.0), InfoPanel._cash(v) if money else String.num_int64(int(v)), HORIZONTAL_ALIGNMENT_RIGHT, left - 8.0, fs, UiKit.DIM)
+	draw_string(font, Vector2(left, size.y - 4.0), ends[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.DIM)
+	draw_string(font, Vector2(left, size.y - 4.0), ends[1], HORIZONTAL_ALIGNMENT_RIGHT, box.size.x, fs, UiKit.DIM)
 	for l: Array in lines:
 		var vals: Array = l[2]
 		var pts := PackedVector2Array()

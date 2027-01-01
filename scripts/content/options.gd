@@ -32,6 +32,7 @@ static func size() -> float:
 static func apply_global() -> void:
 	UiKit.set_safe(bool(read("safe")))
 	Engine.max_fps = 30 if bool(read("saver")) else 0
+	AudioServer.set_bus_mute(0, bool(read("mute")))
 	var lang: String = String(read("lang"))
 	if lang in ["ko", "en"]:
 		TranslationServer.set_locale(lang)

@@ -100,5 +100,6 @@ func once() -> void:
 
 
 func _process(delta: float) -> void:
-	if spin and _turn != null and is_visible_in_tree():
+	# 흔들림 줄이기(still) 설정이면 3D 차량 회전을 멈춘다(UX-20)
+	if spin and _turn != null and is_visible_in_tree() and not bool(Options.read("still")):
 		_turn.rotation.y += delta * 0.35

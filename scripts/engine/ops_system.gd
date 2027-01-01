@@ -378,6 +378,7 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 
 	var is_freight: bool = cargo_id != "passengers" and cargo_id != "mail"
 	amount *= EventSystem.modifier(eng, comp["id"], "fare_freight" if is_freight else "fare_pax")
+	amount *= PressureSystem.glut_mult(eng, st, cargo_id)
 	if is_freight:
 		comp["freight_delivered"] += qty
 
@@ -399,6 +400,7 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 		amount += float(Ext.MODULES["trade"].on_delivery(eng, st, cargo_id, qty))
 	amount *= 1.0 + Balance.VERTICAL_BONUS * synergy
 	SupplySystem.credit_town(eng, st, cargo_id, qty)
+	PressureSystem.record_delivery(eng, comp, st, cargo_id, qty)
 	var by_cargo: Dictionary = comp.get_or_add("by_cargo", {})
 	by_cargo[cargo_id] = int(by_cargo.get(cargo_id, 0)) + qty
 

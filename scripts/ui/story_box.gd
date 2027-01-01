@@ -1,7 +1,8 @@
 class_name StoryBox
 extends Control
 
-# 대화 창. 아래쪽에 초상과 말이 나오고, 누르면 다음 말로 넘어간다. 한 글자씩 나타난다.
+# 대화 창. 아래쪽에 초상과 말이 나오고, 누르면 다음 말로 넘어간다.
+# 안전 영역(노치·홈 인디케이터)과 흔들림 줄이기(still) 설정을 따른다(UX-13, UX-15, UX-20).
 signal finished
 
 var _lines: Array = []
@@ -51,6 +52,30 @@ func advance() -> void:
 	_show()
 
 
+# 여러 줄 대화를 한 번에 건너뛴다
+func _skip_all() -> void:
+	if not visible:
+		return
+	_held = false
+	_at = _lines.size()
+	visible = false
+	finished.emit()
+
+
+# 안전 영역 여백(왼쪽, 위, 오른쪽, 아래). 4의 배수 최소 여백을 보장한다(UX-13)
+func _margins() -> Vector4:
+	var scale: Vector2 = get_viewport().get_screen_transform().get_scale() if get_viewport() != null else Vector2.ONE
+	var m := Vector4(UiKit.SP_3, UiKit.SP_3, UiKit.SP_3, UiKit.SP_3)
+	if OS.has_feature("mobile"):
+		var safe: Rect2i = DisplayServer.get_display_safe_area()
+		var win: Vector2i = DisplayServer.window_get_size()
+		m.x = maxf(m.x, float(safe.position.x) / maxf(0.01, scale.x))
+		m.y = maxf(m.y, float(safe.position.y) / maxf(0.01, scale.y))
+		m.z = maxf(m.z, float(win.x - safe.end.x) / maxf(0.01, scale.x))
+		m.w = maxf(m.w, float(win.y - safe.end.y) / maxf(0.01, scale.y))
+	return m
+
+
 func _show() -> void:
 	UiKit.clear(self)
 	var line: Array = _lines[_at]
@@ -63,31 +88,60 @@ func _show() -> void:
 	add_child(shade)
 	_panel = PanelContainer.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_theme_stylebox_override("panel", UiKit.box(Color(0.045, 0.078, 0.122, 0.97), 16, 14, Color(String(who["color"]), 0.55)))
+	_panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.SURFACE_STORY, UiKit.RAD_XL, UiKit.SP_3, Color(String(who["color"]), 0.55)))
 	var name_l: Label = UiKit.label(Cast.t(who["name"]), "Title")
-	name_l.modulate = Color(String(who["color"]))
+	name_l.add_theme_color_override("font_color", Color(String(who["color"])))
+	var role_l: Label = UiKit.label(Cast.t(who["role"]), "Dim")
+	role_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	role_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var head_items: Array = [name_l, role_l]
+	var skip_btn: Button = null
+	if _lines.size() > 1:
+		skip_btn = UiKit.button(tr("UI_STORY_SKIP"), _skip_all, "Ghost")
+		head_items.append(skip_btn)
 	_text = UiKit.label(Cast.t(line[1]), "", true)
-	_text.add_theme_font_size_override("font_size", 16)
-	_text.custom_minimum_size.y = 66
-	_text.visible_ratio = 0.0
-	_shown = 0.0
-	var foot: HBoxContainer = UiKit.row([UiKit.label("%d / %d" % [_at + 1, _lines.size()], "Dim"), Control.new(), UiKit.label(tr("UI_TAP_NEXT"), "Dim")])
-	foot.get_child(1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var side: float = 118.0 if s.x > 560.0 else 76.0
-	_panel.add_child(UiKit.row([Portrait.make(line[0], side), UiKit.col([UiKit.row([name_l, UiKit.label(Cast.t(who["role"]), "Dim")]), _text, foot], 4)], 14))
+	_text.custom_minimum_size.y = 56
+	var still: bool = bool(Options.read("still"))
+	_shown = 1.0 if still else 0.0
+	_text.visible_ratio = _shown
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var foot: HBoxContainer = UiKit.row([UiKit.label("%d / %d" % [_at + 1, _lines.size()], "Dim"), spacer, UiKit.label(tr("UI_TAP_NEXT"), "Dim")], UiKit.SP_2)
+	var side: float = 104.0 if s.x > 560.0 else 72.0
+	var face: Portrait = Portrait.make(line[0], side)
+	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_panel.add_child(UiKit.row([face, UiKit.col([UiKit.row(head_items, UiKit.SP_2), _text, foot], UiKit.SP_1)], UiKit.SP_3))
 	add_child(_panel)
-	# 창 안 어디를 눌러도 다음 말로 넘어가야 한다(빈칸이 누름을 가로채던 문제)
+	# 창 안 어디를 눌러도 다음 말로 넘어가야 한다(건너뛰기 단추만 예외)
 	for c: Node in _panel.find_children("*", "Control", true, false):
-		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var w: float = minf(720.0, s.x - 24.0)
-	_panel.size = Vector2(w, 0)
-	_panel.position = Vector2((s.x - w) * 0.5, s.y - 176.0)
+		if c != skip_btn:
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_seat_panel()
+	_seat_panel.call_deferred()
+
+
+func _seat_panel() -> void:
+	if not is_instance_valid(_panel):
+		return
+	var s: Vector2 = get_viewport_rect().size
+	var m: Vector4 = _margins()
+	var w: float = minf(720.0, maxf(240.0, s.x - m.x - m.z))
+	_panel.size = Vector2(w, 0.0)
+	var h: float = maxf(_panel.size.y, _panel.get_combined_minimum_size().y)
+	var y: float = maxf(m.y, s.y - m.w - h)
+	_panel.position = Vector2(m.x + (s.x - m.x - m.z - w) * 0.5, y)
 
 
 func _process(delta: float) -> void:
-	if visible and _text != null and _shown < 1.0:
-		_shown = minf(1.0, _shown + delta * 34.0 / maxf(8.0, float(_text.text.replace(char(0x2060), "").length())))
-		_text.visible_ratio = _shown
+	if not visible or _text == null or _shown >= 1.0:
+		return
+	if bool(Options.read("still")):
+		_shown = 1.0
+		_text.visible_ratio = 1.0
+		return
+	_shown = minf(1.0, _shown + delta * 34.0 / maxf(8.0, float(_text.text.replace(char(0x2060), "").length())))
+	_text.visible_ratio = _shown
 
 
 # 배치가 끝난 뒤 아래 여백에 맞춘다

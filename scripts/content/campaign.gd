@@ -49,7 +49,7 @@ const MISSIONS: Array = [
 	{"id": "m05", "chapter": 2, "era": 1, "map": "highland", "seed": 47, "cash": 1500000, "rivals": 1, "gold": 40, "silver": 64, "xp": 170,
 		"title": {"ko": "산을 넘는 법", "en": "How to Cross a Mountain"},
 		"brief": {"ko": "가파른 비탈은 무거운 열차를 세운다. 터널과 완만한 길로 산맥을 넘는다.", "en": "Steep grades stop heavy trains. Cross the range with tunnels and gentle lines."},
-		"goals": [["tunnels", 6], ["freight", 1500], ["net_month", 60000]],
+		"goals": [["tunnels", 3], ["freight", 1500], ["net_month", 60000]],
 		"talk": [["ines", {"ko": "백 톤을 끌고 비탈을 오르면 기관차가 울어요. 돌아가는 길이 더 빠를 때도 있죠.", "en": "Drag a hundred tons up a grade and the engine weeps. Sometimes the long way is faster."}]],
 		"mid": [["yoon", {"ko": "터널이 뚫렸습니다. 반대쪽에서 바람이 불어옵니다.", "en": "We are through. I can feel wind from the other side."}]],
 		"done": [["ines", {"ko": "산이 우리에게 자리를 내줬어요. 이긴 게 아니라 허락받은 거예요.", "en": "The mountain made room for us. We did not win. We were allowed."}]]},
@@ -78,14 +78,14 @@ const MISSIONS: Array = [
 	{"id": "m09", "chapter": 3, "era": 2, "map": "balanced", "seed": 790, "cash": 2600000, "rivals": 2, "gold": 22, "silver": 38, "xp": 230,
 		"title": {"ko": "똑같은 상자", "en": "The Identical Box"},
 		"brief": {"ko": "크기가 같은 철제 상자가 세상을 바꾼다. 컨테이너 흐름을 가장 먼저 잡는다.", "en": "A steel box of one size changes the world. Be first to move it."},
-		"goals": [["cargo", 1200, "containers"], ["trains", 12], ["net_month", 160000]],
+		"goals": [["cargo", 1200, "containers"], ["trains", 12], ["share", 40]],
 		"talk": [["ines", {"ko": "상자는 못생겼지만 배에서 기차로, 기차에서 트럭으로 삼 분이면 옮겨 타요. 못생긴 게 이깁니다.", "en": "Ugly box. But it hops from ship to train to truck in three minutes. Ugly wins."}]],
 		"mid": [["kang", {"ko": "부두 하역비가 사라졌습니다. 정말로 사라졌어요.", "en": "Dock handling costs vanished. Truly vanished."}]],
 		"done": [["ines", {"ko": "앞으로 오십 년은 이 상자가 세계를 나를 거예요.", "en": "This box will carry the world for the next fifty years."}]]},
 	{"id": "m10", "chapter": 3, "era": 2, "map": "archipelago", "seed": 808, "cash": 3000000, "rivals": 2, "gold": 22, "silver": 38, "xp": 240,
 		"title": {"ko": "제트기의 시대", "en": "The Jet Age"},
 		"brief": {"ko": "하늘이 붐빈다. 다섯 도시를 하늘길로 묶는다.", "en": "The sky is filling up. Tie five cities together by air."},
-		"goals": [["airports", 5], ["mode", 8000, "air"], ["net_month", 200000]],
+		"goals": [["airports", 5], ["mode", 8000, "air"], ["net_month", 500000]],
 		"talk": [["maya", {"ko": "할머니가 배로 열흘 걸린 길을 저는 세 시간에 왔어요. 커피가 식지도 않았죠.", "en": "My grandmother sailed ten days for what took me three hours. My coffee was still warm."}]],
 		"mid": [["yoon", {"ko": "기차 감독인 제가 비행기를 보고 있네요. 인정합니다. 아름답습니다.", "en": "A railwayman staring at aeroplanes. I admit it. They are beautiful."}]],
 		"done": [["crane", {"ko": "하늘은 내 것이라 생각했는데.", "en": "I had thought the sky was mine."}]]},
@@ -93,7 +93,7 @@ const MISSIONS: Array = [
 		"title": {"ko": "기름값이 네 배", "en": "Oil at Four Times the Price"},
 		"brief": {"ko": "석유 파동이 덮쳤다. 불황 속에서 적자 없이 살아남는다.", "en": "The oil shock hits. Survive the slump without bleeding."},
 		"rules": {"phase": "recession", "run_mult": 1.35},
-		"goals": [["survive", 24], ["electric", 6], ["net_month", 110000]],
+		"goals": [["survive", 24], ["electric", 6], ["net_month", 700000]],
 		"talk": [["kang", {"ko": "운영비가 하룻밤에 삼분의 일 올랐습니다. 지금은 넓히는 사람이 아니라 버티는 사람이 이깁니다.", "en": "Costs rose by a third overnight. Now the survivors win, not the builders."}], ["ines", {"ko": "전기 기관차는 기름을 마시지 않아요. 그냥 말해 두는 거예요.", "en": "Electric engines do not drink oil. Just mentioning it."}]],
 		"mid": [["kang", {"ko": "콘티넨털이 노선 셋을 닫았답니다. 우리는 하나도 닫지 않았습니다.", "en": "Continental closed three lines. We closed none."}]],
 		"done": [["crane", {"ko": "…우리 회사 사정을 들었겠지. 이야기를 좀 나누세.", "en": "...You will have heard about our situation. Let us talk."}]]},
@@ -108,7 +108,7 @@ const MISSIONS: Array = [
 	{"id": "m13", "chapter": 4, "era": 3, "map": "balanced", "seed": 1111, "cash": 5200000, "rivals": 2, "gold": 28, "silver": 44, "xp": 300,
 		"title": {"ko": "시속 삼백", "en": "Three Hundred"},
 		"brief": {"ko": "고속열차로 하늘길에 도전한다. 빠른 길에는 곧은 선로가 필요하다.", "en": "Challenge the airlines with high-speed rail. Fast needs straight."},
-		"goals": [["hsr", 10], ["mode", 40000, "rail"], ["net_month", 900000]],
+		"goals": [["hsr", 10], ["mode", 40000, "rail"], ["share", 50]],
 		"talk": [["ines", {"ko": "삼백에서는 곡선 하나가 일 분이에요. 곧게, 더 곧게.", "en": "At three hundred, one curve costs a minute. Straight. Straighter."}]],
 		"mid": [["yoon", {"ko": "창밖 전봇대가 울타리처럼 보입니다.", "en": "The poles outside look like a fence."}]],
 		"done": [["maya", {"ko": "두 도시 사람들이 이제 점심 약속을 합니다.", "en": "People in the two cities now make lunch plans."}]]},
@@ -129,7 +129,7 @@ const MISSIONS: Array = [
 	{"id": "m16", "chapter": 4, "era": 4, "map": "balanced", "seed": 1414, "cash": 8000000, "rivals": 3, "gold": 56, "silver": 80, "xp": 360,
 		"title": {"ko": "십만의 도시", "en": "City of a Hundred Thousand"},
 		"brief": {"ko": "한 도시를 10만 명으로 키운다. 철도, 버스, 비행기, 은행까지 모두 쓴다.", "en": "Grow one city to a hundred thousand with rail, buses, aircraft and even a bank."},
-		"goals": [["city", 100000], ["towns", 9], ["net_month", 700000]],
+		"goals": [["city", 100000], ["towns", 9], ["lead", 12]],
 		"talk": [["maya", {"ko": "제가 처음 그린 도시 계획도예요. 비 오는 정류장에서 시작했죠. 기억하세요?", "en": "My first city plan. It began at a stop in the rain. Do you remember?"}]],
 		"mid": [["maya", {"ko": "새 동네 이름을 정해야 해요. '첫 기적 소리'는 어때요?", "en": "The new district needs a name. How about 'First Whistle'?"}]],
 		"done": [["letter", {"ko": "지도의 마지막 선은 위로 향한다. 미친 소리로 들리겠지. 그래도 그려라.", "en": "The last line on the map points up. It will sound mad. Draw it anyway."}]]},
@@ -173,8 +173,28 @@ static func find(id: String) -> Dictionary:
 	return side if not side.is_empty() else Trials.make(Trials.number(id))
 
 
+const CHAPTER_DIFFICULTIES: Array[String] = ["passive", "balanced", "aggressive", "aggressive", "cutthroat"]
+const DIFFICULTY_ORDER: Array[String] = ["passive", "balanced", "aggressive", "cutthroat"]
+
+
+# 장별 기본 경쟁사 난이도(1장 passive, 2장 balanced, 3~4장 aggressive, 5장 cutthroat)
+static func difficulty_of(chapter: int) -> String:
+	return CHAPTER_DIFFICULTIES[clampi(chapter - 1, 0, CHAPTER_DIFFICULTIES.size() - 1)]
+
+
+# 두 난이도 중 더 높은 쪽을 돌려준다. 이어 가기에서 난이도가 낮아지지 않게 보장한다.
+static func max_difficulty(current: String, target: String) -> String:
+	var a: int = DIFFICULTY_ORDER.find(current)
+	var b: int = DIFFICULTY_ORDER.find(target)
+	if a < 0:
+		return target
+	if b < 0:
+		return current
+	return DIFFICULTY_ORDER[maxi(a, b)]
+
+
 static func config_of(m: Dictionary) -> Dictionary:
 	return {
 		"seed": int(m["seed"]), "preset": m["map"], "start_era": int(m["era"]), "ai_count": int(m["rivals"]),
-		"ai_difficulty": ["passive", "balanced", "balanced", "aggressive", "aggressive"][int(m["chapter"]) - 1], "mission": m["id"]
+		"ai_difficulty": difficulty_of(int(m["chapter"])), "mission": m["id"]
 	}

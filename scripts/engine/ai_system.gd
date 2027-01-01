@@ -116,10 +116,16 @@ static func _open_line(eng: TycoonEngine, comp: Dictionary, level: Dictionary) -
 	if budget < 150000:
 		return
 	var mode: String = RivalSystem.pick_mode(eng, comp, budget)
-	var ranked: Array = rank_pairs(eng, comp["id"], mode)
-	if ranked.is_empty():
-		return
-	var pick: Dictionary = ranked[eng.rng.randi_range(0, mini(int(level["pool"]), ranked.size()) - 1)]
+	var contest: Dictionary = PressureSystem.pick_contest(eng, comp, mode)
+	var pick: Dictionary = {}
+	if not contest.is_empty():
+		mode = String(contest["mode"])
+		pick = {"a": contest["a"], "b": contest["b"]}
+	else:
+		var ranked: Array = rank_pairs(eng, comp["id"], mode)
+		if ranked.is_empty():
+			return
+		pick = ranked[eng.rng.randi_range(0, mini(int(level["pool"]), ranked.size()) - 1)]
 	var opts: Dictionary = {"mode": mode, "from": pick["a"], "to": pick["b"]}
 	var q: Dictionary = LinePlanner.quote(eng, comp["id"], opts)
 	if not q["valid"] or float(q["payback"]) < 0.0 or float(q["payback"]) > float(level["payback"]) or int(q["total_cost"]) > budget:
@@ -127,7 +133,9 @@ static func _open_line(eng: TycoonEngine, comp: Dictionary, level: Dictionary) -
 	if int(comp["cash"]) < int(q["total_cost"]) + 30000:
 		eng.dispatch({"type": "TAKE_LOAN", "amount": int(q["total_cost"]) + 30000 - int(comp["cash"])}, comp["id"])
 	opts.merge({"type": "BUILD_LINE", "spec_id": q["spec_id"], "count": q["count"]})
-	eng.dispatch(opts, comp["id"])
+	var res: Dictionary = eng.dispatch(opts, comp["id"])
+	if res["ok"] and not contest.is_empty():
+		PressureSystem.on_contest_built(eng, comp, contest)
 
 
 # 도시·공장 짝을 대략적인 투자 대비 수익으로 줄 세운다.

@@ -74,11 +74,29 @@ static func build(cells: Array, heights: PackedFloat32Array, world: Callable, rm
 			g = (cells[i] as Vector2).lerp(cells[i + 1], m - float(i))
 		flat.append(g)
 	if rmax > 1.0 and corners.size() > 1:
-		var bent: PackedVector2Array = _ease(flat.duplicate(), keep, n)
+		var hold: PackedByteArray = keep.duplicate()
+		hold.resize(n)
+		for k: int in range(corners.size()):
+			var c: int = corners[k]
+			var din: Vector2 = cells[c] - cells[c - 1]
+			var dout: Vector2 = cells[c + 1] - cells[c]
+			var sign_k: float = din.x * dout.y - din.y * dout.x
+			# 역 바로 옆 급커브와 같은 방향으로 꺾이는 유턴은 _ease로 펴면 안쪽으로 오그라들어 곡률이 오히려 급해진다
+			var tight_keep: bool = turn[k] < 1.0 and ((c > 0 and c - 1 < keep.size() and keep[c - 1] == 1) or (c + 1 < keep.size() and keep[c + 1] == 1))
+			if tight_keep:
+				hold[c] = 1
+			if k + 1 < corners.size() and corners[k + 1] - c <= 3:
+				var c2: int = corners[k + 1]
+				var din2: Vector2 = cells[c2] - cells[c2 - 1]
+				var dout2: Vector2 = cells[c2 + 1] - cells[c2]
+				if sign_k * (din2.x * dout2.y - din2.y * dout2.x) > 0.0:
+					var lo: int = maxi(0, floori(float(c) - turn[k] + 0.5))
+					var hi: int = mini(n - 1, ceili(float(c2) + turn[k + 1] - 0.5))
+					for i: int in range(lo, hi + 1):
+						hold[i] = 1
+		var bent: PackedVector2Array = _ease(flat.duplicate(), hold, n)
 		if solid.is_valid():
 			# 펴다가 건물 터를 밟는 구간은 펴지 않는다
-			var hold: PackedByteArray = keep.duplicate()
-			hold.resize(n)
 			var hit: bool = false
 			for q: int in range(bent.size()):
 				if q % 2 == 0 and _on_solid(bent[q], solid):
