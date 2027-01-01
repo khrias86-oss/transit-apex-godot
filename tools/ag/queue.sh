@@ -30,6 +30,8 @@ gather() {
 pool() { case "$1" in claude-*|gpt-*) echo c;; *) echo g;; esac; }
 name() { [ "$1" = c ] && echo "Claude 몫" || echo "제미나이 몫"; }
 model_of() { grep "^$1 " docs/plan/cards/QUEUE | head -1 | cut -d" " -f2; }
+# 남겨 둘 양(%). 늘 10이고, 사용자가 남은 것을 쓰라고 한 때만 ag-work/FLOOR에 적는다. 그 주가 지나면 지운다
+floor() { cat "$W/FLOOR" 2>/dev/null || echo 10; }
 # 일꾼과 그 아래 agy까지 함께 끝낸다. 껍데기만 끝내면 agy가 남아 사용량을 계속 쓴다
 tree() { local c; for c in $(pgrep -P "$1"); do tree "$c"; done; kill "$1" 2>/dev/null; return 0; }
 # 그 몫으로 지금 돌고 있는 카드 수
@@ -79,8 +81,8 @@ while [ ! -f "$W/STOP" ]; do
   # 두 몫 모두 저마다 10%를 남긴다. 한 몫이 모자라면 그 몫을 쓰는 카드만 멈추고 다른 몫은 계속 쓴다. 모르면 맡기지 않는다
   measure; open=""
   for p in g c; do
-    if [ "$(left $p)" -gt 10 ]; then open="$open$p"; held=${held//$p/}; continue; fi
-    case "$held" in *$p*) ;; *) say "$(name $p)이 10% 이하이거나 확인되지 않아 맡기지 않음"; held="$held$p";; esac
+    if [ "$(left $p)" -gt "$(floor)" ]; then open="$open$p"; held=${held//$p/}; continue; fi
+    case "$held" in *$p*) ;; *) say "$(name $p)이 남길 양 이하이거나 확인되지 않아 맡기지 않음"; held="$held$p";; esac
     pgrep -fl "^bash tools/ag/run.sh" | while read -r pid _ _ id model _; do
       [ "$(pool "$model")" = $p ] && tree "$pid" && say "$id 멈춤($(name $p))"
     done
@@ -93,7 +95,7 @@ while [ ! -f "$W/STOP" ]; do
       p=$(pool "$model"); case "$open" in *$p*) ;; *) continue;; esac
       [ "$now" -ge "$(cat "$W/UNTIL-$p" 2>/dev/null || echo 0)" ] || continue
       # 카드 한 장에 5%쯤 든다(2027-01-01에 두 장으로 9%). 돌고 있는 것까지 마쳐도 10%가 남을 때만 맡긴다
-      [ "$(left "$p")" -gt $((10 + 5 * ($(going "$p") + 1))) ] || continue
+      [ "$(left "$p")" -gt $(($(floor) + ($(floor) ? 5 : 3) * ($(going "$p") + 1))) ] || continue
       wait=""; for n in ${need//,/ }; do git merge-base --is-ancestor "refs/heads/ag-$n" ag-next 2>/dev/null && grep -qx "$n" "$DONE" || wait=1; done
       [ -z "$wait" ] || continue
       conv=$(cat "$W/conv/$id" 2>/dev/null); more=""; [ -n "$conv" ] && more="한도가 차서 끊겼다가 다시 풀렸다. 작업 폴더에 남은 것을 확인하고 하던 일을 끝까지 이어서 한다."
