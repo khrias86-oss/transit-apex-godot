@@ -69,11 +69,11 @@ func new_game(partial: Dictionary = {}) -> void:
 		market_mult[cid] = 1.0
 
 	var companies: Array[Dictionary] = [
-		_make_company("player", cfg["company_name"], Color("#0ea5e9"), true, "", "", 720000 + (start_era - 1) * 220000)
+		make_company("player", cfg["company_name"], Color("#0ea5e9"), true, "", "", 720000 + (start_era - 1) * 220000)
 	]
 	for i in range(int(cfg["ai_count"])):
 		var preset: Dictionary = GameData.AI_PRESETS[i]
-		companies.append(_make_company("ai_%d" % (i + 1), preset["name"], preset["color"], false, preset["persona"], cfg["ai_difficulty"], 680000 + (start_era - 1) * 200000))
+		companies.append(make_company("ai_%d" % (i + 1), preset["name"], preset["color"], false, preset["persona"], cfg["ai_difficulty"], 680000 + (start_era - 1) * 200000))
 
 	state = {
 		"config": cfg,
@@ -122,7 +122,8 @@ func new_game(partial: Dictionary = {}) -> void:
 	_push_news("NEWS_WELCOME", [], "era")
 	world_rebuilt.emit()
 
-func _make_company(id: String, cname: String, col: Color, is_human: bool, persona: String, diff: String, start_cash: int) -> Dictionary:
+# 새 회사 사전을 만든다. Carry 등 외부 시스템에서도 같은 형식으로 경쟁사를 추가할 수 있게 공개한다.
+func make_company(id: String, cname: String, col: Color, is_human: bool, persona: String, diff: String, start_cash: int) -> Dictionary:
 	return {
 		"id": id,
 		"name": cname,
