@@ -117,9 +117,10 @@ static func _pick_preset(eng: TycoonEngine, ai_id: String) -> Dictionary:
 
 static func _rival_start_cash(eng: TycoonEngine, chapter: int, player_worth: int) -> int:
 	var ratio: float = RIVAL_RATIO[clampi(chapter - 1, 0, RIVAL_RATIO.size() - 1)]
+	var base_cash: int = 680000 + (int(eng.state["era"]) - 1) * 200000
 	# make_company가 기본 대출 200,000으로 시작하므로 가치(현금 - 대출)가 목표치에 맞도록 대출금을 더해 준다
-	var target_worth: int = int(float(player_worth) * ratio) if player_worth > 0 else 480000 + (int(eng.state["era"]) - 1) * 200000
-	return maxi(260000, target_worth + 200000)
+	var target_worth: int = int(float(player_worth) * ratio) if player_worth > 0 else base_cash - 200000
+	return maxi(base_cash, target_worth + 200000)
 
 
 static func _route_count(eng: TycoonEngine, cid: String) -> int:
@@ -133,18 +134,18 @@ static func _route_count(eng: TycoonEngine, cid: String) -> int:
 # 새 경쟁사가 들어오자마자 AiSystem의 노선 개설 경로로 2~3개 노선을 갖게 한다. 지을 곳이 없으면 돈만 갖고 남는다.
 static func _seed_rival_lines(eng: TycoonEngine, rival: Dictionary, chapter: int) -> void:
 	var base_level: Dictionary = AiSystem.LEVELS.get(String(rival["difficulty"]), AiSystem.LEVELS["balanced"])
+	# 초기 설립 시에는 공짜 돈을 주지 않고 정상 대출 한도까지만 활용해 2~3개 노선을 확보한다
+	var seed_level: Dictionary = base_level.merged({"lend": true}, true)
 	var want_lines: int = 2 if chapter <= 2 else 3
 	var tries: int = 0
 	var misses: int = 0
 	while _route_count(eng, String(rival["id"])) < want_lines and tries < 18:
-		var budget: int = int(rival["cash"]) - 60000
-		if bool(base_level["lend"]):
-			budget += maxi(0, FinanceSystem.loan_limit(eng, rival) - int(rival["loan"]))
+		var budget: int = int(rival["cash"]) - 60000 + maxi(0, FinanceSystem.loan_limit(eng, rival) - int(rival["loan"]))
 		if budget < 150000:
 			break
 		var before: int = _route_count(eng, String(rival["id"]))
 		# pool이 1인 cutthroat에서 최상위 후보가 막혀 반복 실패하지 않도록 실패 시 후보 폭만 넓힌다
-		var lvl: Dictionary = base_level if misses == 0 else base_level.merged({"pool": maxi(int(base_level["pool"]), 8)}, true)
+		var lvl: Dictionary = seed_level if misses == 0 else seed_level.merged({"pool": maxi(int(seed_level["pool"]), 8)}, true)
 		AiSystem._open_line(eng, rival, lvl)
 		tries += 1
 		if _route_count(eng, String(rival["id"])) > before:
