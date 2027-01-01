@@ -21,6 +21,7 @@ static func on_new_day(eng: TycoonEngine) -> void:
 
 static func _on_new_month(eng: TycoonEngine) -> void:
 	FinanceSystem.settle_month(eng)
+	PressureSystem.on_month(eng)
 	SupplySystem.roll_month(eng)
 	SupplySystem.grow_towns(eng)
 	PlantTech.month(eng)
