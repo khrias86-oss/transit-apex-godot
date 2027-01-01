@@ -209,3 +209,193 @@ func test_sloped_rail_tunnel_follows_height_and_pitch() -> void:
 		# 입구 진행 방향(안쪽 또는 바깥쪽)의 y 기울기가 선로와 일치해야 한다
 		var align_sign: float = 1.0 if portal_in.dot(lp_dir) >= 0.0 else -1.0
 		assert_almost_eq(portal_in.y, lp_dir.y * align_sign, 0.03, "입구 기울기가 선로 기울기를 따라야 한다")
+
+
+# 6. 한 칸 터널(곧은 길·비스듬한 길): 입구 둘을 맞붙이지 않고 깎은 길로 만든다
+func test_one_tile_rail_tunnel_becomes_open_cutting() -> void:
+	# 곧은 1칸 터널
+	var ctx_s: Dictionary = _make_world(
+		[Vector2i(6, 8), Vector2i(16, 8)],
+		[Vector2i(11, 10)],
+		[Vector2i(6, 10), Vector2i(16, 10)],
+		false
+	)
+	var wb_s: WorldBuilder3D = ctx_s["wb"]
+	var eng_s: TycoonEngine = ctx_s["eng"]
+	assert_eq(_placed_portals(wb_s).size(), 0, "곧은 1칸 터널은 입구 둘을 맞붙이지 않아야 한다")
+	assert_null(wb_s.terrain.cut_image(), "입구가 없는 1칸 터널은 땅 구멍(cut_map)을 뚫지 않아야 한다")
+	var cs: Vector3 = wb_s.tile_center(11, 10)
+	var ys: float = wb_s.road_y(eng_s.tile_at(Vector2i(11, 10)))
+	assert_almost_eq(wb_s.terrain.sample(cs.x, cs.z), ys, 0.15, "곧은 1칸 터널은 지형이 선로 높이로 깎여야 한다")
+	# 다른 건설로 rebuild_infra가 다시 돌아도 깎은 길이 유지된다
+	wb_s.rebuild_infra()
+	assert_eq(_placed_portals(wb_s).size(), 0, "rebuild_infra 후에도 1칸 터널 입구 0개 유지")
+	assert_almost_eq(wb_s.terrain.sample(cs.x, cs.z), ys, 0.15, "rebuild_infra 후에도 1칸 터널 지형 유지")
+
+	# 비스듬한 계단 1칸 터널
+	var wps_d: Array = [
+		Vector2i(5, 5), Vector2i(6, 5), Vector2i(6, 6), Vector2i(7, 6),
+		Vector2i(7, 7), Vector2i(8, 7), Vector2i(8, 8), Vector2i(9, 8),
+		Vector2i(9, 9), Vector2i(10, 9), Vector2i(10, 10), Vector2i(11, 10)
+	]
+	var ctx_d: Dictionary = _make_world([Vector2i(5, 3), Vector2i(11, 12)], [Vector2i(8, 8)], wps_d, false)
+	var wb_d: WorldBuilder3D = ctx_d["wb"]
+	var eng_d: TycoonEngine = ctx_d["eng"]
+	assert_eq(_placed_portals(wb_d).size(), 0, "비스듬한 1칸 터널은 입구 둘을 맞붙이지 않아야 한다")
+	var cd: Vector3 = wb_d.tile_center(8, 8)
+	var yd: float = wb_d.road_y(eng_d.tile_at(Vector2i(8, 8)))
+	assert_almost_eq(wb_d.terrain.sample(cd.x, cd.z), yd, 0.15, "비스듬한 1칸 터널도 지형이 선로 높이로 깎여야 한다")
+
+
+# 7. 회전 땅 구멍: 비스듬한 터널과 가파른 산에서 구멍 픽셀이 입구 모형 밖으로 비어져 나오지 않는다
+func test_rotated_terrain_cuts_stay_inside_portal_shell() -> void:
+	var wps: Array = [
+		Vector2i(5, 5), Vector2i(6, 5), Vector2i(6, 6), Vector2i(7, 6),
+		Vector2i(7, 7), Vector2i(8, 7), Vector2i(8, 8), Vector2i(9, 8),
+		Vector2i(9, 9), Vector2i(10, 9), Vector2i(10, 10), Vector2i(11, 10),
+		Vector2i(11, 11), Vector2i(12, 11), Vector2i(12, 12), Vector2i(13, 12)
+	]
+	var mountains: Array = [Vector2i(8, 8), Vector2i(9, 8), Vector2i(9, 9)]
+	var ctx: Dictionary = _make_world([Vector2i(5, 3), Vector2i(13, 14)], mountains, wps, false)
+	var wb: WorldBuilder3D = ctx["wb"]
+	var img: Image = wb.terrain.cut_image()
+	assert_not_null(img, "3칸 터널에는 cut_map이 생성되어야 한다")
+	var portals: Array = _placed_portals(wb)
+	assert_eq(portals.size(), 2, "대각선 3칸 터널 입구 2개")
+
+	var w: int = wb.terrain.w
+	var h: int = wb.terrain.h
+	var res: int = TerrainView.CUT_RES
+	var hp: float = 2.0 / float(res)
+
+	# 각 입구 앞면 중앙(-0.60 부근)은 반드시 뚫려 있어야 한다
+	for p: Dictionary in portals:
+		var xf: Transform3D = p["xf"]
+		var in_dir: Vector3 = xf.basis.z.normalized()
+		var mouth_pt: Vector3 = xf.origin + in_dir * (-0.8)
+		var ix: int = clampi(floori((mouth_pt.x * 0.25 + float(w) * 0.5) * float(res)), 0, w * res - 1)
+		var iz: int = clampi(floori((mouth_pt.z * 0.25 + float(h) * 0.5) * float(res)), 0, h * res - 1)
+		assert_gt(img.get_pixel(ix, iz).r, 0.5, "입구 앞면 중앙은 뚫려 있어야 한다")
+
+	# 뚫린 모든 픽셀의 네 모서리가 최소 한 입구의 외벽·바닥·뒷벽 안에 들어가야 한다(검은 틈 0건)
+	var cut_pixels: int = 0
+	var leaked_pixels: int = 0
+	for iz: int in range(img.get_height()):
+		var wz: float = ((float(iz) + 0.5) / float(res) - float(h) * 0.5) * 4.0
+		for ix: int in range(img.get_width()):
+			if img.get_pixel(ix, iz).r <= 0.5:
+				continue
+			cut_pixels += 1
+			var wx: float = ((float(ix) + 0.5) / float(res) - float(w) * 0.5) * 4.0
+			var inside_any: bool = false
+			for p: Dictionary in portals:
+				var xf: Transform3D = p["xf"]
+				var at: Vector3 = xf.origin
+				var in_dir: Vector3 = xf.basis.z.normalized()
+				var f2 := Vector2(in_dir.x, in_dir.z).normalized()
+				var r2 := Vector2(-f2.y, f2.x)
+				var hw: float = float(p["half_inner"])
+				var all_corners_ok: bool = true
+				for ox: float in [-hp, hp]:
+					for oz: float in [-hp, hp]:
+						var rel := Vector2(wx + ox - at.x, wz + oz - at.z)
+						var lx: float = rel.dot(r2)
+						var lz: float = rel.dot(f2)
+						var max_hw: float = hw + (0.25 if lz >= -0.60 else 0.2125)
+						if lz < -2.60 or lz > 1.50 or absf(lx) > max_hw + 0.005:
+							all_corners_ok = false
+							break
+					if not all_corners_ok:
+						break
+				if all_corners_ok:
+					inside_any = true
+					break
+			if not inside_any:
+				leaked_pixels += 1
+	assert_gt(cut_pixels, 10, "터널 입구 구멍 픽셀이 존재해야 한다")
+	assert_eq(leaked_pixels, 0, "입구 모형 밖으로 비어져 나온 구멍 픽셀이 없어야 한다")
+
+	# 지붕 위 가파른 산(sample > portal_y + 1.85)은 뚫리지 않아야 한다(뒷벽 위 검은 구멍 방지)
+	for p: Dictionary in portals:
+		var xf: Transform3D = p["xf"]
+		var at: Vector3 = xf.origin
+		var in_dir: Vector3 = xf.basis.z.normalized()
+		var back_pt: Vector3 = at + in_dir * 1.15
+		if wb.terrain.sample(back_pt.x, back_pt.z) > back_pt.y + 1.95:
+			var ix: int = clampi(floori((back_pt.x * 0.25 + float(w) * 0.5) * float(res)), 0, w * res - 1)
+			var iz: int = clampi(floori((back_pt.z * 0.25 + float(h) * 0.5) * float(res)), 0, h * res - 1)
+			assert_lt(img.get_pixel(ix, iz).r, 0.5, "지붕보다 높은 산비탈은 뚫리지 않아야 한다")
+
+
+# 8. 도로 터널: 곧은 3칸·굽은 진입 3칸에서 차량 경로가 벽에 닿지 않고, 1칸 도로 터널은 깎은 길로 만든다
+func test_road_tunnels_clearance_and_short_cutting() -> void:
+	const ROAD_CAR_HALF_W: float = 0.30
+	# 곧은 3칸 도로 터널
+	var ctx_s: Dictionary = _make_world(
+		[Vector2i(6, 8), Vector2i(18, 8)],
+		[Vector2i(11, 10), Vector2i(12, 10), Vector2i(13, 10)],
+		[Vector2i(6, 10), Vector2i(18, 10)],
+		false,
+		"road"
+	)
+	var wb_s: WorldBuilder3D = ctx_s["wb"]
+	var route_s: Dictionary = ctx_s["route"]
+	var portals_s: Array = _placed_portals(wb_s)
+	assert_eq(portals_s.size(), 2, "곧은 3칸 도로 터널 입구 2개")
+	_assert_road_portals_clear(wb_s, route_s, portals_s, ROAD_CAR_HALF_W, "곧은 3칸 도로")
+
+	# 입구 바로 바깥에서 90도 꺾이는 3칸 도로 터널
+	var ctx_b: Dictionary = _make_world(
+		[Vector2i(5, 8), Vector2i(12, 17)],
+		[Vector2i(10, 11), Vector2i(10, 12), Vector2i(10, 13)],
+		[Vector2i(5, 10), Vector2i(10, 10), Vector2i(10, 17)],
+		false,
+		"road"
+	)
+	var wb_b: WorldBuilder3D = ctx_b["wb"]
+	var route_b: Dictionary = ctx_b["route"]
+	var portals_b: Array = _placed_portals(wb_b)
+	assert_eq(portals_b.size(), 2, "굽은 진입 3칸 도로 터널 입구 2개")
+	_assert_road_portals_clear(wb_b, route_b, portals_b, ROAD_CAR_HALF_W, "굽은 진입 3칸 도로")
+
+	# 1칸 도로 터널 → 깎은 길(입구 0개)
+	var ctx_1: Dictionary = _make_world(
+		[Vector2i(6, 8), Vector2i(16, 8)],
+		[Vector2i(11, 10)],
+		[Vector2i(6, 10), Vector2i(16, 10)],
+		false,
+		"road"
+	)
+	var wb_1: WorldBuilder3D = ctx_1["wb"]
+	var eng_1: TycoonEngine = ctx_1["eng"]
+	assert_eq(_placed_portals(wb_1).size(), 0, "1칸 도로 터널은 입구 둘을 맞붙이지 않아야 한다")
+	var c1: Vector3 = wb_1.tile_center(11, 10)
+	assert_almost_eq(wb_1.terrain.sample(c1.x, c1.z), wb_1.road_y(eng_1.tile_at(Vector2i(11, 10))), 0.15, "1칸 도로 터널은 지형이 도로 높이로 깎여야 한다")
+
+
+func _assert_road_portals_clear(wb: WorldBuilder3D, route: Dictionary, portals: Array, car_hw: float, label: String) -> void:
+	# FleetView.lane()과 같은 도로 곡선(rmax = 0.46)
+	var lp: LanePath = LanePath.build(route["path"], wb.road_heights(route["path"]), wb.grid_flat, 0.46)
+	for idx: int in range(portals.size()):
+		var p: Dictionary = portals[idx]
+		var xf: Transform3D = p["xf"]
+		var at: Vector3 = xf.origin
+		var right_dir: Vector3 = xf.basis.x.normalized()
+		var in_dir: Vector3 = xf.basis.z.normalized()
+		var worst: float = 0.0
+		var checked: int = 0
+		var steps: int = maxi(16, ceili(lp.length / 0.15))
+		for k: int in range(steps + 1):
+			var s: float = lp.length * float(k) / float(steps)
+			var base_p: Vector3 = lp.at(s)
+			var rel: Vector3 = base_p - at
+			var z_local: float = rel.dot(in_dir)
+			if z_local < PORTAL_Z_FRONT or z_local > PORTAL_Z_BACK or rel.length() > 5.0:
+				continue
+			checked += 1
+			for dir_s: float in [-1.0, 1.0]:
+				var car_p: Vector3 = base_p + lp.right(s) * RoadView.LANE * dir_s
+				var lat: float = absf((car_p - at).dot(right_dir))
+				worst = maxf(worst, lat + car_hw)
+		assert_gt(checked, 4, "%s 입구#%d 표본 수" % [label, idx])
+		assert_lt(worst, float(p["half_inner"]), "%s 입구#%d: 좌우 벗어남+차반폭(%.3f) >= 입구 안쪽 반폭(%.3f)" % [label, idx, worst, float(p["half_inner"])])
