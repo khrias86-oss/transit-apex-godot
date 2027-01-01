@@ -83,6 +83,7 @@ static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
 		var rival: Dictionary = eng.make_company(ai_id, String(preset["name"]), preset["color"], false, String(preset["persona"]), target_diff, start_cash)
 		eng.state["companies"].append(rival)
 		_seed_rival_lines(eng, rival, chapter)
+		eng._push_news("NEWS_RIVAL_ENTERED", ["@" + String(rival["name"])], "corporate")
 
 
 # 사라진(파산·인수된) 회사를 포함한 모든 회사와 겹치지 않는 다음 ai_n 번호를 돌려준다
