@@ -25,7 +25,9 @@ var _beyond: MeshInstance3D          # 달·화성: 지도 밖으로 이어지�
 var _built := Vector2i.ZERO
 var sink: float = -1.9
 var _cutting: bool = false
-const CUT_RES: int = 8         # 한 칸을 나눈 수
+var _cut_img: Image
+var _open_saved: Dictionary = {}   # 깎은 길로 낮춘 칸의 원래 [node, calm, lowered_y]
+const CUT_RES: int = 16            # 한 칸을 나눈 수(픽셀 1개 = 0.25 월드 단위 = 1m)
 
 
 func _init() -> void:
@@ -92,6 +94,8 @@ func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> 
 	node = heights.duplicate()
 	calm.resize(w * h)
 	calm.fill(0.0)
+	_open_saved.clear()
+	_cut_img = null
 	_img = Image.create_from_data(w, h, false, Image.FORMAT_RGF, _packed())
 	_tex = ImageTexture.create_from_image(_img)
 	mat.set_shader_parameter("tile_height", _tex)
@@ -121,9 +125,16 @@ func set_look(look: Dictionary) -> void:
 		_beyond.visible = airless > 0.0
 
 
-# 터널 입구 자리의 땅을 걷어 낸다. cuts: [가운데, 방향, 반폭, 앞뒤 길이의 절반 두 배]
-# 땅을 걷어 내는 셰이더는 휴대폰에서 느려서, 터널이 있을 때만 바꿔 끼운다
-func set_cuts(cuts: Array) -> void:
+func cut_image() -> Image:
+	return _cut_img
+
+
+# 터널 입구 자리의 땅을 걷어 낸다.
+# cuts: 회전된 입구 정보 Dictionary(또는 호환용 4원소 배열), open_cuts: 짧은 터널을 깎은 길로 낮출 {Vector2i: 높이}
+# 땅을 걷어 내는 셰이더는 휴대폰에서 느려서, 구멍을 뚫을 터널 입구가 있을 때만 바꿔 끼운다
+func set_cuts(cuts: Array, open_cuts: Dictionary = {}) -> void:
+	if _apply_open_cuts(open_cuts):
+		upload()
 	var on: bool = not cuts.is_empty()
 	if on != _cutting:
 		_cutting = on
@@ -135,17 +146,118 @@ func set_cuts(cuts: Array) -> void:
 		else:
 			mat.shader = plain
 	if not on:
+		_cut_img = null
 		return
 	var img := Image.create(w * CUT_RES, h * CUT_RES, false, Image.FORMAT_L8)
-	for c: Array in cuts:
-		var mid: Vector3 = c[0]
-		var d: Vector2 = c[1]
-		var wide: float = float(c[2])
-		var size: Vector2 = Vector2(c[3], wide) if d.x != 0.0 else Vector2(wide, c[3])
-		var at := Vector2(mid.x * 0.25 + float(w) * 0.5, mid.z * 0.25 + float(h) * 0.5) * CUT_RES
-		var px: Vector2 = size * 0.25 * CUT_RES
-		img.fill_rect(Rect2i(Vector2i((at - px * 0.5).round()), Vector2i(px.round())), Color.WHITE)
+	for c: Variant in cuts:
+		if c is Dictionary:
+			_stamp_rotated_cut(img, c as Dictionary)
+		elif c is Array and (c as Array).size() >= 4:
+			var arr: Array = c as Array
+			var mid: Vector3 = arr[0]
+			var d: Vector2 = arr[1]
+			var wide: float = float(arr[2])
+			var size: Vector2 = Vector2(arr[3], wide) if d.x != 0.0 else Vector2(wide, arr[3])
+			var at := Vector2(mid.x * 0.25 + float(w) * 0.5, mid.z * 0.25 + float(h) * 0.5) * CUT_RES
+			var px: Vector2 = size * 0.25 * CUT_RES
+			img.fill_rect(Rect2i(Vector2i((at - px * 0.5).round()), Vector2i(px.round())), Color.WHITE)
+	_cut_img = img
 	mat.set_shader_parameter("cut_map", ImageTexture.create_from_image(img))
+
+
+# 짧은 터널(입구 둘을 맞붙이면 상자처럼 되는 구간)은 지형 높이를 길 높이까지 내려 입구 없는 깎은 길로 만든다
+func _apply_open_cuts(open_cuts: Dictionary) -> bool:
+	if node.is_empty():
+		return false
+	var changed: bool = false
+	var want: Dictionary = {}
+	for p: Vector2i in open_cuts:
+		if p.x >= 0 and p.y >= 0 and p.x < w and p.y < h:
+			want[p.y * w + p.x] = float(open_cuts[p])
+	for idx: int in _open_saved.keys():
+		if not want.has(idx):
+			var prev: Array = _open_saved[idx]
+			if idx >= 0 and idx < node.size() and absf(node[idx] - float(prev[2])) < 0.01:
+				node[idx] = float(prev[0])
+				calm[idx] = float(prev[1])
+				changed = true
+			_open_saved.erase(idx)
+	for idx: int in want:
+		var target_y: float = float(want[idx])
+		if not _open_saved.has(idx) or absf(node[idx] - float((_open_saved[idx] as Array)[2])) >= 0.01:
+			_open_saved[idx] = [node[idx], calm[idx], target_y]
+		else:
+			(_open_saved[idx] as Array)[2] = target_y
+		if absf(node[idx] - target_y) > 0.004 or calm[idx] != 1.0:
+			node[idx] = target_y
+			calm[idx] = 1.0
+			changed = true
+	return changed
+
+
+# 입구 각도와 같은 회전 네모로 구멍을 뚫는다.
+# 픽셀 네 모서리가 모두 입구 외벽·바닥·뒷벽 안에 들 때만 뚫어 검은 틈이 바깥으로 새지 않게 하고,
+# 굴 지붕보다 높은 산비탈은 뚫지 않아 뒷벽 너머 구멍이 생기지 않게 한다.
+func _stamp_rotated_cut(img: Image, c: Dictionary) -> void:
+	var at: Vector3 = c["at"]
+	var in_3d: Vector3 = (c["in_dir"] as Vector3).normalized()
+	var f2 := Vector2(in_3d.x, in_3d.z)
+	var f_len: float = f2.length()
+	if f_len < 0.0001:
+		f2 = Vector2(0.0, 1.0)
+		f_len = 1.0
+	else:
+		f2 /= f_len
+	var r2 := Vector2(-f2.y, f2.x)
+	var slope_y: float = in_3d.y / f_len
+	var half_inner: float = float(c["half_inner"])
+	var wall_wing: float = float(c.get("wall_wing", 0.20))
+	var wall_barrel: float = float(c.get("wall_barrel", 0.25))
+	var z_front: float = float(c.get("z_front", -2.55))
+	var z_face: float = float(c.get("z_face", -0.60))
+	var z_back: float = float(c.get("z_back", 1.48))
+	var roof_h: float = float(c.get("roof_h", 1.85))
+	var max_hw: float = half_inner + maxf(wall_wing, wall_barrel)
+
+	var min_x: float = INF
+	var max_x: float = -INF
+	var min_z: float = INF
+	var max_z: float = -INF
+	var base2 := Vector2(at.x, at.z)
+	for sx: float in [-max_hw, max_hw]:
+		for sz: float in [z_front, z_back]:
+			var pt: Vector2 = base2 + r2 * sx + f2 * sz
+			min_x = minf(min_x, pt.x)
+			max_x = maxf(max_x, pt.x)
+			min_z = minf(min_z, pt.y)
+			max_z = maxf(max_z, pt.y)
+
+	var iw: int = w * CUT_RES
+	var ih: int = h * CUT_RES
+	var ix0: int = clampi(floori((min_x * 0.25 + float(w) * 0.5) * float(CUT_RES)) - 1, 0, iw - 1)
+	var ix1: int = clampi(ceili((max_x * 0.25 + float(w) * 0.5) * float(CUT_RES)) + 1, 0, iw - 1)
+	var iz0: int = clampi(floori((min_z * 0.25 + float(h) * 0.5) * float(CUT_RES)) - 1, 0, ih - 1)
+	var iz1: int = clampi(ceili((max_z * 0.25 + float(h) * 0.5) * float(CUT_RES)) + 1, 0, ih - 1)
+
+	var hp: float = 2.0 / float(CUT_RES)
+	var ext_x: float = hp * (absf(r2.x) + absf(r2.y))
+	var ext_z: float = hp * (absf(f2.x) + absf(f2.y))
+	for iz: int in range(iz0, iz1 + 1):
+		var wz: float = ((float(iz) + 0.5) / float(CUT_RES) - float(h) * 0.5) * 4.0
+		for ix: int in range(ix0, ix1 + 1):
+			var wx: float = ((float(ix) + 0.5) / float(CUT_RES) - float(w) * 0.5) * 4.0
+			var rel := Vector2(wx - at.x, wz - at.z)
+			var lx: float = rel.dot(r2)
+			var lz: float = rel.dot(f2)
+			if lz - ext_z < z_front or lz + ext_z > z_back:
+				continue
+			var shell_hw: float = half_inner + (wall_barrel if lz - ext_z >= z_face else wall_wing)
+			if absf(lx) + ext_x > shell_hw:
+				continue
+			var portal_y: float = at.y + lz * slope_y
+			if lz > z_face + 0.15 and sample(wx, wz) > portal_y + roof_h:
+				continue
+			img.set_pixel(ix, iz, Color.WHITE)
 
 
 func set_use(use: Image) -> void:
