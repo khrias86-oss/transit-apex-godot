@@ -76,13 +76,42 @@ static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
 	if need <= 0:
 		return
 	var player_worth: int = eng.get_valuation(eng.get_player())
-	for i: int in range(need):
-		var idx: int = alive + i
-		var preset: Dictionary = GameData.AI_PRESETS[idx % GameData.AI_PRESETS.size()]
+	for _i: int in range(need):
+		var ai_id: String = _next_ai_id(eng)
+		var preset: Dictionary = _pick_preset(eng, ai_id)
 		var start_cash: int = _rival_start_cash(eng, chapter, player_worth)
-		var rival: Dictionary = eng.make_company("ai_%d" % (idx + 1), preset["name"], preset["color"], false, preset["persona"], target_diff, start_cash)
+		var rival: Dictionary = eng.make_company(ai_id, String(preset["name"]), preset["color"], false, String(preset["persona"]), target_diff, start_cash)
 		eng.state["companies"].append(rival)
 		_seed_rival_lines(eng, rival, chapter)
+
+
+# 사라진(파산·인수된) 회사를 포함한 모든 회사와 겹치지 않는 다음 ai_n 번호를 돌려준다
+static func _next_ai_id(eng: TycoonEngine) -> String:
+	var max_n: int = 0
+	for c: Dictionary in eng.state["companies"]:
+		var cid: String = String(c["id"])
+		if cid.begins_with("ai_") and cid.substr(3).is_valid_int():
+			max_n = maxi(max_n, int(cid.substr(3)))
+	return "ai_%d" % (max_n + 1)
+
+
+# 사라진 회사를 포함해 이미 쓰인 이름과 겹치지 않는 경쟁사 프리셋을 고른다
+static func _pick_preset(eng: TycoonEngine, ai_id: String) -> Dictionary:
+	var used_names: Dictionary = {}
+	for c: Dictionary in eng.state["companies"]:
+		used_names[String(c["name"])] = true
+	for p: Dictionary in GameData.AI_PRESETS:
+		if not used_names.has(String(p["name"])):
+			return p
+	var n: int = int(ai_id.substr(3)) if ai_id.begins_with("ai_") and ai_id.substr(3).is_valid_int() else (eng.state["companies"] as Array).size()
+	var base: Dictionary = GameData.AI_PRESETS[(n - 1) % GameData.AI_PRESETS.size()].duplicate()
+	var cand: String = "%s #%d" % [String(base["name"]), n]
+	while used_names.has(cand):
+		n += 1
+		base = GameData.AI_PRESETS[(n - 1) % GameData.AI_PRESETS.size()].duplicate()
+		cand = "%s #%d" % [String(base["name"]), n]
+	base["name"] = cand
+	return base
 
 
 static func _rival_start_cash(eng: TycoonEngine, chapter: int, player_worth: int) -> int:
