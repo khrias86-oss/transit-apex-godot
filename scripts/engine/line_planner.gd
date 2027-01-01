@@ -534,7 +534,7 @@ static func _share(eng: TycoonEngine, source: Dictionary, cells: Array) -> float
 
 
 # OpsSystem._settle_fare와 같은 경기·시세·시대 4+ 탄소세·회사 운임 배율을 구한다
-static func _fare_mult(eng: TycoonEngine, cid: String, cargo_id: String) -> float:
+static func _fare_mult(eng: TycoonEngine, cid: String, cargo_id: String, dest: Vector2i = Vector2i(-1, -1)) -> float:
 	var mult: float = float(eng.state["market_mult"].get(cargo_id, 1.0)) * float(Balance.ECONOMY_MULT.get(eng.state["economy_phase"], 1.0))
 	if int(eng.state["era"]) >= 4:
 		var comp: Dictionary = eng.get_company(cid)
@@ -542,6 +542,7 @@ static func _fare_mult(eng: TycoonEngine, cid: String, cargo_id: String) -> floa
 		mult *= 1.0 - float(GameData.CARGOS[cargo_id]["carbon"]) * 0.9 * carbon_scale
 	var is_freight: bool = cargo_id != "passengers" and cargo_id != "mail"
 	mult *= EventSystem.modifier(eng, cid, "fare_freight" if is_freight else "fare_pax")
+	mult *= PressureSystem.glut_mult_at(eng, dest, cargo_id)
 	return mult
 
 
@@ -559,7 +560,7 @@ static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, co
 		if moved < 1.0:
 			continue
 		room[f["dir"]] -= moved
-		var mult: float = 1.0 if eng == null else _fare_mult(eng, cid, f["cargo"])
+		var mult: float = 1.0 if eng == null else _fare_mult(eng, cid, f["cargo"], b if int(f["dir"]) == 0 else a)
 		rev += Fare.quote(f["cargo"], 1, dist, travel) * mult * moved
 		cargo[f["cargo"]] = int(cargo.get(f["cargo"], 0)) + int(moved)
 	return {"rev": int(rev * 0.92), "cargo": cargo, "days": travel}
