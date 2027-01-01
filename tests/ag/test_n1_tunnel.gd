@@ -399,3 +399,50 @@ func _assert_road_portals_clear(wb: WorldBuilder3D, route: Dictionary, portals: 
 				worst = maxf(worst, lat + car_hw)
 		assert_gt(checked, 4, "%s 입구#%d 표본 수" % [label, idx])
 		assert_lt(worst, float(p["half_inner"]), "%s 입구#%d: 좌우 벗어남+차반폭(%.3f) >= 입구 안쪽 반폭(%.3f)" % [label, idx, worst, float(p["half_inner"])])
+
+
+# 9. N3: 굽은 길·계단 길 터널 입구가 현(chord) 보정 우선 탐색으로 산속 깊숙이 과도하게 밀리지 않는다
+func test_curved_portal_shift_stays_minimal() -> void:
+	var wps: Array = [Vector2i(5, 10), Vector2i(10, 10), Vector2i(10, 17)]
+	var mountains: Array = [Vector2i(10, 11), Vector2i(10, 12), Vector2i(10, 13)]
+	var ctx: Dictionary = _make_world([Vector2i(5, 8), Vector2i(12, 17)], mountains, wps, false)
+	var wb: WorldBuilder3D = ctx["wb"]
+	var lp: LanePath = wb.tracks.lane_of(ctx["route"])
+	var run_tiles: Dictionary = {Vector2i(10, 11): true, Vector2i(10, 12): true, Vector2i(10, 13): true}
+	var s_enter: float = wb.way_view._crossing_s(lp, run_tiles, lp.dist_at(5.5), lp.dist_at(5.0), lp.dist_at(9.0), true)
+	var s_exit: float = wb.way_view._crossing_s(lp, run_tiles, lp.dist_at(8.5), lp.dist_at(5.0), lp.dist_at(9.0), false)
+	var p_enter: Vector3 = lp.at(s_enter)
+	var p_exit: Vector3 = lp.at(s_exit)
+	var portals: Array = _assert_all_portals_clear(wb, ctx["route"], 2, false, "굽은 길 최소 이동")
+	for p: Dictionary in portals:
+		var at: Vector3 = p["at"]
+		var d_min: float = minf(
+			Vector2(at.x - p_enter.x, at.z - p_enter.z).length(),
+			Vector2(at.x - p_exit.x, at.z - p_exit.z).length()
+		)
+		assert_lte(d_min, WayView.MAX_PORTAL_IN_SHIFT + 0.1, "입구 이동 거리가 상한을 넘지 않아야 한다(%.2f)" % d_min)
+
+	# 계단 길(대각선) 터널은 현(chord) 보정으로 원래 드나드는 점 근처(1.0 이내)에 놓인다
+	var wps_d: Array = [
+		Vector2i(5, 5), Vector2i(6, 5), Vector2i(6, 6), Vector2i(7, 6),
+		Vector2i(7, 7), Vector2i(8, 7), Vector2i(8, 8), Vector2i(9, 8),
+		Vector2i(9, 9), Vector2i(10, 9), Vector2i(10, 10), Vector2i(11, 10),
+		Vector2i(11, 11), Vector2i(12, 11), Vector2i(12, 12), Vector2i(13, 12)
+	]
+	var mountains_d: Array = [Vector2i(8, 8), Vector2i(9, 8), Vector2i(9, 9)]
+	var ctx_d: Dictionary = _make_world([Vector2i(5, 3), Vector2i(13, 14)], mountains_d, wps_d, false)
+	var wb_d: WorldBuilder3D = ctx_d["wb"]
+	var lp_d: LanePath = wb_d.tracks.lane_of(ctx_d["route"])
+	var run_d: Dictionary = {Vector2i(8, 8): true, Vector2i(9, 8): true, Vector2i(9, 9): true}
+	var sd_enter: float = wb_d.way_view._crossing_s(lp_d, run_d, lp_d.dist_at(5.5), lp_d.dist_at(5.0), lp_d.dist_at(9.0), true)
+	var sd_exit: float = wb_d.way_view._crossing_s(lp_d, run_d, lp_d.dist_at(8.5), lp_d.dist_at(5.0), lp_d.dist_at(9.0), false)
+	var pd_enter: Vector3 = lp_d.at(sd_enter)
+	var pd_exit: Vector3 = lp_d.at(sd_exit)
+	var portals_d: Array = _assert_all_portals_clear(wb_d, ctx_d["route"], 2, false, "계단 길 최소 이동")
+	for p: Dictionary in portals_d:
+		var at: Vector3 = p["at"]
+		var d_min: float = minf(
+			Vector2(at.x - pd_enter.x, at.z - pd_enter.z).length(),
+			Vector2(at.x - pd_exit.x, at.z - pd_exit.z).length()
+		)
+		assert_lt(d_min, 1.0, "대각선 터널 입구가 불필요하게 밀리지 않아야 한다(%.2f)" % d_min)

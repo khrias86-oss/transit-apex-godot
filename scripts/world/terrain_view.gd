@@ -130,11 +130,12 @@ func cut_image() -> Image:
 
 
 # 터널 입구 자리의 땅을 걷어 낸다.
-# cuts: 회전된 입구 정보 Dictionary(또는 호환용 4원소 배열), open_cuts: 짧은 터널을 깎은 길로 낮출 {Vector2i: 높이}
+# cuts: 회전된 입구 정보 Dictionary(또는 호환용 4원소 배열)
+# open_cuts: 짧은 터널을 깎은 길로 낮출 {Vector2i: 높이}
+# clear_samples: 입구 앞·깎은 길 선로 좌우(±0.45)에서 땅 높이가 넘지 않아야 할 Vector3(wx, limit_y, wz) 목록
+# can_lower: 도시·공장·역 등 낮추면 안 되는 칸을 거르는 판정 함수
 # 땅을 걷어 내는 셰이더는 휴대폰에서 느려서, 구멍을 뚫을 터널 입구가 있을 때만 바꿔 끼운다
-func set_cuts(cuts: Array, open_cuts: Dictionary = {}) -> void:
-	if _apply_open_cuts(open_cuts):
-		upload()
+func set_cuts(cuts: Array, open_cuts: Dictionary = {}, clear_samples: Array = [], can_lower: Callable = Callable()) -> void:
 	var on: bool = not cuts.is_empty()
 	if on != _cutting:
 		_cutting = on
@@ -147,7 +148,19 @@ func set_cuts(cuts: Array, open_cuts: Dictionary = {}) -> void:
 			mat.shader = plain
 	if not on:
 		_cut_img = null
+		if _apply_open_cuts(open_cuts, clear_samples, can_lower):
+			upload()
 		return
+	var img: Image = _build_cut_image(cuts)
+	_cut_img = img
+	if _apply_open_cuts(open_cuts, clear_samples, can_lower):
+		upload()
+		img = _build_cut_image(cuts)
+		_cut_img = img
+	mat.set_shader_parameter("cut_map", ImageTexture.create_from_image(img))
+
+
+func _build_cut_image(cuts: Array) -> Image:
 	var img := Image.create(w * CUT_RES, h * CUT_RES, false, Image.FORMAT_L8)
 	for c: Variant in cuts:
 		if c is Dictionary:
@@ -161,38 +174,163 @@ func set_cuts(cuts: Array, open_cuts: Dictionary = {}) -> void:
 			var at := Vector2(mid.x * 0.25 + float(w) * 0.5, mid.z * 0.25 + float(h) * 0.5) * CUT_RES
 			var px: Vector2 = size * 0.25 * CUT_RES
 			img.fill_rect(Rect2i(Vector2i((at - px * 0.5).round()), Vector2i(px.round())), Color.WHITE)
-	_cut_img = img
-	mat.set_shader_parameter("cut_map", ImageTexture.create_from_image(img))
+	return img
 
 
-# 짧은 터널(입구 둘을 맞붙이면 상자처럼 되는 구간)은 지형 높이를 길 높이까지 내려 입구 없는 깎은 길로 만든다
-func _apply_open_cuts(open_cuts: Dictionary) -> bool:
+func _is_cut_world(wx: float, wz: float) -> bool:
+	if _cut_img == null:
+		return false
+	var u: float = wx / (float(w) * 4.0) + 0.5
+	var v: float = wz / (float(h) * 4.0) + 0.5
+	if u < 0.0 or u >= 1.0 or v < 0.0 or v >= 1.0:
+		return false
+	var ix: int = clampi(floori(u * float(w * CUT_RES)), 0, w * CUT_RES - 1)
+	var iz: int = clampi(floori(v * float(h * CUT_RES)), 0, h * CUT_RES - 1)
+	return _cut_img.get_pixel(ix, iz).r > 0.5
+
+
+# 짧은 터널과 옮겨진 입구 앞 구간의 지형 높이를 필요한 만큼만 내려 깎은 길·절개지로 만든다.
+# 선로를 걷어 open_cuts/clear_samples에서 빠진 칸은 _open_saved에 저장한 원래 높이로 복원한다.
+func _apply_open_cuts(open_cuts: Dictionary, clear_samples: Array = [], can_lower: Callable = Callable()) -> bool:
 	if node.is_empty():
 		return false
-	var changed: bool = false
-	var want: Dictionary = {}
-	for p: Vector2i in open_cuts:
-		if p.x >= 0 and p.y >= 0 and p.x < w and p.y < h:
-			want[p.y * w + p.x] = float(open_cuts[p])
+	var before_node: Dictionary = {}
+	var before_calm: Dictionary = {}
 	for idx: int in _open_saved.keys():
-		if not want.has(idx):
-			var prev: Array = _open_saved[idx]
-			if idx >= 0 and idx < node.size() and absf(node[idx] - float(prev[2])) < 0.01:
+		var prev: Array = _open_saved[idx]
+		if idx >= 0 and idx < node.size():
+			before_node[idx] = node[idx]
+			before_calm[idx] = calm[idx]
+			if absf(node[idx] - float(prev[2])) < 0.01:
 				node[idx] = float(prev[0])
 				calm[idx] = float(prev[1])
-				changed = true
-			_open_saved.erase(idx)
-	for idx: int in want:
-		var target_y: float = float(want[idx])
-		if not _open_saved.has(idx) or absf(node[idx] - float((_open_saved[idx] as Array)[2])) >= 0.01:
-			_open_saved[idx] = [node[idx], calm[idx], target_y]
-		else:
-			(_open_saved[idx] as Array)[2] = target_y
-		if absf(node[idx] - target_y) > 0.004 or calm[idx] != 1.0:
-			node[idx] = target_y
-			calm[idx] = 1.0
-			changed = true
-	return changed
+	_open_saved.clear()
+
+	var orig_saved: Dictionary = {}
+	var touched: Dictionary = {}
+
+	# 1) 깎은 길 본체 칸을 먼저 낮춰 _open_saved 앞쪽 키가 실제 깎은 길 칸을 가리키게 한다
+	for p: Vector2i in open_cuts:
+		if p.x < 0 or p.y < 0 or p.x >= w or p.y >= h:
+			continue
+		if can_lower.is_valid() and not bool(can_lower.call(p)):
+			continue
+		var idx: int = p.y * w + p.x
+		var target_y: float = float(open_cuts[p])
+		_record_and_lower(idx, target_y, true, before_node, before_calm, orig_saved, touched)
+
+	# 2) 옮겨진 입구 앞 구간과 깎은 길 둘레 이웃 높이 점을 선로가 드러나는 최소한만큼만 낮춘다
+	if not clear_samples.is_empty():
+		_lower_for_samples(clear_samples, can_lower, before_node, before_calm, orig_saved, touched)
+
+	for idx: int in touched:
+		var orig: Array = orig_saved[idx]
+		_open_saved[idx] = [float(orig[0]), float(orig[1]), node[idx]]
+
+	for idx: int in before_node:
+		if absf(node[idx] - float(before_node[idx])) > 0.004 or calm[idx] != float(before_calm[idx]):
+			return true
+	return false
+
+
+func _record_and_lower(idx: int, new_h: float, set_calm: bool, before_node: Dictionary, before_calm: Dictionary, orig_saved: Dictionary, touched: Dictionary) -> void:
+	if not before_node.has(idx):
+		before_node[idx] = node[idx]
+		before_calm[idx] = calm[idx]
+	if not orig_saved.has(idx):
+		orig_saved[idx] = [node[idx], calm[idx]]
+	if new_h < node[idx]:
+		node[idx] = new_h
+	if set_calm and calm[idx] < 1.0:
+		calm[idx] = 1.0
+	touched[idx] = true
+
+
+# 선로 표본점(Vector3(wx, limit_y, wz))이 땅에 묻히지 않도록 보간 4점 중 낮출 수 있는 점만 최소한으로 내린다.
+func _lower_for_samples(clear_samples: Array, can_lower: Callable, before_node: Dictionary, before_calm: Dictionary, orig_saved: Dictionary, touched: Dictionary) -> void:
+	for _pass: int in range(3):
+		var any_changed: bool = false
+		for v: Variant in clear_samples:
+			var pt: Vector3 = v
+			var wx: float = pt.x
+			var limit_y: float = pt.y
+			var wz: float = pt.z
+			if _is_cut_world(wx, wz):
+				continue
+			var cur_y: float = sample(wx, wz)
+			if cur_y <= limit_y:
+				continue
+			var cx: float = clampf(wx * 0.25 + float(w) * 0.5 - 0.5, 0.0, float(w - 1))
+			var cz: float = clampf(wz * 0.25 + float(h) * 0.5 - 0.5, 0.0, float(h - 1))
+			var x0: int = int(cx)
+			var z0: int = int(cz)
+			var x1: int = mini(x0 + 1, w - 1)
+			var z1: int = mini(z0 + 1, h - 1)
+			var tx: float = clampf((cx - float(x0) - 0.1) / 0.8, 0.0, 1.0)
+			var tz: float = clampf((cz - float(z0) - 0.1) / 0.8, 0.0, 1.0)
+			tx = tx * tx * (3.0 - 2.0 * tx)
+			tz = tz * tz * (3.0 - 2.0 * tz)
+
+			var weights: Dictionary = {}
+			for c: Array in [[x0, z0, (1.0 - tx) * (1.0 - tz)], [x1, z0, tx * (1.0 - tz)], [x0, z1, (1.0 - tx) * tz], [x1, z1, tx * tz]]:
+				var wt: float = float(c[2])
+				if wt <= 0.0001:
+					continue
+				var gx: int = int(c[0])
+				var gz: int = int(c[1])
+				if can_lower.is_valid() and not bool(can_lower.call(Vector2i(gx, gz))):
+					continue
+				var cidx: int = gz * w + gx
+				weights[cidx] = float(weights.get(cidx, 0.0)) + wt
+			if weights.is_empty():
+				continue
+
+			var excess: float = cur_y - limit_y
+			var w_high: float = 0.0
+			for cidx: int in weights:
+				if node[cidx] > limit_y:
+					w_high += float(weights[cidx]) * (node[cidx] - limit_y)
+
+			if w_high >= excess and w_high > 0.00001:
+				var scale: float = clampf(1.0 - excess / w_high, 0.0, 1.0)
+				for cidx: int in weights:
+					if node[cidx] > limit_y:
+						var new_h: float = limit_y + (node[cidx] - limit_y) * scale
+						# 비탈을 바위 절개지로 자연스럽게 남기기 위해 높은 이웃 칸은 요철 억제를 꼭 필요할 때만 켠다
+						var need_calm: bool = new_h <= limit_y + 0.30 or limit_y > 1.30 or limit_y < 0.65
+						_record_and_lower(cidx, new_h, need_calm, before_node, before_calm, orig_saved, touched)
+						any_changed = true
+				if sample(wx, wz) > limit_y:
+					for cidx: int in weights:
+						if calm[cidx] < 1.0:
+							_record_and_lower(cidx, node[cidx], true, before_node, before_calm, orig_saved, touched)
+							any_changed = true
+			else:
+				for cidx: int in weights:
+					if node[cidx] > limit_y:
+						_record_and_lower(cidx, limit_y, true, before_node, before_calm, orig_saved, touched)
+						any_changed = true
+				cur_y = sample(wx, wz)
+				if cur_y > limit_y:
+					for cidx: int in weights:
+						if calm[cidx] < 1.0:
+							_record_and_lower(cidx, node[cidx], true, before_node, before_calm, orig_saved, touched)
+							any_changed = true
+					cur_y = sample(wx, wz)
+				if cur_y > limit_y:
+					var w_all: float = 0.0
+					for cidx: int in weights:
+						w_all += float(weights[cidx])
+					if w_all > 0.001:
+						var drop: float = (cur_y - limit_y) / w_all + 0.002
+						var floor_h: float = maxf(0.42, limit_y - 0.60)
+						for cidx: int in weights:
+							var new_h: float = maxf(floor_h, node[cidx] - drop)
+							if new_h < node[cidx] - 0.0005:
+								_record_and_lower(cidx, new_h, true, before_node, before_calm, orig_saved, touched)
+								any_changed = true
+		if not any_changed:
+			break
 
 
 # 입구 각도와 같은 회전 네모로 구멍을 뚫는다.
