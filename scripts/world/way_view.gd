@@ -3,10 +3,12 @@ extends Node3D
 
 # 길에 딸린 구조물을 놓는다: 터널 입구, 다리, 고속도로 가드레일과 표지판. 터널 입구 자리는 땅에 구멍을 낸다.
 
-const PORTAL_Z_FRONT: float = -2.60 # 옹벽 끝(-10.4m × 0.25, 바깥쪽)
-const PORTAL_Z_BACK: float = 1.60   # 덮개 뒤(+6.4m × 0.25, 굴 안쪽)
-const CAR_HALF_W: float = 0.36      # 열차 반폭(여유 포함 약 1.44m × 0.25)
-const WALL_MARGIN: float = 0.04     # 입구 안쪽 벽 안전 여유
+const PORTAL_Z_FRONT: float = -2.60     # 옹벽 끝(-10.4m × 0.25, 바깥쪽)
+const PORTAL_Z_BACK: float = 1.60       # 덮개 뒤(+6.4m × 0.25, 굴 안쪽)
+const PORTAL_BARREL_LEN: float = 2.20   # 덮개 구간 길이(8.8m × 0.25, z: -0.60..+1.60)
+const MIN_TWO_PORTAL_LEN: float = PORTAL_BARREL_LEN * 2.0  # 이보다 짧은 터널은 입구 둘을 맞붙이지 않고 깎은 길로 만든다
+const CAR_HALF_W: float = 0.36          # 열차 반폭(여유 포함 약 1.44m × 0.25)
+const WALL_MARGIN: float = 0.04         # 입구 안쪽 벽 안전 여유
 
 var world: WorldBuilder3D
 var _sig: int = 0
@@ -53,7 +55,8 @@ func refresh() -> void:
 	add_child(_root)
 	var lots: Dictionary = {}
 	var cuts: Array = []
-	var covered_rail: Dictionary = _rail_tunnels(lots, cuts)
+	var open_cuts: Dictionary = {}
+	var covered_rail: Dictionary = _rail_tunnels(lots, cuts, open_cuts)
 	for t: Dictionary in list:
 		if t["tunnel"] != "":
 			var tp := Vector2i(t["x"], t["y"])
@@ -61,12 +64,12 @@ func refresh() -> void:
 				if not covered_rail.has(tp):
 					_mouths(t, lots, cuts)
 			elif t["road_owner"] != "":
-				_mouths(t, lots, cuts)
+				_road_mouths(t, lots, cuts, open_cuts)
 		if t["terrain"] == "water":
 			_bridge(t, lots)
 		if t.get("fast_road", false) and t["station_id"] == "":
 			_motorway(t, lots)
-	world.terrain.set_cuts(cuts)
+	world.terrain.set_cuts(cuts, open_cuts)
 	for key: Array in lots:
 		ModelPlacer.place(_root, key[0], lots[key], [], 420.0 if String(key[0]).begins_with("highway") else 0.0)
 
@@ -100,25 +103,32 @@ func _put_portal(lots: Dictionary, cuts: Array, id: String, at: Vector3, fwd: Ve
 	for p: Dictionary in _portals:
 		if (p["at"] as Vector3).distance_to(at) < 2.2 and (p["fwd"] as Vector3).dot(dir) > 0.5:
 			return
+	var half_inner: float = float(WayModels.WIDE[id]) * 0.5 * 0.25
 	var xf: Transform3D = _put(lots, id, at, dir)
 	_portals.append({
 		"id": id,
 		"at": at,
 		"fwd": dir,
 		"xf": xf,
-		"half_inner": float(WayModels.WIDE[id]) * 0.5 * 0.25
+		"half_inner": half_inner
 	})
-	var flat_d := Vector2(dir.x, dir.z)
-	if flat_d.length_squared() > 0.000001:
-		flat_d = flat_d.normalized()
-	else:
-		flat_d = Vector2(0.0, -1.0)
-	cuts.append([at + dir * 0.5, flat_d, float(WayModels.WIDE[id]) * 0.25 + 0.36, 4.1])
+	cuts.append({
+		"at": at,
+		"in_dir": -dir,
+		"half_inner": half_inner,
+		"wall_wing": 0.20,
+		"wall_barrel": 0.25,
+		"z_front": -2.55,
+		"z_face": -0.60,
+		"z_back": 1.48,
+		"roof_h": 1.85
+	})
 
 
 # 철도 터널 입구를 TrackView와 같은 LanePath 위에 세운다.
-# 반환값은 LanePath로 처리된 철도 터널 칸 집합(초고속관 등 미포함 칸만 격자 폴백).
-func _rail_tunnels(lots: Dictionary, cuts: Array) -> Dictionary:
+# 선로를 따라 잰 길이가 입구 모형 두 개(MIN_TWO_PORTAL_LEN)보다 짧으면 입구 둘 대신 깎은 길(open_cuts)로 만든다.
+# (WayModels._tunnel은 뒤쪽 z=+6.2m가 검은 벽으로 막혀 있어 한 개만 놓으면 반대편에서 열차가 막힌 벽을 뚫는다.)
+func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary) -> Dictionary:
 	var eng: TycoonEngine = world.engine
 	var covered: Dictionary = {}
 	for r: Dictionary in world.tracks.all_paths():
@@ -158,6 +168,10 @@ func _rail_tunnels(lots: Dictionary, cuts: Array) -> Dictionary:
 			var s_enter: float = _crossing_s(lp, run_tiles, lp.dist_at(float(a) - 0.5), s_lo, s_hi, true) if has_enter else lp.dist_at(float(a))
 			var s_exit: float = _crossing_s(lp, run_tiles, lp.dist_at(float(b) + 0.5), s_lo, s_hi, false) if has_exit else lp.dist_at(float(b))
 			var span: float = maxf(0.0, s_exit - s_enter)
+			if has_enter and has_exit and span < MIN_TWO_PORTAL_LEN:
+				for rq: Vector2i in run_tiles:
+					open_cuts[rq] = world.road_y(eng.tile_at(rq))
+				continue
 			if has_enter:
 				var tid: String = "tunnel_rail_2" if int(eng.tile_at(Vector2i(path[a]))["rail_level"]) >= 2 else "tunnel_rail_1"
 				var in_max: float = maxf(0.0, span * 0.5 - PORTAL_Z_BACK) if has_exit else minf(4.0, maxf(0.0, lp.length - s_enter - PORTAL_Z_BACK))
@@ -314,6 +328,60 @@ func _rail_portal_clearance(route: Dictionary, lp: LanePath, s_cand: float, at: 
 	var right_dir: Vector3 = (-in_dir).cross(Vector3.UP).normalized()
 	var bounds: Vector2 = _rail_lat_bounds(route, lp, s_cand, at, in_dir, right_dir, is_double)
 	return maxf(absf(bounds.x), absf(bounds.y)) + CAR_HALF_W
+
+
+# 도로 터널: 차량 경로(LanePath rmax=0.46)는 칸 경계를 직교로 지나므로 곧은 구간은 격자 방향을 유지한다.
+# 다만 1칸 터널은 깎은 길로 두고, 입구 바로 바깥 칸이 90도 꺾이면 옹벽이 커브를 가리지 않도록 곧은 굴 안쪽으로 들인다.
+func _road_mouths(t: Dictionary, lots: Dictionary, cuts: Array, open_cuts: Dictionary) -> void:
+	var eng: TycoonEngine = world.engine
+	var p := Vector2i(t["x"], t["y"])
+	var mask: int = _links(t, "road_owner")
+	var tun_nbrs: int = 0
+	var out_dirs: Array[Vector2i] = []
+	for i: int in range(4):
+		if (mask >> i) & 1 == 0:
+			continue
+		var d: Vector2i = SmartPathfinder.DIRS[i]
+		var q: Vector2i = p + d
+		if eng.tile_at(q)["tunnel"] != "":
+			tun_nbrs += 1
+		else:
+			out_dirs.append(d)
+	if tun_nbrs == 0 and out_dirs.size() >= 2:
+		open_cuts[p] = world.road_y(t)
+		return
+	var id: String = "tunnel_highway" if t.get("fast_road", false) else "tunnel_road"
+	for d: Vector2i in out_dirs:
+		var q: Vector2i = p + d
+		var n: Dictionary = eng.tile_at(q)
+		var a: Vector3 = world.tile_center(q.x, q.y)
+		var b: Vector3 = world.tile_center(p.x, p.y)
+		a.y = world.road_y(n)
+		b.y = world.road_y(t)
+		var fwd: Vector3 = (a - b).normalized()
+		var mid: Vector3 = a.lerp(b, 0.5) + Vector3(0, RoadView.LIFT, 0)
+		var q_straight: bool = world.on_map(Vector2(q + d)) and eng.tile_at(q + d)["road_owner"] != ""
+		var q_turns: bool = not q_straight and _links(n, "road_owner") != 0
+		var in_tiles: int = _straight_road_tunnel_len(p, -d)
+		if q_turns and in_tiles >= 2:
+			var in_shift: float = minf(2.0, maxf(0.0, float(in_tiles) * 4.0 * 0.5 - PORTAL_Z_BACK))
+			mid -= fwd * in_shift
+		elif in_tiles < 2 and tun_nbrs > 0 and q_straight:
+			mid += fwd * 1.4
+		_put_portal(lots, cuts, id, mid, fwd)
+
+
+func _straight_road_tunnel_len(start: Vector2i, step_d: Vector2i) -> int:
+	var eng: TycoonEngine = world.engine
+	var count: int = 1
+	var cur: Vector2i = start + step_d
+	while count < 8 and world.on_map(Vector2(cur)):
+		var ct: Dictionary = eng.tile_at(cur)
+		if ct["tunnel"] == "" or ct["road_owner"] == "":
+			break
+		count += 1
+		cur += step_d
+	return count
 
 
 func _mouths(t: Dictionary, lots: Dictionary, cuts: Array) -> void:
