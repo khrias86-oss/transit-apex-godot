@@ -5,7 +5,11 @@ var _hud: HudController
 
 
 func before_all() -> void:
-	_hud = autofree(HudController.new())
+	_hud = HudController.new()
+
+
+func after_all() -> void:
+	_hud.free()
 
 
 # N5: 중·후반 경쟁 목표(share, lead), 이어 가기 상향, WORTH_MAX 조정, 한·영 문구 검증
