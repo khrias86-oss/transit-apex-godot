@@ -5,6 +5,7 @@ extends RefCounted
 #  - 쌓이는 과제(수송량, 무역 등)는 다음 임무를 시작한 때부터 새로 센다.
 #  - 그때그때의 과제(한 달 순이익, 노선 수 등)는 지금보다 더 높은 값을 준다.
 
+const MAX_RIVALS: int = 3
 const SUMS: Array = ["delivered", "freight", "cargo", "mode", "trade_done", "survive", "stock_profit", "goods_profit"]
 const GROW: Dictionary = {"net_month": 1.3, "worth": 1.5, "fleet": 1.35, "trains": 1.2, "double": 1.12, "city": 1.15, "tunnels": 1.25, "bridges": 1.25, "track": 1.3, "highway": 1.3, "fastrail": 1.3, "hsr": 1.3, "electric": 1.15, "stations": 1.3, "bank_deposits": 1.5}
 const STEP: Dictionary = {"lines": 2, "towns": 2, "airports": 2, "supplied": 2, "takeover": 1, "chain": 1, "plants": 1, "rnd": 1, "techs": 2, "staff": 1}
@@ -31,23 +32,48 @@ static func cmd_next(eng: TycoonEngine, comp: Dictionary, id: String) -> Diction
 	var m: Dictionary = Campaign.find(id)
 	if comp["id"] != "player" or not can(eng, m):
 		return Msg.fail("ERR_CANT_CARRY")
-	var goals: Array = raised(eng, m)
 	if int(m["era"]) > int(eng.state["era"]):
 		eng.state["year"] = maxi(int(eng.state["year"]), int(GameData.ERAS[int(m["era"])]["start_year"]))
 		for e: int in range(int(eng.state["era"]) + 1, int(m["era"]) + 1):
 			CalendarSystem.advance_to_era(eng, e)
+	# 새 과제에 쓰라고 투자금을 조금 보탠다. 번 돈은 그대로 남는다
+	comp["cash"] += int(float(m["cash"]) * 0.3)
+	# 새 편에 맞춰 경쟁사를 보충한 뒤 과제를 계산해야 인수 과제 등이 정확해진다
+	_sync_rivals(eng, m)
+	var goals: Array = raised(eng, m)
 	# 필요한 짐을 내는 공장이 이 땅에 없으면 하나 들어선다
 	for g: Array in goals:
 		if g[0] == "cargo":
 			_ensure_source(eng, String(g[2]))
 	var base: Array = goals.map(func(g: Array) -> int: return GoalSystem.measure(eng, g[0], _arg(g)) if SUMS.has(g[0]) else 0)
 	eng.state["mission"] = {"id": id, "done": [], "medal": "", "months": 0, "from": Ext.month_no(eng), "goals": goals, "base": base}
-	# 새 과제에 쓰라고 투자금을 조금 보탠다. 번 돈은 그대로 남는다
-	comp["cash"] += int(float(m["cash"]) * 0.3)
 	MissionSystem.apply_rules(eng, m)
 	eng.state["undo_stack"] = []
 	eng.structures_changed.emit()
 	return Msg.ok("MSG_CARRIED", ["@" + String(comp["name"])], {"mission": id})
+
+
+static func _living_rivals(eng: TycoonEngine) -> Array:
+	return (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool:
+		return not c["is_human"] and bool(c["active"]) and String(c.get("acquired_by", "")) == "")
+
+
+# 다음 편에서 요구하는 경쟁사 수만큼 모자란 회사를 새로 들인다(살아 있는 경쟁사는 최대 3곳)
+static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
+	var want: int = mini(MAX_RIVALS, int(m.get("rivals", 0)))
+	if want <= 0:
+		return
+	var alive: int = _living_rivals(eng).size()
+	var need: int = maxi(0, mini(MAX_RIVALS - alive, want - alive))
+	if need <= 0:
+		return
+	var era: int = int(eng.state["era"])
+	var diff: String = String((eng.state["config"] as Dictionary).get("ai_difficulty", "balanced"))
+	for i: int in range(need):
+		var idx: int = alive + i
+		var preset: Dictionary = GameData.AI_PRESETS[idx % GameData.AI_PRESETS.size()]
+		var rival: Dictionary = eng.make_company("ai_%d" % (idx + 1), preset["name"], preset["color"], false, preset["persona"], diff, 680000 + (era - 1) * 200000)
+		eng.state["companies"].append(rival)
 
 
 static func _arg(g: Array) -> String:
@@ -81,7 +107,7 @@ static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 			elif kind == "airports":
 				top = int(float((eng.state["towns"] as Array).size()) * 0.75)      # 도시마다 다 지으라고는 하지 않는다
 			elif kind == "takeover":
-				top = now + (eng.state["companies"] as Array).filter(func(c: Dictionary) -> bool: return not c["is_human"] and c["acquired_by"] == "").size()
+				top = now + _living_rivals(eng).size()
 			var next: int = maxi(want, now + int(STEP[kind])) if now >= want else want
 			if next > top:
 				kind = "net_month"
