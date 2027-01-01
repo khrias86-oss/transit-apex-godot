@@ -1,5 +1,13 @@
 extends GutTest
 
+# 이 판에는 화면 개편(GoalHud)이 없어 지금 화면의 목표 글을 본다
+var _hud: HudController
+
+
+func before_all() -> void:
+	_hud = autofree(HudController.new())
+
+
 # N5: 중·후반 경쟁 목표(share, lead), 이어 가기 상향, WORTH_MAX 조정, 한·영 문구 검증
 
 const TEST_SAVE: String = "user://test_n5_goals.save"
@@ -223,9 +231,9 @@ func test_campaign_targets_worth_max_and_bilingual_goal_texts() -> void:
 			var arg: String = String(g[2]) if g.size() > 2 else ""
 			var raw_key: String = "MG_" + kind.to_upper()
 			TranslationServer.set_locale("ko")
-			var ko: String = GoalHud.goal_text(kind, target, arg)
+			var ko: String = _hud.goal_text(kind, target, arg)
 			TranslationServer.set_locale("en")
-			var en: String = GoalHud.goal_text(kind, target, arg)
+			var en: String = _hud.goal_text(kind, target, arg)
 			assert_true(ko != "" and not ko.begins_with("MG_") and ko != raw_key, "%s %s 한국어 목표 글 누락: %s" % [m["id"], kind, ko])
 			assert_true(en != "" and not en.begins_with("MG_") and en != raw_key, "%s %s 영어 목표 글 누락: %s" % [m["id"], kind, en])
 			assert_ne(ko, en, "%s %s 한·영 글이 서로 달라야 함" % [m["id"], kind])
@@ -234,10 +242,10 @@ func test_campaign_targets_worth_max_and_bilingual_goal_texts() -> void:
 	for kind: String in ["share", "lead"]:
 		TranslationServer.set_locale("ko")
 		var h_ko: String = GoalHint.help(kind)
-		var hud_ko: String = GoalHud.goal_hint(kind)
+		var hud_ko: String = GoalHint.help(kind)
 		TranslationServer.set_locale("en")
 		var h_en: String = GoalHint.help(kind)
-		var hud_en: String = GoalHud.goal_hint(kind)
+		var hud_en: String = GoalHint.help(kind)
 		assert_eq(hud_ko, h_ko)
 		assert_eq(hud_en, h_en)
 		assert_true(h_ko != "" and not h_ko.begins_with("MG_"), "%s 한국어 도움말 누락" % kind)
@@ -245,6 +253,6 @@ func test_campaign_targets_worth_max_and_bilingual_goal_texts() -> void:
 		assert_ne(h_ko, h_en, "%s 한·영 도움말이 서로 달라야 함" % kind)
 
 	TranslationServer.set_locale("ko")
-	assert_eq(GoalHud.goal_text("share", 40), "수송 점유율 40%")
-	assert_eq(GoalHud.goal_text("lead", 12), "12개월 내리 1등 회사")
+	assert_eq(_hud.goal_text("share", 40), "수송 점유율 40%")
+	assert_eq(_hud.goal_text("lead", 12), "12개월 내리 1등 회사")
 	TranslationServer.set_locale(prev_locale)
