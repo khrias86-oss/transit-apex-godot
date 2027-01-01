@@ -157,6 +157,17 @@ static func _arg(g: Array) -> String:
 	return String(g[2]) if g.size() > 2 else ""
 
 
+# 지금 지도에서 터널을 더 뚫을 수 있는 칸 수(물이 아니고 높이 2 이상이며 도시·공장·역·길이 없는 칸)
+static func diggable_tunnels(eng: TycoonEngine) -> int:
+	var n: int = 0
+	for t: Dictionary in eng.state["tiles"]:
+		if t["terrain"] != "water" and int(t["elevation"]) >= 2 \
+			and t["town_id"] == "" and t["industry_id"] == "" \
+			and t["station_id"] == "" and t["rail_owner"] == "" and t["road_owner"] == "":
+			n += 1
+	return n
+
+
 # 지금 회사에 맞춰 높인 과제
 static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 	var months: float = maxf(6.0, float(Ext.month_no(eng)))
@@ -166,6 +177,16 @@ static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 		var arg: String = _arg(g)
 		var now: int = GoalSystem.measure(eng, kind, arg)
 		var want: int = int(g[1])
+		var cap: int = -1
+		if kind == "tunnels":
+			var diggable: int = diggable_tunnels(eng)
+			if diggable < 3:
+				# 더 팔 곳이 3칸도 안 되면 다리 과제로 바꾼다
+				kind = "bridges"
+				arg = ""
+				now = GoalSystem.measure(eng, kind)
+			else:
+				cap = now + int(float(diggable) * 0.4)
 		if kind == "survive" or kind == "public" or kind == "side" or kind == "all_modes" or kind == "era":
 			if kind != "survive" and now >= want:
 				# 이미 이룬 일은 다시 시키지 않는다. 회사를 더 키우는 과제로 바꾼다
@@ -194,9 +215,12 @@ static func raised(eng: TycoonEngine, m: Dictionary) -> Array:
 				want = next
 		else:
 			want = maxi(want, ceili(float(now) * float(GROW.get(kind, 1.3))))
+		var target: int = _round(want)
+		if cap >= 0:
+			target = mini(target, cap)
 		if out.any(func(x: Array) -> bool: return x[0] == kind and _arg(x) == arg):
 			continue
-		out.append([kind, _round(want)] + ([arg] if arg != "" else []))
+		out.append([kind, target] + ([arg] if arg != "" else []))
 	return out
 
 
