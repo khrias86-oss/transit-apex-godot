@@ -300,6 +300,10 @@ MG_GOODS_PROFIT,상품 거래로 %s 벌기,Make %s trading goods
 MG_BANK_DEPOSITS,은행 예금 %s,Hold %s in deposits
 MG_SURVIVE,%s개월 버티기,Survive %s months
 MG_ALL_MODES,운송 수단 %s가지 운행,Run %s transport modes
+MG_SHARE,수송 점유율 %s%%,Transport share %s%%
+MG_LEAD,%s개월 내리 1등 회사,#1 company for %s straight months
+MG_SHARE_HINT,"붐비는 도시에 더 자주 다니고, 경쟁사가 없는 길도 여세요.","Run more often to busy cities, and open uncontested routes."
+MG_LEAD_HINT,회사 가치가 모든 경쟁사보다 높은 달이 이어져야 합니다.,Keep your company value higher than every active rival each month.
 RND_YIELD_B,내 공장이 단계마다 %d%% 더 만듭니다,Your plants make %d%% more per level
 RND_QUALITY_B,내 공장 제품의 운임이 단계마다 %d%% 오릅니다,Your products earn %d%% more per level
 RND_GREEN_B,탄소 부담이 단계마다 %d%% 줄어듭니다,Carbon cost falls %d%% per level
