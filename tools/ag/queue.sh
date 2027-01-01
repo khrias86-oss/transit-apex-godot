@@ -95,7 +95,7 @@ while [ ! -f "$W/STOP" ]; do
       p=$(pool "$model"); case "$open" in *$p*) ;; *) continue;; esac
       [ "$now" -ge "$(cat "$W/UNTIL-$p" 2>/dev/null || echo 0)" ] || continue
       # 카드 한 장에 5%쯤 든다(2027-01-01에 두 장으로 9%). 돌고 있는 것까지 마쳐도 10%가 남을 때만 맡긴다
-      [ "$(left "$p")" -gt $(($(floor) + ($(floor) ? 5 : 3) * ($(going "$p") + 1))) ] || continue
+      [ "$(left "$p")" -gt $(($(floor) + ($(floor) ? 5 : 1) * ($(going "$p") + 1))) ] || continue
       wait=""; for n in ${need//,/ }; do git merge-base --is-ancestor "refs/heads/ag-$n" ag-next 2>/dev/null && grep -qx "$n" "$DONE" || wait=1; done
       [ -z "$wait" ] || continue
       conv=$(cat "$W/conv/$id" 2>/dev/null); more=""; [ -n "$conv" ] && more="한도가 차서 끊겼다가 다시 풀렸다. 작업 폴더에 남은 것을 확인하고 하던 일을 끝까지 이어서 한다."
