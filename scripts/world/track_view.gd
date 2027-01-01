@@ -106,6 +106,10 @@ func refresh() -> void:
 
 
 # 노선이 아직 없는 선로도 보이도록, 노선이 지나지 않는 칸은 이웃끼리 이어 임시 길로 만든다.
+func all_paths() -> Array:
+	return _all_paths()
+
+
 func _all_paths() -> Array:
 	var eng: TycoonEngine = world.engine
 	var out: Array = []
