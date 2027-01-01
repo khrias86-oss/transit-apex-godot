@@ -241,3 +241,82 @@ func test_glut_thresholds_cap_quote_match_news_once_and_save_reload() -> void:
 	# 그다음 달에 안 내리면 포화가 풀린다
 	CalendarSystem._on_new_month(eng2)
 	assert_true((eng2.state["glut"] as Dictionary).is_empty(), "배달 없으면 다음 달 포화 해제")
+
+
+func test_overhead_formula_cap_and_report_consistency() -> void:
+	var eng := _flat_world({"start_era": 2, "ai_count": 0, "ai_difficulty": "aggressive"})
+	_set_player_worth(eng, 20000000)
+	var built: Dictionary = eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": Vector2i(5, 14), "to": Vector2i(20, 14)})
+	assert_true(built["ok"])
+	var rid: String = String(built["route_id"])
+	var spec_id: String = String(eng.state["vehicles"][0]["spec_id"])
+	var me: Dictionary = eng.get_player()
+
+	# 25대까지는 관리비 0
+	while (eng.state["vehicles"] as Array).size() < 25:
+		assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec_id})["ok"])
+	_set_player_worth(eng, 20000000)
+	me["monthly_rev"] = 500000
+	var base_run_25: int = 0
+	for v: Dictionary in eng.state["vehicles"]:
+		base_run_25 += FinanceSystem.vehicle_run_cost(eng, me, v)
+	CalendarSystem._on_new_month(eng)
+	assert_eq(int(me["report"]["run"]), base_run_25, "25대 이하는 관리비 0")
+
+	# 34대(넘은 수 9, sqrt(9)=3, 세기 1.0 -> 9 * 120 * 1.0 * 3 = 3240)
+	while (eng.state["vehicles"] as Array).size() < 34:
+		assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec_id})["ok"])
+	_set_player_worth(eng, 20000000)
+	me["monthly_rev"] = 500000
+	var base_run_34: int = 0
+	for v: Dictionary in eng.state["vehicles"]:
+		base_run_34 += FinanceSystem.vehicle_run_cost(eng, me, v)
+	var cash_before: int = int(me["cash"])
+	CalendarSystem._on_new_month(eng)
+	var rep: Dictionary = me["report"]
+	var expected_overhead: int = 3240
+	assert_eq(int(rep["run"]), base_run_34 + expected_overhead, "관리비가 달 결산 run에 정확히 더해진다")
+	assert_eq(int(rep["net"]), int(rep["rev"]) - int(rep["run"]) - int(rep["upkeep"]) - int(rep["interest"]), "재무 표 net 등식 일치")
+	assert_eq(int(me["cash"]), cash_before - int(rep["run"]) - int(rep["upkeep"]) - int(rep["interest"]), "현금 차감 일치")
+
+	# 수입이 10000이면 12% 상한(1200)을 넘지 않는다
+	_set_player_worth(eng, 20000000)
+	me["monthly_rev"] = 10000
+	var base_run_cap: int = 0
+	for v: Dictionary in eng.state["vehicles"]:
+		base_run_cap += FinanceSystem.vehicle_run_cost(eng, me, v)
+	CalendarSystem._on_new_month(eng)
+	assert_eq(int(me["report"]["run"]), base_run_cap + 1200, "관리비는 지난달 수입의 12%를 넘지 않는다")
+
+
+func test_zero_pressure_matches_baseline_exactly() -> void:
+	# 자유 경영 passive(세기 0) + 차량 30대 + 대량 배달 + AI 판단
+	var eng := _flat_world({"start_era": 2, "ai_count": 1, "ai_difficulty": "passive"})
+	_set_player_worth(eng, 20000000)
+	assert_almost_eq(PressureSystem.level(eng), 0.0, 0.0001)
+	var built: Dictionary = eng.dispatch({"type": "BUILD_LINE", "mode": "rail", "from": Vector2i(5, 14), "to": Vector2i(20, 14)})
+	assert_true(built["ok"])
+	var rid: String = String(built["route_id"])
+	var spec_id: String = String(eng.state["vehicles"][0]["spec_id"])
+	while (eng.state["vehicles"] as Array).size() < 30:
+		assert_true(eng.dispatch({"type": "BUY_VEHICLE", "route_id": rid, "spec_id": spec_id})["ok"])
+	var me: Dictionary = eng.get_player()
+	var st_seoul: Dictionary = eng._find_station(String(built["station_ids"][0]))
+	OpsSystem._settle_fare(eng, me, {"cargo": "passengers", "qty": 1200, "from": String(built["station_ids"][1]), "to": st_seoul["id"], "from_ind": "", "tick": int(eng.state["tick"]), "dist": 15.0}, st_seoul)
+	me["monthly_rev"] = 500000
+	var base_run: int = 0
+	for v: Dictionary in eng.state["vehicles"]:
+		base_run += FinanceSystem.vehicle_run_cost(eng, me, v)
+	CalendarSystem._on_new_month(eng)
+
+	assert_almost_eq(float(eng.state["pressure"]), 0.0, 0.0001)
+	assert_true((eng.state["glut"] as Dictionary).is_empty(), "세기 0이면 포화 하락 없음")
+	assert_eq(int(me["report"]["run"]), base_run, "세기 0이면 차량 30대여도 관리비 0")
+	assert_almost_eq(PressureSystem.glut_mult(eng, st_seoul, "passengers"), 1.0, 0.0001)
+
+	# 세기 0이면 pick_contest가 RNG를 전혀 건드리지 않고 빈 사전을 반환한다
+	var rng_before: int = eng.rng.state
+	var r1: Dictionary = eng.get_company("ai_1")
+	assert_true(PressureSystem.pick_contest(eng, r1, "rail").is_empty())
+	assert_eq(eng.rng.state, rng_before, "세기 0일 때 난수 상태 불변")
+	assert_eq((eng.state["news"] as Array).filter(func(n: Dictionary) -> bool: return n["code"] in ["NEWS_RIVAL_CONTEST", "NEWS_GLUT"]).size(), 0)
