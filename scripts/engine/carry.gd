@@ -6,6 +6,8 @@ extends RefCounted
 #  - 그때그때의 과제(한 달 순이익, 노선 수 등)는 지금보다 더 높은 값을 준다.
 
 const MAX_RIVALS: int = 3
+# 장별 새 경쟁사의 초기 기업가치 비율(플레이어 가치 대비: 1장 50%, 2장 60%, 3장 70%, 4장 80%, 5장 90%)
+const RIVAL_RATIO: Array[float] = [0.5, 0.6, 0.7, 0.8, 0.9]
 const SUMS: Array = ["delivered", "freight", "cargo", "mode", "trade_done", "survive", "stock_profit", "goods_profit"]
 const GROW: Dictionary = {"net_month": 1.3, "worth": 1.5, "fleet": 1.35, "trains": 1.2, "double": 1.12, "city": 1.15, "tunnels": 1.25, "bridges": 1.25, "track": 1.3, "highway": 1.3, "fastrail": 1.3, "hsr": 1.3, "electric": 1.15, "stations": 1.3, "bank_deposits": 1.5}
 const STEP: Dictionary = {"lines": 2, "towns": 2, "airports": 2, "supplied": 2, "takeover": 1, "chain": 1, "plants": 1, "rnd": 1, "techs": 2, "staff": 1}
@@ -67,13 +69,54 @@ static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
 	var need: int = maxi(0, mini(MAX_RIVALS - alive, want - alive))
 	if need <= 0:
 		return
-	var era: int = int(eng.state["era"])
+	var chapter: int = int(m.get("chapter", 1))
+	var player_worth: int = eng.get_valuation(eng.get_player())
 	var diff: String = String((eng.state["config"] as Dictionary).get("ai_difficulty", "balanced"))
 	for i: int in range(need):
 		var idx: int = alive + i
 		var preset: Dictionary = GameData.AI_PRESETS[idx % GameData.AI_PRESETS.size()]
-		var rival: Dictionary = eng.make_company("ai_%d" % (idx + 1), preset["name"], preset["color"], false, preset["persona"], diff, 680000 + (era - 1) * 200000)
+		var start_cash: int = _rival_start_cash(eng, chapter, player_worth)
+		var rival: Dictionary = eng.make_company("ai_%d" % (idx + 1), preset["name"], preset["color"], false, preset["persona"], diff, start_cash)
 		eng.state["companies"].append(rival)
+		_seed_rival_lines(eng, rival, chapter)
+
+
+static func _rival_start_cash(eng: TycoonEngine, chapter: int, player_worth: int) -> int:
+	var ratio: float = RIVAL_RATIO[clampi(chapter - 1, 0, RIVAL_RATIO.size() - 1)]
+	# make_company가 기본 대출 200,000으로 시작하므로 가치(현금 - 대출)가 목표치에 맞도록 대출금을 더해 준다
+	var target_worth: int = int(float(player_worth) * ratio) if player_worth > 0 else 480000 + (int(eng.state["era"]) - 1) * 200000
+	return maxi(260000, target_worth + 200000)
+
+
+static func _route_count(eng: TycoonEngine, cid: String) -> int:
+	var n: int = 0
+	for r: Dictionary in eng.state["routes"]:
+		if r["owner_id"] == cid:
+			n += 1
+	return n
+
+
+# 새 경쟁사가 들어오자마자 AiSystem의 노선 개설 경로로 2~3개 노선을 갖게 한다. 지을 곳이 없으면 돈만 갖고 남는다.
+static func _seed_rival_lines(eng: TycoonEngine, rival: Dictionary, chapter: int) -> void:
+	var base_level: Dictionary = AiSystem.LEVELS.get(String(rival["difficulty"]), AiSystem.LEVELS["balanced"])
+	var want_lines: int = 2 if chapter <= 2 else 3
+	var tries: int = 0
+	var misses: int = 0
+	while _route_count(eng, String(rival["id"])) < want_lines and tries < 18:
+		var budget: int = int(rival["cash"]) - 60000
+		if bool(base_level["lend"]):
+			budget += maxi(0, FinanceSystem.loan_limit(eng, rival) - int(rival["loan"]))
+		if budget < 150000:
+			break
+		var before: int = _route_count(eng, String(rival["id"]))
+		# pool이 1인 cutthroat에서 최상위 후보가 막혀 반복 실패하지 않도록 실패 시 후보 폭만 넓힌다
+		var lvl: Dictionary = base_level if misses == 0 else base_level.merged({"pool": maxi(int(base_level["pool"]), 8)}, true)
+		AiSystem._open_line(eng, rival, lvl)
+		tries += 1
+		if _route_count(eng, String(rival["id"])) > before:
+			misses = 0
+		else:
+			misses += 1
 
 
 static func _arg(g: Array) -> String:
