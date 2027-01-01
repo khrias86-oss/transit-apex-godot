@@ -117,6 +117,10 @@ static func measure(eng: TycoonEngine, kind: String, arg: String = "") -> int:
 			return modes.size()
 		"era":
 			return int(eng.state["era"])
+		"share":
+			return PressureSystem.share_pct(eng)
+		"lead":
+			return PressureSystem.lead_months(eng)
 	return 0
 
 
