@@ -59,6 +59,20 @@ static func pair(eng: TycoonEngine, cargo: String, into: Dictionary = {}, depth:
 	return best
 
 
+# 목표 종류별 도움말 번역 키(없으면 빈 문자열)
+static func help_key(kind: String) -> String:
+	match kind:
+		"share": return "MG_SHARE_HINT"
+		"lead": return "MG_LEAD_HINT"
+	return ""
+
+
+# 목표 종류별 도움말 문구(현재 로케일 기준)
+static func help(kind: String) -> String:
+	var key: String = help_key(kind)
+	return String(TranslationServer.translate(key)) if key != "" else ""
+
+
 # 목표 하나에 맞는 두 곳. mode: 권하는 이동 수단
 static func of(eng: TycoonEngine, kind: String, arg: String) -> Dictionary:
 	if kind == "cargo" and not arg in ["passengers", "mail"]:
@@ -71,5 +85,5 @@ static func of(eng: TycoonEngine, kind: String, arg: String) -> Dictionary:
 			continue
 		var list: Array = AiSystem.rank_pairs(eng, "player", m)
 		if not list.is_empty():
-			return {"from": list[0]["a"], "to": list[0]["b"], "from_name": "", "to_name": "", "cargo": "", "mode": m}
+			return {"from": list[0]["a"], "to": list[0]["b"], "from_name": "", "to_name": "", "cargo": "", "mode": m, "hint": help(kind)}
 	return {}

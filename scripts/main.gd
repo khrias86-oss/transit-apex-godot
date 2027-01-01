@@ -452,7 +452,7 @@ func _point_first_pair() -> void:
 
 # 목표 줄을 누르면: 이어야 할 두 곳에 핀을 꽂고 노선 도구를 켠다. 창에서 할 일은 그 창을 연다
 func _show_way(kind: String, arg: String) -> void:
-	var tab: String = {"trade_done": "biz", "side": "biz", "chain": "biz", "rnd": "biz", "public": "company", "takeover": "company", "double": "lines", "electric": "lines"}.get(kind, "")
+	var tab: String = {"trade_done": "biz", "side": "biz", "chain": "biz", "rnd": "biz", "public": "company", "takeover": "company", "lead": "company", "double": "lines", "electric": "lines"}.get(kind, "")
 	if tab != "":
 		if hud.open_tab != tab:
 			hud.toggle_panel(tab)

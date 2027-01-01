@@ -19,6 +19,11 @@ static func goal_text(kind: String, target: int, arg: String = "") -> String:
 	return _tr(key) % n
 
 
+# 새 경쟁 목표 등의 도움말 문구(없으면 빈 문자열)
+static func goal_hint(kind: String) -> String:
+	return GoalHint.help(kind)
+
+
 # 임무판: 목표마다 한 줄, 걸린 시간에 따른 메달
 static func draw_mission(hud: HudController, m: Dictionary) -> void:
 	var medal: String = MissionSystem.medal_now(hud.engine, m)
@@ -49,16 +54,21 @@ static func draw_mission(hud: HudController, m: Dictionary) -> void:
 		else:
 			# 누르면 어디에서 어디로 이으면 되는지 보여 준다(44pt 터치 대상 보장, UX-16)
 			l.free()
+			var tip: String = goal_hint(g["kind"])
 			var ask: Button = UiKit.button(goal_text(g["kind"], int(g["target"]), g["arg"]) + "  ›", func() -> void:
 				hud._goal_open = false
 				hud._goal_sig = ""
 				hud.refresh()
 				hud.layout()
-				hud.goal_asked.emit(g["kind"], g["arg"]), "Ghost")
+				hud.goal_asked.emit(g["kind"], g["arg"])
+				if tip != "":
+					hud.toast(tip, "info"), "Ghost")
 			ask.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			ask.custom_minimum_size.y = UiKit.TOUCH
 			ask.add_theme_color_override("font_color", UiKit.TEXT)
+			if tip != "":
+				ask.tooltip_text = tip
 			hud._goal_list.add_child(ask)
 		if not g["done"]:
 			var bar := ProgressBar.new()
