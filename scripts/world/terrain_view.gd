@@ -134,8 +134,10 @@ func cut_image() -> Image:
 # open_cuts: 짧은 터널을 깎은 길로 낮출 {Vector2i: 높이}
 # clear_samples: 입구 앞·깎은 길 선로 좌우(±0.45)에서 땅 높이가 넘지 않아야 할 Vector3(wx, limit_y, wz) 목록
 # can_lower: 도시·공장·역 등 낮추면 안 되는 칸을 거르는 판정 함수
+# cover_samples: 굴 안 선로 위에서 열차 지붕이 드러나지 않게 유지할 최소 높이 Vector3(wx, min_y, wz) 목록
+# can_raise: 도시·공장·역·물·다른 길 등 북돋우면 안 되는 칸을 거르는 판정 함수
 # 땅을 걷어 내는 셰이더는 휴대폰에서 느려서, 구멍을 뚫을 터널 입구가 있을 때만 바꿔 끼운다
-func set_cuts(cuts: Array, open_cuts: Dictionary = {}, clear_samples: Array = [], can_lower: Callable = Callable()) -> void:
+func set_cuts(cuts: Array, open_cuts: Dictionary = {}, clear_samples: Array = [], can_lower: Callable = Callable(), cover_samples: Array = [], can_raise: Callable = Callable()) -> void:
 	var on: bool = not cuts.is_empty()
 	if on != _cutting:
 		_cutting = on
@@ -148,12 +150,12 @@ func set_cuts(cuts: Array, open_cuts: Dictionary = {}, clear_samples: Array = []
 			mat.shader = plain
 	if not on:
 		_cut_img = null
-		if _apply_open_cuts(open_cuts, clear_samples, can_lower):
+		if _apply_open_cuts(open_cuts, clear_samples, can_lower, cover_samples, can_raise):
 			upload()
 		return
 	var img: Image = _build_cut_image(cuts)
 	_cut_img = img
-	if _apply_open_cuts(open_cuts, clear_samples, can_lower):
+	if _apply_open_cuts(open_cuts, clear_samples, can_lower, cover_samples, can_raise):
 		upload()
 		img = _build_cut_image(cuts)
 		_cut_img = img
@@ -189,9 +191,32 @@ func _is_cut_world(wx: float, wz: float) -> bool:
 	return _cut_img.get_pixel(ix, iz).r > 0.5
 
 
-# 짧은 터널과 옮겨진 입구 앞 구간의 지형 높이를 필요한 만큼만 내려 깎은 길·절개지로 만든다.
-# 선로를 걷어 open_cuts/clear_samples에서 빠진 칸은 _open_saved에 저장한 원래 높이로 복원한다.
-func _apply_open_cuts(open_cuts: Dictionary, clear_samples: Array = [], can_lower: Callable = Callable()) -> bool:
+# 월드 좌표 (wx, wz)의 지형 높이에 영향을 주는 격자 점 4개의 인덱스와 보간 가중치를 구한다.
+func _sample_weights(wx: float, wz: float) -> Dictionary:
+	var cx: float = clampf(wx * 0.25 + float(w) * 0.5 - 0.5, 0.0, float(w - 1))
+	var cz: float = clampf(wz * 0.25 + float(h) * 0.5 - 0.5, 0.0, float(h - 1))
+	var x0: int = int(cx)
+	var z0: int = int(cz)
+	var x1: int = mini(x0 + 1, w - 1)
+	var z1: int = mini(z0 + 1, h - 1)
+	var tx: float = clampf((cx - float(x0) - 0.1) / 0.8, 0.0, 1.0)
+	var tz: float = clampf((cz - float(z0) - 0.1) / 0.8, 0.0, 1.0)
+	tx = tx * tx * (3.0 - 2.0 * tx)
+	tz = tz * tz * (3.0 - 2.0 * tz)
+	var weights: Dictionary = {}
+	for c: Array in [[x0, z0, (1.0 - tx) * (1.0 - tz)], [x1, z0, tx * (1.0 - tz)], [x0, z1, (1.0 - tx) * tz], [x1, z1, tx * tz]]:
+		var wt: float = float(c[2])
+		if wt <= 0.0001:
+			continue
+		var cidx: int = int(c[1]) * w + int(c[0])
+		weights[cidx] = float(weights.get(cidx, 0.0)) + wt
+	return weights
+
+
+# 짧은 터널과 옮겨진 입구 앞 구간의 지형 높이를 필요한 만큼만 내려 깎은 길·절개지로 만들고,
+# 굴 안 선로 위의 낮은 땅은 열차 지붕 높이까지 북돋운다.
+# 선로를 걷어 대상에서 빠진 칸은 _open_saved에 저장한 원래 높이로 복원한다.
+func _apply_open_cuts(open_cuts: Dictionary, clear_samples: Array = [], can_lower: Callable = Callable(), cover_samples: Array = [], can_raise: Callable = Callable()) -> bool:
 	if node.is_empty():
 		return false
 	var before_node: Dictionary = {}
@@ -208,6 +233,7 @@ func _apply_open_cuts(open_cuts: Dictionary, clear_samples: Array = [], can_lowe
 
 	var orig_saved: Dictionary = {}
 	var touched: Dictionary = {}
+	var open_cut_idx: Dictionary = {}
 
 	# 1) 깎은 길 본체 칸을 먼저 낮춰 _open_saved 앞쪽 키가 실제 깎은 길 칸을 가리키게 한다
 	for p: Vector2i in open_cuts:
@@ -217,15 +243,43 @@ func _apply_open_cuts(open_cuts: Dictionary, clear_samples: Array = [], can_lowe
 			continue
 		var idx: int = p.y * w + p.x
 		var target_y: float = float(open_cuts[p])
+		open_cut_idx[idx] = true
 		_record_and_lower(idx, target_y, true, before_node, before_calm, orig_saved, touched)
 
-	# 2) 옮겨진 입구 앞 구간과 깎은 길 둘레 이웃 높이 점을 선로가 드러나는 최소한만큼만 낮춘다
+	# 2) 굴 밖(clear)과 굴 안(cover) 표본이 각 격자 점에 미치는 최대 가중치를 미리 모아 경계 충돌을 줄인다
+	var clear_max_w: Dictionary = {}
+	for v: Variant in clear_samples:
+		var pt: Vector3 = v
+		if _is_cut_world(pt.x, pt.z):
+			continue
+		var ws: Dictionary = _sample_weights(pt.x, pt.z)
+		for cidx: int in ws:
+			clear_max_w[cidx] = maxf(float(clear_max_w.get(cidx, 0.0)), float(ws[cidx]))
+	var cover_max_w: Dictionary = {}
+	for v: Variant in cover_samples:
+		var pt: Vector3 = v
+		if _is_cut_world(pt.x, pt.z):
+			continue
+		var ws: Dictionary = _sample_weights(pt.x, pt.z)
+		for cidx: int in ws:
+			cover_max_w[cidx] = maxf(float(cover_max_w.get(cidx, 0.0)), float(ws[cidx]))
+
+	# 3) 굴 안 선로 위의 낮은 땅을 먼저 북돋운다(깎은 길 칸이나 굴 밖 비중이 더 큰 칸은 건드리지 않는다)
+	if not cover_samples.is_empty():
+		_raise_for_samples(cover_samples, can_raise, open_cut_idx, clear_max_w, cover_max_w, false, before_node, before_calm, orig_saved, touched)
+
+	# 4) 옮겨진 입구 앞 구간과 깎은 길 둘레 이웃 높이 점을 선로가 드러나는 최소한만큼만 낮춘다
 	if not clear_samples.is_empty():
-		_lower_for_samples(clear_samples, can_lower, before_node, before_calm, orig_saved, touched)
+		_lower_for_samples(clear_samples, can_lower, clear_max_w, cover_max_w, before_node, before_calm, orig_saved, touched)
+
+	# 5) 4단계에서 입구 경계 칸이 내려가 굴 안 지붕이 다시 드러났다면, 굴 밖 표본에 영향 없는 안쪽 칸만 추가 북돋우기
+	if not cover_samples.is_empty():
+		_raise_for_samples(cover_samples, can_raise, open_cut_idx, clear_max_w, cover_max_w, true, before_node, before_calm, orig_saved, touched)
 
 	for idx: int in touched:
 		var orig: Array = orig_saved[idx]
-		_open_saved[idx] = [float(orig[0]), float(orig[1]), node[idx]]
+		if absf(node[idx] - float(orig[0])) > 0.0005 or calm[idx] != float(orig[1]):
+			_open_saved[idx] = [float(orig[0]), float(orig[1]), node[idx]]
 
 	for idx: int in before_node:
 		if absf(node[idx] - float(before_node[idx])) > 0.004 or calm[idx] != float(before_calm[idx]):
@@ -246,8 +300,98 @@ func _record_and_lower(idx: int, new_h: float, set_calm: bool, before_node: Dict
 	touched[idx] = true
 
 
+func _record_and_raise(idx: int, new_h: float, before_node: Dictionary, before_calm: Dictionary, orig_saved: Dictionary, touched: Dictionary) -> void:
+	if not before_node.has(idx):
+		before_node[idx] = node[idx]
+		before_calm[idx] = calm[idx]
+	if not orig_saved.has(idx):
+		orig_saved[idx] = [node[idx], calm[idx]]
+	if new_h > node[idx]:
+		node[idx] = new_h
+	touched[idx] = true
+
+
+# 굴 안 선로 표본점(Vector3(wx, min_y, wz)) 위의 땅이 열차 지붕보다 낮으면 허용된 칸만 북돋운다.
+# strict_no_clear가 참이면 굴 밖 clear_samples에 영향을 주는 칸(clear_max_w > 0.015)은 건드리지 않는다.
+func _raise_for_samples(
+	cover_samples: Array,
+	can_raise: Callable,
+	open_cut_idx: Dictionary,
+	clear_max_w: Dictionary,
+	cover_max_w: Dictionary,
+	strict_no_clear: bool,
+	before_node: Dictionary,
+	before_calm: Dictionary,
+	orig_saved: Dictionary,
+	touched: Dictionary
+) -> void:
+	for _pass: int in range(6):
+		var any_changed: bool = false
+		for v: Variant in cover_samples:
+			var pt: Vector3 = v
+			var wx: float = pt.x
+			var min_y: float = pt.y
+			var wz: float = pt.z
+			if _is_cut_world(wx, wz):
+				continue
+			var cur_y: float = sample(wx, wz)
+			if cur_y >= min_y:
+				continue
+			var raw_w: Dictionary = _sample_weights(wx, wz)
+			var weights: Dictionary = {}
+			var w_all: float = 0.0
+			for cidx: int in raw_w:
+				if open_cut_idx.has(cidx):
+					continue
+				var clw: float = float(clear_max_w.get(cidx, 0.0))
+				if strict_no_clear:
+					if clw > 0.015:
+						continue
+				else:
+					if clw > 0.015 and float(cover_max_w.get(cidx, 0.0)) <= clw:
+						continue
+				var gx: int = cidx % w
+				var gz: int = floori(float(cidx) / float(w))
+				if can_raise.is_valid() and not bool(can_raise.call(Vector2i(gx, gz))):
+					continue
+				var wt: float = float(raw_w[cidx])
+				weights[cidx] = wt
+				w_all += wt
+			if w_all <= 0.001:
+				continue
+			var deficit: float = min_y - cur_y
+			var w_low: float = 0.0
+			for cidx: int in weights:
+				if node[cidx] < min_y:
+					w_low += float(weights[cidx]) * (min_y - node[cidx])
+			if w_low >= deficit and w_low > 0.00001:
+				var ratio: float = clampf(deficit / w_low, 0.0, 1.0)
+				for cidx: int in weights:
+					if node[cidx] < min_y:
+						var new_h: float = node[cidx] + (min_y - node[cidx]) * ratio + 0.01
+						if new_h > node[cidx] + 0.0005:
+							_record_and_raise(cidx, new_h, before_node, before_calm, orig_saved, touched)
+							any_changed = true
+			else:
+				for cidx: int in weights:
+					if node[cidx] < min_y:
+						_record_and_raise(cidx, min_y, before_node, before_calm, orig_saved, touched)
+						any_changed = true
+				cur_y = sample(wx, wz)
+				if cur_y < min_y:
+					var lift: float = (min_y - cur_y) / maxf(w_all, 0.12) + 0.015
+					var max_h: float = min_y + 4.0
+					for cidx: int in weights:
+						var new_h: float = minf(max_h, node[cidx] + lift)
+						if new_h > node[cidx] + 0.0005:
+							_record_and_raise(cidx, new_h, before_node, before_calm, orig_saved, touched)
+							any_changed = true
+		if not any_changed:
+			break
+
+
 # 선로 표본점(Vector3(wx, limit_y, wz))이 땅에 묻히지 않도록 보간 4점 중 낮출 수 있는 점만 최소한으로 내린다.
-func _lower_for_samples(clear_samples: Array, can_lower: Callable, before_node: Dictionary, before_calm: Dictionary, orig_saved: Dictionary, touched: Dictionary) -> void:
+func _lower_for_samples(clear_samples: Array, can_lower: Callable, clear_max_w: Dictionary, cover_max_w: Dictionary, before_node: Dictionary, before_calm: Dictionary, orig_saved: Dictionary, touched: Dictionary) -> void:
 	for _pass: int in range(3):
 		var any_changed: bool = false
 		for v: Variant in clear_samples:
@@ -260,30 +404,38 @@ func _lower_for_samples(clear_samples: Array, can_lower: Callable, before_node: 
 			var cur_y: float = sample(wx, wz)
 			if cur_y <= limit_y:
 				continue
-			var cx: float = clampf(wx * 0.25 + float(w) * 0.5 - 0.5, 0.0, float(w - 1))
-			var cz: float = clampf(wz * 0.25 + float(h) * 0.5 - 0.5, 0.0, float(h - 1))
-			var x0: int = int(cx)
-			var z0: int = int(cz)
-			var x1: int = mini(x0 + 1, w - 1)
-			var z1: int = mini(z0 + 1, h - 1)
-			var tx: float = clampf((cx - float(x0) - 0.1) / 0.8, 0.0, 1.0)
-			var tz: float = clampf((cz - float(z0) - 0.1) / 0.8, 0.0, 1.0)
-			tx = tx * tx * (3.0 - 2.0 * tx)
-			tz = tz * tz * (3.0 - 2.0 * tz)
-
+			var raw_w: Dictionary = _sample_weights(wx, wz)
 			var weights: Dictionary = {}
-			for c: Array in [[x0, z0, (1.0 - tx) * (1.0 - tz)], [x1, z0, tx * (1.0 - tz)], [x0, z1, (1.0 - tx) * tz], [x1, z1, tx * tz]]:
-				var wt: float = float(c[2])
-				if wt <= 0.0001:
-					continue
-				var gx: int = int(c[0])
-				var gz: int = int(c[1])
+			for cidx: int in raw_w:
+				var gx: int = cidx % w
+				var gz: int = floori(float(cidx) / float(w))
 				if can_lower.is_valid() and not bool(can_lower.call(Vector2i(gx, gz))):
 					continue
-				var cidx: int = gz * w + gx
-				weights[cidx] = float(weights.get(cidx, 0.0)) + wt
+				weights[cidx] = float(raw_w[cidx])
 			if weights.is_empty():
 				continue
+
+			# 굴 안 지붕 덮개 비중이 더 큰 경계 칸은 가능한 유지하고, 굴 밖 칸을 먼저 낮춰 여유를 확보한다
+			var w_noncover: float = 0.0
+			var has_cover_high: bool = false
+			for cidx: int in weights:
+				if float(cover_max_w.get(cidx, 0.0)) > float(clear_max_w.get(cidx, 0.0)):
+					if node[cidx] > limit_y:
+						has_cover_high = true
+				else:
+					w_noncover += float(weights[cidx])
+			if has_cover_high and w_noncover > 0.001:
+				var floor_nc: float = maxf(0.42, limit_y - 0.60)
+				var drop_nc: float = (cur_y - limit_y) / w_noncover + 0.002
+				for cidx: int in weights:
+					if float(cover_max_w.get(cidx, 0.0)) <= float(clear_max_w.get(cidx, 0.0)):
+						var new_h: float = maxf(floor_nc, node[cidx] - drop_nc)
+						if new_h < node[cidx] - 0.0005:
+							_record_and_lower(cidx, new_h, true, before_node, before_calm, orig_saved, touched)
+							any_changed = true
+				cur_y = sample(wx, wz)
+				if cur_y <= limit_y:
+					continue
 
 			var excess: float = cur_y - limit_y
 			var w_high: float = 0.0

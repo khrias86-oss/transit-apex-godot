@@ -8,11 +8,14 @@ const PORTAL_Z_FACE: float = -0.60      # 입구 앞면(지붕 시작 위치)
 const PORTAL_Z_BACK: float = 1.60       # 덮개 뒤(+6.4m × 0.25, 굴 안쪽)
 const PORTAL_BARREL_LEN: float = 2.20   # 덮개 구간 길이(8.8m × 0.25, z: -0.60..+1.60)
 const MIN_TWO_PORTAL_LEN: float = PORTAL_BARREL_LEN * 2.0  # 이보다 짧은 터널은 입구 둘을 맞붙이지 않고 깎은 길로 만든다
-const MAX_PORTAL_IN_SHIFT: float = 3.0  # 입구를 굴 안쪽으로 옮기는 최대 거리
+const MAX_PORTAL_IN_SHIFT: float = 3.0  # 입구를 굴 안쪽으로 옮기는 최대 거리(일반 굽이)
+const MAX_STATION_PORTAL_IN_SHIFT: float = 12.0 # 역 옆 승강장 선로가 모일 때까지 입구를 안쪽으로 옮기는 최대 거리
 const MAX_PORTAL_OUT_SHIFT: float = 1.25 # 입구를 굴 바깥쪽으로 옮기는 최대 거리(뒷벽이 산에 걸치도록 제한)
 const CAR_HALF_W: float = 0.36          # 열차 반폭(여유 포함 약 1.44m × 0.25)
 const WALL_MARGIN: float = 0.04         # 입구 안쪽 벽 안전 여유
 const GROUND_CLEAR_HALF_W: float = 0.45 # 선로 좌우 땅이 덮지 않아야 하는 반폭
+const TRAIN_ROOF_H: float = 1.25        # 굴 안 선로 위 최소 덮개 높이(열차 지붕)
+const TRAIN_ROOF_MARGIN: float = 0.05   # 지붕 노출 방지를 위한 안전 여유
 
 var world: WorldBuilder3D
 var _sig: int = 0
@@ -49,6 +52,7 @@ func refresh() -> void:
 		eng.infra_version,
 		world.shape_version,
 		(eng.state["routes"] as Array).size(),
+		(eng.state["stations"] as Array).map(func(st: Dictionary) -> Array: return [st["id"], Traffic.platform_count(st)]),
 		list.map(func(t: Dictionary) -> Array: return [t["x"], t["y"], t["tunnel"], t["rail_level"], t.get("fast_road", false), _links(t, "road_owner"), _links(t, "rail_owner"), snappedf(world.road_y(t), 0.01), t["rail_owner"] != "" and curvy(Vector2i(t["x"], t["y"]))])
 	]) + 1
 	if sig == _sig:
@@ -61,7 +65,8 @@ func refresh() -> void:
 	var cuts: Array = []
 	var open_cuts: Dictionary = {}
 	var clear_samples: Array[Vector3] = []
-	var covered_rail: Dictionary = _rail_tunnels(lots, cuts, open_cuts, clear_samples)
+	var cover_samples: Array[Vector3] = []
+	var covered_rail: Dictionary = _rail_tunnels(lots, cuts, open_cuts, clear_samples, cover_samples)
 	for t: Dictionary in list:
 		if t["tunnel"] != "":
 			var tp := Vector2i(t["x"], t["y"])
@@ -74,7 +79,7 @@ func refresh() -> void:
 			_bridge(t, lots)
 		if t.get("fast_road", false) and t["station_id"] == "":
 			_motorway(t, lots)
-	world.terrain.set_cuts(cuts, open_cuts, clear_samples, _can_lower_tile)
+	world.terrain.set_cuts(cuts, open_cuts, clear_samples, _can_lower_tile, cover_samples, _can_raise_tile)
 	for key: Array in lots:
 		ModelPlacer.place(_root, key[0], lots[key], [], 420.0 if String(key[0]).begins_with("highway") else 0.0)
 
@@ -140,10 +145,94 @@ func _can_lower_tile(p: Vector2i) -> bool:
 	return t["station_id"] == "" and t["town_id"] == "" and t["industry_id"] == "" and String(t.get("lot_town", "")) == ""
 
 
+# 도시·공장·역·바다·지상 길(도로 또는 터널 밖 선로)이 있는 칸은 굴 위 지붕 덮개로 북돋우지 않는다.
+func _can_raise_tile(p: Vector2i) -> bool:
+	if not _can_lower_tile(p):
+		return false
+	var t: Dictionary = world.engine.tile_at(p)
+	if t["road_owner"] != "":
+		return false
+	if t["rail_owner"] != "" and t["tunnel"] == "":
+		return false
+	return true
+
+
+# 노선의 역 칸마다 승강장 선로(0..Traffic.platform_count) 중 가장 왼쪽/오른쪽 자리와 최대 자리 수를 미리 구한다.
+# TrackView._draw가 0..Traffic.platform_count(st)까지 선로를 그리므로 그 전체를 검사해 열차와 그려진 선로 모두 벽에 닿지 않게 한다.
+func _route_station_info(route: Dictionary, lp: LanePath) -> Dictionary:
+	var eng: TycoonEngine = world.engine
+	var kinds: PackedByteArray = route["kinds"]
+	var path: Array = route["path"]
+	var last_slots: Dictionary = {}
+	var min_slots: Dictionary = {}
+	var max_slots: Dictionary = {}
+	var max_no: int = 0
+	for k: int in range(kinds.size()):
+		if kinds[k] != Traffic.STATION:
+			continue
+		var st: Dictionary = eng._find_station(eng.tile_at(Vector2i(path[k]))["station_id"])
+		var last_no: int = Traffic.platform_count(st) if not st.is_empty() else 1
+		last_slots[k] = last_no
+		max_no = maxi(max_no, last_no)
+		var s_k: float = lp.dist_at(float(k))
+		var min_no: int = 0
+		var max_slot_no: int = 0
+		var min_val: float = INF
+		var max_val: float = -INF
+		for no: int in range(last_no + 1):
+			var v: float = world.tracks.side_at(route, lp, s_k, 1.0, func(_i: int) -> int: return no)
+			if v < min_val:
+				min_val = v
+				min_no = no
+			if v > max_val:
+				max_val = v
+				max_slot_no = no
+		min_slots[k] = min_no
+		max_slots[k] = max_slot_no
+	return {
+		"last": last_slots,
+		"min": min_slots,
+		"max": max_slots,
+		"max_no": max_no
+	}
+
+
+func _near_station(lp: LanePath, s_base: float, st_info: Dictionary) -> bool:
+	var last_slots: Dictionary = st_info["last"]
+	if last_slots.is_empty():
+		return false
+	var m_base: float = lp.index_at(s_base)
+	for k: int in last_slots:
+		if absf(m_base - float(k)) <= 3.6:
+			return true
+	return false
+
+
+func _station_outside(lp: LanePath, s_base: float, dir_in: float, st_info: Dictionary) -> bool:
+	var last_slots: Dictionary = st_info["last"]
+	if last_slots.is_empty():
+		return false
+	var m_base: float = lp.index_at(s_base)
+	for k: int in last_slots:
+		var delta: float = (float(k) - m_base) * dir_in
+		if delta <= 0.0 and delta >= -3.6:
+			return true
+	return false
+
+
+func _portal_touches_station(lp: LanePath, kinds: PackedByteArray, s_cand: float, dir_in: float) -> bool:
+	var k_mid: int = clampi(roundi(lp.index_at(s_cand)), 0, kinds.size() - 1)
+	if kinds[k_mid] == Traffic.STATION:
+		return true
+	var s_face: float = clampf(s_cand + PORTAL_Z_FACE * dir_in, 0.0, lp.length)
+	var k_face: int = clampi(roundi(lp.index_at(s_face)), 0, kinds.size() - 1)
+	return kinds[k_face] == Traffic.STATION
+
+
 # 철도 터널 입구를 TrackView와 같은 LanePath 위에 세운다.
-# 선로를 따라 잰 길이가 입구 모형 두 개(MIN_TWO_PORTAL_LEN)보다 짧으면 입구 둘 대신 깎은 길(open_cuts)로 만든다.
+# 선로를 따라 잰 길이가 입구 모형 두 개(MIN_TWO_PORTAL_LEN)보다 짧거나, 승강장 선로가 모이기 전에 반대편 입구와 부딪히면 깎은 길(open_cuts)로 만든다.
 # (WayModels._tunnel은 뒤쪽 z=+6.2m가 검은 벽으로 막혀 있어 한 개만 놓으면 반대편에서 열차가 막힌 벽을 뚫는다.)
-func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary, clear_samples: Array[Vector3]) -> Dictionary:
+func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary, clear_samples: Array[Vector3], cover_samples: Array[Vector3]) -> Dictionary:
 	var eng: TycoonEngine = world.engine
 	var covered: Dictionary = {}
 	for r: Dictionary in world.tracks.all_paths():
@@ -152,6 +241,7 @@ func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary, clear_s
 		if n < 2:
 			continue
 		var lp: LanePath = null
+		var st_info: Dictionary = {}
 		var roof_intervals: Array[Vector2] = []
 		var has_tunnel_on_route: bool = false
 		var has_double: bool = false
@@ -180,6 +270,8 @@ func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary, clear_s
 			var b: int = i - 1
 			if lp == null:
 				lp = world.tracks.lane_of(r)
+				if lp.length >= 0.5:
+					st_info = _route_station_info(r, lp)
 			if lp.length < 0.5:
 				continue
 			var has_enter: bool = a > 0 and eng.tile_at(Vector2i(path[a - 1]))["tunnel"] == ""
@@ -197,22 +289,45 @@ func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary, clear_s
 						var ry: float = world.road_y(eng.tile_at(rq))
 						open_cuts[rq] = minf(float(open_cuts.get(rq, INF)), ry)
 				continue
+			var enter_fit: Array = []
+			var exit_fit: Array = []
+			var enter_tid: String = ""
+			var exit_tid: String = ""
+			var fits_ok: bool = true
+			if has_enter:
+				enter_tid = "tunnel_rail_2" if int(eng.tile_at(Vector2i(path[a]))["rail_level"]) >= 2 else "tunnel_rail_1"
+				var in_cap: float = MAX_STATION_PORTAL_IN_SHIFT if _near_station(lp, s_enter, st_info) else MAX_PORTAL_IN_SHIFT
+				var in_max: float = minf(in_cap, maxf(0.0, span - PORTAL_Z_BACK * 2.0)) if has_exit else minf(in_cap, maxf(0.0, lp.length - s_enter - PORTAL_Z_BACK))
+				var out_max: float = 0.0 if _station_outside(lp, s_enter, 1.0, st_info) else minf(MAX_PORTAL_OUT_SHIFT, s_enter)
+				enter_fit = _fit_rail_portal(r, lp, s_enter, 1.0, enter_tid, -out_max, in_max, st_info)
+				if not bool(enter_fit[3]):
+					fits_ok = false
+			if fits_ok and has_exit:
+				exit_tid = "tunnel_rail_2" if int(eng.tile_at(Vector2i(path[b]))["rail_level"]) >= 2 else "tunnel_rail_1"
+				var in_cap: float = MAX_STATION_PORTAL_IN_SHIFT if _near_station(lp, s_exit, st_info) else MAX_PORTAL_IN_SHIFT
+				var in_max: float = minf(in_cap, maxf(0.0, span - PORTAL_Z_BACK * 2.0)) if has_enter else minf(in_cap, maxf(0.0, s_exit - PORTAL_Z_BACK))
+				var out_max: float = 0.0 if _station_outside(lp, s_exit, -1.0, st_info) else minf(MAX_PORTAL_OUT_SHIFT, lp.length - s_exit)
+				exit_fit = _fit_rail_portal(r, lp, s_exit, -1.0, exit_tid, -out_max, in_max, st_info)
+				if not bool(exit_fit[3]):
+					fits_ok = false
+			if fits_ok and has_enter and has_exit:
+				# 두 입구가 안쪽으로 옮겨지다 뒷벽이 서로 겹치면 터널을 유지할 수 없으므로 깎은 길로 바꾼다
+				if float(exit_fit[2]) - float(enter_fit[2]) < PORTAL_Z_BACK * 2.0 - 0.01:
+					fits_ok = false
+			if not fits_ok:
+				for rq: Vector2i in run_tiles:
+					if _can_lower_tile(rq):
+						var ry: float = world.road_y(eng.tile_at(rq))
+						open_cuts[rq] = minf(float(open_cuts.get(rq, INF)), ry)
+				continue
 			var s_roof_enter: float = -1.0
 			var s_roof_exit: float = -1.0
 			if has_enter:
-				var tid: String = "tunnel_rail_2" if int(eng.tile_at(Vector2i(path[a]))["rail_level"]) >= 2 else "tunnel_rail_1"
-				var in_max: float = minf(MAX_PORTAL_IN_SHIFT, maxf(0.0, span * 0.5 - PORTAL_Z_BACK)) if has_exit else minf(MAX_PORTAL_IN_SHIFT, maxf(0.0, lp.length - s_enter - PORTAL_Z_BACK))
-				var out_max: float = minf(MAX_PORTAL_OUT_SHIFT, s_enter)
-				var fit: Array = _fit_rail_portal(r, lp, s_enter, 1.0, tid, -out_max, in_max)
-				_put_portal(lots, cuts, tid, fit[0], -(fit[1] as Vector3))
-				s_roof_enter = _portal_face_s(lp, float(fit[2]), fit[0], fit[1], 1.0)
+				_put_portal(lots, cuts, enter_tid, enter_fit[0], -(enter_fit[1] as Vector3))
+				s_roof_enter = _portal_face_s(lp, float(enter_fit[2]), enter_fit[0], enter_fit[1], 1.0)
 			if has_exit:
-				var tid: String = "tunnel_rail_2" if int(eng.tile_at(Vector2i(path[b]))["rail_level"]) >= 2 else "tunnel_rail_1"
-				var in_max: float = minf(MAX_PORTAL_IN_SHIFT, maxf(0.0, span * 0.5 - PORTAL_Z_BACK)) if has_enter else minf(MAX_PORTAL_IN_SHIFT, maxf(0.0, s_exit - PORTAL_Z_BACK))
-				var out_max: float = minf(MAX_PORTAL_OUT_SHIFT, lp.length - s_exit)
-				var fit: Array = _fit_rail_portal(r, lp, s_exit, -1.0, tid, -out_max, in_max)
-				_put_portal(lots, cuts, tid, fit[0], -(fit[1] as Vector3))
-				s_roof_exit = _portal_face_s(lp, float(fit[2]), fit[0], fit[1], -1.0)
+				_put_portal(lots, cuts, exit_tid, exit_fit[0], -(exit_fit[1] as Vector3))
+				s_roof_exit = _portal_face_s(lp, float(exit_fit[2]), exit_fit[0], exit_fit[1], -1.0)
 			if s_roof_enter >= 0.0 and s_roof_exit >= 0.0:
 				roof_intervals.append(Vector2(minf(s_roof_enter, s_roof_exit), maxf(s_roof_enter, s_roof_exit)))
 			elif s_roof_enter >= 0.0:
@@ -220,7 +335,7 @@ func _rail_tunnels(lots: Dictionary, cuts: Array, open_cuts: Dictionary, clear_s
 			elif s_roof_exit >= 0.0:
 				roof_intervals.append(Vector2(0.0, s_roof_exit))
 		if has_tunnel_on_route and lp != null and lp.length >= 0.5:
-			_append_route_clear_samples(r, lp, has_double, roof_intervals, clear_samples)
+			_append_route_samples(r, lp, has_double, roof_intervals, st_info, clear_samples, cover_samples)
 	return covered
 
 
@@ -233,10 +348,20 @@ func _portal_face_s(lp: LanePath, s_portal: float, at: Vector3, in_dir: Vector3,
 	return s_face
 
 
-# 입구 지붕 아래가 아닌 노선 구간에서 선로 좌우(±0.45) 땅이 선로 위로 올라오지 않도록 표본점을 모은다.
-func _append_route_clear_samples(route: Dictionary, lp: LanePath, is_double: bool, roof_intervals: Array[Vector2], clear_samples: Array[Vector3]) -> void:
+# 굴 밖 선로는 땅에 묻히지 않게(clear_samples), 굴 안 선로는 열차 지붕이 드러나지 않게(cover_samples) 표본점을 모은다.
+func _append_route_samples(route: Dictionary, lp: LanePath, is_double: bool, roof_intervals: Array[Vector2], st_info: Dictionary, clear_samples: Array[Vector3], cover_samples: Array[Vector3]) -> void:
 	var travels: Array = [1.0, -1.0] if is_double else [1.0]
 	var none := func(_k: int) -> int: return 0
+	var last_slots: Dictionary = st_info.get("last", {})
+	var min_slots: Dictionary = st_info.get("min", {})
+	var max_slots: Dictionary = st_info.get("max", {})
+	var min_slot_of := func(k: int) -> int: return int(min_slots.get(k, 0))
+	var max_slot_of := func(k: int) -> int: return int(max_slots.get(k, 0))
+	var max_no: int = int(st_info.get("max_no", 0))
+	var all_slot_fns: Array = []
+	for no: int in range(max_no + 1):
+		var slot_no: int = no
+		all_slot_fns.append(func(idx: int) -> int: return mini(slot_no, int(last_slots.get(idx, 0))))
 	var steps: int = maxi(20, ceili(lp.length / 0.20))
 	for k: int in range(steps + 1):
 		var s: float = lp.length * float(k) / float(steps)
@@ -245,18 +370,35 @@ func _append_route_clear_samples(route: Dictionary, lp: LanePath, is_double: boo
 			if s >= iv.x and s <= iv.y:
 				under_roof = true
 				break
-		if under_roof:
-			continue
 		var base_p: Vector3 = lp.at(s)
 		var r_dir: Vector3 = lp.right(s)
+		var m_s: float = lp.index_at(s)
+		var near_st: bool = false
+		for sk: int in last_slots:
+			if absf(m_s - float(sk)) <= 3.0:
+				near_st = true
+				break
+		if under_roof:
+			var slot_fns: Array = [min_slot_of, max_slot_of] if near_st else [none]
+			for travel: float in travels:
+				for sf: Callable in slot_fns:
+					var side: float = world.tracks.side_at(route, lp, s, travel, sf)
+					var rail_p: Vector3 = base_p + r_dir * side
+					var min_y: float = rail_p.y + TRAIN_ROOF_H + TRAIN_ROOF_MARGIN
+					for lat: float in [-CAR_HALF_W, 0.0, CAR_HALF_W]:
+						var sp: Vector3 = rail_p + r_dir * float(lat)
+						cover_samples.append(Vector3(sp.x, min_y, sp.z))
+			continue
+		var clear_slots: Array = all_slot_fns if near_st else [none]
 		for travel: float in travels:
-			var side: float = world.tracks.side_at(route, lp, s, travel, none)
-			var rail_p: Vector3 = base_p + r_dir * side
-			for lat: float in [-GROUND_CLEAR_HALF_W, -GROUND_CLEAR_HALF_W * 0.5, 0.0, GROUND_CLEAR_HALF_W * 0.5, GROUND_CLEAR_HALF_W]:
-				var sp: Vector3 = rail_p + r_dir * float(lat)
-				# 선로 중심은 자갈 아래로 밀착시키고, 좌우 어깨는 0.025 여유로 비탈을 최대한 가파르게 유지한다
-				var lim: float = rail_p.y + (0.005 if absf(float(lat)) < 0.01 else 0.025)
-				clear_samples.append(Vector3(sp.x, lim, sp.z))
+			for sf: Callable in clear_slots:
+				var side: float = world.tracks.side_at(route, lp, s, travel, sf)
+				var rail_p: Vector3 = base_p + r_dir * side
+				for lat: float in [-GROUND_CLEAR_HALF_W, -GROUND_CLEAR_HALF_W * 0.5, 0.0, GROUND_CLEAR_HALF_W * 0.5, GROUND_CLEAR_HALF_W]:
+					var sp: Vector3 = rail_p + r_dir * float(lat)
+					# 선로 중심은 자갈 아래로 밀착시키고, 좌우 어깨는 0.025 여유로 비탈을 최대한 가파르게 유지한다
+					var lim: float = rail_p.y + (0.005 if absf(float(lat)) < 0.01 else 0.025)
+					clear_samples.append(Vector3(sp.x, lim, sp.z))
 
 
 # LanePath가 실제로 터널 칸 묶음(run_tiles)에 드나드는 곡선 위 거리 s를 찾는다.
@@ -292,9 +434,9 @@ func _crossing_s(lp: LanePath, run_tiles: Dictionary, s_hint: float, s_lo: float
 	return best_s if best_s >= 0.0 else clampf(s_hint, lo, hi)
 
 
-# 입구 길이 안에서 선로가 벽에 닿지 않도록 자리와 방향을 맞춘다.
-# 반환값: [원점 at: Vector3, 굴 안쪽 방향 in_dir: Vector3, 곡선 거리 s_cand: float]
-func _fit_rail_portal(route: Dictionary, lp: LanePath, s_base: float, dir_in: float, id: String, min_shift: float, max_shift: float) -> Array:
+# 입구 길이 안에서 모든 승강장 선로가 벽에 닿지 않도록 자리와 방향을 맞춘다.
+# 반환값: [원점 at: Vector3, 굴 안쪽 방향 in_dir: Vector3, 곡선 거리 s_cand: float, 벽 겹침 없음 cleared: bool]
+func _fit_rail_portal(route: Dictionary, lp: LanePath, s_base: float, dir_in: float, id: String, min_shift: float, max_shift: float, st_info: Dictionary) -> Array:
 	var half_inner: float = float(WayModels.WIDE[id]) * 0.5 * 0.25
 	var target: float = half_inner - WALL_MARGIN
 	var is_double: bool = id == "tunnel_rail_2"
@@ -304,18 +446,20 @@ func _fit_rail_portal(route: Dictionary, lp: LanePath, s_base: float, dir_in: fl
 	var best_at: Vector3 = lp.at(s_base)
 	var best_dir: Vector3 = (lp.ahead(s_base) * dir_in).normalized()
 	var best_s: float = s_base
-	var best_used: float = _rail_portal_clearance(route, lp, s_base, best_at, best_dir, is_double)
-	if best_used < target:
-		return [best_at, best_dir, best_s]
+	var best_used: float = INF
+	if not _portal_touches_station(lp, kinds, s_base, dir_in):
+		best_used = _rail_portal_clearance(route, lp, s_base, best_at, best_dir, is_double, st_info)
+		if best_used < target:
+			return [best_at, best_dir, best_s, true]
 
-	var chord0: Array = _portal_frame(route, lp, s_base, dir_in, is_double, true)
-	if float(chord0[2]) < best_used:
-		best_used = float(chord0[2])
-		best_at = chord0[0]
-		best_dir = chord0[1]
-		best_s = s_base
-	if float(chord0[2]) < target:
-		return [chord0[0], chord0[1], s_base]
+		var chord0: Array = _portal_frame(route, lp, s_base, dir_in, is_double, true, st_info)
+		if float(chord0[2]) < best_used:
+			best_used = float(chord0[2])
+			best_at = chord0[0]
+			best_dir = chord0[1]
+			best_s = s_base
+		if float(chord0[2]) < target:
+			return [chord0[0], chord0[1], s_base, true]
 
 	# 2) 벽에 닿을 때만 꼭 필요한 최소 거리(0.25 단위)로 옮기며 각 거리에서 접선 → 현 보정을 함께 본다
 	var max_reach: float = maxf(absf(min_shift), absf(max_shift))
@@ -332,10 +476,9 @@ func _fit_rail_portal(route: Dictionary, lp: LanePath, s_base: float, dir_in: fl
 				if sh < min_shift - 0.001 or sh > max_shift + 0.001:
 					continue
 				var s_cand: float = clampf(s_base + sh * dir_in, 0.0, lp.length)
-				var ki: int = clampi(roundi(lp.index_at(s_cand)), 0, kinds.size() - 1)
-				if kinds[ki] == Traffic.STATION:
+				if _portal_touches_station(lp, kinds, s_cand, dir_in):
 					continue
-				var cand: Array = _portal_frame(route, lp, s_cand, dir_in, is_double, use_chord)
+				var cand: Array = _portal_frame(route, lp, s_cand, dir_in, is_double, use_chord, st_info)
 				var used: float = float(cand[2])
 				if used < best_used:
 					best_used = used
@@ -348,12 +491,12 @@ func _fit_rail_portal(route: Dictionary, lp: LanePath, s_base: float, dir_in: fl
 					hit_dir = cand[1]
 					hit_s = s_cand
 			if hit_used < target:
-				return [hit_at, hit_dir, hit_s]
-	return [best_at, best_dir, best_s]
+				return [hit_at, hit_dir, hit_s, true]
+	return [best_at, best_dir, best_s, best_used < half_inner - 0.01]
 
 
 # 주어진 곡선 위치 s_cand에서 입구의 원점·안쪽 방향·최대 좌우 점유 폭을 계산한다.
-func _portal_frame(route: Dictionary, lp: LanePath, s_cand: float, dir_in: float, is_double: bool, chord_fit: bool) -> Array:
+func _portal_frame(route: Dictionary, lp: LanePath, s_cand: float, dir_in: float, is_double: bool, chord_fit: bool, st_info: Dictionary) -> Array:
 	var at: Vector3 = lp.at(s_cand)
 	var in_dir: Vector3 = (lp.ahead(s_cand) * dir_in).normalized()
 	if chord_fit:
@@ -363,41 +506,52 @@ func _portal_frame(route: Dictionary, lp: LanePath, s_cand: float, dir_in: float
 		if chord.length_squared() > 0.01:
 			in_dir = chord.normalized()
 		var right_dir: Vector3 = (-in_dir).cross(Vector3.UP).normalized()
-		var bounds: Vector2 = _rail_lat_bounds(route, lp, s_cand, at, in_dir, right_dir, is_double)
+		var bounds: Vector2 = _rail_lat_bounds(route, lp, s_cand, at, in_dir, right_dir, is_double, st_info)
 		at += right_dir * ((bounds.x + bounds.y) * 0.5)
-	var used: float = _rail_portal_clearance(route, lp, s_cand, at, in_dir, is_double)
+	var used: float = _rail_portal_clearance(route, lp, s_cand, at, in_dir, is_double, st_info)
 	return [at, in_dir, used]
 
 
-# 입구 점유 구간(PORTAL_Z_FRONT..PORTAL_Z_BACK)에서 레일들의 최소·최대 좌우 좌표를 잰다.
-func _rail_lat_bounds(route: Dictionary, lp: LanePath, s_cand: float, at: Vector3, in_dir: Vector3, right_dir: Vector3, is_double: bool) -> Vector2:
+# 입구 점유 구간(PORTAL_Z_FRONT..PORTAL_Z_BACK)에서 모든 승강장 선로들의 최소·최대 좌우 좌표를 잰다.
+func _rail_lat_bounds(route: Dictionary, lp: LanePath, s_cand: float, at: Vector3, in_dir: Vector3, right_dir: Vector3, is_double: bool, st_info: Dictionary) -> Vector2:
 	var lo: float = INF
 	var hi: float = -INF
-	var s_min: float = maxf(0.0, s_cand - 3.2)
-	var s_max: float = minf(lp.length, s_cand + 3.2)
+	var s_min: float = maxf(0.0, s_cand - 3.6)
+	var s_max: float = minf(lp.length, s_cand + 3.6)
 	var travels: Array = [1.0, -1.0] if is_double else [1.0]
-	var none := func(_k: int) -> int: return 0
-	var steps: int = 32
+	var slot_fns: Array = []
+	if _near_station(lp, s_cand, st_info):
+		var min_slots: Dictionary = st_info["min"]
+		var max_slots: Dictionary = st_info["max"]
+		slot_fns.append(func(k: int) -> int: return int(min_slots.get(k, 0)))
+		slot_fns.append(func(k: int) -> int: return int(max_slots.get(k, 0)))
+	else:
+		slot_fns.append(func(_k: int) -> int: return 0)
+	var steps: int = 36
 	for k: int in range(steps + 1):
 		var s: float = lerpf(s_min, s_max, float(k) / float(steps))
 		var base_p: Vector3 = lp.at(s)
-		var z_local: float = (base_p - at).dot(in_dir)
-		if z_local < PORTAL_Z_FRONT or z_local > PORTAL_Z_BACK:
-			continue
+		var z_base: float = (base_p - at).dot(in_dir)
+		var base_in: bool = z_base >= PORTAL_Z_FRONT and z_base <= PORTAL_Z_BACK
+		var r_dir: Vector3 = lp.right(s)
 		for travel: float in travels:
-			var side: float = world.tracks.side_at(route, lp, s, travel, none)
-			var rail_p: Vector3 = base_p + lp.right(s) * side
-			var x: float = (rail_p - at).dot(right_dir)
-			lo = minf(lo, x)
-			hi = maxf(hi, x)
+			for sf: Callable in slot_fns:
+				var side: float = world.tracks.side_at(route, lp, s, travel, sf)
+				var rail_p: Vector3 = base_p + r_dir * side
+				var z_rail: float = (rail_p - at).dot(in_dir)
+				if not base_in and (z_rail < PORTAL_Z_FRONT or z_rail > PORTAL_Z_BACK):
+					continue
+				var x: float = (rail_p - at).dot(right_dir)
+				lo = minf(lo, x)
+				hi = maxf(hi, x)
 	if lo > hi:
 		return Vector2.ZERO
 	return Vector2(lo, hi)
 
 
-func _rail_portal_clearance(route: Dictionary, lp: LanePath, s_cand: float, at: Vector3, in_dir: Vector3, is_double: bool) -> float:
+func _rail_portal_clearance(route: Dictionary, lp: LanePath, s_cand: float, at: Vector3, in_dir: Vector3, is_double: bool, st_info: Dictionary) -> float:
 	var right_dir: Vector3 = (-in_dir).cross(Vector3.UP).normalized()
-	var bounds: Vector2 = _rail_lat_bounds(route, lp, s_cand, at, in_dir, right_dir, is_double)
+	var bounds: Vector2 = _rail_lat_bounds(route, lp, s_cand, at, in_dir, right_dir, is_double, st_info)
 	return maxf(absf(bounds.x), absf(bounds.y)) + CAR_HALF_W
 
 
