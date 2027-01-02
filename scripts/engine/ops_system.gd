@@ -3,6 +3,56 @@ extends RefCounted
 
 # 차량 구매·매각, 움직임, 정차와 운임. 상태는 TycoonEngine이 갖고, 여기에는 규칙만 둔다.
 
+# 1배속 기준 기본 정차 시간(틱, 10틱 = 1초)과 회차·운임 보정 상수(A2)
+const DWELL_BASE: Dictionary = {
+	"bus": 40,
+	"truck": 60,
+	"rail": 80,
+	"hyperloop": 80,
+	"air": 120,
+	"sea": 150
+}
+const DWELL_MAX_MULT: float = 1.6         # 짐이 많을 때 기본 정차의 최대 배율
+const TRAIN_TURN_TICKS: int = 30          # 기차 종점 회차 추가 정차(3초)
+const TRAIN_DEPART_TICKS: int = 15        # 종점 회차 후 천천히 출발하는 구간(1.5초)
+const TRAIN_DEPART_SPEED: float = 0.35    # 회차 직후 출발 속도 비율(이후 1.0까지 완화)
+const TRAIN_DEPART_ACCEL: float = 0.45    # 회차 직후 가속도 비율(이후 1.0까지 완화)
+# 정차 시간 연장으로 줄어든 회전율을 보정하는 수단별 운임 상수(같은 노선 연수입 ±8% 이내 목표)
+const DWELL_FARE_MULT: Dictionary = {
+	"bus": 1.24,
+	"truck": 1.16,
+	"rail": 1.21,
+	"hyperloop": 1.35,
+	"air": 1.72,
+	"sea": 1.12
+}
+
+
+static func dwell_kind(v: Dictionary) -> String:
+	var mode: String = String(v.get("mode", "rail"))
+	if mode == "road":
+		var spec: Dictionary = GameData.get_vehicle_spec(String(v.get("spec_id", "")))
+		return "bus" if String(spec.get("look", "")) == "bus" else "truck"
+	return mode
+
+
+# 정차 시간(틱): 기본 정차 × 짐 배율(1.0~1.6) × 승강장 초과 × 특전 + 기차 종점 회차(3초)
+static func dwell_ticks(v: Dictionary, handled: int, overhang: float = 1.0, perk: float = 1.0, turnaround: bool = false) -> int:
+	var base: int = int(DWELL_BASE.get(dwell_kind(v), DWELL_BASE["rail"]))
+	var cap: float = maxf(1.0, float(v.get("capacity", 1)))
+	var ratio: float = clampf(float(maxi(0, handled)) / (cap * 1.5), 0.0, 1.0)
+	var load_mult: float = 1.0 + (DWELL_MAX_MULT - 1.0) * ratio
+	var ticks: int = roundi(float(base) * load_mult * overhang * perk)
+	if turnaround and (String(v.get("mode", "")) == "rail" or String(v.get("mode", "")) == "hyperloop"):
+		ticks += TRAIN_TURN_TICKS
+	return maxi(1, ticks)
+
+
+static func dwell_fare_mult(v: Dictionary, eng: TycoonEngine = null) -> float:
+	if v.is_empty() or (eng != null and not LinePlanner.is_big(eng)):
+		return 1.0
+	return float(DWELL_FARE_MULT.get(dwell_kind(v), 1.0))
+
 
 static func cmd_buy_vehicle(eng: TycoonEngine, comp: Dictionary, route_id: String, spec_id: String, cars: int = 0) -> Dictionary:
 	var route: Dictionary = eng._find_route(route_id)
@@ -80,6 +130,11 @@ static func place_at_stop(v: Dictionary, route: Dictionary, stop_index: int) -> 
 	v["v"] = 0.0
 	v["state"] = "loading"
 	v["timer"] = Balance.LOAD_TICKS
+	v["dwell_total"] = Balance.LOAD_TICKS
+	v["dwell_unload"] = 0
+	v["dwell_load"] = 0
+	v["turn_ticks"] = 0
+	v["depart_slow"] = 0
 	v["waited"] = 0
 	if stop_index == 0:
 		v["direction"] = 1
@@ -234,13 +289,23 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 	var to_stop: float = float(absi(_next_stop(route, int(v["path_index"]), dir) - int(v["next"]))) + pos.distance_to(path[v["next"]])
 	if v["mode"] == "road":
 		to_stop = minf(to_stop, Crossings.room(eng, v, route, dir) + pos.distance_to(path[v["next"]]))
+	elif Traffic.applies_to(route):
+		to_stop = minf(to_stop, Traffic.signal_room(eng, v, route, dir) + pos.distance_to(path[v["next"]]))
+	var depart_accel: float = 1.0
+	var depart_left: int = int(v.get("depart_slow", 0))
+	if depart_left > 0:
+		# 종점 회차 직후에는 기관등 전환 뒤 천천히 속도를 올리며 떠난다
+		var ramp: float = 1.0 - float(depart_left) / float(TRAIN_DEPART_TICKS)
+		cruise = minf(cruise, float(v["speed"]) * lerpf(TRAIN_DEPART_SPEED, 1.0, ramp))
+		depart_accel = lerpf(TRAIN_DEPART_ACCEL, 1.0, ramp)
+		v["depart_slow"] = depart_left - 1
 	var braking: float = sqrt(2.0 * Balance.BRAKE * to_stop) + Balance.CREEP
 	var speed: float = float(v["v"])
 	if DriveSystem.is_driven(eng, v):
 		speed = DriveSystem.next_speed(eng, v, cruise, braking, dt)
 	else:
 		var target: float = minf(cruise, braking)
-		speed = minf(target, speed + Balance.ACCEL * float(v.get("accel", 1.0)) * dt) if speed < target else maxf(target, speed - Balance.BRAKE * dt * 2.0)
+		speed = minf(target, speed + Balance.ACCEL * float(v.get("accel", 1.0)) * depart_accel * dt) if speed < target else maxf(target, speed - Balance.BRAKE * dt * 2.0)
 	v["v"] = speed
 
 	var step: float = speed * dt
@@ -268,8 +333,9 @@ static func _move(eng: TycoonEngine, v: Dictionary, route: Dictionary, dt: float
 # 다음 칸에 들어갈 자리를 잡는다. 막혀 있으면 멈춰서 기다린다.
 static func _enter_next(eng: TycoonEngine, v: Dictionary, route: Dictionary, dir: int) -> bool:
 	var j: int = int(v["path_index"]) + dir
-	# 오래 막힌 열차는 네 번에 한 번만 길을 묻는다(화면으로는 0.4초 차이)
-	var ask: bool = int(v["waited"]) < 20 or int(v["waited"]) % 4 == 0
+	# 오래 막힌 열차는 간격을 두고 길을 묻되, 역 출발 대기(KNOT_AFTER 초과) 열차는 더 자주 확인해 차례를 놓치지 않게 한다
+	var w: int = int(v["waited"])
+	var ask: bool = w < 20 or (w % 2 == 0 if w > Traffic.KNOT_AFTER else w % 4 == 0)
 	if Traffic.applies_to(route) and not (ask and Traffic.request(eng, v, route, j, dir)):
 		v["state"] = "waiting"
 		v["v"] = 0.0
@@ -305,18 +371,32 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 	v["state"] = "loading"
 	v["v"] = 0.0
 	v["waited"] = 0
+	v["depart_slow"] = 0
+	var old_dir: int = int(v["direction"])
 	var last: int = (route["path"] as Array).size() - 1
 	if int(v["path_index"]) == 0:
 		v["direction"] = 1
 	elif int(v["path_index"]) == last:
 		v["direction"] = -1
-	var moved: int = 0 if st.is_empty() else _unload(eng, v, route, st)
+	var is_turn: bool = (v["mode"] == "rail" or v["mode"] == "hyperloop") and old_dir != int(v["direction"])
+	var unloaded: int = 0 if st.is_empty() else _unload(eng, v, route, st)
 	Renew.apply(v)
-	if not st.is_empty():
-		_load(eng, v, route, st, stop_no)      # 내린 다음 바로 싣기 시작한다. 떠날 때 그동안 더 온 짐을 채운다
+	var loaded: int = 0 if st.is_empty() else _load(eng, v, route, st, stop_no)      # 내린 다음 바로 싣기 시작한다. 떠날 때 그동안 더 온 짐을 채운다
 	if Terminals.applies(v):
 		Terminals.dock(eng, v, st)
-	v["timer"] = int(float(Balance.LOAD_TICKS + moved / Balance.LOAD_PER_TICK) * _overhang(v, st) * Perks.mult(eng, v["owner_id"], "load"))
+	var wait_ticks: int
+	if LinePlanner.is_big(eng):
+		wait_ticks = dwell_ticks(v, unloaded + loaded, _overhang(v, st), Perks.mult(eng, v["owner_id"], "load"), is_turn)
+	else:
+		# 60칸 이하 옛 단위 시험용 소형 지도는 기존 정차 규칙 유지(_G.md)
+		is_turn = false
+		wait_ticks = int(float(Balance.LOAD_TICKS + unloaded / Balance.LOAD_PER_TICK) * _overhang(v, st) * Perks.mult(eng, v["owner_id"], "load"))
+	v["timer"] = wait_ticks
+	v["dwell_total"] = wait_ticks
+	v["dwell_unload"] = unloaded
+	v["dwell_load"] = loaded
+	v["turn_ticks"] = TRAIN_TURN_TICKS if is_turn else 0
+	v["stop_seq"] = int(v.get("stop_seq", 0)) + 1
 	if not st.is_empty():
 		st["last_visit"] = int(eng.state["tick"])
 		st["last_speed"] = float(v["speed"])
@@ -343,7 +423,7 @@ static func _unload(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dic
 			# 갈아 싣기: 이 구간의 운임만 받고 짐은 터미널에 내려 둔다
 			var pile: Dictionary = st.get_or_add("xfer", {})
 			pile[b["cargo"]] = minf(Balance.WAITING_CAP * 2.0, float(pile.get(b["cargo"], 0.0)) + float(b["qty"]))
-		var pay: Dictionary = _settle_fare(eng, comp, b, st)
+		var pay: Dictionary = _settle_fare(eng, comp, b, st, v)
 		earned += int(pay["amount"])
 		if pay["tag"] != "":
 			bonus_tag = pay["tag"]
@@ -366,12 +446,12 @@ static func _unload(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dic
 
 
 # 화물 한 묶음의 운임을 계산하고, 받는 공장과 도시에 결과를 반영한다.
-static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st: Dictionary) -> Dictionary:
+static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st: Dictionary, v: Dictionary = {}) -> Dictionary:
 	var cargo_id: String = b["cargo"]
 	var cdef: Dictionary = GameData.CARGOS[cargo_id]
 	var qty: int = b["qty"]
 	var days: float = float(int(eng.state["tick"]) - int(b["tick"])) / float(TycoonEngine.TICKS_PER_DAY)
-	var amount: float = Fare.quote(cargo_id, qty, float(b["dist"]), days)
+	var amount: float = Fare.quote(cargo_id, qty, float(b["dist"]), days) * dwell_fare_mult(v, eng)
 	amount *= float(eng.state["market_mult"].get(cargo_id, 1.0)) * float(Balance.ECONOMY_MULT.get(eng.state["economy_phase"], 1.0))
 	if int(eng.state["era"]) >= 4:
 		amount *= 1.0 - float(cdef["carbon"]) * 0.9 * (Ext.MODULES["mfg"].carbon_mult(eng) if comp["is_human"] else 1.0)
@@ -432,14 +512,18 @@ static func _finish_loading(eng: TycoonEngine, v: Dictionary, route: Dictionary)
 			v["waited"] = int(v["waited"]) + 5
 			v["timer"] = 5
 			return
+	if int(v.get("turn_ticks", 0)) > 0:
+		v["depart_slow"] = TRAIN_DEPART_TICKS
+		v["turn_ticks"] = 0
 	v["waited"] = 0
 	v["state"] = "moving"
 
 
-static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dictionary, stop_no: int) -> void:
+static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dictionary, stop_no: int) -> int:
 	var room: int = int(v["capacity"]) - load_total(v)
 	if room <= 0:
-		return
+		return 0
+	var start_room: int = room
 	var ids: Array = route["station_ids"]
 	var ahead: Array = []
 	var k: int = stop_no + int(v["direction"])
@@ -464,7 +548,7 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 		return a["price"] > b["price"] if a["price"] != b["price"] else String(a["cargo"]) < String(b["cargo"]))
 	for offer: Dictionary in offers:
 		if room <= 0:
-			return
+			return start_room - room
 		var cargo_id: String = offer["cargo"]
 		var take: int = mini(room, Hub.stock(eng, st, cargo_id, offer["onward"]))
 		# 승객·우편은 앞으로 설 역에 고루 내리고, 화물은 가장 멀리 있는 받는 역으로 간다
@@ -486,6 +570,7 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 		Hub.draw(eng, st, cargo_id, take, offer["onward"])
 		st["taken"] = float(st.get("taken", 0.0)) + float(take)
 		room -= take
+	return start_room - room
 
 
 static func _farthest(st: Dictionary, options: Array) -> Dictionary:

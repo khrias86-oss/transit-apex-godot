@@ -50,6 +50,7 @@ var _t: float = 0.0
 var _lamps: Array = []
 var _smoke: SmokeField
 var _center := Vector3.ZERO
+var _beacon_sets: Dictionary = {}     # "head"|"tail" → {node, buf, n}
 
 
 func bind(eng: TycoonEngine, wb: WorldBuilder3D) -> void:
@@ -324,6 +325,26 @@ static func _any_load(rec: Dictionary) -> bool:
 	return (rec.get("piles", []) as Array).any(func(p: Array) -> bool: return p[0] != "" and float(p[1]) > 0.01)
 
 
+static func _pile_sum(piles: Array) -> float:
+	var total: float = 0.0
+	for p: Array in piles:
+		if p.size() >= 2 and String(p[0]) != "":
+			total += float(p[1])
+	return total
+
+
+# 내릴 짐이 모두 비워졌는지 확인한다(중간 정차로 남은 짐은 유지한다)
+static func _unload_done(piles: Array, goal: Array) -> bool:
+	for i: int in range(piles.size()):
+		var p: Array = piles[i]
+		if String(p[0]) == "" or float(p[1]) <= 0.01:
+			continue
+		var g: Array = goal[i] if i < goal.size() else ["", 0.0]
+		if String(p[0]) != String(g[0]) or float(p[1]) > float(g[1]) + 0.02:
+			return false
+	return true
+
+
 static func _same_cars(a: Array, b: Array) -> bool:
 	return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return a[i][0] == b[i][0])
 
@@ -370,7 +391,8 @@ func _work_loads(rec: Dictionary, delta: float, leaving: bool) -> void:
 	if piles.size() != n:
 		piles = range(n).map(func(i: int) -> Array: return piles[i] if i < piles.size() else ["", 0.0])
 	var speed: float = float(engine.state["speed"])
-	var work: float = delta * maxf(1.0, speed) * float(n) / (0.35 if leaving else 0.8)
+	var rate: float = float(n) / 0.35 if leaving else float(rec.get("work_rate", float(n) / 0.8))
+	var work: float = delta * maxf(1.0, speed) * rate
 	if speed <= 0.0 and not rec["piles"].is_empty():
 		return
 	# 앞 칸부터: 내릴 것을 다 내린 다음 싣는다
@@ -424,6 +446,9 @@ func _process(delta: float) -> void:
 		for key: String in _sets:
 			(_sets[key]["node"] as Node).queue_free()
 		_sets.clear()
+		for bkey: String in _beacon_sets:
+			(_beacon_sets[bkey]["node"] as Node).queue_free()
+		_beacon_sets.clear()
 		_seen.clear()
 		_prime = 3
 	# 길 높이는 땅을 다시 고른 뒤에 정해진다. 그 전에 만든 곡선을 쓰면 굴 위 산등성이를 달린다
@@ -435,6 +460,8 @@ func _process(delta: float) -> void:
 	var eye: Vector3 = cam.global_position if cam != null else Vector3.ZERO
 	for key: String in _sets:
 		_sets[key]["n"] = 0
+	for bkey: String in _beacon_sets:
+		_beacon_sets[bkey]["n"] = 0
 	var night: float = world._night_factor
 	var lamp_list: Array = []
 	_queue.clear()
@@ -460,6 +487,12 @@ func _process(delta: float) -> void:
 		if int(s["n"]) > 0:
 			mm.buffer = s["buf"]
 		mm.visible_instance_count = s["n"]
+	for bkey: String in _beacon_sets:
+		var bs: Dictionary = _beacon_sets[bkey]
+		var bmm: MultiMesh = (bs["node"] as MultiMeshInstance3D).multimesh
+		if int(bs["n"]) > 0:
+			bmm.buffer = bs["buf"]
+		bmm.visible_instance_count = bs["n"]
 	lamp_list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i: int in range(_lamps.size()):
 		var l: SpotLight3D = _lamps[i]
@@ -492,7 +525,10 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	var pb: Vector2 = route["path"][j]
 	var gone: float = clampf(pa.distance_to(Vector2(v["x"], v["y"])) / maxf(0.001, pa.distance_to(pb)), 0.0, 1.0)
 	var goal: float = lp.dist_at(float(i) + float(j - i) * gone)
-	var rec: Dictionary = _seen.get_or_add(v["id"], {"s": goal, "face": dir, "want": {}, "sig": -1, "list": [], "speed": 0.0, "puff": 0.0})
+	var rec: Dictionary = _seen.get_or_add(v["id"], {"s": goal, "face": dir, "lamp_dir": dir, "want": {}, "sig": -1, "list": [], "speed": 0.0, "puff": 0.0})
+	var stop_seq: int = int(v.get("stop_seq", 0))
+	var new_stop: bool = rec.has("stop_seq") and int(rec["stop_seq"]) != stop_seq
+	rec["stop_seq"] = stop_seq
 	var sig: int = hash([v["loads"].map(func(b: Dictionary) -> Array: return [b["cargo"], b["qty"]]), v.get("cars", 0), int(engine.state["era"]), v["spec_id"]])
 	# 짐은 떠나는 순간에 실린다. 역에 서 있는 동안과 막 움직이기 시작한 때에 차량 구성을 다시 본다
 	var at_stop: bool = v["state"] == "loading" or ((route["stops"] as Array).has(i) and gone < 0.25)
@@ -500,7 +536,41 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		rec["spec"] = v["spec_id"]
 		rec["sig"] = -1
 		rec["list"] = []
-	if rec["sig"] != sig and (at_stop or (rec["list"] as Array).is_empty()):
+	if new_stop and v["state"] == "loading" and not (rec["list"] as Array).is_empty():
+		# 정차 시간(회차 3초 제외)에 맞춰 먼저 내리고 차례로 싣는 속도를 계산한다
+		var dwell_work: int = maxi(4, int(v.get("dwell_total", Balance.LOAD_TICKS)) - int(v.get("turn_ticks", 0)))
+		var dwell_sec: float = float(dwell_work) * 0.1
+		var stop_no: int = (route["stops"] as Array).find(i)
+		var cur_sid: String = String(route["station_ids"][stop_no]) if stop_no >= 0 and stop_no < (route["station_ids"] as Array).size() else ""
+		var kept_v: Dictionary = v.duplicate()
+		kept_v["loads"] = (v["loads"] as Array).filter(func(b: Dictionary) -> bool: return String(b.get("from", "")) != cur_sid)
+		var unload_goal: Array = _cargo_plan(kept_v, rec["list"])
+		var cur_sum: float = _pile_sum(rec.get("piles", []))
+		var kept_sum: float = _pile_sum(unload_goal)
+		var next_list: Array = _consist(v)
+		var next_plan: Array = _cargo_plan(v, next_list)
+		var next_sum: float = _pile_sum(next_plan)
+		var will_unload: bool = int(v.get("dwell_unload", 0)) > 0 and cur_sum > kept_sum + 0.01
+		var unload_work: float = maxf(0.0, cur_sum - kept_sum) if will_unload else 0.0
+		var load_work: float = maxf(0.0, next_sum - (kept_sum if will_unload else cur_sum))
+		var total_work: float = unload_work + load_work
+		rec["work_rate"] = maxf(0.12, total_work / maxf(0.6, dwell_sec * 0.88))
+		if will_unload:
+			rec["unloading"] = true
+			rec["cargo"] = unload_goal
+			rec["sig"] = -1
+		else:
+			rec["unloading"] = false
+			rec["sig"] = sig
+			rec["list"] = next_list
+			rec["cargo"] = next_plan
+			if not rec.has("piles"):
+				rec["piles"] = next_plan.duplicate(true)
+	if v["state"] != "loading":
+		rec["unloading"] = false
+	elif bool(rec.get("unloading", false)) and _unload_done(rec.get("piles", []), rec.get("cargo", [])):
+		rec["unloading"] = false
+	if not bool(rec.get("unloading", false)) and rec["sig"] != sig and (at_stop or (rec["list"] as Array).is_empty()):
 		var next_list: Array = _consist(v)
 		if (rec["list"] as Array).is_empty() or _same_cars(rec["list"], next_list) or not _any_load(rec):
 			rec["sig"] = sig
@@ -538,6 +608,16 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	if not rail:
 		rec["face"] = dir
 	var face: int = rec["face"]
+	# 종점 회차 중인 열차는 회차 후반(출발 1.5초 전)에 기관등이 새 진행 방향으로 바뀐다
+	if rail or mode == "hyperloop":
+		var turn_ticks: int = int(v.get("turn_ticks", 0))
+		if v["state"] == "loading" and turn_ticks > 0 and int(v.get("timer", 0)) > turn_ticks / 2:
+			rec["lamp_dir"] = -dir
+		else:
+			rec["lamp_dir"] = dir
+	else:
+		rec["lamp_dir"] = dir
+	var lamp_dir: int = int(rec.get("lamp_dir", dir))
 	# 엔진의 위치는 열차 머리다. 역에서는 열차 가운데가 역 가운데에 오도록 승강장 안에서 조금씩 앞으로 밀어 준다
 	var mid: float = float(rec["s"])
 	if mode == "road":
@@ -559,15 +639,29 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		rec["orbit"] = move_toward(float(rec.get("orbit", 0.0)), circling, delta * 0.5 * maxf(1.0, float(engine.state["speed"])))
 		rec["orbit_at"] = float(rec.get("orbit_at", 0.0)) + delta * 0.9 * float(engine.state["speed"])
 	if rail:
-		# 방향을 바꾸는 순간 앞뒤로 밀리지 않게, 머리에서 가운데까지의 거리를 부드럽게 바꾼다
-		var off: float = _middle(route, lp, float(rec["s"]), dir, half) - float(rec["s"])
+		# 만석 역 앞 신호에서 기다릴 때는 머리가 역 안쪽으로 파고들지 않게 역 진입 보정을 끈다
+		var hold_ahead: bool = false
+		var cur_slot: Dictionary = v.get("plats", {})
+		if route.has("kinds") and route.has("halts"):
+			if v["state"] == "waiting" and int(route["kinds"][i]) != Traffic.STATION:
+				hold_ahead = true
+			elif int(route["kinds"][i]) != Traffic.STATION:
+				var ahead_stop: int = OpsSystem._next_stop(route, i, dir)
+				var ahead_sid: String = String(route["halts"][ahead_stop])
+				if ahead_sid != "" and not cur_slot.has(ahead_sid) and Traffic.trains_at(engine, ahead_sid) >= Traffic.platform_count(engine._find_station(ahead_sid)):
+					hold_ahead = true
+		if bool(rec.get("hold_ahead", false)) != hold_ahead:
+			rec["hold_ahead"] = hold_ahead
+			rec["soft"] = true
+		var off: float = _middle(route, lp, float(rec["s"]), dir, half, hold_ahead and dir < 0, hold_ahead and dir > 0) - float(rec["s"])
 		if int(rec.get("rail_dir", dir)) != dir:
 			rec["soft"] = true
 		if rec.has("soft"):
 			var was: float = float(rec.get("off", off))
-			if absf(was - off) < 0.03 and not rec.has("cross"):
+			if absf(was - off) < 0.03:
 				rec.erase("soft")
-			off = lerpf(was, off, clampf(delta * (2.5 if rec.has("cross") else 5.0), 0.0, 1.0))
+			else:
+				off = lerpf(was, off, clampf(delta * 6.0, 0.0, 1.0))
 		rec["off"] = off
 		mid = float(rec["s"]) + off
 	var far: float = lp.at(clampf(mid, 0.0, lp.length)).distance_to(eye)
@@ -613,7 +707,7 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	# 차량기지에서 바로 떠나는 열차는 승강장에 선 다른 열차 위에 겹쳐 나타나지 않고, 역 끝에서 한 량씩 나온다
 	var gate: float = -1.0
 	if rec.has("yard"):
-		gate = maxf(half, 10.0)
+		gate = maxf(half + 4.0, 12.0)
 		if absf(mid - float(rec["yard"])) > gate + half + 4.0:
 			rec.erase("yard")
 			gate = -1.0
@@ -627,6 +721,10 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	col = (spec["color"] as Color).lerp(col, 0.12) if v["owner_id"] == "player" else col.darkened(0.25)
 	col = col.srgb_to_linear()
 	var along: float = half
+	var head_ci: int = 0 if lamp_dir == face else list.size() - 1
+	var head_sign: float = 1.0 if lamp_dir == face else -1.0
+	var tail_ci: int = list.size() - 1 if lamp_dir == face else 0
+	var tail_sign: float = -head_sign
 	for ci: int in range(list.size()):
 		var car: Array = list[ci]
 		var len: float = float(car[1]) * scale
@@ -721,8 +819,14 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		var piles: Array = rec.get("piles", [])
 		if ci < piles.size() and piles[ci][0] != "" and float(piles[ci][1]) > 0.01:
 			_draw_load(car[0], piles[ci], Transform3D(b, at), col, far, seen)
-		if ci == 0 and night > 0.25 and far < 120.0 and mode != "sea":
-			lamp_list.append([far, at + fwd * len * 0.55 + Vector3(0, 0.45, 0), fwd + Vector3(0, -0.12, 0)])
+		if ci == head_ci and night > 0.25 and far < 120.0 and mode != "sea":
+			var beam_fwd: Vector3 = fwd * head_sign
+			lamp_list.append([far, at + beam_fwd * len * 0.55 + Vector3(0, 0.45, 0), beam_fwd + Vector3(0, -0.12, 0)])
+		if (rail or mode == "hyperloop") and far < 140.0 and seen >= 0.99:
+			if ci == head_ci:
+				_add_beacon("head", at + fwd * (head_sign * len * 0.51) + up * 0.42)
+			if ci == tail_ci:
+				_add_beacon("tail", at + fwd * (tail_sign * len * 0.51) + up * 0.42)
 		if ci == 0 and far < 210.0 and delta > 0.0:
 			_puff(rec, v, spec, at, fwd, up, scale, delta, far)
 	if mode == "sea" and far < 170.0:
@@ -790,7 +894,7 @@ func _line_up(v: Dictionary, route: Dictionary, rec: Dictionary, i: int, n: int,
 
 
 # 역 근처에서 머리 위치를 열차 가운데 위치로 바꾼다
-func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -> float:
+func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float, hold_a: bool = false, hold_b: bool = false) -> float:
 	var stops: Array = route["stops"]
 	if stops.is_empty():
 		return s - float(dir) * half
@@ -826,8 +930,8 @@ func _middle(route: Dictionary, lp: LanePath, s: float, dir: int, half: float) -
 	# 나가는 쪽은 기존 거리(1.8배)를 지켜 앞차·대기선과 겹치지 않게 하고, 들어오는 쪽은 넉넉히(3.6배) 나누어 역 앞 급커브에서 속도가 두 배로 튀지 않게 한다
 	var span_a: float = minf(maxf(half, 4.0) * (1.8 if dir > 0 else 3.6), leg)
 	var span_b: float = minf(maxf(half, 4.0) * (3.6 if dir > 0 else 1.8), leg)
-	var wa: float = 1.0 - smoothstep(0.0, span_a, s - sa)
-	var wb: float = 1.0 - smoothstep(0.0, span_b, sb - s)
+	var wa: float = 0.0 if hold_a else (1.0 - smoothstep(0.0, span_a, s - sa))
+	var wb: float = 0.0 if hold_b else (1.0 - smoothstep(0.0, span_b, sb - s))
 	var wsum: float = wa + wb
 	if wsum > 1.0:
 		wa /= wsum
@@ -977,6 +1081,48 @@ func _add(id: String, t: Transform3D, col: Color, seed_val: float, far: float, s
 	set_rec["n"] = k + 1
 
 
+# 열차 앞 기관등(백색)·뒤 미등(적색)을 2개 MultiMesh(draw call 2)로 그린다
+func _add_beacon(kind: String, pos: Vector3) -> void:
+	if not _beacon_sets.has(kind):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.085
+		mesh.height = 0.17
+		mesh.radial_segments = 6
+		mesh.rings = 4
+		mm.mesh = mesh
+		mm.instance_count = 16
+		mm.visible_instance_count = 0
+		mm.custom_aabb = AABB(Vector3(-2000, -50, -2000), Vector3(4000, 200, 4000))
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(2.4, 2.15, 1.55, 1.0) if kind == "head" else Color(2.0, 0.22, 0.18, 1.0)
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		var buf := PackedFloat32Array()
+		buf.resize(16 * 12)
+		_beacon_sets[kind] = {"node": node, "buf": buf, "n": 0}
+	var rec_b: Dictionary = _beacon_sets[kind]
+	var k: int = int(rec_b["n"])
+	var mm2: MultiMesh = (rec_b["node"] as MultiMeshInstance3D).multimesh
+	if k >= mm2.instance_count:
+		mm2.instance_count *= 2
+		var grown: PackedFloat32Array = rec_b["buf"]
+		grown.resize(mm2.instance_count * 12)
+		rec_b["buf"] = grown
+	var o: int = k * 12
+	var buf2: PackedFloat32Array = rec_b["buf"]
+	buf2[o + 0] = 1.0; buf2[o + 1] = 0.0; buf2[o + 2] = 0.0; buf2[o + 3] = pos.x
+	buf2[o + 4] = 0.0; buf2[o + 5] = 1.0; buf2[o + 6] = 0.0; buf2[o + 7] = pos.y
+	buf2[o + 8] = 0.0; buf2[o + 9] = 0.0; buf2[o + 10] = 1.0; buf2[o + 11] = pos.z
+	rec_b["buf"] = buf2
+	rec_b["n"] = k + 1
+
+
 # ===== 연기 =====
 # 힘을 쓸 때(출발, 오르막) 짙고 자주, 미끄러질 때는 옅다.
 func _puff(rec: Dictionary, v: Dictionary, spec: Dictionary, at: Vector3, fwd: Vector3, up: Vector3, scale: float, delta: float, _far: float) -> void:
@@ -1038,3 +1184,8 @@ func speed_of(id: String) -> float:
 
 func position_of(vehicle_id: String) -> Vector3:
 	return (_seen.get(vehicle_id, {}) as Dictionary).get("at", Vector3.INF)
+
+
+# 현재 열차 기관등이 향한 방향(+1 또는 -1)
+func lamp_dir_of(vehicle_id: String) -> int:
+	return int((_seen.get(vehicle_id, {}) as Dictionary).get("lamp_dir", 0))

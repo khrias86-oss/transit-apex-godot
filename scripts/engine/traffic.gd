@@ -12,7 +12,7 @@ const STATION: int = 0
 const SINGLE: int = 1
 const DOUBLE: int = 2
 const TRAIN_TILES: int = 2   # 길이를 모르는 옛 저장의 열차가 차지하는 칸
-const GAP_TILES: int = 2     # 앞차와 띄우는 칸
+const GAP_TILES: int = 3     # 앞 열차 꼬리 뒤 최소 1칸 이상 비워 두기 위한 간격(이동 중 1칸 지연 포함)
 const LOOP_MIN: int = 3      # 교행 구간으로 인정하는 최소 연속 복선
 const PATIENCE: int = 150    # 이만큼(틱) 기다린 열차는 막힌 구간의 다음 차례를 맡아 둔다
 const DOUBLE_WISH: int = 1000000000  # 복선 구간의 차례는 칸 번호와 겹치지 않게 이만큼 더해 적는다
@@ -206,9 +206,17 @@ static func _way_out(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int
 		e += dir
 	if e < 0 or e >= kinds.size():
 		return true
+	# 같은 역에서 같은 출구 선로로 이미 빠져나가고 있는 열차가 있으면 승강장에서 기다린다(역 앞 겹침 방지)
+	if _throat_busy(eng, v, route, e, dir):
+		return false
+	# 같은 노선·같은 역에서 더 오래 기다리며 출발 자격이 생긴 열차에게 차례를 양보한다(후순위 열차 굶주림 방지)
+	if _senior_at_stop(eng, v, route, j - dir, dir):
+		return false
 	for k: int in range(GAP_TILES):
 		var idx: int = e + dir * k
 		if idx < 0 or idx >= kinds.size() or kinds[idx] == STATION:
+			break
+		if kinds[e] == DOUBLE and kinds[idx] == SINGLE:
 			break
 		var who: String = eng.occ_body.get(_body_key(route, idx, dir), "")
 		if who != "" and who != v["id"]:
@@ -216,6 +224,85 @@ static func _way_out(eng: TycoonEngine, v: Dictionary, route: Dictionary, j: int
 	if kinds[e] == SINGLE:
 		return _reserve_run(eng, v, route, e, dir)
 	return _room_beyond(eng, v, route, e, dir)
+
+
+# 같은 출구 선로(e)로 향하며 아직 역 안 출구 칸을 빠져나가는 중인 다른 열차가 있는가
+static func _throat_busy(eng: TycoonEngine, v: Dictionary, route: Dictionary, e: int, dir: int) -> bool:
+	var exit_bk: int = _body_key(route, e, dir)
+	var exit_tid: int = int(route["tile_ids"][e])
+	var single_exit: bool = route["kinds"][e] == SINGLE
+	for u: Dictionary in eng.state["vehicles"]:
+		if u["id"] == v["id"] or u["state"] == "loading" or u["state"] == "stranded" or u["state"] == "backing":
+			continue
+		if not (u["body"] as Array).is_empty():
+			continue
+		var ur: Dictionary = eng._find_route(u["route_id"])
+		if ur.is_empty() or not applies_to(ur):
+			continue
+		var uk: PackedByteArray = ur["kinds"]
+		var ui: int = int(u["next"]) if int(u["next"]) >= 0 else int(u["path_index"])
+		if ui < 0 or ui >= uk.size() or uk[ui] != STATION:
+			continue
+		var ud: int = int(u["direction"])
+		if not _past_stop(ur, ui, ud):
+			continue
+		var ue: int = ui
+		while ue >= 0 and ue < uk.size() and uk[ue] == STATION:
+			ue += ud
+		if ue < 0 or ue >= uk.size():
+			continue
+		if (single_exit and int(ur["tile_ids"][ue]) == exit_tid) or _body_key(ur, ue, ud) == exit_bk:
+			return true
+	return false
+
+
+# 같은 노선·같은 정차역에서 더 오래 기다린 출발 가능 열차가 있는지 확인한다
+static func _senior_at_stop(eng: TycoonEngine, v: Dictionary, route: Dictionary, stop_idx: int, dir: int) -> bool:
+	var sid: String = String(route["halts"][stop_idx])
+	var my_wait: int = int(v["waited"])
+	for u: Dictionary in eng.state["vehicles"]:
+		if u["id"] == v["id"] or u["route_id"] != v["route_id"] or u["state"] != "waiting":
+			continue
+		if int(u["path_index"]) != stop_idx or int(u["direction"]) != dir or not (u["body"] as Array).is_empty():
+			continue
+		var uw: int = int(u["waited"])
+		if uw <= my_wait + 10:
+			continue
+		if (u["plats"] as Dictionary).has(sid) or uw > KNOT_AFTER:
+			return true
+	return false
+
+
+# 앞선 열차나 만석 역 신호까지의 남은 칸 수(부드러운 감속용, 상태는 바꾸지 않는다)
+static func signal_room(eng: TycoonEngine, v: Dictionary, route: Dictionary, dir: int) -> float:
+	var kinds: PackedByteArray = route["kinds"]
+	var at: int = int(v["next"]) if int(v["next"]) >= 0 else int(v["path_index"])
+	if at < 0 or at >= kinds.size():
+		return INF
+	for step: int in range(1, 5):
+		var j: int = at + dir * step
+		if j < 0 or j >= kinds.size():
+			break
+		if kinds[j] == STATION:
+			if kinds[j - dir] != STATION:
+				var sid: String = route["halts"][j]
+				if not (v["plats"] as Dictionary).has(sid) and trains_at(eng, sid) >= platform_count(eng._find_station(sid)):
+					return float(step - 1)
+			break
+		for k: int in range(GAP_TILES):
+			var idx: int = j + dir * k
+			if idx < 0 or idx >= kinds.size() or kinds[idx] == STATION:
+				break
+			if kinds[j] == DOUBLE and kinds[idx] == SINGLE:
+				break
+			var who: String = eng.occ_body.get(_body_key(route, idx, dir), "")
+			if who != "" and who != v["id"]:
+				return float(step - 1)
+		if kinds[j] == SINGLE and kinds[j - dir] != SINGLE:
+			var tid: int = int(route["tile_ids"][j])
+			if eng.occ_run.has(tid) and eng.occ_run[tid]["k"] != _run_key(route, j, dir):
+				return float(step - 1)
+	return INF
 
 
 # 역과 역 사이 복선이 짧으면, 저쪽 역이 꽉 찼을 때 꼬리가 이 역에 걸린 채 선다. 양쪽이 그러면 서로 승강장을 쥐고 영영 멈춘다.
