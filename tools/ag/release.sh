@@ -28,7 +28,14 @@ git -C "$P" rm -rqf --ignore-unmatch next >/dev/null; rm -rf "$P/next"; put next
 git -C "$P" add -A; git -C "$P" commit -qm "next $V"; up "$P" "HEAD:refs/heads/gh-pages" || fail "시험 자리에 올리지 못함"
 live "$SITE/next/" || fail "시험 자리가 열리지 않음"
 say "기기 시험 시작 $V"
-L="$W/release-$ID.log"; bash tools/lab/run_mac.sh "$SITE/next/" > "$L" 2>&1
+L="$W/release-$ID.log"
+# 화면이 잠겼거나 꺼져 시험이 아예 돌지 않은 것은 게임 탓이 아니다. 30분 뒤 다시 한다
+for _ in $(seq 1 24); do
+  (caffeinate -u -d -t 2700 >/dev/null 2>&1 &)
+  bash tools/lab/run_mac.sh "$SITE/next/" > "$L" 2>&1
+  [ "$(grep -c "SOAK 끝" "$L")" -ge 5 ] || [ "$(grep -c "SOAK {" "$L")" -ge 20 ] && break
+  say "맥 화면이 꺼져 있어 시험이 돌지 않음. 30분 뒤 다시"; sleep 1800
+done
 OK=$(grep -c "SOAK 끝 10/10" "$L"); CR=$(grep "결과" "$L" | grep -vc '"crash":0')
 [ "$OK" -ge 5 ] && [ "$CR" = 0 ] || fail "기기 시험 불합격: 다섯 조건 중 $OK개 합격, 꺼짐이 있던 조건 $CR개" "$(grep '^==\|"ok":false\|결과\|X:\|GLLOST' "$L" | cut -c1-900)"
 find "$P" -mindepth 1 -maxdepth 1 ! -name .git ! -name next -exec rm -rf {} +
