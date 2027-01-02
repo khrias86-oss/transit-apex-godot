@@ -743,3 +743,25 @@ NEWS_RIVAL_ENTERED,새 경쟁사 %s이(가) 들어왔습니다,New rival %s has 
 NEWS_RIVAL_CONTEST,"%s이(가) 우리 %s 노선에 뛰어들었습니다. 더 자주, 더 빠르게 다녀 손님을 지키세요.","%s entered our %s line. Run faster and more often to keep riders."
 NEWS_RIVAL_FUNDED,%s에 큰 투자자가 나섰습니다. 새 노선을 준비한다고 합니다.,A major investor has backed %s. They are preparing new lines.
 NEWS_GLUT,%s에 %s이(가) 넘쳐 운임이 내려갔습니다. 다른 도시나 물건으로 길을 넓혀 보세요.,"%s is oversupplied with %s, lowering rates. Try expanding to other cities or cargo."
+ERR_CROSS_CONTINENT,대륙 사이는 배나 비행기로 이으세요.,Connect continents by ship or aircraft.
+NEWS_CONTINENTS_OPENED,바다 너머 세 대륙이 열렸습니다. 항구와 공항으로 세계를 이으세요.,Three new continents have opened across the sea. Link the world by ship and air.
+CONT_HOME,본토 대륙,Home Continent
+CONT_RESOURCE,자원 대륙,Resource Continent
+CONT_INDUSTRIAL,공업 대륙,Industrial Continent
+CONT_AGRI,농업·관광 대륙,Agri-Tourism Continent
+Bergen,베르겐,Bergen
+Aberdeen,애버딘,Aberdeen
+Anchorage,앵커리지,Anchorage
+Kalgoorlie,칼굴리,Kalgoorlie
+Stavanger,스타방에르,Stavanger
+Nagoya,나고야,Nagoya
+Bilbao,빌바오,Bilbao
+Antwerp,앤트워프,Antwerp
+Pittsburgh,피츠버그,Pittsburgh
+Genoa,제노바,Genoa
+Essen,에센,Essen
+Valencia,발렌시아,Valencia
+Bordeaux,보르도,Bordeaux
+Queenstown,퀸스타운,Queenstown
+Palermo,팔레르모,Palermo
+Fukuoka,후쿠오카,Fukuoka

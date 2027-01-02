@@ -37,6 +37,13 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 		return _invalid("ERR_SAME_PLACE")
 	var cars: int = int(opts.get("cars", 0))
 	var via: Array = opts.get("via", [])
+	# 육상 노선의 두 끝(또는 경유지)이 서로 다른 대륙이면 짓지 않고 해운·항공을 안내한다
+	if Continents.is_land_mode(mode):
+		var route_pts: Array = [a["pos"]]
+		route_pts.append_array(via)
+		route_pts.append(b["pos"])
+		if Continents.points_cross_continents(eng.state, route_pts):
+			return _invalid(Continents.ERR_CROSS_CONTINENT)
 	var fast: bool = bool(opts.get("fast", false)) and GameData.FAST_ERA.has(mode) and int(eng.state["era"]) >= int(GameData.FAST_ERA[mode]) and Lands.world(eng) != "space"
 	var is_double: bool = (bool(opts.get("double", false)) or fast) and mode == "rail"
 	var strategy: String = String(opts.get("way", "balanced"))
@@ -73,6 +80,9 @@ static func _find_layout(eng: TycoonEngine, cid: String, mode: String, kind: Str
 	for sa: Dictionary in _sites(eng, cid, kind, a, toward_a, length):
 		for sb: Dictionary in _sites(eng, cid, kind, b, toward_b, length):
 			if sa["pos"] == sb["pos"] or _overlap(sa["cells"], sb["cells"]):
+				continue
+			if Continents.is_land_mode(mode) and Continents.crosses_continents(eng.state, sa["pos"], sb["pos"]):
+				fail = _invalid(Continents.ERR_CROSS_CONTINENT)
 				continue
 			var way: Dictionary = _connect(eng, cid, mode, sa, sb, via, is_double, strategy, fast)
 			if not way["valid"]:
@@ -477,18 +487,27 @@ static func match_flows(a: Array, b: Array) -> Array:
 
 
 static func _in_reach(x: Dictionary, cells: Array, radius: int) -> bool:
+	var reach: float = float(radius) + 0.6
+	var reach_sq: float = reach * reach
+	var xx: float = float(x["x"])
+	var xy: float = float(x["y"])
 	for c: Vector2i in cells:
-		if Vector2(x["x"], x["y"]).distance_to(Vector2(c)) <= float(radius) + 0.6:
+		if absf(xx - float(c.x)) > reach or absf(xy - float(c.y)) > reach:
+			continue
+		if Vector2(xx, xy).distance_squared_to(Vector2(c)) <= reach_sq:
 			return true
 	return false
 
 
 static func _accepts_at(eng: TycoonEngine, cid: String, cells: Array, radius: int) -> Dictionary:
 	var out: Dictionary = {}
+	var town_cargos: Array[String] = GameData.accepted_by_towns(Lands.world(eng))
+	var era: int = int(eng.state["era"])
+	var w: int = int(eng.state["width"])
 	for town: Dictionary in eng.state["towns"]:
-		if TownSystem.cover(town, cells, float(radius), int(eng.state["width"])) > 0.0:
-			for c: String in GameData.accepted_by_towns(Lands.world(eng)):
-				if int(GameData.CARGOS[c]["era"]) <= int(eng.state["era"]):
+		if TownSystem.cover(town, cells, float(radius), w) > 0.0:
+			for c: String in town_cargos:
+				if int(GameData.CARGOS[c]["era"]) <= era:
 					out[c] = true
 	for ind: Dictionary in eng.state["industries"]:
 		if _in_reach(ind, cells, radius):

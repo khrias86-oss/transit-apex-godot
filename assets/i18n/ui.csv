@@ -90,6 +90,7 @@ UI_NEW_GAME,새 게임,New game
 UI_MAP_BALANCED,평원,Plains
 UI_MAP_HIGHLAND,산악,Highland
 UI_MAP_ARCHIPELAGO,섬,Islands
+UI_MAP_CONTINENTS,네 대륙,Four Continents
 UI_ERA_N,%d시대,Era %d
 UI_AI_N,경쟁사 %d,%d rivals
 UI_DIFF_PASSIVE,쉬움,Easy
@@ -269,6 +270,7 @@ UI_LAND_ARCTIC,눈과 얼음의 땅입니다. 건설비가 12% 더 듭니다.,Sn
 UI_LAND_DELTA,강 줄기가 갈라집니다. 다리가 많이 필요합니다.,A river splits into many channels. Expect lots of bridges.
 UI_LAND_MOON,"공기가 없는 회색 땅입니다. 얼음과 산소, 헬륨을 나릅니다.","Airless gray ground. Haul ice, oxygen, and helium."
 UI_LAND_MARS,붉은 먼지의 땅입니다. 거주 모듈과 물이 생명입니다.,Red dust. Habitats and water are vital.
+UI_LAND_CONTINENTS,"바다로 나뉜 네 대륙(300×300)입니다. 대륙 안은 육상, 대륙 사이는 배와 비행기로 잇습니다.","Four continents separated by sea (300×300). Use rail and road inland, ships and aircraft across oceans."
 MG_LINES,노선 %s개 운행,Run %s lines
 MG_DELIVERED,승객·화물 %s 수송,Deliver %s units
 MG_FREIGHT,공장 화물 %s 수송,Deliver %s freight

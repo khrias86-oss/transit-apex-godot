@@ -193,8 +193,21 @@ static func max_difficulty(current: String, target: String) -> String:
 	return DIFFICULTY_ORDER[maxi(a, b)]
 
 
+# 본편 3막 이후의 지구 임무인지 판정한다(달·화성, 1~2막, 외전, 도전은 150×150 유지).
+static func uses_continents(m: Dictionary) -> bool:
+	if m.is_empty():
+		return false
+	var id: String = String(m.get("id", ""))
+	if not id.begins_with("m"):
+		return false
+	if int(m.get("chapter", 1)) < 3:
+		return false
+	var land: Dictionary = Lands.LIST.get(String(m.get("map", "balanced")), Lands.LIST["balanced"])
+	return String(land.get("world", "earth")) == "earth"
+
+
 static func config_of(m: Dictionary) -> Dictionary:
 	return {
 		"seed": int(m["seed"]), "preset": m["map"], "start_era": int(m["era"]), "ai_count": int(m["rivals"]),
-		"ai_difficulty": difficulty_of(int(m["chapter"])), "mission": m["id"]
+		"ai_difficulty": difficulty_of(int(m["chapter"])), "mission": m["id"], "continents": uses_continents(m)
 	}

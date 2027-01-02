@@ -12,6 +12,9 @@ static func begin(eng: TycoonEngine) -> void:
 	eng.state["mission"] = {"id": m["id"], "done": [], "medal": "", "months": 0}
 	eng.get_player()["cash"] = int(int(m["cash"]) * Perks.mult(eng, "player", "start_cash"))
 	apply_rules(eng, m)
+	# 3막 이후 지구 본편을 새로 시작할 때도 이어 가기와 같은 함수로 300×300 네 대륙을 만든다
+	if Campaign.uses_continents(m) and Continents.can_expand(eng):
+		Continents.expand(eng)
 	# 3장부터는 새로 시작하는 임무에서도 경쟁사가 장별 비율 자금과 초기 노선을 갖추고 출발한다
 	var chapter: int = int(m.get("chapter", 1))
 	if chapter >= 3:

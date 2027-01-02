@@ -180,6 +180,8 @@ static func preview_build_chain(
 		var gp: Vector2i = pt
 		if not _in_bounds(gp, w, h):
 			return {"valid": false, "code": "ERR_OFF_MAP", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+	if Continents.is_land_mode(mode) and Continents.points_cross_continents(state, points):
+		return {"valid": false, "code": Continents.ERR_CROSS_CONTINENT, "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 
 	var combined_tiles: Array[Vector2i] = []
 	if points.size() == 1:
@@ -280,6 +282,13 @@ static func _find_segment(
 ) -> Dictionary:
 	var w: int = state["width"]
 	var h: int = state["height"]
+	var land_mode: bool = Continents.is_land_mode(mode)
+	if land_mode and Continents.crosses_continents(state, from_pos, to_pos):
+		return {"valid": false, "code": Continents.ERR_CROSS_CONTINENT, "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+	var use_cont_rect: bool = land_mode and Continents.is_expanded(state)
+	var cont_rect: Rect2i = Continents.rect_of(state, from_pos) if use_cont_rect else Rect2i()
+	if use_cont_rect and cont_rect.size.x <= 0:
+		use_cont_rect = false
 	if from_pos == to_pos:
 		var t: Dictionary = state["tiles"][from_pos.y * w + from_pos.x]
 		if _tile_build_cost(state, t, t, mode, company_id) < 0:
@@ -337,7 +346,7 @@ static func _find_segment(
 		var cur_tile: Dictionary = tiles[ci]
 		for d: Vector2i in DIRS:
 			var nxt: Vector2i = cur + d
-			if not _in_bounds(nxt, w, h):
+			if not _in_bounds(nxt, w, h) or (use_cont_rect and not cont_rect.has_point(nxt)):
 				continue
 			var ni: int = nxt.y * w + nxt.x
 			if done[ni] == 1:
@@ -476,6 +485,8 @@ static func _build_ortho_L(a: Vector2i, b: Vector2i, horiz_first: bool) -> Array
 
 static func _score_exact_segment(state: Dictionary, pts: Array[Vector2i], mode: String, company_id: String) -> int:
 	var w: int = state["width"]
+	if Continents.is_land_mode(mode) and Continents.points_cross_continents(state, pts):
+		return -1
 	if WorldGen.is_relief(state) and not bool(relief_structures(state, pts, false)["valid"]):
 		return -1
 	var total: int = 0
@@ -523,6 +534,13 @@ static func find_operational_path(
 
 	var w: int = state["width"]
 	var h: int = state["height"]
+	var land_mode: bool = Continents.is_land_mode(mode)
+	if land_mode and Continents.crosses_continents(state, from_pos, to_pos):
+		return []
+	var use_cont_rect: bool = land_mode and Continents.is_expanded(state)
+	var cont_rect: Rect2i = Continents.rect_of(state, from_pos) if use_cont_rect else Rect2i()
+	if use_cont_rect and cont_rect.size.x <= 0:
+		use_cont_rect = false
 	var came := PackedInt32Array()
 	came.resize(w * h)
 	came.fill(-1)
@@ -550,7 +568,7 @@ static func find_operational_path(
 		var cur := Vector2i(ci % w, ci / w)
 		for d: Vector2i in DIRS:
 			var nxt: Vector2i = cur + d
-			if not _in_bounds(nxt, w, h):
+			if not _in_bounds(nxt, w, h) or (use_cont_rect and not cont_rect.has_point(nxt)):
 				continue
 			var ni: int = nxt.y * w + nxt.x
 			var tile: Dictionary = tiles[ni]
@@ -789,6 +807,8 @@ static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictiona
 	var fast: bool = kind.ends_with("_fast")
 	var mode: String = kind.trim_suffix("_fast")
 	if tile["town_id"] != "" or tile["industry_id"] != "":
+		return -1
+	if Continents.is_land_mode(mode) and Continents.in_deep_strait(state, Vector2i(int(tile["x"]), int(tile["y"]))):
 		return -1
 	if tile.has("plan"):
 		return 0
