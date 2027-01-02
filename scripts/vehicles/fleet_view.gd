@@ -77,90 +77,11 @@ func lane(route: Dictionary) -> LanePath:
 		return world.tracks.lane_of(route)
 	if not _lanes.has(route["id"]):
 		match String(route["mode"]):
-			"air": _lanes[route["id"]] = _flight(route)
-			"sea": _lanes[route["id"]] = LanePath.build(route["path"], _flat(route["path"], 0.10), world.grid_flat, 2.0)
+			"air": _lanes[route["id"]] = AirMotion.build_flight(world, engine, route)
+			"sea": _lanes[route["id"]] = SeaMotion.build_sea_lane(world, engine, route)
 			"road": _lanes[route["id"]] = LanePath.build(route["path"], world.road_heights(route["path"]), world.grid_flat, 0.46)
 			_: _lanes[route["id"]] = LanePath.build(route["path"], world.track_heights(route["path"]), world.grid_flat, 2.6)
 	return _lanes[route["id"]]
-
-
-static func _flat(path: Array, y: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(path.size())
-	out.fill(y)
-	return out
-
-
-# 하늘길: 활주로를 달려 떠오르고, 순항하다가, 활주로 방향으로 내려앉는다.
-func _flight(route: Dictionary) -> LanePath:
-	var ids: Array = route["station_ids"]
-	var lp := LanePath.new()
-	var n: int = (route["path"] as Array).size()
-	var a: Vector3 = _runway(ids[0], true, ids[-1])
-	var b: Vector3 = _runway(ids[-1], false, ids[0])
-	var da: Vector3 = _runway_dir(ids[0], ids[-1])
-	var db: Vector3 = -_runway_dir(ids[-1], ids[0])
-	var dist: float = a.distance_to(b)
-	var roll: float = 9.0
-	var p1: Vector3 = a + da * roll
-	var p2: Vector3 = b - db * roll
-	var pull: float = clampf(dist * 0.4, 12.0, 90.0)
-	var top: float = clampf(dist * 0.16, 10.0, 42.0)
-	var raw: Array = []
-	for i: int in range(161):
-		var u: float = float(i) / 160.0
-		var p: Vector3
-		if u < 0.05:
-			p = a.lerp(p1, u / 0.05)
-		elif u > 0.95:
-			p = p2.lerp(b, (u - 0.95) / 0.05)
-		else:
-			var k: float = (u - 0.05) / 0.9
-			p = p1.bezier_interpolate(p1 + da * pull, p2 - db * pull, p2, k)
-			p.y = lerpf(p1.y, p2.y, k) + top * _climb(k / 0.40) * _climb((1.0 - k) / 0.46)
-		raw.append(p)
-	var acc: Array = [0.0]
-	for i: int in range(1, raw.size()):
-		acc.append(float(acc[-1]) + (raw[i] as Vector3).distance_to(raw[i - 1]))
-	lp.length = acc[-1]
-	var j: int = 0
-	for k: int in range(ceili(lp.length / LanePath.STEP) + 1):
-		var s: float = minf(lp.length, float(k) * LanePath.STEP)
-		while j < raw.size() - 2 and float(acc[j + 1]) < s:
-			j += 1
-		lp.pos.append((raw[j] as Vector3).lerp(raw[j + 1], (s - float(acc[j])) / maxf(0.0001, float(acc[j + 1]) - float(acc[j]))))
-	for i: int in range(n):
-		lp.index_s.append(lp.length * float(i) / float(maxi(1, n - 1)))
-	return lp
-
-
-# 바퀴가 뜨자마자 오르기 시작해서 위에서 천천히 눕는다. 활주로 끝의 나무를 스치지 않게
-static func _climb(x: float) -> float:
-	x = clampf(x, 0.0, 1.0)
-	return lerpf(x * x * (3.0 - 2.0 * x), 1.0 - (1.0 - x) * (1.0 - x), 0.55)
-
-
-func _runway_dir(sid: String, other: String) -> Vector3:
-	var st: Dictionary = engine._find_station(sid)
-	var to: Dictionary = engine._find_station(other)
-	if st.is_empty() or to.is_empty():
-		return Vector3.RIGHT
-	var d := Vector2(float(to["x"]) - float(st["x"]), float(to["y"]) - float(st["y"]))
-	if String(st.get("axis", "h")) == "v":
-		return Vector3(0, 0, signf(d.y) if d.y != 0.0 else 1.0)
-	return Vector3(signf(d.x) if d.x != 0.0 else 1.0, 0, 0)
-
-
-func _runway(sid: String, _start: bool, other: String) -> Vector3:
-	var st: Dictionary = engine._find_station(sid)
-	if st.is_empty():
-		return Vector3.ZERO
-	var c: Vector3 = world.tile_center(st["x"], st["y"])
-	var d: Vector3 = _runway_dir(sid, other)
-	var side: Vector3 = Vector3(-d.z, 0, d.x)
-	var p: Vector3 = c - d * 6.0 + side * 0.0
-	p.y = world.station_y(st) + 0.08
-	return p
 
 
 # ===== 편성 =====
@@ -623,21 +544,9 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	if mode == "road":
 		mid += _line_up(v, route, rec, i, n, total, delta)
 	if mode == "sea":
-		mid = clampf(mid, minf(half + 3.0, lp.length * 0.5), maxf(lp.length - half - 3.0, lp.length * 0.5))
+		mid = clampf(mid, minf(half + 2.0, lp.length * 0.5), maxf(lp.length - half - 2.0, lp.length * 0.5))
 		rec["half"] = half
-		if int(v.get("berth", -1)) >= 0:
-			rec["slot"] = PIER_AT[int(v["berth"]) % PIER_AT.size()]
 		_dodge = _steer(v["id"], rec, delta)
-	if mode == "air":
-		if v["mode"] == "air":
-			# 짐을 다루는 동안은 주기장에 선다
-			var parked: bool = v["state"] == "loading" and int(v.get("berth", -1)) >= 0
-			if parked:
-				rec["stand"] = int(v["berth"])
-			rec["park"] = move_toward(float(rec.get("park", 1.0 if parked else 0.0)), 1.0 if parked else 0.0, delta * float(engine.state["speed"]) / 1.35)
-		var circling: float = 1.0 if bool(v.get("hold", false)) and mode == "air" else 0.0
-		rec["orbit"] = move_toward(float(rec.get("orbit", 0.0)), circling, delta * 0.5 * maxf(1.0, float(engine.state["speed"])))
-		rec["orbit_at"] = float(rec.get("orbit_at", 0.0)) + delta * 0.9 * float(engine.state["speed"])
 	if rail:
 		# 만석 역 앞 신호에서 기다릴 때는 머리가 역 안쪽으로 파고들지 않게 역 진입 보정을 끈다
 		var hold_ahead: bool = false
@@ -721,6 +630,8 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 	col = (spec["color"] as Color).lerp(col, 0.12) if v["owner_id"] == "player" else col.darkened(0.25)
 	col = col.srgb_to_linear()
 	var along: float = half
+	var sea_pose: Array = []
+	var ship_beam: float = 1.0
 	var head_ci: int = 0 if lamp_dir == face else list.size() - 1
 	var head_sign: float = 1.0 if lamp_dir == face else -1.0
 	var tail_ci: int = list.size() - 1 if lamp_dir == face else 0
@@ -730,88 +641,50 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		var len: float = float(car[1]) * scale
 		var s: float = mid + float(face) * (along - len * 0.5)
 		along -= len
-		var front: Vector3
-		var back: Vector3
-		if mode == "sea" or mode == "air":
-			front = _point(route, lp, s + float(face) * len * 0.2, lane_side, mode, slot_of)
-			back = _point(route, lp, s - float(face) * len * 0.2, lane_side, mode, slot_of)
-		else:
-			front = _point(route, lp, s + float(face) * len * 0.34, lane_side, mode, slot_of)
-			back = _point(route, lp, s - float(face) * len * 0.34, lane_side, mode, slot_of)
-		var fwd: Vector3 = front - back
-		if fwd.length_squared() < 0.0001:
-			fwd = lp.ahead(s) * float(face)
-		fwd = fwd.normalized()
+		var fwd: Vector3
 		var up := Vector3.UP
-		var at: Vector3 = (front + back) * 0.5
+		var at: Vector3
 		if mode == "sea":
-			var roll: float = sin(_t * 0.8 + float(hash(v["id"]) % 60)) * 0.018
-			at.y += sin(_t * 0.7 + float(hash(v["id"]) % 60)) * 0.025
-			up = (Vector3.UP + fwd.cross(Vector3.UP) * roll).normalized()
+			var dims: Vector2 = SeaMotion.ship_dims(String(v["spec_id"]), float(car[1]), scale)
+			ship_beam = dims.y * 2.0
+			sea_pose = SeaMotion.update_ship(world, engine, v, route, lp, rec, mid, dims.x, dims.y, dir, delta, _dodge, _t)
+			at = sea_pose[0]
+			fwd = sea_pose[1]
+			up = sea_pose[2]
+			rec["speed"] = lerpf(float(rec["speed"]), float(sea_pose[3]), clampf(delta * 4.0, 0.0, 1.0))
+			SeaMotion.draw_crane_work(world, engine, v, route, rec, at, fwd, _t, col, far, _add)
 		elif mode == "air":
-			# 도는 쪽으로 기울인다
-			var bend: float = lp.ahead(s + 6.0).cross(lp.ahead(s - 6.0)).y
-			up = (Vector3.UP + fwd.cross(Vector3.UP) * clampf(-bend * 1.6 * float(face) * float(face), -0.55, 0.55)).normalized()
-		elif rail:
-			# 주행 진동과 굽은 길의 캔트
-			var cant: float = lp.ahead(s + 2.0).cross(lp.ahead(s - 2.0)).y
-			var sway: float = sin(s * 1.7 + float(ci)) * 0.0035 * clampf(float(rec["speed"]) / 8.0, 0.0, 1.0)
-			up = (Vector3.UP + lp.right(s) * (cant * 0.10 + sway)).normalized()
-		if mode == "road" and float(rec.get("turn", 0.0)) > 0.0:
-			# 끝 정류장에서 차를 돌린다: 건너편 차로까지 반원을 그린다
-			var u: float = smoothstep(0.0, 1.0, float(rec["turn"]))
-			var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * _lane_off(route, lp, clampf(s, 0.0, lp.length)) * float(dir)
-			at = hub + (at - hub).rotated(Vector3.UP, u * PI) - fwd * sin(u * PI) * 0.9
-			fwd = fwd.rotated(Vector3.UP, u * PI)
-		if mode == "sea":
-			var berthed: Array = _moor(route, lp, rec, mid, half, dir, at, fwd)
-			at = berthed[0]
-			fwd = berthed[1]
-			# 큰 배는 갑자기 꺾거나 옆으로 튀지 못한다
-			var pace_now: float = maxf(1.0, float(engine.state["speed"])) * delta
-			if rec.has("sea_yaw") and (rec["sea_at"] as Vector3).distance_to(at) < 8.0:
-				rec["sea_yaw"] = rotate_toward(float(rec["sea_yaw"]), atan2(fwd.x, fwd.z), pace_now * 1.2)
-				at = (rec["sea_at"] as Vector3).move_toward(at, pace_now * 16.0)
-			else:
-				rec["sea_yaw"] = atan2(fwd.x, fwd.z)
-			fwd = Vector3(sin(rec["sea_yaw"]), 0, cos(rec["sea_yaw"]))
-		if mode == "air":
-			# 땅에서는 기수를 한 번에 꺾지 않고 천천히 돌린다
-			var k: float = float(rec.get("park", 0.0))
-			var aim: float = atan2(fwd.x, fwd.z)
-			if k > 0.0 and rec.has("stand"):
-				var spot: Array = _stand(route["station_ids"][maxi(0, (route["stops"] as Array).find(i))], int(rec["stand"]))
-				if not spot.is_empty():
-					# 활주로를 따라 제 자리 앞까지 간 다음 옆으로 들어간다. 다른 비행기 앞을 가로지르지 않는다
-					var gap3: Vector3 = (spot[0] as Vector3) - at
-					var side3: Vector3 = (spot[1] as Vector3) * gap3.dot(spot[1])
-					at += (gap3 - side3) * smoothstep(0.0, 0.55, k) + side3 * smoothstep(0.45, 1.0, k)
-					if k > 0.45:
-						aim = atan2((spot[1] as Vector3).x, (spot[1] as Vector3).z)
-				rec["nose"] = rotate_toward(float(rec.get("nose", aim)), aim, delta * 3.4 * float(engine.state["speed"]))
-				fwd = Vector3(sin(rec["nose"]), 0, cos(rec["nose"]))
-			elif rec.has("nose") and absf(angle_difference(rec["nose"], aim)) > 0.02:
-				rec["nose"] = rotate_toward(float(rec["nose"]), aim, delta * 3.4 * float(engine.state["speed"]))
-				fwd = Vector3(sin(rec["nose"]) * Vector2(fwd.x, fwd.z).length(), fwd.y, cos(rec["nose"]) * Vector2(fwd.x, fwd.z).length()).normalized()
-			else:
-				rec["nose"] = aim
-			if float(rec["orbit"]) > 0.0:
-				# 차례를 기다리며 하늘에서 크게 맴돈다
-				var a: float = rec["orbit_at"]
-				var w: float = smoothstep(0.0, 1.0, float(rec["orbit"]))
-				at += (Vector3(cos(a), 0, sin(a)) * 9.0 + Vector3(0, 3.0, 0)) * w
-				fwd = fwd.lerp(Vector3(-sin(a), 0, cos(a)), w).normalized()
-				up = (Vector3.UP + Vector3(-cos(a), 0, -sin(a)) * 0.45 * w).normalized()
+			var air_pose: Array = AirMotion.update_plane(world, engine, v, route, lp, rec, float(rec["s"]), dir, delta, col, far, _add)
+			at = air_pose[0]
+			fwd = air_pose[1]
+			up = air_pose[2]
+		else:
+			var front: Vector3 = _point(route, lp, s + float(face) * len * 0.34, lane_side, mode, slot_of)
+			var back: Vector3 = _point(route, lp, s - float(face) * len * 0.34, lane_side, mode, slot_of)
+			fwd = front - back
+			if fwd.length_squared() < 0.0001:
+				fwd = lp.ahead(s) * float(face)
+			fwd = fwd.normalized()
+			at = (front + back) * 0.5
+			if rail:
+				# 주행 진동과 굽은 길의 캔트
+				var cant: float = lp.ahead(s + 2.0).cross(lp.ahead(s - 2.0)).y
+				var sway: float = sin(s * 1.7 + float(ci)) * 0.0035 * clampf(float(rec["speed"]) / 8.0, 0.0, 1.0)
+				up = (Vector3.UP + lp.right(s) * (cant * 0.10 + sway)).normalized()
+			if mode == "road" and float(rec.get("turn", 0.0)) > 0.0:
+				# 끝 정류장에서 차를 돌린다: 건너편 차로까지 반원을 그린다
+				var u: float = smoothstep(0.0, 1.0, float(rec["turn"]))
+				var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * _lane_off(route, lp, clampf(s, 0.0, lp.length)) * float(dir)
+				at = hub + (at - hub).rotated(Vector3.UP, u * PI) - fwd * sin(u * PI) * 0.9
+				fwd = fwd.rotated(Vector3.UP, u * PI)
 		var b := Basis.looking_at(-fwd if car.size() > 2 and car[2] else fwd, up) * Basis.from_scale(Vector3(scale, scale, scale * (float(car[3]) if car.size() > 3 else 1.0)))
 		var seen: float = float(rec["shown"])
 		if gate > 0.0:
 			seen = smoothstep(gate, gate + 3.0, absf(s - float(rec["yard"])))
 			if seen <= 0.0:
 				continue
-		if mode == "sea" and ci == 0:
-			rec["sea_at"] = at
-			rec["sea_fwd"] = fwd
 		if ci == 0:
+			rec["at"] = at
 			rec["pose"] = [at, fwd, up, len, float(TALL.get(mode, 0.9))]
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
@@ -829,8 +702,8 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 				_add_beacon("tail", at + fwd * (tail_sign * len * 0.51) + up * 0.42)
 		if ci == 0 and far < 210.0 and delta > 0.0:
 			_puff(rec, v, spec, at, fwd, up, scale, delta, far)
-	if mode == "sea" and far < 170.0:
-		_smoke.wake(v["id"], lp, float(rec["s"]), dir, float(rec["speed"]), total)
+	if mode == "sea" and not sea_pose.is_empty() and far < 190.0:
+		_smoke.wake_at(v["id"], sea_pose[0], sea_pose[1], float(sea_pose[3]), total, ship_beam)
 
 
 var _dodge: float = 0.0          # 지금 그리는 배가 오른쪽으로 더 비킨 거리
@@ -980,60 +853,7 @@ func _point(route: Dictionary, lp: LanePath, s: float, dir: float, mode: String,
 		p += lp.right(q) * world.tracks.side_at(route, lp, q, dir, slot_of)
 	elif mode == "road":
 		p += lp.right(q) * _lane_off(route, lp, q) * dir + Vector3(0, RoadView.LIFT, 0)
-	elif mode == "sea":
-		# 넓은 바다에서는 오른쪽으로 비켜 다닌다. 항구 앞 움직임은 _moor가 맡는다
-		p += lp.right(q) * (4.2 + _dodge) * dir * smoothstep(12.0, PIER, minf(q, lp.length - q))
-	elif mode == "air":
-		# 오는 비행기와 가는 비행기는 옆으로도 위아래로도 떨어져 난다
-		var d: float = minf(q, lp.length - q)
-		var out: float = smoothstep(14.0, 46.0, d)
-		p += lp.right(q) * 5.0 * dir * out + Vector3(0, (2.6 if dir > 0.0 else 0.0) * out, 0)
 	return p
-
-
-const PIER: float = 39.0             # 항구 앞에서 한 척만 드나드는 거리(화면 단위)
-const PIER_AT: Array = [-3.1, 3.1]   # 선석 둘은 부두 가운데에서 이만큼씩 떨어져 있다
-
-
-# 항구 앞바다. 어느 노선에서 오든 부두 앞 곧은 물길로 들어와 뱃머리를 대고, 떠날 때는 뒤로 물러 나와 넓은 데서 돈다
-func _moor(route: Dictionary, lp: LanePath, rec: Dictionary, mid: float, half: float, dir: int, at: Vector3, fwd: Vector3) -> Array:
-	var first: bool = mid < lp.length * 0.5
-	var d: float = mid if first else lp.length - mid
-	var w: float = 1.0 - smoothstep(minf(half + 10.0, PIER - 14.0), PIER, d)
-	if w <= 0.0:
-		return [at, fwd]
-	var st: Dictionary = engine._find_station(route["station_ids"][0 if first else -1])
-	if st.is_empty():
-		return [at, fwd]
-	var sea := Vector2i(0, -1)
-	for c: Vector2i in SmartPathfinder.DIRS:
-		var q: Vector2i = Vector2i(st["x"], st["y"]) + c
-		if world.on_map(Vector2(q)) and engine.tile_at(q)["terrain"] == "water":
-			sea = c
-	var out := Vector3(sea.x, 0, sea.y)
-	var there: Vector3 = world.tile_center(st["x"], st["y"]) + out * d + out.cross(Vector3.UP) * float(rec.get("slot", PIER_AT[0]))
-	there.y = at.y
-	var coming: bool = (dir < 0) == first
-	var go: Vector3 = -out if coming else out
-	var a: float = lerp_angle(atan2(fwd.x, fwd.z), atan2(go.x, go.z), w)
-	if not coming:
-		# 옆 선석에 댄 배와 부딪히지 않게 바깥쪽으로 뱃머리를 돌린다
-		var side: Vector3 = out.cross(Vector3.UP) * signf(float(rec.get("slot", PIER_AT[0])))
-		a += PI * signf(angle_difference(atan2(out.x, out.z), atan2(side.x, side.z))) * (1.0 - smoothstep(minf(half * 2.0 + 6.0, PIER - 14.0), PIER - 1.0, d))
-	return [at.lerp(there, w), Vector3(sin(a), 0, cos(a))]
-
-
-# 주기장 자리: 활주로에서 옆으로 나와 앞뒤로 나뉘어 선다. [자리, 기수 방향]
-func _stand(sid: String, k: int) -> Array:
-	var st: Dictionary = engine._find_station(sid)
-	if st.is_empty():
-		return []
-	var c: Vector3 = world.tile_center(st["x"], st["y"])
-	c.y = world.station_y(st) + 0.08
-	var v_way: bool = String(st.get("axis", "h")) == "v"
-	var out: Vector3 = Vector3.RIGHT if v_way else Vector3.BACK
-	var along: Vector3 = Vector3.BACK if v_way else Vector3.RIGHT
-	return [c + out * 4.4 + along * [0.0, -6.4, 6.4][clampi(k, 0, 2)], out]
 
 
 func _add(id: String, t: Transform3D, col: Color, seed_val: float, far: float, shown: float = 1.0) -> void:

@@ -20,6 +20,139 @@ const RELIEF_SLOPE_FLAT: float = 18000.0  # 평탄 전략(flat) 비탈 우회 �
 const RELIEF_TUNNEL_PEN: float = 14000.0  # balanced 전략 절벽 터널 추가 가중치
 const RELIEF_BRIDGE_PEN: float = 12000.0  # balanced 전략 협곡 다리 추가 가중치
 
+# 선박 반폭(칸 단위, 1칸 = 16m = 화면 4.0단위)과 해안 여유(0.5칸)
+const SHIP_HALF_BEAM: Dictionary = {
+	"sea_ferry_1": 0.30,
+	"sea_bulk_1": 0.35,
+	"sea_container_2": 0.45,
+	"sea_h2_5": 0.42
+}
+const SHIP_COAST_MARGIN: float = 0.50
+# 좁은 해협 통과에 필요한 최소 수로 중심~해안 거리(칸). 큰 배는 3칸 이상 넓은 물길만 통과한다
+const SHIP_MIN_CHANNEL: Dictionary = {
+	"sea_ferry_1": 0.80,
+	"sea_bulk_1": 0.85,
+	"sea_container_2": 1.25,
+	"sea_h2_5": 1.15
+}
+const SEA_DEFAULT_CLEAR: float = 0.80
+
+
+static func ship_half_beam(spec_id: String) -> float:
+	return float(SHIP_HALF_BEAM.get(spec_id, 0.30))
+
+
+# 배 반폭 + 0.5칸 해안 이격 거리(칸)
+static func ship_clearance(spec_id: String) -> float:
+	return ship_half_beam(spec_id) + SHIP_COAST_MARGIN
+
+
+static func ship_channel_need(spec_id: String) -> float:
+	return maxf(ship_clearance(spec_id), float(SHIP_MIN_CHANNEL.get(spec_id, SEA_DEFAULT_CLEAR)))
+
+
+# 물 칸마다 가장 가까운 육지(비-물 칸) 테두리까지의 유클리드 거리(칸).
+# 칸 (lx, ly)는 [lx-0.5, lx+0.5] × [ly-0.5, ly+0.5]를 덮는다.
+static func land_clearance_grid(state: Dictionary) -> PackedFloat32Array:
+	var w: int = int(state["width"])
+	var h: int = int(state["height"])
+	var tiles: Array = state["tiles"]
+	var dist := PackedFloat32Array()
+	dist.resize(w * h)
+	dist.fill(4.0)
+	var nearest := PackedInt32Array()
+	nearest.resize(w * h)
+	nearest.fill(-1)
+	var q: Array[int] = []
+	for i: int in range(w * h):
+		if tiles[i]["terrain"] != "water":
+			dist[i] = 0.0
+			nearest[i] = i
+			q.append(i)
+	var head: int = 0
+	var nbrs: Array[Vector2i] = [
+		Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)
+	]
+	while head < q.size():
+		var ci: int = q[head]
+		head += 1
+		var src: int = nearest[ci]
+		var sx: int = src % w
+		var sy: int = src / w
+		var cx: int = ci % w
+		var cy: int = ci / w
+		for d: Vector2i in nbrs:
+			var nx: int = cx + d.x
+			var ny: int = cy + d.y
+			if nx < 0 or ny < 0 or nx >= w or ny >= h:
+				continue
+			var ni: int = ny * w + nx
+			if dist[ni] == 0.0:
+				continue
+			var dx: float = maxf(0.0, absf(float(nx - sx)) - 0.5)
+			var dy: float = maxf(0.0, absf(float(ny - sy)) - 0.5)
+			var nd: float = sqrt(dx * dx + dy * dy)
+			if nd < dist[ni] - 0.0001 and nd < 3.6:
+				dist[ni] = nd
+				nearest[ni] = src
+				q.append(ni)
+	return dist
+
+
+# 임의의 실수 칸 좌표 p에서 가장 가까운 육지(비-물 칸) 테두리까지의 거리(칸)
+static func point_land_clearance(state: Dictionary, p: Vector2, search_r: int = 3) -> float:
+	var w: int = int(state["width"])
+	var h: int = int(state["height"])
+	var tiles: Array = state["tiles"]
+	var gx: int = roundi(p.x)
+	var gy: int = roundi(p.y)
+	var best: float = float(search_r) + 1.0
+	for dy: int in range(-search_r, search_r + 1):
+		var ty: int = gy + dy
+		if ty < 0 or ty >= h:
+			continue
+		for dx: int in range(-search_r, search_r + 1):
+			var tx: int = gx + dx
+			if tx < 0 or tx >= w:
+				continue
+			if tiles[ty * w + tx]["terrain"] != "water":
+				var ex: float = maxf(0.0, absf(p.x - float(tx)) - 0.5)
+				var ey: float = maxf(0.0, absf(p.y - float(ty)) - 0.5)
+				best = minf(best, sqrt(ex * ex + ey * ey))
+	return best
+
+
+# 바닷길 내부 구간의 최소 해안 이격 거리(항구 앞뒤 끝 칸 제외)
+static func sea_path_clearance(state: Dictionary, path: Array, end_skip: int = 2) -> float:
+	if path.size() <= end_skip * 2:
+		return 0.0
+	var worst: float = INF
+	for i: int in range(end_skip, path.size() - end_skip):
+		var p: Vector2 = path[i]
+		worst = minf(worst, point_land_clearance(state, p, 3))
+	return 0.0 if worst == INF else worst
+
+
+# 이 배가 이 바닷길의 가장 좁은 곳을 지나갈 수 있는가("좁은 곳은 작은 배만")
+static func ship_fits_sea_path(state: Dictionary, path: Array, spec_id: String) -> bool:
+	if path.size() < 2:
+		return false
+	var need: float = ship_channel_need(spec_id)
+	var skip: int = mini(2, maxi(0, (path.size() - 1) / 3))
+	return sea_path_clearance(state, path, skip) >= need - 0.02
+
+
+# 특정 선박 크기를 반영한 바닷길 찾기(큰 배는 좁은 해협을 피하거나 거부한다)
+static func find_sea_path_for_ship(
+	state: Dictionary,
+	from_pos: Vector2i,
+	to_pos: Vector2i,
+	company_id: String,
+	spec_id: String
+) -> Array[Vector2]:
+	return find_operational_path(state, "sea", from_pos, to_pos, company_id, ship_channel_need(spec_id))
+
 
 static func preview_build_path(
 	state: Dictionary,
@@ -361,7 +494,8 @@ static func find_operational_path(
 	mode: String,
 	from_pos: Vector2i,
 	to_pos: Vector2i,
-	company_id: String
+	company_id: String,
+	min_clearance: float = 0.0
 ) -> Array[Vector2]:
 	if mode == "air":
 		var dist: float = Vector2(from_pos).distance_to(Vector2(to_pos))
@@ -371,6 +505,21 @@ static func find_operational_path(
 			var u: float = float(i) / float(steps)
 			pts.append(Vector2(from_pos).lerp(Vector2(to_pos), u))
 		return pts
+
+	if mode == "sea" and (min_clearance > 0.0 or int(state["width"]) > 30):
+		var clear_grid: PackedFloat32Array = land_clearance_grid(state)
+		var strict: bool = min_clearance > 0.0
+		var req: float = min_clearance if strict else SEA_DEFAULT_CLEAR
+		# 2칸 폭 해협에서는 인접 물 칸과 합쳐 중심 이격이 1.0칸까지 나오므로, 격자 탐색은 (req - 0.5)로 거르고
+		# 경로 보정(_refine_sea_path)에서 수로 한가운데로 밀어 실제 이격 >= req를 맞춘다.
+		var grid_min: float = maxf(0.49, req - 0.50) if req <= 1.0 else (req - 0.10)
+		var found: Array[Vector2] = _find_sea_astar(state, from_pos, to_pos, company_id, clear_grid, grid_min, req, strict)
+		if found.is_empty() and not strict:
+			# 일반 노선 생성 시 넓은 수로가 전혀 없으면 소형 선박용 좁은 수로로 폴백
+			found = _find_sea_astar(state, from_pos, to_pos, company_id, clear_grid, 0.45, SEA_DEFAULT_CLEAR, false)
+		if not found.is_empty():
+			return _refine_sea_path(state, found, req)
+		return []
 
 	var w: int = state["width"]
 	var h: int = state["height"]
@@ -410,18 +559,130 @@ static func find_operational_path(
 			var step_cost: float = 5.0 if tile["damaged"] else (0.85 if mode == "rail" and int(tile["rail_level"]) >= 2 else 1.0)
 			if (mode == "rail" and tile.get("fast_rail", false)) or (mode == "road" and tile.get("fast_road", false)):
 				step_cost *= 0.62
-			if mode == "sea" and w > 60 and ni != goal:
-				# 뱃머리가 땅에 걸치지 않게 물가에서 떨어져 다닌다
-				for s: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-					var q: Vector2i = nxt + s
-					if _in_bounds(q, w, h) and tiles[q.y * w + q.x]["terrain"] != "water":
-						step_cost += 0.9
 			var tent: float = g[ci] + step_cost
 			if tent < g[ni]:
 				came[ni] = ci
 				g[ni] = tent
 				heap.push(tent + (0.62 if mode in ["rail", "road"] else 0.85) * float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)), ni)
 	return []
+
+
+# 해안 이격 거리와 수로 폭을 지키는 바닷길 A* 탐색
+static func _find_sea_astar(
+	state: Dictionary,
+	from_pos: Vector2i,
+	to_pos: Vector2i,
+	company_id: String,
+	clear_grid: PackedFloat32Array,
+	grid_min: float,
+	req_clear: float,
+	strict: bool
+) -> Array[Vector2]:
+	var w: int = int(state["width"])
+	var h: int = int(state["height"])
+	var tiles: Array = state["tiles"]
+	var came := PackedInt32Array()
+	came.resize(w * h)
+	came.fill(-1)
+	var g := PackedFloat64Array()
+	g.resize(w * h)
+	g.fill(INF)
+	var done := PackedByteArray()
+	done.resize(w * h)
+	var heap := OpenHeap.new()
+	var start: int = from_pos.y * w + from_pos.x
+	var goal: int = to_pos.y * w + to_pos.x
+	g[start] = 0.0
+	heap.push(0.0, start)
+	while not heap.is_empty():
+		var ci: int = heap.pop()
+		if done[ci] == 1:
+			continue
+		done[ci] = 1
+		if ci == goal:
+			var res: Array[Vector2] = []
+			for p: Vector2i in _unwind(came, ci, w):
+				res.append(Vector2(p))
+			return res
+		var cur := Vector2i(ci % w, ci / w)
+		for d: Vector2i in DIRS:
+			var nxt: Vector2i = cur + d
+			if not _in_bounds(nxt, w, h):
+				continue
+			var ni: int = nxt.y * w + nxt.x
+			if done[ni] == 1:
+				continue
+			var tile: Dictionary = tiles[ni]
+			if ni != goal and not _can_traverse(state, tile, "sea", company_id):
+				continue
+			var near_end: bool = absi(nxt.x - from_pos.x) + absi(nxt.y - from_pos.y) <= 2 or absi(nxt.x - to_pos.x) + absi(nxt.y - to_pos.y) <= 2
+			var c_dist: float = clear_grid[ni]
+			if ni != goal and not near_end:
+				# 1칸 폭 수로(양옆이 모두 육지)인지 확인: 배 반폭 + 0.5칸을 확보할 수 없다
+				var blocked_x: bool = (nxt.x - 1 < 0 or tiles[nxt.y * w + (nxt.x - 1)]["terrain"] != "water") and (nxt.x + 1 >= w or tiles[nxt.y * w + (nxt.x + 1)]["terrain"] != "water")
+				var blocked_y: bool = (nxt.y - 1 < 0 or tiles[(nxt.y - 1) * w + nxt.x]["terrain"] != "water") and (nxt.y + 1 >= h or tiles[(nxt.y + 1) * w + nxt.x]["terrain"] != "water")
+				if blocked_x or blocked_y:
+					continue
+				if c_dist < grid_min:
+					continue
+				if strict and req_clear > 1.0:
+					# 큰 배는 3칸 이상 넓은 수로만: 8이웃 중 하나라도 육지이면 통과 불가
+					if c_dist < req_clear - 0.05:
+						continue
+			var step_cost: float = 1.0
+			if ni != goal and not near_end:
+				if c_dist < req_clear + 0.8:
+					step_cost += (req_clear + 0.8 - c_dist) * 4.5
+				if came[ci] >= 0 and ci - came[ci] != d.y * w + d.x:
+					step_cost += 0.35   # 불필요한 지그재그 억제 -> 큰 반경으로 매끄럽게 항해
+			var tent: float = g[ci] + step_cost
+			if tent < g[ni]:
+				came[ni] = ci
+				g[ni] = tent
+				heap.push(tent + 0.95 * float(absi(to_pos.x - nxt.x) + absi(to_pos.y - nxt.y)), ni)
+	return []
+
+
+# 해안 가까이 붙은 중간 바닷길 점을 육지 반대쪽 열린 물로 살짝 밀어, 배 반폭 + 0.5칸 여유를 보장한다
+static func _refine_sea_path(state: Dictionary, pts: Array[Vector2], req_clear: float) -> Array[Vector2]:
+	var n: int = pts.size()
+	if n < 5:
+		return pts
+	var w: int = int(state["width"])
+	var h: int = int(state["height"])
+	var tiles: Array = state["tiles"]
+	var out: Array[Vector2] = pts.duplicate()
+	var margin: float = req_clear + 0.06
+	for _pass: int in range(3):
+		for i: int in range(2, n - 2):
+			var p: Vector2 = out[i]
+			var push := Vector2.ZERO
+			var gx: int = roundi(p.x)
+			var gy: int = roundi(p.y)
+			for dy: int in range(-2, 3):
+				var ty: int = gy + dy
+				if ty < 0 or ty >= h:
+					continue
+				for dx: int in range(-2, 3):
+					var tx: int = gx + dx
+					if tx < 0 or tx >= w:
+						continue
+					if tiles[ty * w + tx]["terrain"] != "water":
+						var clamped := Vector2(clampf(p.x, float(tx) - 0.5, float(tx) + 0.5), clampf(p.y, float(ty) - 0.5, float(ty) + 0.5))
+						var diff: Vector2 = p - clamped
+						var d: float = diff.length()
+						if d < margin:
+							var dir: Vector2 = diff / d if d > 0.001 else (p - Vector2(tx, ty)).normalized()
+							if dir == Vector2.ZERO:
+								dir = Vector2.RIGHT
+							push += dir * (margin - d)
+			if push.length_squared() > 0.0001:
+				var cand: Vector2 = p + push.limit_length(0.45)
+				cand.x = clampf(cand.x, 1.0, float(w - 2))
+				cand.y = clampf(cand.y, 1.0, float(h - 2))
+				if tiles[roundi(cand.y) * w + roundi(cand.x)]["terrain"] == "water":
+					out[i] = cand
+	return out
 
 
 static func _unwind(came: PackedInt32Array, at: int, w: int) -> Array[Vector2i]:
