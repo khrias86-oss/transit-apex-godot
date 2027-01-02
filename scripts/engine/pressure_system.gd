@@ -29,6 +29,13 @@ const OVERHEAD_PER_VEHICLE: float = 120.0
 const OVERHEAD_EXPONENT: float = 0.5
 const OVERHEAD_REV_CAP: float = 0.12
 
+const FUND_WORTH_RATIO: float = 0.25
+const FUND_COOLDOWN_MONTHS: int = 18
+const FUND_GLOBAL_GAP_MONTHS: int = 3
+const FUND_PCT_PER_LEVEL: float = 0.12
+const FUND_PCT_MAX: float = 0.15
+const FUND_PLAYER_STAKE_LIMIT: int = 50
+
 const SHARE_MONTHS: int = 3
 
 
@@ -54,12 +61,13 @@ static func active_level(eng: TycoonEngine) -> float:
 	return float(eng.state.get("pressure", 0.0))
 
 
-# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 관리비·포화·경쟁 지표를 갱신한다.
+# 달이 바뀔 때 세기를 새로 계산해 state["pressure"]에 두고, 관리비·포화·투자 유치·경쟁 지표를 갱신한다.
 static func on_month(eng: TycoonEngine) -> void:
 	var lvl: float = level(eng)
 	eng.state["pressure"] = lvl
 	_apply_overhead(eng, lvl)
 	_roll_glut(eng, lvl)
+	_roll_funding(eng, lvl)
 	_roll_share(eng)
 	_roll_lead(eng)
 
@@ -178,6 +186,55 @@ static func _apply_overhead(eng: TycoonEngine, lvl: float) -> void:
 	var worth_log: Array = me.get("worth_history", [])
 	if not worth_log.is_empty():
 		worth_log[worth_log.size() - 1] = eng.get_valuation(me)
+
+
+# 뒤처진 경쟁사의 투자 유치. 세기 > 0일 때 플레이어 가치 25% 미만인 회사에 18개월 쿨다운·석 달 1사 제한으로 현금을 지원한다.
+static func _roll_funding(eng: TycoonEngine, lvl: float) -> void:
+	if lvl <= 0.0:
+		return
+	var me: Dictionary = eng.get_player()
+	if me.is_empty() or not bool(me.get("active", false)):
+		return
+	var player_worth: int = eng.get_valuation(me)
+	if player_worth <= 0:
+		return
+	var mem: Dictionary = _mem(eng, false)
+	var now_month: int = Ext.month_no(eng)
+	if mem.has("fund_last_month") and now_month - int(mem["fund_last_month"]) < FUND_GLOBAL_GAP_MONTHS:
+		return
+	var fund_at: Dictionary = mem.get("fund_at", {})
+	var cutoff: float = float(player_worth) * FUND_WORTH_RATIO
+	var pick: Dictionary = {}
+	var pick_worth: int = 0
+	for c: Dictionary in _living_rivals(eng):
+		var cid: String = String(c["id"])
+		# 플레이어가 절반 넘게 지분을 가진 회사는 인수 직전 상태이므로 지원하지 않는다
+		if int((c.get("shareholders", {}) as Dictionary).get("player", 0)) > FUND_PLAYER_STAKE_LIMIT:
+			continue
+		if fund_at.has(cid) and now_month - int(fund_at[cid]) < FUND_COOLDOWN_MONTHS:
+			continue
+		var rworth: int = eng.get_valuation(c)
+		if float(rworth) >= cutoff:
+			continue
+		if pick.is_empty() or rworth < pick_worth or (rworth == pick_worth and cid < String(pick["id"])):
+			pick = c
+			pick_worth = rworth
+	if pick.is_empty():
+		return
+	var pct: float = minf(FUND_PCT_MAX, FUND_PCT_PER_LEVEL * lvl)
+	var amount: int = roundi(float(player_worth) * pct)
+	if amount <= 0:
+		return
+	pick["cash"] = int(pick["cash"]) + amount
+	pick["credit_rating"] = FinanceSystem.credit_rating(eng, pick)
+	var worth_log: Array = pick.get("worth_history", [])
+	if not worth_log.is_empty():
+		worth_log[worth_log.size() - 1] = eng.get_valuation(pick)
+	var wmem: Dictionary = _mem(eng, true)
+	wmem["fund_last_month"] = now_month
+	var wfund_at: Dictionary = wmem.get_or_add("fund_at", {})
+	wfund_at[String(pick["id"])] = now_month
+	eng._push_news("NEWS_RIVAL_FUNDED", ["@" + String(pick["name"])], "rival")
 
 
 # 플레이어가 화물을 내릴 때 이번 달 해당 곳·화물의 배달량을 누적한다.
