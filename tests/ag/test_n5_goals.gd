@@ -167,13 +167,13 @@ func test_lead_streak_reset_on_behind_save_reload_and_carry() -> void:
 func test_carry_raised_share_and_lead_caps() -> void:
 	var eng := _make_engine({"ai_count": 2})
 	var m09: Dictionary = Campaign.find("m09")
-	var m16: Dictionary = Campaign.find("m16")
+	var m17: Dictionary = Campaign.find("m17")
 
-	# share: 지금 값 20 < 목표 40 -> 목표 40 유지
+	# share: 지금 값 20 < 목표 55 -> 목표 55 유지
 	eng.state["share"] = 20
 	var g_low: Array = Carry.raised(eng, m09).filter(func(x: Array) -> bool: return x[0] == "share")
 	assert_eq(g_low.size(), 1)
-	assert_eq(int(g_low[0][1]), 40, "share 지금+5가 목표보다 작으면 목표 40")
+	assert_eq(int(g_low[0][1]), 55, "share 지금+5가 목표보다 작으면 목표 55")
 
 	# share: 지금 값 55 -> 55 + 5 = 60
 	eng.state["share"] = 55
@@ -187,24 +187,25 @@ func test_carry_raised_share_and_lead_caps() -> void:
 
 	# lead: 지금 20개월 1등 중이어도 목표 12 그대로
 	eng.state["lead"] = 20
-	var g_lead: Array = Carry.raised(eng, m16).filter(func(x: Array) -> bool: return x[0] == "lead")
+	var g_lead: Array = Carry.raised(eng, m17).filter(func(x: Array) -> bool: return x[0] == "lead")
 	assert_eq(g_lead.size(), 1)
 	assert_eq(int(g_lead[0][1]), 12, "lead는 목표 그대로 12")
 
 	# lead: 기본 목표가 24를 넘으면 최대 24로 제한
-	var custom_m: Dictionary = m16.duplicate(true)
+	var custom_m: Dictionary = m17.duplicate(true)
 	custom_m["goals"] = [["lead", 30]]
 	var g_lead_cap: Array = Carry.raised(eng, custom_m)
 	assert_eq(int(g_lead_cap[0][1]), 24, "lead 이어 가기 상한 24")
 
 
 func test_campaign_targets_worth_max_and_bilingual_goal_texts() -> void:
-	# N5(3) 바뀐 임무 목표 확인
-	assert_eq(Campaign.find("m09")["goals"][2], ["share", 40])
+	# N5/N7 임무 목표 확인
+	assert_eq(Campaign.find("m09")["goals"][2], ["share", 55])
 	assert_eq(Campaign.find("m10")["goals"][2], ["net_month", 500000])
 	assert_eq(Campaign.find("m11")["goals"][2], ["net_month", 700000])
-	assert_eq(Campaign.find("m13")["goals"][2], ["share", 50])
-	assert_eq(Campaign.find("m16")["goals"][2], ["lead", 12])
+	assert_eq(Campaign.find("m13")["goals"][2], ["share", 60])
+	assert_eq(Campaign.find("m16")["goals"][2], ["share", 60])
+	assert_eq(Campaign.find("m17")["goals"][2], ["lead", 12])
 
 	# N5(5) WORTH_MAX 8000000 확인
 	assert_almost_eq(PressureSystem.WORTH_MAX, 8000000.0, 0.001)
