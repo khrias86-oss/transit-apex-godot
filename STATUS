@@ -1,0 +1,23 @@
+0606fbe0bb5d07a8da7b4d3e6516197695fc4b59
+관문 불합격: old road 겹침 27 (기록 /tmp/gate)
+42MB
+/tmp/gate/move.log:LOG isle 겹침 veh_209 veh_206 f1320 자리 (107, 33) 옆 0.09 앞뒤 2.32 상태 loading i12 d-1 loading i22 d-1
+/tmp/gate/move.log:LOG isle 겹침 veh_192 veh_190 f2730 자리 (122, 63) 옆 0.74 앞뒤 4.40 상태 loading i80 d-1 loading i80 d-1
+/tmp/gate/move.log:LOG isle 겹침 veh_170 veh_155 f3750 자리 (58, 64) 옆 6.01 앞뒤 9.65 상태 moving i190 d1 moving i46 d-1
+/tmp/gate/move.log:LOG isle 차량 31대 겹침 { "road": 1, "air": 1, "sea": 1 } / 잰 횟수 180, 사라짐 { "rail": 7 }
+/tmp/gate/move.log:LOG old 겹침 veh_195 veh_175 f60 자리 (21, 92) 옆 1.08 앞뒤 0.77 상태 moving i0 d1 moving i0 d1
+/tmp/gate/move.log:LOG old 겹침 veh_206 veh_187 f60 자리 (14, 28) 옆 0.43 앞뒤 0.31 상태 moving i0 d1 moving i0 d1
+/tmp/gate/move.log:LOG old 겹침 veh_219 veh_188 f60 자리 (24, 39) 옆 0.33 앞뒤 0.52 상태 moving i35 d-1 moving i21 d-1
+/tmp/gate/move.log:LOG old 겹침 veh_160 veh_155 f180 자리 (68, 76) 옆 0.52 앞뒤 0.31 상태 moving i0 d1 moving i8 d1
+/tmp/gate/move.log:LOG old 겹침 veh_194 veh_176 f600 자리 (21, 92) 옆 0.15 앞뒤 0.55 상태 moving i1 d-1 loading i0 d1
+/tmp/gate/move.log:LOG old 겹침 veh_183 veh_181 f690 자리 (42, 93) 옆 0.30 앞뒤 1.66 상태 loading i0 d1 moving i0 d1
+/tmp/gate/move.log:LOG old 겹침 veh_207 veh_190 f1200 자리 (15, 28) 옆 0.68 앞뒤 1.38 상태 loading i0 d1 moving i1 d1
+/tmp/gate/move.log:LOG old 겹침 veh_212 veh_210 f1890 자리 (33, 95) 옆 0.44 앞뒤 1.12 상태 loading i36 d-1 moving i36 d-1
+/tmp/gate/move.log:LOG old 겹침 veh_207 veh_205 f2520 자리 (23, 12) 옆 0.30 앞뒤 1.60 상태 loading i25 d-1 moving i25 d-1
+/tmp/gate/move.log:LOG old 겹침 veh_190 veh_188 f2880 자리 (14, 28) 옆 0.30 앞뒤 1.66 상태 loading i0 d1 moving i0 d1
+/tmp/gate/move.log:LOG old 겹침 veh_193 veh_176 f3270 자리 (21, 92) 옆 0.30 앞뒤 1.36 상태 loading i0 d1 moving i1 d-1
+/tmp/gate/move.log:LOG old 겹침 veh_213 veh_182 f3330 자리 (33, 94) 옆 0.23 앞뒤 1.53 상태 loading i36 d-1 moving i9 d1
+/tmp/gate/move.log:LOG old 겹침 veh_193 veh_176 f3510 자리 (21, 92) 옆 0.84 앞뒤 0.62 상태 moving i0 d1 loading i0 d1
+/tmp/gate/move.log:LOG old 겹침 veh_158 veh_155 f4950 자리 (85, 85) 옆 0.56 앞뒤 1.26 상태 moving i27 d-1 loading i27 d-1
+/tmp/gate/move.log:LOG old 겹침 veh_158 veh_155 f5010 자리 (85, 86) 옆 0.00 앞뒤 3.71 상태 moving i25 d-1 loading i27 d-1
+/tmp/gate/move.log:LOG old 차량 36대 겹침 { "road": 27, "rail": 3 } / 잰 횟수 180, 사라짐 { "rail": 12 }
