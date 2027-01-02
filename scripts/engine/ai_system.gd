@@ -6,8 +6,8 @@ extends RefCounted
 const LEVELS: Dictionary = {
 	"passive": {"every": 260, "pool": 10, "payback": 60.0, "lines": 4, "lend": false},
 	"balanced": {"every": 170, "pool": 5, "payback": 40.0, "lines": 7, "lend": false},
-	"aggressive": {"every": 110, "pool": 3, "payback": 34.0, "lines": 11, "lend": true},
-	"cutthroat": {"every": 70, "pool": 1, "payback": 30.0, "lines": 16, "lend": true}
+	"aggressive": {"every": 110, "pool": 3, "payback": 34.0, "lines": 18, "lend": true},
+	"cutthroat": {"every": 70, "pool": 1, "payback": 30.0, "lines": 28, "lend": true}
 }
 
 

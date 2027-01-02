@@ -85,7 +85,7 @@ static func _sync_rivals(eng: TycoonEngine, m: Dictionary) -> void:
 		var start_cash: int = _rival_start_cash(eng, chapter, player_worth)
 		var rival: Dictionary = eng.make_company(ai_id, String(preset["name"]), preset["color"], false, String(preset["persona"]), target_diff, start_cash)
 		eng.state["companies"].append(rival)
-		_seed_rival_lines(eng, rival, chapter)
+		seed_rival_lines(eng, rival, chapter)
 		eng._push_news("NEWS_RIVAL_ENTERED", ["@" + String(rival["name"])], "corporate")
 
 
@@ -135,7 +135,7 @@ static func _route_count(eng: TycoonEngine, cid: String) -> int:
 
 
 # 새 경쟁사가 들어오자마자 AiSystem의 노선 개설 경로로 2~3개 노선을 갖게 한다. 지을 곳이 없으면 돈만 갖고 남는다.
-static func _seed_rival_lines(eng: TycoonEngine, rival: Dictionary, chapter: int) -> void:
+static func seed_rival_lines(eng: TycoonEngine, rival: Dictionary, chapter: int) -> void:
 	var base_level: Dictionary = AiSystem.LEVELS.get(String(rival["difficulty"]), AiSystem.LEVELS["balanced"])
 	# 초기 설립 시에는 공짜 돈을 주지 않고 정상 대출 한도까지만 활용해 2~3개 노선을 확보한다
 	var seed_level: Dictionary = base_level.merged({"lend": true}, true)

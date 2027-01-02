@@ -12,6 +12,15 @@ static func begin(eng: TycoonEngine) -> void:
 	eng.state["mission"] = {"id": m["id"], "done": [], "medal": "", "months": 0}
 	eng.get_player()["cash"] = int(int(m["cash"]) * Perks.mult(eng, "player", "start_cash"))
 	apply_rules(eng, m)
+	# 3장부터는 새로 시작하는 임무에서도 경쟁사가 장별 비율 자금과 초기 노선을 갖추고 출발한다
+	var chapter: int = int(m.get("chapter", 1))
+	if chapter >= 3:
+		var ratio: float = Carry.RIVAL_RATIO[clampi(chapter - 1, 0, Carry.RIVAL_RATIO.size() - 1)]
+		var start_cash: int = roundi(float(m["cash"]) * ratio) + 200000
+		for c: Dictionary in eng.state["companies"]:
+			if not bool(c.get("is_human", false)) and bool(c.get("active", false)):
+				c["cash"] = start_cash
+				Carry.seed_rival_lines(eng, c, chapter)
 
 
 static func apply_rules(eng: TycoonEngine, m: Dictionary) -> void:
