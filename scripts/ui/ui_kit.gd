@@ -79,6 +79,7 @@ const RAD_XL: int = 16
 
 const TOUCH: int = 44
 const TOUCH_LG: int = 48
+const DRAG_SLOP: float = 8.0                             # 이보다 멀리 움직이면 누름이 아니라 끌기로 보고 취소한다
 
 # ===== 글자 크기 토큰 (5단계, 전 항목 14pt 이상) =====
 # 1. Display/Number 22B  2. Title 18B  3. Subhead/Head 16B  4. BodyStrong/Strong 14B  5. Body/Dim 14M
@@ -207,6 +208,7 @@ static func theme() -> Theme:
 			sb.content_margin_top = SP_1
 			sb.content_margin_bottom = SP_1
 		th.set_constant("v_separation", v, 0)
+		th.set_constant("h_separation", v, SP_1)
 		th.set_constant("icon_max_width", v, 20)
 	th.set_color("font_hover_color", "Rail", TEXT)
 	th.set_color("font_pressed_color", "Rail", TEXT)
@@ -344,14 +346,34 @@ static func button(text: String, on_press: Callable, variation: String = "", ico
 	var min_h: int = TOUCH_LG if variation == "Primary" else TOUCH
 	b.custom_minimum_size = Vector2(TOUCH, min_h)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	# 손가락·마우스가 8px 넘게 움직이면 끌기로 보고 누름을 취소한다(모든 창의 단추 공통)
+	var drag_state: Dictionary = {"down": false, "from": Vector2.ZERO, "moved": false}
 	# PC에서는 키보드 Tab 초점을 지원하되, 마우스·터치 클릭 뒤에는 잔류 초점 테두리를 남기지 않는다
 	if OS.has_feature("mobile"):
 		b.focus_mode = Control.FOCUS_NONE
 	else:
 		b.focus_mode = Control.FOCUS_ALL
-		b.gui_input.connect(func(e: InputEvent) -> void:
-			if e is InputEventMouseButton and not e.pressed and b.has_focus():
-				_drop_focus.call_deferred(b))
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				drag_state["down"] = true
+				drag_state["from"] = e.global_position
+				drag_state["moved"] = false
+			else:
+				var from_let_go: bool = e.global_position.x < -500.0
+				if bool(drag_state["moved"]) and not from_let_go:
+					b.accept_event()
+				drag_state["down"] = false
+				if not from_let_go:
+					drag_state["moved"] = false
+				if not OS.has_feature("mobile") and b.has_focus():
+					_drop_focus.call_deferred(b)
+		elif e is InputEventMouseMotion and bool(drag_state["down"]) and not bool(drag_state["moved"]):
+			if e.global_position.distance_to(drag_state["from"]) > DRAG_SLOP:
+				drag_state["moved"] = true
+				drag_state["down"] = false
+				if b.is_inside_tree() and b.get_viewport() != null:
+					let_go(b.get_viewport()))
 	if expand and text != "":
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -361,30 +383,40 @@ static func button(text: String, on_press: Callable, variation: String = "", ico
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if expand:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.pressed.connect(on_press)
+	b.pressed.connect(func() -> void:
+		if bool(drag_state["moved"]):
+			drag_state["moved"] = false
+			return
+		on_press.call())
 	return b
 
 
-# 눌리던 단추를 누르지 않은 것으로 되돌린다. 화면 밖에서 뗀 것으로 친다
+# 눌리던 단추를 누르지 않은 것으로 되돌린다. 먼저 화면 밖으로 옮겨 hover를 푼 뒤 뗀 것으로 친다
 static func _drop_focus(c: Control) -> void:
 	if is_instance_valid(c) and c.is_inside_tree() and c.has_focus():
 		c.release_focus()
 
 
 static func let_go(view: Viewport) -> void:
+	var far := Vector2(-900, -900)
+	var mv := InputEventMouseMotion.new()
+	mv.device = InputEvent.DEVICE_ID_EMULATION
+	mv.position = far
+	mv.global_position = far
+	view.push_input(mv, true)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.device = InputEvent.DEVICE_ID_EMULATION
-	up.position = Vector2(-900, -900)
-	up.global_position = up.position
+	up.position = far
+	up.global_position = far
 	view.push_input(up, true)
 
 
-# 단추가 아닌 상자를 눌렀을 때. 누른 자리에서 떼야 누른 것으로 친다(끌다가 뗀 것은 아니다).
+# 단추가 아닌 상자를 눌렀을 때. 누른 자리에서 8px 이내로 떼야 누른 것으로 친다(끌다가 뗀 것은 취소).
 # 1프레임 안에 올림·누름 시각 반응을 주어 투명 상자도 눌렸는지 바로 알게 한다.
 static func on_tap(c: Control, act: Callable) -> void:
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var state: Dictionary = {"down": false, "hover": false, "base_sb": null, "had_override": false}
+	var state: Dictionary = {"down": false, "hover": false, "moved": false, "from": Vector2.ZERO, "base_sb": null, "had_override": false}
 	var paint: Callable = func() -> void:
 		if not is_instance_valid(c):
 			return
@@ -415,15 +447,25 @@ static func on_tap(c: Control, act: Callable) -> void:
 		state["down"] = false
 		paint.call())
 	c.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseMotion:
+			if bool(state["down"]) and e.global_position.distance_to(state["from"]) > DRAG_SLOP:
+				state["down"] = false
+				state["moved"] = true
+				paint.call()
+			return
 		if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
 			return
 		var inside: bool = Rect2(Vector2.ZERO, c.size).has_point(e.position)
 		if e.pressed and inside:
 			state["down"] = true
+			state["moved"] = false
+			state["from"] = e.global_position
 			paint.call()
 		elif not e.pressed:
-			var fire: bool = bool(state["down"]) and inside
+			var within: bool = e.global_position.distance_to(state["from"]) <= DRAG_SLOP
+			var fire: bool = bool(state["down"]) and not bool(state["moved"]) and inside and within
 			state["down"] = false
+			state["moved"] = false
 			paint.call()
 			if fire:
 				act.call())

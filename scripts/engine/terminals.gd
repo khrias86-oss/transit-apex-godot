@@ -5,14 +5,15 @@ extends RefCounted
 # 짐을 다루는 동안에는 저마다 다른 자리(주기장, 선석)에 선다. 그래서 서로 겹치지 않는다.
 #  v["lane"]: 지금 활주로(물길)를 쓰는 역, v["berth"]: 선 자리(-1이면 없음), v["ready"]: 떠날 채비를 마치고 기다린 틱
 
-const ZONE: Dictionary = {"air": 10.0, "sea": 10.0}     # 한 대만 들어가는 구간(칸)
+const ZONE: Dictionary = {"air": 8.0, "sea": 10.0}      # 한 대만 들어가는 구간(칸)
 const GAP: Dictionary = {"air": 6.0, "sea": 6.5}        # 밖에서 기다리는 간격(칸)
 const BERTHS: int = 3                                   # 공항 주기장. 항구는 PIERS
 const PIERS: int = 2
-const TAXI: int = 20                                    # 주기장 밀어내기 → 유도로 → 활주로 끝 정지 틱
+const TAXI: int = 14                                    # 주기장 밀어내기 → 유도로 → 활주로 끝 정지 틱
 const SHIP_REF_LEN: float = 46.0                        # 기준 선박 길이(페리 46m). 길수록 천천히 가감속하고 크게 돈다
-const AIR_APPROACH_SPEED: float = 0.44                  # 최종 진입~착지 속도 비율
-const AIR_TAKEOFF_ZONE: float = 3.2                     # 이륙 가속 활주 구간(칸)
+const AIR_APPROACH_SPEED: float = 0.82                  # 최종 진입~착지 속도 비율
+const AIR_APPROACH_ZONE: float = 5.0                    # 최종 진입 감속 구간(칸)
+const AIR_TAKEOFF_ZONE: float = 2.0                     # 이륙 가속 활주 구간(칸)
 
 
 static func applies(v: Dictionary) -> bool:
@@ -122,7 +123,7 @@ static func _free_berth(book: Dictionary, mode: String) -> int:
 
 
 const STAND_OFF: Dictionary = {"air": 0.0, "sea": 4.0}  # 기다리는 배는 돌아 나오는 배에 닿지 않게 더 떨어져 선다
-const HARBOUR: float = 0.72                             # 항구 앞에서는 천천히 드나든다
+const HARBOUR: float = 0.80                             # 항구 앞에서는 천천히 드나든다
 
 
 # 달리는 비행기와 배의 빠르기 위끝.
@@ -140,11 +141,11 @@ static func limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, books: Di
 		# 이륙 가속 구간: 활주로 끝에서 멈췄다가 부드럽게 가속해 뜬다
 		if dist_from < AIR_TAKEOFF_ZONE:
 			var t_u: float = clampf(dist_from / AIR_TAKEOFF_ZONE, 0.0, 1.0)
-			cap = minf(cap, top * lerpf(0.28, 1.0, t_u))
+			cap = minf(cap, top * lerpf(0.75, 1.0, t_u))
 			v["air_phase"] = "takeoff"
 		# 최종 3도 진입·착지 감속 구간
-		elif dist_to < z:
-			var a_u: float = clampf(dist_to / maxf(0.1, z), 0.0, 1.0)
+		elif dist_to < minf(AIR_APPROACH_ZONE, z):
+			var a_u: float = clampf(dist_to / maxf(0.1, minf(AIR_APPROACH_ZONE, z)), 0.0, 1.0)
 			cap = minf(cap, top * lerpf(AIR_APPROACH_SPEED, 1.0, a_u))
 			v["air_phase"] = "approach"
 		else:
@@ -153,12 +154,12 @@ static func limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, books: Di
 
 	# 배: 길이에 반비례하는 가감속 계수를 적용해 큰 배일수록 묵직하게 움직인다
 	var mult: float = ship_inertia_mult(v)
-	v["accel"] = mult * 0.48
-	var slow: float = top * HARBOUR * lerpf(0.75, 1.0, mult)
-	var brake_eff: float = Balance.BRAKE * 0.42 * mult
+	v["accel"] = lerpf(0.68, 1.0, mult)
+	var slow: float = top * HARBOUR * lerpf(0.92, 1.0, mult)
+	var brake_eff: float = Balance.BRAKE * lerpf(0.78, 1.0, mult)
 	if dist_from < z:
 		var out_u: float = clampf(dist_from / maxf(0.5, z), 0.0, 1.0)
-		cap = minf(cap, lerpf(slow * 0.55, top, out_u))
+		cap = minf(cap, lerpf(slow, top, out_u))
 	cap = minf(cap, sqrt(slow * slow + 2.0 * brake_eff * maxf(0.0, dist_to - z)))
 	# 앞쪽 바닷길이 크게 꺾이면 선박 길이에 맞춰 속도를 미리 줄인다
 	var turn_cap: float = _sea_turn_cap(v, route, mult)
@@ -181,10 +182,10 @@ static func _sea_turn_cap(v: Dictionary, route: Dictionary, mult: float) -> floa
 	if d0.length_squared() < 0.01 or d1.length_squared() < 0.01:
 		return INF
 	var dot_val: float = clampf(d0.normalized().dot(d1.normalized()), -1.0, 1.0)
-	if dot_val > 0.92:
+	if dot_val > 0.85:
 		return INF
-	var sharp: float = clampf((0.92 - dot_val) / 0.92, 0.0, 1.0)
-	return float(v["speed"]) * lerpf(1.0, 0.52 + 0.18 * mult, sharp)
+	var sharp: float = clampf((0.85 - dot_val) / 0.85, 0.0, 1.0)
+	return float(v["speed"]) * lerpf(1.0, 0.86 + 0.10 * mult, sharp)
 
 
 # 허락을 받지 못하면 구간 밖에서 줄을 서서 멈춘다
@@ -221,7 +222,7 @@ static func _wait_limit(eng: TycoonEngine, v: Dictionary, route: Dictionary, boo
 		gap_step = maxf(gap_step, ship_length_m(v) / 16.0 + 2.0)
 	var gap: float = left - z - float(STAND_OFF[v["mode"]]) - float(rank) * minf(gap_step, maxf(1.0, (float((route["path"] as Array).size()) - z * 2.0) / 8.0))
 	v["hold"] = gap < 1.2
-	var brake_eff: float = Balance.BRAKE * (0.45 * ship_inertia_mult(v) if v["mode"] == "sea" else 1.0)
+	var brake_eff: float = Balance.BRAKE * (lerpf(0.78, 1.0, ship_inertia_mult(v)) if v["mode"] == "sea" else 1.0)
 	return sqrt(2.0 * brake_eff * maxf(0.0, gap)) * 0.8
 
 

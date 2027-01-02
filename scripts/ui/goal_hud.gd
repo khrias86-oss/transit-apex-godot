@@ -120,11 +120,20 @@ static func guide_step(hud: HudController, delta: float) -> void:
 	var s: Vector2 = hud.get_viewport().get_visible_rect().size
 	var m: Vector4 = hud._margins()
 	if hud._portrait:
-		# 세로 화면에서는 아래 단추 바로 위에 둔다. 가운데 지도를 가리지 않고 엄지에서도 가깝다
-		hud._coach.size = Vector2(s.x - m.x - m.z, 0)
-		hud._coach.position = Vector2(m.x, s.y - m.w - hud._dock - float(UiKit.SP_2) - hud._coach.size.y)
+		# 세로 화면에서는 아래 단추 바로 위에 둔다. 첫 프레임에도 최소 높이를 써서 메뉴 막대를 덮지 않는다
+		var coach_w: float = maxf(180.0, s.x - m.x - m.z)
+		hud._coach.custom_minimum_size.x = coach_w
+		hud._coach.size = Vector2(coach_w, 0.0)
+		hud._coach.reset_size()
+		var coach_h: float = maxf(hud._coach.size.y, hud._coach.get_combined_minimum_size().y)
+		var rail_top: float = hud._rail_box.position.y if hud._rail_box.visible else (s.y - m.w - hud._dock)
+		hud._coach.position = Vector2(m.x, maxf(m.y, rail_top - float(UiKit.SP_2) - coach_h))
 	else:
-		hud._coach.size = Vector2(minf(340.0, s.x - m.x - m.z), 0)
+		var right_limit: float = (hud._rail_box.position.x - float(UiKit.SP_2)) if hud._rail_box.visible else (s.x - m.z)
+		var coach_w: float = minf(340.0, maxf(180.0, right_limit - m.x))
+		hud._coach.custom_minimum_size.x = coach_w
+		hud._coach.size = Vector2(coach_w, 0.0)
+		hud._coach.reset_size()
 		hud._coach.position = Vector2(m.x, (hud._goal.position.y + hud._goal.size.y + float(UiKit.SP_2)) if hud._goal.visible else m.y + 60.0)
 	hud._map_btn.visible = not (hud._portrait and (hud._coach.visible or hud._plan.visible or hud._panel.visible)) and not hud._drive.visible and not hud.title.visible
 	var still: bool = bool(Options.read("still"))
