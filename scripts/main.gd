@@ -14,6 +14,7 @@ const MAX_TICKS_PER_FRAME: int = 12  # 이보다 밀리면 남은 시간을 버�
 @onready var audio_mgr: AudioManager = $AudioManager
 
 const MAP_SIDE: int = 150
+const VEHICLE_TAP_RADIUS: float = float(UiKit.TOUCH)  # 달리는 차량을 누를 때 손가락 크기(44pt) 반지름
 
 var engine: TycoonEngine
 var _accum: float = 0.0
@@ -33,6 +34,7 @@ var _drag_via: int = -1
 var _quote: Dictionary = {}
 var _speed_before_drive: int = 1
 var _guide_from := Vector3.ZERO
+var _last_tap_pos := Vector2.INF
 var cloud := Cloud.new()
 
 
@@ -502,6 +504,14 @@ func _set_line_mode(mode: String) -> void:
 		hud.show_hint(tr("UI_PICK_A"))
 
 
+func _input(event: InputEvent) -> void:
+	# 달리는 차량을 화면 거리(44pt)로 고르기 위해 마지막 손가락·클릭 자리를 기억한다
+	if event is InputEventScreenTouch:
+		_last_tap_pos = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_last_tap_pos = event.position
+
+
 func _on_tile(tile: Vector2i) -> void:
 	hud.close_panel()
 	if tool == "line" or tool.begins_with("track:"):
@@ -516,6 +526,7 @@ func _on_tile(tile: Vector2i) -> void:
 		_bulldoze(tile)
 	else:
 		_inspect(tile)
+	_last_tap_pos = Vector2.INF
 
 
 func _bulldoze(tile: Vector2i) -> void:
@@ -669,12 +680,33 @@ func _inspect(tile: Vector2i) -> void:
 			hud.hide_plan()
 
 
-# 누른 곳 가까이에서 달리는 차량. 긴 열차는 몸통 어디를 눌러도 된다
+# 누른 곳 가까이에서 달리는 차량. 화면에서 손가락 크기(44pt) 반지름 안이면 집는다
 func _vehicle_at(tile: Vector2i) -> Dictionary:
+	var on_station: bool = engine.tile_at(tile)["station_id"] != ""
 	var best: Dictionary = {}
+	var cam: Camera3D = camera_rig.camera if camera_rig != null else null
+	if cam != null and _last_tap_pos.is_finite():
+		var near_px: float = VEHICLE_TAP_RADIUS
+		for v: Dictionary in engine.state["vehicles"]:
+			if on_station and v["state"] == "loading":
+				continue
+			var d_px: float = INF
+			if vehicle_manager != null:
+				var vis_pos: Vector3 = vehicle_manager.position_of(v["id"])
+				if vis_pos != Vector3.INF and not cam.is_position_behind(vis_pos):
+					d_px = minf(d_px, cam.unproject_position(vis_pos).distance_to(_last_tap_pos))
+			if world_builder != null:
+				var grid_pos: Vector3 = world_builder.grid_to_world(float(v["x"]), float(v["y"]))
+				if not cam.is_position_behind(grid_pos):
+					d_px = minf(d_px, cam.unproject_position(grid_pos).distance_to(_last_tap_pos))
+			if d_px <= near_px:
+				near_px = d_px
+				best = v
+		if not best.is_empty():
+			return best
 	var near: float = 1.3
 	for v: Dictionary in engine.state["vehicles"]:
-		if engine.tile_at(tile)["station_id"] != "" and v["state"] == "loading":
+		if on_station and v["state"] == "loading":
 			continue
 		var d: float = Vector2(float(v["x"]), float(v["y"])).distance_to(Vector2(tile))
 		if d < near:

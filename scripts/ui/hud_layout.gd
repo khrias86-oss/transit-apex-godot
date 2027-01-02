@@ -247,9 +247,11 @@ static func build_overlays(hud: HudController) -> void:
 	hud._modal.add_child(hud._modal_margin)
 	hud._root.add_child(hud._modal)
 	hud._coach = PanelContainer.new()
-	hud._coach.z_index = 14
+	# 안내 말풍선은 지도(0) 위, 메뉴 레일(5) 아래에 두어 메뉴 터치를 절대 가로채지 않게 한다
+	hud._coach.z_index = 4
 	hud._coach.visible = false
 	hud._root.add_child(hud._coach)
+	hud._root.move_child(hud._coach, hud._rail_box.get_index())
 	hud.paper = Newspaper.new()
 	hud.paper.z_index = 18
 	hud._root.add_child(hud.paper)
@@ -343,16 +345,21 @@ static func apply(hud: HudController) -> void:
 	hud._rail_line.vertical = not hud._portrait
 	var rw: float = rail_width(s)
 	var avail_h: float = s.y - m.y - m.w - 8.0
-	var compact_rail: bool = not hud._portrait and avail_h < 336.0
+	# 낮은 가로 화면(예: 760x360)에서는 아이콘과 글자를 한 줄로 놓아 5개 단추가 안전 영역 안에 다 들게 한다
+	var compact_rail: bool = not hud._portrait and avail_h < 380.0
 	var narrow_dock: bool = hud._portrait and s.x < 420.0
 	var rail_gap: int = UiKit.SP_2
 	hud._rail_line.add_theme_constant_override("separation", rail_gap)
 	var land_h: float = clampf(floorf((avail_h - float(rail_gap) * 4.0) / 5.0), float(UiKit.TOUCH), 56.0 if s.x >= 900.0 else 52.0)
 	for k: String in hud._rail_btns:
 		var b: Button = hud._rail_btns[k]
-		b.text = rail_label(k, narrow_dock)
+		b.text = rail_label(k, narrow_dock or compact_rail)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if compact_rail else HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if compact_rail else VERTICAL_ALIGNMENT_TOP
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if compact_rail else HORIZONTAL_ALIGNMENT_CENTER
 		b.custom_minimum_size = Vector2(0.0 if hud._portrait else rw - 8.0, float(UiKit.TOUCH_LG) if hud._portrait else land_h)
 		b.add_theme_constant_override("icon_max_width", 16 if compact_rail else 20)
+		b.add_theme_constant_override("h_separation", UiKit.SP_1)
 		b.size_flags_vertical = Control.SIZE_FILL if hud._portrait else Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 	hud._panel_grip.visible = hud._portrait
