@@ -66,6 +66,49 @@ static func quote_double(eng: TycoonEngine, route: Dictionary) -> Dictionary:
 
 # ===== 교행지: 외길 가운데 두 열차가 비켜 갈 수 있게 놓는 짧은 복선 =====
 const LOOP_GAP: int = 3          # 교행지끼리, 또 역과 떨어져야 하는 칸 수
+const PASSING_COST_RATE: float = 0.35  # 교행선 추가 비용은 전체 복선화 비용의 35%
+
+
+# 선로 목록에서 역·계획 칸을 뺀 외길(단선) 칸 수
+static func single_track_count(eng: TycoonEngine, tiles: Array) -> int:
+	var seen: Dictionary = {}
+	var count: int = 0
+	for raw: Variant in tiles:
+		var p := Vector2i(raw)
+		if seen.has(p):
+			continue
+		seen[p] = true
+		var t: Dictionary = eng.tile_at(p)
+		if t["station_id"] == "" and not t.has("plan") and int(t["rail_level"]) < 2:
+			count += 1
+	return count
+
+
+# 교행선(자동) 선택 시 선로 길이에 맞춰 놓을 교행지 개수
+static func passing_loop_count(single_tiles: int, room: int) -> int:
+	var min_run: int = room + 2 + LOOP_GAP * 2
+	if single_tiles < min_run:
+		return 0
+	var unit_len: float = float(maxi(room + 2, 6))
+	return clampi(roundi(float(single_tiles) * PASSING_COST_RATE / unit_len), 1, 6)
+
+
+# 교행선 추가 건설비: 기본 교행선 구간은 전체 복선화 비용의 35%를 기준으로 셈한다
+static func passing_extra_cost(eng: TycoonEngine, cid: String, track_tiles: Array, loop_tiles: Array, loop_count: int, room: int) -> int:
+	if loop_tiles.is_empty():
+		return 0
+	var perk: float = Perks.mult(eng, cid, "build")
+	var single_n: int = single_track_count(eng, track_tiles)
+	var double_extra: float = float(single_n * int(GameData.COSTS["rail_double"])) * perk
+	if double_extra <= 0.0:
+		return 0
+	var base_n: int = maxi(1, passing_loop_count(single_n, room))
+	var base_cost: float = double_extra * PASSING_COST_RATE
+	if loop_count <= base_n:
+		return int(round(base_cost))
+	# 기본 교행선보다 교행지를 더 늘린 경우 비례해 올리되 전체 복선화 비용의 85%를 넘지 않는다
+	var scaled: float = base_cost * float(loop_count) / float(base_n)
+	return int(round(minf(double_extra * 0.85, scaled)))
 
 
 # 길 위에 교행지 n곳을 고르게 놓을 칸들. room: 열차가 차지하는 칸. 놓을 자리가 모자라면 되는 만큼만 돌려준다
