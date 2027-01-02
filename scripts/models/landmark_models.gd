@@ -1137,10 +1137,10 @@ static func _market_hall_a(lod: int) -> MeshKit:
 					var tx: float = -0.84 + (float(st) + 0.5) * 0.56
 					k.paint(aw_col if st % 2 == 0 else CREAM_STONE, 0.78, 0.0, 0.16)
 					var sk2: Transform3D = k.xf
-					k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(tx, -0.20, -0.45))
+					k.xf = k.xf * Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(tx, -0.20, -0.45))
 					k.box(Vector3(0.55, 0.07, 1.00), Vector3.ZERO, 0.0)
 					k.xf = sk2
-					k.box(Vector3(0.55, 0.18, 0.05), Vector3(tx, -0.47, -0.88), 0.0)
+					k.box(Vector3(0.55, 0.18, 0.05), Vector3(tx, -0.47, -0.90), 0.0)
 				# 시장 앞 나무 진열 상자(노점 분위기)
 				k.wood(B.TIMBER_WARM)
 				k.box(Vector3(0.75, 0.48, 0.55), Vector3(-0.42, -2.42, -0.40), 0.0)
@@ -1677,9 +1677,9 @@ static func _museum_a(lod: int) -> MeshKit:
 		k.paint(dark_frame, 0.34, 0.80, 0.14)
 		for ri: int in range(9):
 			k.cyl(0.03, 1.05, Vector3(-3.0 + float(ri) * 0.75, base_y + 5.05, -3.55), "y", 6)
-		# 미술관 정원 조경수 2그루 (후면 코너에 배치해 기울어진 건축 실루엣과 조화)
-		B.tree_organic(k, Vector3(-6.1, base_y, 5.8), 5.6, 1.45, 7611, B.FOLIAGE_A, B.FOLIAGE_B)
-		B.tree_organic(k, Vector3(6.1, base_y, 5.8), 5.2, 1.40, 7612, B.FOLIAGE_B, B.FOLIAGE_A)
+		# 미술관 정원 조경수 2그루 (기울어진 덩어리와 간섭 없는 후면 우측 개방 공간에 배치)
+		B.tree_organic(k, Vector3(2.4, base_y, 6.45), 4.6, 1.15, 7611, B.FOLIAGE_A, B.FOLIAGE_B)
+		B.tree_organic(k, Vector3(6.1, base_y, 5.95), 5.2, 1.25, 7612, B.FOLIAGE_B, B.FOLIAGE_A)
 		# 아트리움 입구 지붕 측면 미세 루버 핀 14개
 		k.paint(dark_frame, 0.34, 0.80, 0.14)
 		for fi: int in range(14):
@@ -1791,10 +1791,18 @@ static func _fire_station_a(lod: int) -> MeshKit:
 				B.window_unit(k, Vector3(sx * (body_w * 0.5), base_y + 2.35, wz), ry, 1.25, 1.95, CREAM_STONE, true, 0, Color(0, 0, 0, 0), true)
 
 	# 3) 2층 소방대원 대기실·지휘실 (적벽돌 + 깊은 석회암 창틀 + 전면 중앙 석재 방패 문장)
+	# 후면(+Z)·우측(+X)은 우측 뒤 호스 건조탑과 겹치지 않는 구간만 개별 창으로 배치한다.
 	B.facade_block(k, Vector2(0.0, body_z), body_w, body_d, base_y + g_h, 1, u_h, 5, 3, B.BRICK_RED, 0.82, 0.36, CREAM_STONE, 7701, {
 		"recess": 0.24, "pier_w": 0.62, "corner_w": 0.84, "sill_h": 0.82, "head_h": 0.48,
-		"max_win_w": 1.32, "lit_ratio": 0.74
+		"max_win_w": 1.32, "lit_ratio": 0.74, "sides": [0, 2]
 	})
+	if lod < 2:
+		var u_wy: float = base_y + g_h + 2.02
+		var back_z: float = body_z + body_d * 0.5
+		for wx: float in [-4.65, -2.45, -0.25, 1.95]:
+			B.window_unit(k, Vector3(wx, u_wy, back_z), PI, 1.25, 2.05, CREAM_STONE, wx < 0.5, 0, Color(0, 0, 0, 0), true)
+		for wz: float in [-1.0, 1.45]:
+			B.window_unit(k, Vector3(body_w * 0.5, u_wy, wz), -PI * 0.5, 1.25, 2.05, CREAM_STONE, wz < 0.5, 0, Color(0, 0, 0, 0), true)
 	# 전면 2층 창 위 석재 처마 돌림띠 + 계단식 중앙 파라펫 + 붉은 방패 문장
 	B.cornice(k, 0.0, body_z, body_w, body_d, roof_y, 0.48, CREAM_STONE, 0.36, true)
 	B.flat_roof_parapet(k, 0.0, body_z, body_w, body_d, roof_y + 0.48, 0.88, B.BRICK_RED, CREAM_STONE, B.ROOF_TAR)
@@ -2064,9 +2072,10 @@ static func _cinema_a(lod: int) -> MeshKit:
 		elif si % 3 == 1:
 			k.cyl(0.54, 0.84, Vector3(0.0, sy, bl_z), "x", 12 if lod == 0 else 6)
 		else:
-			k.box(Vector3(0.84, 0.24, 1.32), Vector3(0.0, sy + 0.28, bl_z), 0.0)
-			k.box(Vector3(0.84, 0.24, 1.32), Vector3(0.0, sy - 0.28, bl_z), 0.0)
-			k.box(Vector3(0.84, 0.72, 0.24), Vector3(0.0, sy, bl_z), 0.0)
+			# 글자가 아닌 순수 아르데코 3단 계단형 수평 네온 도형 바
+			k.box(Vector3(0.84, 0.16, 0.62), Vector3(0.0, sy + 0.32, bl_z), 0.0)
+			k.box(Vector3(0.84, 0.20, 1.36), Vector3(0.0, sy, bl_z), 0.0)
+			k.box(Vector3(0.84, 0.16, 0.62), Vector3(0.0, sy - 0.32, bl_z), 0.0)
 	# 세로 네온 간판 꼭대기 아르데코 별/피니얼 크라운
 	var tip_y: float = bl_y0 + bl_h
 	k.paint(GOLD_TRIM, 0.30, 0.82, 0.12)
