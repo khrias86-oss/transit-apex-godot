@@ -8,8 +8,8 @@ say() { echo "$(date +%H:%M) 공개 $ID: $*"; }
 fail() { say "멈춤 - $1"; { echo "$1"; [ -n "$2" ] && echo "$2"; } > "$F"; exit 1; }
 up() { git -C "$1" -c credential.helper= -c credential.helper="!$HOME/local_bin/gh auth git-credential" push -q origin "$2"; }
 SITE=https://khrias86-oss.github.io/transit-apex-godot
-SHA=$(git -C "$N" rev-parse HEAD)
-up "$N" "+HEAD:refs/heads/release" || fail "release 가지를 올리지 못함"
+SHA=$(git -C "$N" rev-parse "${SRC:-HEAD}")   # SRC=커밋: 그 커밋까지만 공개
+up "$N" "+$SHA:refs/heads/release" || fail "release 가지를 올리지 못함"
 say "빌드 기다림 ${SHA:0:7}"
 for _ in $(seq 1 160); do
   sleep 30; git fetch -q origin "+web-build:refs/remotes/origin/web-build" 2>/dev/null

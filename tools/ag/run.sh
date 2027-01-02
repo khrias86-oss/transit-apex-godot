@@ -9,7 +9,7 @@ cd "$ROOT" || exit 1
 [ -f "docs/plan/cards/$ID.md" ] || { echo "카드가 없다: $ID"; exit 2; }
 # 앞 카드들이 모인 ag-next가 있으면 거기서 시작한다
 BASE="$(git rev-parse -q --verify refs/heads/ag-next || git rev-parse HEAD)"
-if [ -d "$WT" ]; then git -C "$WT" switch "ag-$ID" 2>/dev/null || git -C "$WT" switch -c "ag-$ID" "$BASE"; else git worktree add -B "ag-$ID" "$WT" "$BASE"; fi || exit 3
+if [ -d "$WT" ]; then [ "$(git -C "$WT" branch --show-current)" = "ag-$ID" ] || git -C "$WT" switch "ag-$ID" 2>/dev/null || git -C "$WT" switch -c "ag-$ID" "$BASE"; else git worktree add -B "ag-$ID" "$WT" "$BASE"; fi || exit 3
 cd "$WT" || exit 1
 RULE="셸 명령은 tools/ag/settings.json의 allow에 있는 것만 쓴다. 파일 읽기와 수정은 전용 도구로 한다. python, awk, curl은 쓸 수 없다. tools/ag/env.sh가 git과 Godot 경로를 이미 맞춰 두었다."
 ask() { agy -p "$1" --settings "$ROOT/tools/ag/settings.json" --mode accept-edits --output-format json --print-timeout "${LIMIT:-40m}" ${MODEL:+--model "$MODEL"} ${2:+--conversation "$2"} >"$OUT/$ID.json" 2>>"$OUT/$ID.err" </dev/null; }
