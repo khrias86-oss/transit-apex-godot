@@ -37,6 +37,7 @@ const PROVIDERS: Array = [
 	"res://scripts/models/harbor_props.gd",
 	"res://scripts/models/town_props.gd",
 	"res://scripts/models/regional_models.gd",
+	"res://scripts/models/logo_models.gd",
 ]
 
 const INDEX: String = "res://assets/models/index.res"
