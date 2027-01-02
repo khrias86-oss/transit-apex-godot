@@ -37,3 +37,21 @@ N4 gemini-4-neon-high 60m
 N5 gemini-4-neon-high 60m
 N6 gemini-4-neon-high 60m
 N7 gemini-4-neon-high 60m
+# 2027-01-02 10:03 사용자 지시: 충전됨. 한꺼번에 맡기고 공개까지 저절로
+A1 gemini-4-neon-high 120m
+A2 gemini-4-neon-high 120m
+REL1 gemini-4-carbon-high 90m A1,A2,N7
+B1 gemini-4-neon-high 150m A2
+B7 gemini-4-neon-high 100m N7
+B8 gemini-4-neon-high 120m A2
+B3 gemini-4-neon-high 180m B1,N7
+B4 gemini-4-neon-high 150m B3,A1
+B5 gemini-4-neon-high 150m B3
+B6 gemini-4-neon-high 150m B3,B7
+B2 gemini-4-neon-high 120m B1,B5
+B9 gemini-4-neon-high 120m B2,B5,B6
+REL2 gemini-4-carbon-high 90m B4,B9
+B10 gemini-4-neon-high 120m B8,B9
+B12 gemini-4-neon-high 150m B9,B4
+B11 gemini-4-neon-high 100m REL2
+REL3 gemini-4-carbon-high 90m B10,B11,B12
