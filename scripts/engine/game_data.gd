@@ -123,6 +123,9 @@ const TILE_METERS: float = 16.0
 # 덤프트럭과 탱크로리가 나르는 짐
 const BULK: Array[String] = ["coal", "iron", "stone", "silicon", "lithium", "grain", "cement", "regolith", "ice"]
 const LIQUID: Array[String] = ["crude_oil", "fuel", "hydrogen", "oxygen"]
+# 자동차 운반선과 항공 특송이 나르는 짐(B5)
+const AUTO_CARGO: Array[String] = ["evs", "machinery", "goods", "containers"]
+const AIR_HIGH_CARGO: Array[String] = ["passengers", "mail", "semiconductors", "pharma", "ecommerce"]
 
 const VEHICLES: Array[Dictionary] = [
 	# RAIL
@@ -142,16 +145,25 @@ const VEHICLES: Array[Dictionary] = [
 	{"id": "road_dump_3", "name": "Titan Dump Truck", "mode": "road", "era": 3, "cost": 98000, "run": 3100, "speed": 1.30, "cap": 104, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 10.5, "kw": 420, "carries": "bulk", "look": "truck", "max_kmh": 75, "color": Color("#d08a1c"), "accent": Color("#22262a")},
 	{"id": "bus_ev_4", "name": "Volt City Bus", "mode": "road", "era": 4, "cost": 72000, "run": 2100, "speed": 1.3, "cap": 96, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 18.0, "kw": 300, "carries": "pax", "look": "bus", "max_kmh": 75, "color": Color("#2a8f6d"), "accent": Color("#eef6f1")},
 	{"id": "road_ev_4", "name": "Autonomous EV Semi", "mode": "road", "era": 4, "cost": 130000, "run": 2600, "speed": 1.91, "cap": 84, "cars": 2, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 16.5, "kw": 500, "carries": "freight", "look": "truck", "max_kmh": 110, "color": Color("#2c8f70"), "accent": Color("#edf5f0")},
-	# SEA
-	{"id": "sea_ferry_1", "name": "Harbor Ferry", "mode": "sea", "era": 1, "cost": 78400, "run": 1600, "speed": 1.47, "cap": 100, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 46.0, "kw": 1200, "carries": "pax", "look": "ferry", "max_kmh": 34, "color": Color("#f1efe8"), "accent": Color("#1d4e79")},
-	{"id": "sea_bulk_1", "name": "Canal Bulk Carrier", "mode": "sea", "era": 1, "cost": 106000, "run": 2100, "speed": 1.22, "cap": 150, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 78.0, "kw": 1800, "carries": "freight", "look": "ship", "max_kmh": 28, "color": Color("#3c4a57"), "accent": Color("#b5522b")},
-	{"id": "sea_container_2", "name": "Titan Container Ship", "mode": "sea", "era": 2, "cost": 236000, "run": 4000, "speed": 1.81, "cap": 280, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 120.0, "kw": 9000, "carries": "freight", "look": "ship", "max_kmh": 42, "color": Color("#164a6e"), "accent": Color("#c58a2c")},
-	{"id": "sea_h2_5", "name": "Zero-Carbon H2 Carrier", "mode": "sea", "era": 5, "cost": 392000, "run": 3900, "speed": 2.42, "cap": 390, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 120.0, "kw": 12000, "carries": "freight", "look": "ship", "max_kmh": 56, "color": Color("#1c7382"), "accent": Color("#cfe9ea")},
+	# SEA (port_level: 1 연안 부두, 2 심수·크레인 항구, 3 메가 컨테이너 항구)
+	{"id": "sea_ferry_1", "name": "Harbor Ferry", "mode": "sea", "era": 1, "port_level": 1, "cost": 78400, "run": 1600, "speed": 1.47, "cap": 100, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 46.0, "kw": 1200, "carries": "pax", "look": "ferry", "max_kmh": 34, "color": Color("#f1efe8"), "accent": Color("#1d4e79")},
+	{"id": "sea_bulk_1", "name": "Canal Bulk Carrier", "mode": "sea", "era": 1, "port_level": 1, "cost": 106000, "run": 2100, "speed": 1.22, "cap": 150, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 78.0, "kw": 1800, "carries": "freight", "look": "ship", "max_kmh": 28, "color": Color("#3c4a57"), "accent": Color("#b5522b")},
+	{"id": "sea_container_2", "name": "Titan Container Ship", "mode": "sea", "era": 2, "port_level": 1, "cost": 236000, "run": 4000, "speed": 1.81, "cap": 280, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 120.0, "kw": 9000, "carries": "freight", "look": "ship", "max_kmh": 42, "color": Color("#164a6e"), "accent": Color("#c58a2c")},
+	{"id": "sea_bulk_2", "name": "Ocean Bulk 600", "mode": "sea", "era": 2, "port_level": 2, "cost": 2200000, "run": 22000, "speed": 0.96, "cap": 600, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 180.0, "kw": 12500, "carries": "bulk", "look": "ship", "max_kmh": 25, "color": Color("#4a3728"), "accent": Color("#c77b30")},
+	{"id": "sea_tanker_2", "name": "Meridian Supertanker", "mode": "sea", "era": 2, "port_level": 2, "cost": 2900000, "run": 28000, "speed": 0.90, "cap": 900, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 210.0, "kw": 18000, "carries": "liquid", "look": "ship", "max_kmh": 23, "color": Color("#5c1f1a"), "accent": Color("#e0a63b")},
+	{"id": "sea_liner_2", "name": "Ocean Crown Liner", "mode": "sea", "era": 2, "port_level": 2, "cost": 2600000, "run": 30000, "speed": 1.32, "cap": 800, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 190.0, "kw": 22000, "carries": "pax", "look": "ferry", "max_kmh": 38, "color": Color("#f3f1ea"), "accent": Color("#1d4e79")},
+	{"id": "sea_box_2", "name": "Horizon Box 1200", "mode": "sea", "era": 2, "port_level": 2, "cost": 3600000, "run": 34000, "speed": 1.16, "cap": 1200, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 200.0, "kw": 26000, "carries": "freight", "look": "ship", "max_kmh": 32, "color": Color("#164a6e"), "accent": Color("#d98b2b")},
+	{"id": "sea_car_3", "name": "Pacific Auto Carrier", "mode": "sea", "era": 3, "port_level": 2, "cost": 3900000, "run": 36000, "speed": 1.24, "cap": 1000, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 195.0, "kw": 24000, "carries": "auto", "look": "ship", "max_kmh": 34, "color": Color("#e6edf2"), "accent": Color("#1e5b88")},
+	{"id": "sea_box_3", "name": "Megabox Carrier 2400", "mode": "sea", "era": 3, "port_level": 3, "cost": 5600000, "run": 52000, "speed": 1.10, "cap": 2400, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 260.0, "kw": 48000, "carries": "freight", "look": "ship", "max_kmh": 30, "color": Color("#123c5c"), "accent": Color("#e09f2d")},
+	{"id": "sea_box_4", "name": "Sovereign Ultra 4800", "mode": "sea", "era": 4, "port_level": 3, "cost": 7400000, "run": 74000, "speed": 1.04, "cap": 4800, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 310.0, "kw": 68000, "carries": "freight", "look": "ship", "max_kmh": 28, "color": Color("#0e5464"), "accent": Color("#e8b848")},
+	{"id": "sea_h2_5", "name": "Zero-Carbon H2 Carrier", "mode": "sea", "era": 5, "port_level": 1, "clean_fuel": true, "cost": 392000, "run": 3900, "speed": 2.42, "cap": 390, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 120.0, "kw": 12000, "carries": "freight", "look": "ship", "max_kmh": 56, "color": Color("#1c7382"), "accent": Color("#cfe9ea")},
 	# AIR
 	{"id": "air_prop_1", "name": "Pioneer Twin Prop", "mode": "air", "era": 1, "cost": 160000, "run": 14000, "speed": 4.6, "cap": 28, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 20.0, "kw": 1800, "carries": "pax", "look": "plane", "max_kmh": 310, "color": Color("#dfe3e6"), "accent": Color("#9b2c2c")},
 	{"id": "air_jet_2", "name": "Skylark Jetliner", "mode": "air", "era": 2, "cost": 340000, "run": 30000, "speed": 6.4, "cap": 68, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 38.0, "kw": 0, "carries": "pax", "look": "plane", "max_kmh": 820, "color": Color("#f3f5f7"), "accent": Color("#1d6ea5")},
+	{"id": "air_wide_3", "name": "Stratojet Widebody", "mode": "air", "era": 3, "cost": 680000, "run": 46000, "speed": 6.9, "cap": 140, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 68.0, "kw": 0, "carries": "pax", "look": "plane", "max_kmh": 910, "color": Color("#f6f8fa"), "accent": Color("#134b8a")},
 	{"id": "air_cargo_3", "name": "Whaleback Freighter", "mode": "air", "era": 3, "cost": 520000, "run": 36000, "speed": 6.6, "cap": 110, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 56.0, "kw": 0, "carries": "freight", "look": "plane", "max_kmh": 860, "color": Color("#33404d"), "accent": Color("#5fa8c9")},
-	{"id": "air_drone_5", "name": "Hybrid VTOL Airliner", "mode": "air", "era": 5, "cost": 680000, "run": 44000, "speed": 7.2, "cap": 150, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 40.0, "kw": 0, "carries": "all", "look": "plane", "max_kmh": 900, "color": Color("#2b8c9e"), "accent": Color("#eef4f6")},
+	{"id": "air_express_4", "name": "AeroExpress Jet", "mode": "air", "era": 4, "cost": 740000, "run": 48000, "speed": 7.4, "cap": 95, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 54.0, "kw": 0, "carries": "air_high", "look": "plane", "max_kmh": 940, "color": Color("#1e3a5f"), "accent": Color("#f0b429")},
+	{"id": "air_drone_5", "name": "Hybrid VTOL Airliner", "mode": "air", "era": 5, "clean_fuel": true, "cost": 680000, "run": 44000, "speed": 7.2, "cap": 150, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 40.0, "kw": 0, "carries": "all", "look": "plane", "max_kmh": 900, "color": Color("#2b8c9e"), "accent": Color("#eef4f6")},
 	# 달과 화성
 	{"id": "space_tram_5", "name": "Dustline Pressure Train", "mode": "rail", "era": 5, "cost": 360000, "run": 7000, "speed": 3.6, "cap": 110, "cars": 4, "cars_min": 1, "cars_max": 8, "car_m": 16.0, "loco_m": 18.0, "kw": 4200, "carries": "all", "look": "space", "max_kmh": 210, "color": Color("#d9dde0"), "accent": Color("#e08a2c"), "world": "space"},
 	{"id": "space_rover_5", "name": "Six-Wheel Hauler", "mode": "road", "era": 5, "cost": 150000, "run": 5200, "speed": 1.1, "cap": 36, "cars": 1, "cars_min": 1, "cars_max": 1, "car_m": 0.0, "loco_m": 11.0, "kw": 300, "carries": "all", "look": "rover", "max_kmh": 64, "color": Color("#e4e2da"), "accent": Color("#d2632b"), "world": "space"},
@@ -419,6 +431,10 @@ static func can_carry(spec: Dictionary, cargo_id: String) -> bool:
 		return BULK.has(cargo_id)
 	if kind == "liquid":
 		return LIQUID.has(cargo_id)
+	if kind == "auto":
+		return AUTO_CARGO.has(cargo_id)
+	if kind == "air_high":
+		return AIR_HIGH_CARGO.has(cargo_id)
 	var pax: bool = cargo_id == "passengers" or cargo_id == "mail"
 	return kind == "all" or (kind == "pax") == pax
 

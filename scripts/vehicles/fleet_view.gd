@@ -30,8 +30,19 @@ const TRUCKS: Dictionary = {
 const LOOKS: Dictionary = {
 	"bus_city_1": [["bus_1950", 9.5]], "bus_city_2": [["bus_1975", 11.0]], "bus_ev_4": [["bus_2020", 18.0]],
 	"sea_ferry_1": [["ferry_1950", 70.0]], "sea_bulk_1": [["ship_1950_cargo", 95.0]], "sea_container_2": [["ship_1975_container", 200.0]], "sea_h2_5": [["ship_2035_h2", 180.0]],
-	"air_prop_1": [["plane_1950_prop", 35.0]], "air_jet_2": [["plane_1975_narrow", 38.0]], "air_cargo_3": [["plane_2000_cargo", 64.0]], "air_drone_5": [["plane_2035_vtol", 18.0]],
+	"sea_bulk_2": [["ship_1975_bulk", 180.0]], "sea_tanker_2": [["ship_1975_bulk", 210.0]], "sea_liner_2": [["ferry_1950", 190.0]],
+	"sea_box_2": [["ship_1975_container", 200.0]], "sea_car_3": [["ship_1975_container", 195.0]],
+	"sea_box_3": [["ship_2000_container", 260.0]], "sea_box_4": [["ship_2000_container", 310.0]],
+	"air_prop_1": [["plane_1950_prop", 35.0]], "air_jet_2": [["plane_1975_narrow", 38.0]], "air_wide_3": [["plane_1975_wide", 68.0]],
+	"air_cargo_3": [["plane_2000_cargo", 64.0]], "air_express_4": [["plane_2000_cargo", 54.0]], "air_drone_5": [["plane_2035_vtol", 18.0]],
 	"space_rover_5": [["rover_hauler", 11.0]], "space_hopper_5": [["space_hopper", 9.0]]
+}
+# 기존 선박 모형을 크기와 색으로 변형해 대형 선박(B5)을 표현할 때 쓰는 모형 확대 배율
+const SHIP_MODEL_MULT: Dictionary = {
+	"sea_tanker_2": 1.16,
+	"sea_liner_2": 1.90,
+	"sea_car_3": 0.96,
+	"sea_box_4": 1.18
 }
 
 var engine: TycoonEngine
@@ -242,6 +253,9 @@ static func _beds(id: String) -> Array:
 	if id == "ship_1950_cargo":
 		# 갑판 화물창 뚜껑 네 곳에 쌓는다
 		return [-27.2, -15.6, 15.6, 26.8].map(func(z: float) -> Array: return ["s", Vector3(0, 5.75, z), Vector3(3.0, 1.9, 1.85)])
+	if id == "ship_1975_bulk":
+		# 180m 벌크선 갑판 해치 다섯 구역에 벌크 더미를 올린다(크레인 4기는 모형 자체에 포함)
+		return [-52.0, -30.0, -8.0, 14.0, 36.0].map(func(z: float) -> Array: return ["s", Vector3(0, 8.6, z), Vector3(4.6, 2.4, 3.0)])
 	return []
 
 
@@ -343,6 +357,11 @@ func _draw_load(id: String, pile: Array, t: Transform3D, col: Color, far: float,
 	var full: float = pile[1]
 	if id == "ship_1975_container":
 		_add("ship_1975_stack", t.scaled_local(Vector3(1.0, clampf(full, 0.05, 1.0), 1.0)) if full < 0.3 else t, col, 0.5, far, seen)
+		return
+	if id == "ship_2000_container":
+		# 초대형 컨테이너선은 짐이 찰수록 갑판 위 추가 컨테이너 단이 올라온다
+		var lift: float = clampf(full, 0.15, 1.0)
+		_add("ship_1975_stack", t * Transform3D(Basis.from_scale(Vector3(1.18, 0.85 * lift, 1.18)), Vector3(0.0, 3.8, -6.0)), col, 0.5, far, seen)
 		return
 	var pour: bool = LoadModels.HEAPS.has(pile[0])
 	for bed: Array in _beds(id):
@@ -682,7 +701,8 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 				var hub: Vector3 = at - lp.right(clampf(s, 0.0, lp.length)) * _lane_off(route, lp, clampf(s, 0.0, lp.length)) * float(dir)
 				at = hub + (at - hub).rotated(Vector3.UP, u * PI) - fwd * sin(u * PI) * 0.9
 				fwd = fwd.rotated(Vector3.UP, u * PI)
-		var b := Basis.looking_at(-fwd if car.size() > 2 and car[2] else fwd, up) * Basis.from_scale(Vector3(scale, scale, scale * (float(car[3]) if car.size() > 3 else 1.0)))
+		var model_mult: float = float(SHIP_MODEL_MULT.get(String(v["spec_id"]), 1.0))
+		var b := Basis.looking_at(-fwd if car.size() > 2 and car[2] else fwd, up) * Basis.from_scale(Vector3(scale * model_mult, scale * model_mult, scale * model_mult * (float(car[3]) if car.size() > 3 else 1.0)))
 		var seen: float = float(rec["shown"])
 		if gate > 0.0:
 			seen = smoothstep(gate, gate + 3.0, absf(s - float(rec["yard"])))

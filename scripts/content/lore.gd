@@ -77,6 +77,34 @@ const TEXT: Dictionary = {
 		"ko": "알록달록한 철제 상자가 아파트 높이로 쌓인다. 선교에서 내려다보면 갑판 끝이 아득한 골목처럼 보인다.",
 		"en": "Bright steel boxes stack as high as apartment blocks. From the bridge, the bow feels like the far end of a street."
 	},
+	"vehicle/sea_bulk_2": {
+		"ko": "갑판 위 일곱 화물창이 열리면 석탄과 철광석이 산처럼 쏟아져 들어간다. 한 번 출항하면 열차 열 대 몫을 묵묵히 나른다.",
+		"en": "Seven wide hatches gulp down hills of ore and grain. One slow crossing moves the work of ten freight trains."
+	},
+	"vehicle/sea_tanker_2": {
+		"ko": "선수에서 선미까지 파이프가 끝없이 뻗어 있다. 키를 돌려도 한참 뒤에야 뱃머리가 움직일 만큼 거대한 기름 창고다.",
+		"en": "Pipes run end to end across its vast deck. It is so massive the bow answers the helm long after the wheel turns."
+	},
+	"vehicle/sea_liner_2": {
+		"ko": "층층이 불 밝힌 객실 갑판이 밤바다 위 떠다니는 도시 같다. 바다 건너 대륙까지 느긋하게 여행하는 손님으로 붐빈다.",
+		"en": "Tiered lit decks glow like a floating town at night. Travelers bound across the ocean fill its promenade."
+	},
+	"vehicle/sea_box_2": {
+		"ko": "심수 항구 크레인이 쉴 새 없이 상자를 얹는다. 대륙 사이 시세 차이를 노리는 해운사의 첫 주력선이다.",
+		"en": "Deepwater gantry cranes stack boxes without pause. It is the workhorse of any carrier chasing ocean price gaps."
+	},
+	"vehicle/sea_car_3": {
+		"ko": "거대한 상자 같은 선체 안에 완성차와 기계가 층층이 주차된다. 부두 램프가 내려오면 수백 대가 줄지어 빠져나온다.",
+		"en": "Inside its tall box hull, finished vehicles park deck upon deck. When the stern ramp drops, hundreds roll ashore."
+	},
+	"vehicle/sea_box_3": {
+		"ko": "3단계 항구의 대형 크레인이 양쪽에서 매달려야 하루 안에 짐을 다 부린다. 대양 항로의 판도를 바꾸는 덩치다.",
+		"en": "Only a Level 3 port's twin cranes can turn it around quickly. Its sheer capacity reshapes intercontinental trade."
+	},
+	"vehicle/sea_box_4": {
+		"ko": "배 한 척 값이 철도 노선 다섯 개와 맞먹는다. 선주도 계약서에 도장을 찍기 전 한참을 망설이지만, 만선으로 돌아오면 모든 고민이 사라진다.",
+		"en": "One hull costs as much as five rail lines. Owners hesitate before signing, yet a single full voyage silences every doubt."
+	},
 	"vehicle/sea_h2_5": {
 		"ko": "굴뚝에서 검은 연기 대신 맑은 수증기만 피어오른다. 갑판원들이 빨래를 널어도 그을음이 묻지 않는다며 웃는다.",
 		"en": "Only clean steam rises from its funnel. Deckhands joke that laundry hung outside finally stays white."
@@ -89,9 +117,17 @@ const TEXT: Dictionary = {
 		"ko": "구름 위로 솟아오르면 햇빛이 눈부시다. 예전엔 배로 열흘 걸리던 바다를 점심 한 끼 먹는 사이에 건넌다.",
 		"en": "Sunlight blinds above the clouds. An ocean that once took ten days by ship now passes between lunch and coffee."
 	},
+	"vehicle/air_wide_3": {
+		"ko": "이층 객실 창문 너머로 대륙의 해안선이 한눈에 펼쳐진다. 허브 공항마다 갈아타는 장거리 여객으로 좌석이 꽉 찬다.",
+		"en": "Coastlines sweep beneath its upper deck windows. Hub airports feed long-haul travelers into every seat."
+	},
 	"vehicle/air_cargo_3": {
 		"ko": "기수 문이 위로 크게 열리면 거대한 고래가 입을 벌린 듯하다. 대형 기계도 통째로 삼키고 밤하늘로 뜬다.",
 		"en": "With its nose door raised, it looks like a yawning whale. It swallows whole machines and lifts into the night."
+	},
+	"vehicle/air_express_4": {
+		"ko": "반도체와 바이오의약품을 영하의 특수 용기에 담아 밤사이 대륙을 건넌다. 무게보다 시간이 돈인 화물의 전용기다.",
+		"en": "It flies chips and cold-chain pharma overnight across oceans. Built for cargo where every hour counts more than weight."
 	},
 	"vehicle/air_drone_5": {
 		"ko": "활주로 없이 제자리에서 떠올라 도심 옥상에 사뿐히 내려앉는다. 관제사들은 잠자리 떼 같다고 부른다.",

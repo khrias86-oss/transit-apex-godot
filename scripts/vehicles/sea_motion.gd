@@ -14,6 +14,13 @@ const SHIP_BEAM_M: Dictionary = {
 	"sea_ferry_1": 12.8,
 	"sea_bulk_1": 14.2,
 	"sea_container_2": 28.0,
+	"sea_bulk_2": 26.0,
+	"sea_tanker_2": 30.2,
+	"sea_liner_2": 24.4,
+	"sea_box_2": 28.0,
+	"sea_car_3": 27.0,
+	"sea_box_3": 36.0,
+	"sea_box_4": 42.5,
 	"sea_h2_5": 25.0
 }
 
@@ -428,4 +435,13 @@ static func draw_crane_work(
 		model_id = "load_s_goods"
 	var basis := Basis.looking_at(ship_fwd, Vector3.UP) * Basis.from_scale(Vector3(0.32, 0.32, 0.32))
 	add_fn.call(model_id, Transform3D(basis, cargo_pos), col, 0.5, far, 1.0)
+	# 항구 단계가 2~3단계면 추가 크레인이 선체 앞뒤에서 동시에 컨테이너를 옮긴다(B5)
+	var port_lv: int = Trade.port_level(st)
+	for extra_k: int in range(1, port_lv):
+		var c2: float = fmod(cycle + float(extra_k) * 0.33, 1.0)
+		var shift_f: Vector3 = ship_fwd * (2.6 if extra_k == 1 else -2.6)
+		var p_a: Vector3 = quay_pick + along * (float(extra_k) * 1.4)
+		var p_b: Vector3 = deck_drop + shift_f
+		var pos2: Vector3 = p_a.lerp(p_b, c2) + Vector3(0.0, sin(c2 * PI) * 2.8, 0.0)
+		add_fn.call(model_id, Transform3D(basis, pos2), col, 0.5, far, 1.0)
 	rec["crane_active"] = true

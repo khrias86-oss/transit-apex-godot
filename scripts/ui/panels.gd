@@ -208,17 +208,24 @@ static func _line_row(hud: HudController, info: Dictionary) -> Control:
 	names.add_child(LineMark.of(look, cut))
 	if ends.size() > 1:
 		names.add_child(UiKit.label(ends[1], "Strong"))
+	var tinfo: Dictionary = Trade.route_summary(eng, r) if (r["mode"] == "sea" or r["mode"] == "air") else {}
 	var note_txt: String = _tr("UI_LINE_BROKEN") if cut else _tr("UI_LINE_NOTE") % [fleet.size(), wait_pct]
+	if not cut and r["mode"] == "sea" and not tinfo.is_empty():
+		note_txt += " · " + (_tr("UI_PORT_LV_SHORT") % int(tinfo["min_port_level"]))
+	elif not cut and r["mode"] == "air" and int(tinfo.get("hub_bonus_pct", 0)) > 0:
+		note_txt += " · " + (_tr("UI_AIR_HUB_SHORT") % int(tinfo["hub_bonus_pct"]))
 	var note: Label = UiKit.label(note_txt, "Dim", true)
-	if cut or wait_pct >= 25 or plat_pct >= 15:
+	if cut or wait_pct >= 25 or plat_pct >= 15 or bool(tinfo.get("typhoon", false)) or String(tinfo.get("congested_port", "")) != "":
 		note.add_theme_color_override("font_color", UiKit.BAD)
 	var word_rows: Array = [names, note]
 	# 색만으로 상태를 알리지 않고 아이콘+문구 배지를 붙여 문제를 바로 구별하게 한다
 	var status_badge: Control = UiKit.badge(_tr("UI_BADGE_BROKEN"), UiKit.BAD, "alert") if cut else (
 		UiKit.badge(_tr("UI_BADGE_PLAT_PCT") % plat_pct, UiKit.BAD, "alert") if plat_pct >= 15 else (
 		UiKit.badge(_tr("UI_BADGE_SIG_PCT") % wait_pct, UiKit.BAD, "alert") if wait_pct >= 25 else (
+		UiKit.badge(_tr("UI_BADGE_TYPHOON"), UiKit.BAD, "alert") if bool(tinfo.get("typhoon", false)) else (
+		UiKit.badge(_tr("UI_BADGE_PORT_QUEUE"), UiKit.GOLD, "alert") if String(tinfo.get("congested_port", "")) != "" else (
 		UiKit.badge(_tr("UI_BADGE_LOSS"), UiKit.BAD, "alert") if losing else (
-		UiKit.badge(_tr("UI_BADGE_MIXED"), UiKit.GOLD, "wrench") if mixed else null))))
+		UiKit.badge(_tr("UI_BADGE_MIXED"), UiKit.GOLD, "wrench") if mixed else null))))))
 	if status_badge != null:
 		var badge_wrap := HBoxContainer.new()
 		badge_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -274,6 +281,27 @@ static func _line_tools(hud: HudController, r: Dictionary, fleet: Array, cut: bo
 			items.append(UiKit.alert_strip("%s %d%% · %s" % [_tr("UI_PLATFORM_WAIT"), plat_pct, _tr("UI_PLATFORM_HINT")], plat_tone))
 	if wait_pct >= 25:
 		items.append(UiKit.alert_strip(_tr("UI_WAIT_MANY" if (twin["tiles"] as Array).is_empty() else "UI_WAIT_HINT"), UiKit.BAD))
+	# 해운·항공 무역 정보: 태풍·항구 줄서기 경보, 항구 수심·크레인 증설(1→3단계), 허브 공항 환승 안내(B5)
+	if r["mode"] == "sea" or r["mode"] == "air":
+		var tinfo: Dictionary = Trade.route_summary(eng, r)
+		if bool(tinfo["typhoon"]):
+			items.append(UiKit.alert_strip(_tr("UI_TYPHOON_LINE_WARN"), UiKit.BAD))
+		if bool(tinfo["fuel_surge"]):
+			items.append(UiKit.alert_strip(_tr("UI_FUEL_LINE_WARN") % roundi(Trade.fuel_index(eng) * 100.0), UiKit.GOLD))
+		if String(tinfo["congested_port"]) != "":
+			var cst: Dictionary = eng._find_station(String(tinfo["congested_port"]))
+			items.append(UiKit.alert_strip(_tr("UI_PORT_QUEUE_WARN") % Names.station(cst), UiKit.GOLD))
+		if String(tinfo["upgradable_port"]) != "":
+			var pst: Dictionary = eng._find_station(String(tinfo["upgradable_port"]))
+			var plv: int = Trade.port_level(pst)
+			var ucost: int = Trade.port_upgrade_cost(pst)
+			var psid: String = String(pst["id"])
+			items.append(UiKit.button(_tr("UI_PORT_UPGRADE_BTN") % [Names.station(pst), plv, plv + 1, Msg.money(ucost)], func() -> void:
+				var res: Dictionary = Trade.cmd_upgrade_port(eng, eng.get_player(), psid)
+				hud.toast(Msg.text(res["code"], res["args"]), "market" if res["ok"] else "alert")
+				hud.refresh_panel(), "", "ship", true))
+		if int(tinfo["hub_bonus_pct"]) > 0:
+			items.append(UiKit.alert_strip(_tr("UI_AIR_HUB_INFO") % int(tinfo["hub_bonus_pct"]), UiKit.GOOD))
 
 	var specs: Array = GameData.get_available_vehicles(r["mode"], int(eng.state["era"]), Lands.world(eng))
 	if is_mixed:
@@ -841,6 +869,9 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 			sub_rows.append(UiKit.stat("%s · %s" % [Names.cargo(s["cargo"]), who], _tr("UI_MONTHS") % int(s["months_left"]), st_tone))
 		out.add_child(UiKit.card(sub_rows))
 
+	# 세계 무역 시세 표(상위 5줄)·해운/항공 위험·5년 장기 계약(B5)
+	_world_trade_section(hud, out)
+
 	# 3단: 최근 소식
 	out.add_child(UiKit.section_head(_tr("UI_NEWS")))
 	var news_list: Array = eng.state["news"]
@@ -864,3 +895,54 @@ static func _world(hud: HudController, out: VBoxContainer) -> void:
 	# 개발용 단추는 명시 플래그(--debug-ui)가 있을 때만 노출한다(UX-17)
 	if OS.is_debug_build() and OS.get_cmdline_user_args().has("--debug-ui"):
 		out.add_child(UiKit.button("DEBUG: next era", _act(hud, {"type": "ADVANCE_ERA"})))
+
+
+# 세계 창 무역 시세 상위 5줄·해운/항공 위험·5년 장기 계약 섹션(B5)
+static func _world_trade_section(hud: HudController, out: VBoxContainer) -> void:
+	var eng: TycoonEngine = hud.engine
+	var opps: Array = Trade.top_opportunities(eng, 5)
+	if not opps.is_empty():
+		out.add_child(UiKit.section_head(_tr("UI_TRADE_MARKET")))
+		var rows: Array = []
+		for o: Dictionary in opps:
+			var left: String = "%s → %s · %s" % [_tr(String(o["from_name"])), _tr(String(o["to_name"])), Names.cargo(String(o["cargo"]))]
+			var right: String = "+%d%% · %s/100t" % [int(o["spread_pct"]), Msg.money(int(o["margin_100"]))]
+			rows.append(UiKit.stat(left, right, UiKit.GOOD if int(o["spread_pct"]) >= 60 else UiKit.GOLD))
+		out.add_child(UiKit.card(rows))
+		var ty: Dictionary = Trade.typhoon_info(eng)
+		var fi: float = Trade.fuel_index(eng)
+		if bool(ty.get("active", false)):
+			out.add_child(UiKit.alert_strip(_tr("UI_WORLD_TYPHOON"), UiKit.BAD))
+		if fi >= Trade.FUEL_SURGE_THRESH:
+			out.add_child(UiKit.alert_strip(_tr("UI_WORLD_FUEL") % roundi(fi * 100.0), UiKit.GOLD))
+	if not LinePlanner.is_big(eng):
+		return
+	var active: Array = Trade.active_contracts(eng)
+	var offers: Array = Trade.offer_contracts(eng)
+	if active.is_empty() and offers.is_empty():
+		return
+	out.add_child(UiKit.section_head(_tr("UI_LONG_CONTRACTS") % [active.size(), Trade.CONTRACT_MAX_ACTIVE, Trade.reputation(eng)]))
+	for c: Dictionary in active:
+		var cid: int = int(c["id"])
+		var title: String = "%s · %s" % [Names.t(String(c["issuer_name"])), Names.cargo(String(c["cargo"]))]
+		var prog: String = _tr("UI_CONTRACT_PROG") % [int(c["year_delivered"]), int(c["annual_tons"]), int(c["years_done"]) + 1, int(c["years_total"]), Msg.money(int(c["annual_bonus"]))]
+		out.add_child(UiKit.card([
+			UiKit.stat(title, prog, UiKit.GOOD if int(c["year_delivered"]) >= int(c["annual_tons"]) else UiKit.SKY),
+			UiKit.button(_tr("UI_CONTRACT_DROP") % Msg.money(int(c["annual_penalty"])), func() -> void:
+				var res: Dictionary = Trade.cmd_cancel_contract(eng, eng.get_player(), cid)
+				hud.toast(Msg.text(res["code"], res["args"]), "info" if res["ok"] else "alert")
+				hud.refresh_panel(), "", "", true)
+		]))
+	if active.size() < Trade.CONTRACT_MAX_ACTIVE:
+		for o: Dictionary in offers.slice(0, 2):
+			var oid: int = int(o["id"])
+			var title: String = "%s · %s" % [Names.t(String(o["issuer_name"])), Names.cargo(String(o["cargo"]))]
+			var detail: String = _tr("UI_CONTRACT_OFFER") % [int(o["annual_tons"]), int(o["years_total"]), Msg.money(int(o["annual_bonus"])), Msg.money(int(o["annual_penalty"]))]
+			out.add_child(UiKit.card([
+				UiKit.label(title, "Strong", true),
+				UiKit.label(detail, "Dim", true),
+				UiKit.button(_tr("UI_CONTRACT_SIGN"), func() -> void:
+					var res: Dictionary = Trade.cmd_sign_contract(eng, eng.get_player(), oid)
+					hud.toast(Msg.text(res["code"], res["args"]), "market" if res["ok"] else "alert")
+					hud.refresh_panel(), "", "check", true)
+			]))

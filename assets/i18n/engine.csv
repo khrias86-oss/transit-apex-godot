@@ -765,3 +765,24 @@ Bordeaux,보르도,Bordeaux
 Queenstown,퀸스타운,Queenstown
 Palermo,팔레르모,Palermo
 Fukuoka,후쿠오카,Fukuoka
+Ocean Bulk 600,대양 벌크선 600,Ocean Bulk 600
+Meridian Supertanker,메리디안 초대형 유조선,Meridian Supertanker
+Ocean Crown Liner,오션 크라운 여객선,Ocean Crown Liner
+Horizon Box 1200,호라이즌 컨테이너선 1200,Horizon Box 1200
+Pacific Auto Carrier,퍼시픽 자동차 운반선,Pacific Auto Carrier
+Megabox Carrier 2400,메가박스 컨테이너선 2400,Megabox Carrier 2400
+Sovereign Ultra 4800,소버린 초대형 컨테이너선 4800,Sovereign Ultra 4800
+Stratojet Widebody,스트라토젯 광동체 여객기,Stratojet Widebody
+AeroExpress Jet,에어로익스프레스 특송기,AeroExpress Jet
+ERR_PORT_LEVEL,큰 배는 항구 %d단계 이상에서만 들어올 수 있습니다.,Larger ships require a Level %d port or higher.
+ERR_PORT_MAX,항구는 이미 최고 %d단계입니다.,Port is already at maximum Level %d.
+MSG_PORT_UPGRADED,%s 항구를 %d단계로 키웠습니다 (%s),Upgraded %s to Level %d (%s)
+ERR_CONTRACT_MAX,장기 계약은 한 번에 %d건까지만 맺을 수 있습니다.,You can hold at most %d long-term contracts.
+ERR_CONTRACT_GONE,이미 마감된 장기 계약입니다.,That contract is no longer available.
+MSG_CONTRACT_SIGNED,"%s과 %s 연 %d톤 5년 계약을 맺었습니다.","Signed 5-year contract with %s for %s (%d t/yr)."
+MSG_CONTRACT_CANCELLED,장기 계약을 해지하고 위약금 %s를 냈습니다.,Cancelled contract with a %s penalty.
+NEWS_CONTRACT_YEAR_MET,%s 장기 계약 연간 목표 달성! 덧돈 %s를 받았습니다.,Annual target met for %s contract! Bonus %s awarded.
+NEWS_CONTRACT_YEAR_MISS,%s 장기 계약 연간 목표 미달. 위약금 %s가 나갔습니다.,Missed annual target for %s contract. Penalty %s charged.
+NEWS_CONTRACT_COMPLETE,%s 5년 장기 계약 완주! 완주 덧돈 %s를 받았습니다.,Completed 5-year contract for %s! Completion bonus %s awarded.
+NEWS_TYPHOON_START,태풍 철이 시작됐습니다. 태풍 해협을 지나는 배는 속도가 줄어듭니다.,Typhoon season has begun. Ships crossing the storm strait are slowed.
+NEWS_FUEL_SURGE,국제 기름값이 %d%%까지 올랐습니다. 원유·정제유 수송이나 수소선으로 버티세요.,Global fuel index surged to %d%%. Ship oil/fuel or use clean vessels.
