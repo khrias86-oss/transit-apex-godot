@@ -23,6 +23,15 @@ var _use_tex: ImageTexture
 var _ocean: MeshInstance3D
 var _beyond: MeshInstance3D          # 달·화성: 지도 밖으로 이어지는 벌판
 var _built := Vector2i.ZERO
+var _built_continent_mode: bool = false
+var _continent_mode: bool = false
+var _continents: Array = []
+var _active_continents: Dictionary = {}
+var _overview_proxy_all: bool = false
+var _lod_meshes: Array = []
+var _proxy_nodes: Dictionary = {}     # 대륙 id → 먼 모습(땅 덩어리) MeshInstance3D
+var _detail_chunks: Dictionary = {}   # 대륙 id → {Vector2i(cx, cz): Array[MeshInstance3D]}
+var _pending_chunks: Array = []       # [{cid, cx, cz, pos}]
 var sink: float = -1.9
 var _cutting: bool = false
 var _relief: bool = false
@@ -88,6 +97,11 @@ static func _foam() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+func setup_continents(continents: Array) -> void:
+	_continents = continents.duplicate(true)
+	_continent_mode = not _continents.is_empty()
+
+
 func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> void:
 	w = width
 	h = height
@@ -102,8 +116,9 @@ func setup(width: int, height: int, heights: PackedFloat32Array, use: Image) -> 
 	mat.set_shader_parameter("tile_height", _tex)
 	mat.set_shader_parameter("grid_size", Vector2(w, h))
 	set_use(use)
-	if _built != Vector2i(w, h):
+	if _built != Vector2i(w, h) or _built_continent_mode != _continent_mode:
 		_built = Vector2i(w, h)
+		_built_continent_mode = _continent_mode
 		_make_chunks()
 	_bake_depth()
 
@@ -586,53 +601,101 @@ func _packed() -> PackedByteArray:
 	return both.to_byte_array()
 
 
-func upload() -> void:
+func upload(bake_depth: bool = true) -> void:
 	_img.set_data(w, h, false, Image.FORMAT_RGF, _packed())
 	_tex.update(_img)
-	_bake_depth()
+	if bake_depth:
+		_bake_depth()
 
 
-# 바다는 물 깊이를 알아야 물가 거품과 색을 낸다. 칸마다 두 번 재면 충분하다.
+# 바다는 물 깊이를 알아야 물가 거품과 색을 낸다. 300 큰 지도는 칸당 1표본 + 깊은 바다 단축 경로로 4배 이상 빠르게 굽는다.
 func _bake_depth() -> void:
 	var span := Vector2(w + MARGIN * 2, h + MARGIN * 2)
-	var nx: int = int(span.x) * 2 + 1
-	var nz: int = int(span.y) * 2 + 1
+	var coarse: bool = w > 180 or h > 180
+	var step_world: float = 4.0 if coarse else 2.0
+	var nx: int = int(span.x) + 1 if coarse else int(span.x) * 2 + 1
+	var nz: int = int(span.y) + 1 if coarse else int(span.y) * 2 + 1
 	var data := PackedFloat32Array()
 	data.resize(nx * nz)
 	var hx: float = span.x * 2.0
 	var hz: float = span.y * 2.0
+	var hw: float = float(w) * 0.5
+	var hh: float = float(h) * 0.5
 	for z: int in range(nz):
+		var wz: float = -hz + float(z) * step_world
+		var gz: int = floori(wz * 0.25 + hh)
+		var row_off: int = z * nx
 		for x: int in range(nx):
-			data[z * nx + x] = sample(-hx + float(x) * 2.0, -hz + float(z) * 2.0)
+			var wx: float = -hx + float(x) * step_world
+			var gx: int = floori(wx * 0.25 + hw)
+			# 깊은 바다 내부(이웃까지 모두 수심 -1.2 이하)는 복잡한 해안 왜곡·잡음 계산을 건너뛴다
+			if gx >= 2 and gx < w - 2 and gz >= 2 and gz < h - 2:
+				var idx: int = gz * w + gx
+				if node[idx] <= -1.2 and node[idx - 1] <= -1.2 and node[idx + 1] <= -1.2 and node[idx - w] <= -1.2 and node[idx + w] <= -1.2:
+					data[row_off + x] = -1.4
+					continue
+			data[row_off + x] = sample(wx, wz)
 	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, data.to_byte_array())
 	img.convert(Image.FORMAT_RH)
 	water.set_shader_parameter("height_map", ImageTexture.create_from_image(img))
 	water.set_shader_parameter("map_size", span * 4.0)
 
 
+func _ensure_lod_meshes() -> void:
+	if _lod_meshes.is_empty():
+		_lod_meshes = LODS.map(func(l: Array) -> ArrayMesh: return _grid_mesh(l[0]))
+
+
 func _make_chunks() -> void:
 	for c: Node in get_children():
 		c.queue_free()
-	var meshes: Array = LODS.map(func(l: Array) -> ArrayMesh: return _grid_mesh(l[0]))
+	_proxy_nodes.clear()
+	_detail_chunks.clear()
+	_pending_chunks.clear()
+	_ensure_lod_meshes()
 	var span: float = float(CHUNK) * 4.0
 	var nx: int = ceili(float(w + MARGIN * 2) / CHUNK)
 	var nz: int = ceili(float(h + MARGIN * 2) / CHUNK)
 	var start := Vector2(-float(w) * 2.0 - MARGIN * 4.0, -float(h) * 2.0 - MARGIN * 4.0)
-	for cz: int in range(nz):
-		for cx: int in range(nx):
-			for l: int in range(LODS.size()):
-				var mi := MeshInstance3D.new()
-				mi.mesh = meshes[l]
-				mi.material_override = mat
-				mi.position = Vector3(start.x + (float(cx) + 0.5) * span, 0.0, start.y + (float(cz) + 0.5) * span)
-				mi.custom_aabb = AABB(Vector3(-span * 0.5, -5.0, -span * 0.5), Vector3(span, 24.0, span))
-				mi.visibility_range_begin = LODS[l][1]
-				mi.visibility_range_end = LODS[l][2]
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(mi)
+	if _continent_mode:
+		# 300 대륙 세계: 네 대륙의 가벼운 먼 모습(땅 덩어리) 판 4개만 먼저 세우고, 자세한 구역은 활성 대륙만 나누어 만든다
+		for c: Dictionary in _continents:
+			var cid: String = String(c["id"])
+			var r: Rect2i = c["rect"]
+			var pad_l: float = float(MARGIN) * 4.0 if r.position.x == 0 else 0.0
+			var pad_t: float = float(MARGIN) * 4.0 if r.position.y == 0 else 0.0
+			var pad_r: float = float(MARGIN) * 4.0 if r.end.x >= w else 0.0
+			var pad_b: float = float(MARGIN) * 4.0 if r.end.y >= h else 0.0
+			var x0: float = (float(r.position.x) - float(w) * 0.5) * 4.0 - pad_l
+			var z0: float = (float(r.position.y) - float(h) * 0.5) * 4.0 - pad_t
+			var sx: float = float(r.size.x) * 4.0 + pad_l + pad_r
+			var sz: float = float(r.size.y) * 4.0 + pad_t + pad_b
+			var pmi := MeshInstance3D.new()
+			pmi.name = "Proxy_%s" % cid
+			pmi.mesh = _rect_grid_mesh(sx, sz, 36)
+			pmi.material_override = mat
+			pmi.position = Vector3(x0 + sx * 0.5, 0.0, z0 + sz * 0.5)
+			pmi.custom_aabb = AABB(Vector3(-sx * 0.5, -5.0, -sz * 0.5), Vector3(sx, 28.0, sz))
+			pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(pmi)
+			_proxy_nodes[cid] = pmi
+	else:
+		for cz: int in range(nz):
+			for cx: int in range(nx):
+				for l: int in range(LODS.size()):
+					var mi := MeshInstance3D.new()
+					mi.mesh = _lod_meshes[l]
+					mi.material_override = mat
+					mi.position = Vector3(start.x + (float(cx) + 0.5) * span, 0.0, start.y + (float(cz) + 0.5) * span)
+					mi.custom_aabb = AABB(Vector3(-span * 0.5, -5.0, -span * 0.5), Vector3(span, 24.0, span))
+					mi.visibility_range_begin = LODS[l][1]
+					mi.visibility_range_end = LODS[l][2]
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					add_child(mi)
 	_ocean = MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(2600.0, 2600.0)
+	var ocean_side: float = maxf(2600.0, maxf(float(w), float(h)) * 4.0 + 2400.0)
+	plane.size = Vector2(ocean_side, ocean_side)
 	plane.subdivide_width = 180
 	plane.subdivide_depth = 180
 	_ocean.mesh = plane
@@ -641,12 +704,159 @@ func _make_chunks() -> void:
 	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ocean)
 	_beyond = MeshInstance3D.new()
-	_beyond.mesh = _ring_mesh(Vector2(float(nx), float(nz)) * span * 0.5, start, 1500.0)
+	_beyond.mesh = _ring_mesh(Vector2(float(nx), float(nz)) * span * 0.5, start, maxf(1500.0, ocean_side * 0.6))
 	_beyond.material_override = mat
-	_beyond.custom_aabb = AABB(Vector3(-1600, -5, -1600), Vector3(3200, 24, 3200))
+	_beyond.custom_aabb = AABB(Vector3(-ocean_side, -5, -ocean_side), Vector3(ocean_side * 2.0, 24, ocean_side * 2.0))
 	_beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beyond.visible = false
 	add_child(_beyond)
+
+
+# 활성 대륙만 자세한 지형 구역을 만들고, 비활성 대륙은 구역을 놓아주며 먼 모습(땅 덩어리)만 보인다.
+func set_active_continents(active_ids: Dictionary, overview_only: bool = false, focus_pos: Vector3 = Vector3.ZERO) -> void:
+	if not _continent_mode:
+		return
+	_active_continents = active_ids.duplicate()
+	_overview_proxy_all = overview_only
+	var span: float = float(CHUNK) * 4.0
+	var next_pending: Array = []
+	for c: Dictionary in _continents:
+		var cid: String = String(c["id"])
+		var want_detail: bool = (not overview_only) and _active_continents.has(cid)
+		if not want_detail:
+			_unload_continent_chunks(cid)
+			if _proxy_nodes.has(cid) and is_instance_valid(_proxy_nodes[cid]):
+				(_proxy_nodes[cid] as MeshInstance3D).visible = true
+			continue
+		var r: Rect2i = c["rect"]
+		var x_lo: int = r.position.x - (MARGIN if r.position.x == 0 else 0)
+		var y_lo: int = r.position.y - (MARGIN if r.position.y == 0 else 0)
+		var x_hi: int = r.end.x + (MARGIN if r.end.x >= w else 0)
+		var y_hi: int = r.end.y + (MARGIN if r.end.y >= h else 0)
+		var cx0: int = floori(float(x_lo) / float(CHUNK))
+		var cy0: int = floori(float(y_lo) / float(CHUNK))
+		var cx1: int = ceili(float(x_hi) / float(CHUNK))
+		var cy1: int = ceili(float(y_hi) / float(CHUNK))
+		var existing: Dictionary = _detail_chunks.get(cid, {})
+		var missing_any: bool = false
+		for cz: int in range(cy0, cy1):
+			for cx: int in range(cx0, cx1):
+				var key := Vector2i(cx, cz)
+				if existing.has(key):
+					continue
+				missing_any = true
+				var wx: float = (float(cx) * float(CHUNK) + float(CHUNK) * 0.5 - float(w) * 0.5) * 4.0
+				var wz: float = (float(cz) * float(CHUNK) + float(CHUNK) * 0.5 - float(h) * 0.5) * 4.0
+				next_pending.append({"cid": cid, "key": key, "pos": Vector3(wx, 0.0, wz)})
+		if _proxy_nodes.has(cid) and is_instance_valid(_proxy_nodes[cid]):
+			(_proxy_nodes[cid] as MeshInstance3D).visible = missing_any
+	next_pending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["pos"] as Vector3).distance_squared_to(focus_pos) < (b["pos"] as Vector3).distance_squared_to(focus_pos)
+	)
+	_pending_chunks = next_pending
+
+
+func _unload_continent_chunks(cid: String) -> void:
+	if not _detail_chunks.has(cid):
+		return
+	var map: Dictionary = _detail_chunks[cid]
+	for key: Vector2i in map:
+		for mi: MeshInstance3D in map[key]:
+			if is_instance_valid(mi):
+				mi.queue_free()
+	_detail_chunks.erase(cid)
+
+
+# 프레임 예산(budget_us) 안에서 활성 대륙의 자세한 지형 구역을 나누어 만든다.
+func step_stream(budget_us: int = 2500) -> bool:
+	if not _continent_mode or _pending_chunks.is_empty():
+		return false
+	_ensure_lod_meshes()
+	var span: float = float(CHUNK) * 4.0
+	var t0: int = Time.get_ticks_usec()
+	var touched: Dictionary = {}
+	while not _pending_chunks.is_empty():
+		var item: Dictionary = _pending_chunks.pop_front()
+		var cid: String = String(item["cid"])
+		if _overview_proxy_all or not _active_continents.has(cid):
+			continue
+		var key: Vector2i = item["key"]
+		var cmap: Dictionary = _detail_chunks.get_or_add(cid, {})
+		if cmap.has(key):
+			continue
+		var list: Array[MeshInstance3D] = []
+		var pos: Vector3 = item["pos"]
+		for l: int in range(LODS.size()):
+			var mi := MeshInstance3D.new()
+			mi.mesh = _lod_meshes[l]
+			mi.material_override = mat
+			mi.position = pos
+			mi.custom_aabb = AABB(Vector3(-span * 0.5, -5.0, -span * 0.5), Vector3(span, 24.0, span))
+			mi.visibility_range_begin = LODS[l][1]
+			mi.visibility_range_end = LODS[l][2]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			list.append(mi)
+		cmap[key] = list
+		touched[cid] = true
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			break
+	# 대기열에 남은 구역이 없는 대륙은 먼 모습 판을 꺼서 겹치지 않게 한다
+	for cid: String in touched:
+		var still_pending: bool = false
+		for item: Dictionary in _pending_chunks:
+			if String(item["cid"]) == cid:
+				still_pending = true
+				break
+		if not still_pending and _proxy_nodes.has(cid) and is_instance_valid(_proxy_nodes[cid]):
+			(_proxy_nodes[cid] as MeshInstance3D).visible = false
+	return not _pending_chunks.is_empty()
+
+
+func detailed_chunk_count() -> int:
+	var n: int = 0
+	for cid: String in _detail_chunks:
+		n += (_detail_chunks[cid] as Dictionary).size()
+	return n
+
+
+func proxy_count() -> int:
+	return _proxy_nodes.size()
+
+
+func is_proxy_visible(cid: String) -> bool:
+	return _proxy_nodes.has(cid) and is_instance_valid(_proxy_nodes[cid]) and (_proxy_nodes[cid] as MeshInstance3D).visible
+
+
+func pending_chunk_count() -> int:
+	return _pending_chunks.size()
+
+
+# 먼 대륙용 단순 격자 판(땅 덩어리). 직사각형 크기(sx, sz)를 n×n으로 나눈다.
+static func _rect_grid_mesh(sx: float, sz: float, n: int) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var skirt := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var row: int = n + 3
+	for z: int in range(row):
+		for x: int in range(row):
+			var gx: int = clampi(x - 1, 0, n)
+			var gz: int = clampi(z - 1, 0, n)
+			verts.append(Vector3((float(gx) / float(n) - 0.5) * sx, 0.0, (float(gz) / float(n) - 0.5) * sz))
+			skirt.append(Vector2(1.0 if gx != x - 1 or gz != z - 1 else 0.0, 0.0))
+	for z: int in range(row - 1):
+		for x: int in range(row - 1):
+			var a: int = z * row + x
+			for i: int in [a, a + 1, a + row, a + 1, a + row + 1, a + row]:
+				idx.append(i)
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV2] = skirt
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 # 지도 구역들의 바깥을 두르는 네 장의 판

@@ -17,6 +17,9 @@ var _nodes: Dictionary = {}       # 노선 id → Node3D
 var _owner: Dictionary = {}       # 구간 열쇠 → 노선 id
 var _skipped: Dictionary = {}     # 구간 열쇠 → {노선 id}
 var _seen_keys: Dictionary = {}   # 노선 id → 지나는 구간 열쇠(빠진 곳을 찾는 데 쓴다)
+var _active_continents: Dictionary = {}
+var _overview_proxy_all: bool = false
+var _pending_routes: Array[Dictionary] = []
 var _ballast: ShaderMaterial
 var _sleeper: Mesh
 var _wood: Mesh
@@ -62,21 +65,50 @@ func clear() -> void:
 	for c: Node in get_children():
 		c.queue_free()
 	lanes.clear(); _sig.clear(); _nodes.clear(); _owner.clear(); _skipped.clear(); _seen_keys.clear()
+	_pending_routes.clear()
 
 
-# 바뀐 노선만 다시 만든다.
-func refresh() -> void:
+func set_active_continents(active_ids: Dictionary, overview_only: bool = false) -> void:
+	_active_continents = active_ids.duplicate()
+	_overview_proxy_all = overview_only
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	queue_refresh()
+
+
+func _route_in_active(r: Dictionary) -> bool:
+	if world == null or world.engine == null or not Continents.is_expanded(world.engine.state):
+		return true
+	if _overview_proxy_all:
+		return false
+	if _active_continents.is_empty():
+		return true
+	var path: Array = r.get("path", [])
+	if path.is_empty():
+		return false
+	var step: int = maxi(1, path.size() / 6)
+	for i: int in range(0, path.size(), step):
+		var cid: String = Continents.continent_of(world.engine.state, Vector2i(path[i]))
+		if cid == "" or _active_continents.has(cid):
+			return true
+	var last_cid: String = Continents.continent_of(world.engine.state, Vector2i(path[-1]))
+	return last_cid == "" or _active_continents.has(last_cid)
+
+
+func _prepare_dirty() -> Array:
 	var eng: TycoonEngine = world.engine
 	var alive: Dictionary = {}
 	var dirty: Dictionary = {}
 	for r: Dictionary in _all_paths():
+		if not _route_in_active(r):
+			continue
 		alive[r["id"]] = r
 		var plats: Array = []
 		for sid: String in r["station_ids"]:
 			var st: Dictionary = eng._find_station(sid)
 			plats.append([sid, Traffic.platform_count(st)] if not st.is_empty() else [])
 		var sig: int = hash([r["path"], r["kinds"], plats, eng.state["era"] if int(eng.state["era"]) < 2 else 2, world.track_height_sig(r["path"]), r.get("fast", [])])
-		if _sig.get(r["id"], 0) != sig:
+		if _sig.get(r["id"], 0) != sig or not _nodes.has(r["id"]):
 			_sig[r["id"]] = sig
 			dirty[r["id"]] = true
 	# 다시 그릴 노선이 그려 주던 구간은 함께 쓰던 노선이 이어받아야 한다. 이어받는 노선도 다시 그리므로 끝까지 따라간다
@@ -89,7 +121,8 @@ func refresh() -> void:
 		var rid: String = queue.pop_back()
 		if not _nodes.has(rid):
 			continue
-		_nodes[rid].queue_free()
+		if is_instance_valid(_nodes[rid]):
+			_nodes[rid].queue_free()
 		_nodes.erase(rid)
 		for key: Variant in held.get(rid, []):
 			_owner.erase(key)
@@ -100,9 +133,42 @@ func refresh() -> void:
 			_skipped.erase(key)
 		if not alive.has(rid):
 			_sig.erase(rid)
-			lanes.erase(rid)
+			# 먼 대륙으로 언로드된 실제 노선의 lane 곡선은 차량 위치 계산에 쓰일 수 있으므로 유지한다
+			if String(rid).begins_with("loose_") or eng._find_route(rid).is_empty():
+				lanes.erase(rid)
+	var out: Array[Dictionary] = []
 	for rid: String in dirty:
-		_build(alive[rid])
+		out.append(alive[rid])
+	return out
+
+
+func queue_refresh() -> void:
+	_pending_routes = _prepare_dirty()
+
+
+func step_stream(budget_us: int = 2000) -> bool:
+	if _pending_routes.is_empty():
+		return false
+	var t0: int = Time.get_ticks_usec()
+	while not _pending_routes.is_empty():
+		var r: Dictionary = _pending_routes.pop_front()
+		if not _route_in_active(r):
+			continue
+		_build(r)
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			return true
+	return false
+
+
+func pending_count() -> int:
+	return _pending_routes.size()
+
+
+# 바뀐 노선만 다시 만든다.
+func refresh() -> void:
+	for r: Dictionary in _prepare_dirty():
+		_build(r)
+	_pending_routes.clear()
 
 
 # 노선이 아직 없는 선로도 보이도록, 노선이 지나지 않는 칸은 이웃끼리 이어 임시 길로 만든다.
@@ -120,30 +186,45 @@ func _all_paths() -> Array:
 			for i: int in range((r["path"] as Array).size() - 1):
 				covered[_link(r["path"][i], r["path"][i + 1])] = true
 	var w: int = eng.state["width"]
-	for t: Dictionary in eng.state["tiles"]:
-		if t["rail_owner"] == "" or int(t["rail_level"]) > 2:
-			continue
-		var p := Vector2i(t["x"], t["y"])
-		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
-			var q: Vector2i = p + d
-			if q.x >= w or q.y >= int(eng.state["height"]) or covered.has(_link(Vector2(p), Vector2(q))):
-				continue
-			var n: Dictionary = eng.tile_at(q)
-			if n["rail_owner"] != t["rail_owner"] or not SmartPathfinder.step_ok(t, n, d):
-				continue
-			# 양쪽이 이미 노선에 들어 있으면 나란한 두 선로일 뿐이다
-			if t["station_id"] != "" and t["station_id"] == n["station_id"]:
-				pass
-			elif _on_route(covered, p) and _on_route(covered, q):
-				continue
-			var chain: Array = [Vector2(p), Vector2(q)]
-			covered[_link(chain[0], chain[1])] = true
-			_extend(eng, chain, covered, d)
-			var kinds := PackedByteArray()
-			for c: Vector2 in chain:
-				var ct: Dictionary = eng.tile_at(Vector2i(c))
-				kinds.append(Traffic.STATION if ct["station_id"] != "" else (Traffic.DOUBLE if int(ct["rail_level"]) == 2 else Traffic.SINGLE))
-			out.append({"id": "loose_%s" % str(chain[0]), "mode": "rail", "path": chain, "kinds": kinds, "station_ids": [], "stops": []})
+	var h: int = int(eng.state["height"])
+	var tiles: Array = eng.state["tiles"]
+	var scan_rects: Array[Rect2i] = []
+	if Continents.is_expanded(eng.state):
+		if _overview_proxy_all:
+			return out
+		for c: Dictionary in eng.state.get("continents", []):
+			if _active_continents.is_empty() or _active_continents.has(String(c["id"])):
+				scan_rects.append(c["rect"] as Rect2i)
+	else:
+		scan_rects.append(Rect2i(0, 0, w, h))
+	for sr: Rect2i in scan_rects:
+		for ty: int in range(sr.position.y, sr.end.y):
+			var row_off: int = ty * w
+			for tx: int in range(sr.position.x, sr.end.x):
+				var t: Dictionary = tiles[row_off + tx]
+				if t["rail_owner"] == "" or int(t["rail_level"]) > 2:
+					continue
+				var p := Vector2i(tx, ty)
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var q: Vector2i = p + d
+					if q.x >= w or q.y >= h or covered.has(_link(Vector2(p), Vector2(q))):
+						continue
+					var n: Dictionary = eng.tile_at(q)
+					if n["rail_owner"] != t["rail_owner"] or not SmartPathfinder.step_ok(t, n, d):
+						continue
+					# 양쪽이 이미 노선에 들어 있으면 나란한 두 선로일 뿐이다
+					if t["station_id"] != "" and t["station_id"] == n["station_id"]:
+						pass
+					elif _on_route(covered, p) and _on_route(covered, q):
+						continue
+					var chain: Array = [Vector2(p), Vector2(q)]
+					covered[_link(chain[0], chain[1])] = true
+					_extend(eng, chain, covered, d)
+					var kinds := PackedByteArray()
+					for c_pt: Vector2 in chain:
+						var ct: Dictionary = eng.tile_at(Vector2i(c_pt))
+						kinds.append(Traffic.STATION if ct["station_id"] != "" else (Traffic.DOUBLE if int(ct["rail_level"]) == 2 else Traffic.SINGLE))
+					out.append({"id": "loose_%s" % str(chain[0]), "mode": "rail", "path": chain, "kinds": kinds, "station_ids": [], "stops": []})
 	return out
 
 
