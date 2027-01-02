@@ -414,11 +414,90 @@ static func _tool(hud: HudController, id: String, text: String, note: String, ic
 
 # ===== 회사 =====
 static func _company(hud: HudController, out: VBoxContainer) -> void:
-	out.add_child(UiKit.tabs([["report", _tr("UI_C_REPORT")], ["money", _tr("UI_C_MONEY")], ["rivals", _tr("UI_RIVALS")]], hud.co_page, func(p: String) -> void: hud.pick_page("co_page", p)))
+	out.add_child(UiKit.tabs([["report", _tr("UI_C_REPORT")], ["money", _tr("UI_C_MONEY")], ["rivals", _tr("UI_RIVALS")], ["brand", _tr("UI_C_BRAND")]], hud.co_page, func(p: String) -> void: hud.pick_page("co_page", p)))
 	match hud.co_page:
 		"report": _report(hud, out)
 		"money": _money(hud, out)
 		"rivals": _rivals(hud, out)
+		"brand": _brand(hud, out)
+
+
+# 회사 로고 도형(12종)과 색을 고르는 화면(터치 44pt 이상, 간격 8pt, 색 외 체크 표시 병기)
+static func _brand(hud: HudController, out: VBoxContainer) -> void:
+	var eng: TycoonEngine = hud.engine
+	var me: Dictionary = eng.get_player()
+	var cur_shape: String = LogoModels.shape_of(me)
+	var cur_col: Color = LogoModels.color_of(me)
+	var preview_row: HBoxContainer = UiKit.row([
+		LogoModels.make_badge(cur_shape, cur_col, 56.0),
+		UiKit.col([
+			UiKit.label(Names.company(me), "Subhead", true),
+			UiKit.label(_tr(LogoModels.label_key(cur_shape)), "Strong", true),
+			UiKit.label(_tr("UI_BRAND_HINT"), "Dim", true)
+		], UiKit.SP_1)
+	], UiKit.SP_3)
+	out.add_child(UiKit.card([preview_row]))
+	out.add_child(UiKit.section_head(_tr("UI_BRAND_SHAPES")))
+	var shape_btns: Array = []
+	for sid: String in LogoModels.SHAPES:
+		var picked: bool = sid == cur_shape
+		var b := Button.new()
+		b.name = "Logo_" + sid
+		b.theme_type_variation = "TabOn" if picked else "Tab"
+		b.custom_minimum_size = Vector2(44.0, 64.0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = _tr(LogoModels.label_key(sid))
+		var inner := VBoxContainer.new()
+		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		inner.alignment = BoxContainer.ALIGNMENT_CENTER
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_theme_constant_override("separation", 2)
+		inner.add_child(LogoModels.make_badge(sid, cur_col, 32.0))
+		var cap: Label = UiKit.label(("✓ " if picked else "") + _tr(LogoModels.label_key(sid)), "Dim")
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.clip_text = true
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(cap)
+		b.add_child(inner)
+		var chosen_s: String = sid
+		b.pressed.connect(func() -> void:
+			if LogoModels.set_company_brand(eng, "player", chosen_s, cur_col):
+				hud.refresh_panel())
+		shape_btns.append(b)
+	out.add_child(UiKit.grid(3 if hud._portrait else 4, shape_btns))
+	out.add_child(UiKit.section_head(_tr("UI_BRAND_COLORS")))
+	var col_btns: Array = []
+	for i: int in range(LogoModels.COLORS.size()):
+		var c: Color = LogoModels.COLORS[i]
+		var same: bool = c.is_equal_approx(cur_col)
+		var b := Button.new()
+		b.name = "BrandColor_%d" % i
+		b.theme_type_variation = "TabOn" if same else "Tab"
+		b.custom_minimum_size = Vector2(44.0, 44.0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text = "✓" if same else ""
+		var sw := ColorRect.new()
+		sw.color = c
+		sw.custom_minimum_size = Vector2(24.0, 24.0)
+		sw.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		sw.offset_left = -12.0; sw.offset_right = 12.0; sw.offset_top = -12.0; sw.offset_bottom = 12.0
+		sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(sw)
+		if same:
+			var chk: Label = UiKit.label("✓", "Strong")
+			chk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			chk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			chk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			chk.add_theme_color_override("font_color", Color.WHITE)
+			chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(chk)
+			b.text = ""
+		var chosen_c: Color = c
+		b.pressed.connect(func() -> void:
+			if LogoModels.set_company_brand(eng, "player", cur_shape, chosen_c):
+				hud.refresh_panel())
+		col_btns.append(b)
+	out.add_child(UiKit.grid(4, col_btns))
 
 
 # 회사 실적: 돈이 왜 늘고 줄었는지(건설비·부속사업·임원급여·적자노선 포함) 한눈에 답한다(UX-05, UX-31)
@@ -685,7 +764,8 @@ static func _rivals(hud: HudController, out: VBoxContainer) -> void:
 		var held: int = int(c["shareholders"].get("player", 0))
 		var r_val: int = eng.get_valuation(c)
 		var card_rows: Array = []
-		var head: Control = UiKit.label(Names.company(c), "Strong", true)
+		var r_badge: Control = LogoModels.make_badge(LogoModels.shape_of(c), LogoModels.color_of(c), 28.0)
+		var head: Control = UiKit.row([r_badge, UiKit.label(Names.company(c), "Strong", true)], UiKit.SP_2)
 		if RivalSystem.PERSONA.has(c["persona"]):
 			var who: String = RivalSystem.PERSONA[c["persona"]]["who"]
 			var mood: int = int(c.get("mood", 0))

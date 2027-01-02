@@ -51,6 +51,9 @@ var _lamps: Array = []
 var _smoke: SmokeField
 var _center := Vector3.ZERO
 var _beacon_sets: Dictionary = {}     # "head"|"tail" → {node, buf, n}
+var debug_eye: Vector3 = Vector3.INF  # 헤드리스 시험용 카메라 위치 덮어쓰기
+var last_logo_count: int = 0          # 이번 화면에 그린 차량 로고 판 수
+var last_freight_ops: int = 0         # 이번 화면에 그린 지게차·크레인 하역 수
 
 
 func bind(eng: TycoonEngine, wb: WorldBuilder3D) -> void:
@@ -378,7 +381,9 @@ func _process(delta: float) -> void:
 		_shape = world.shape_version
 		_lanes.clear()
 	var cam: Camera3D = get_viewport().get_camera_3d()
-	var eye: Vector3 = cam.global_position if cam != null else Vector3.ZERO
+	var eye: Vector3 = debug_eye if debug_eye.is_finite() else (cam.global_position if cam != null else Vector3.ZERO)
+	last_logo_count = 0
+	last_freight_ops = 0
 	for key: String in _sets:
 		_sets[key]["n"] = 0
 	for bkey: String in _beacon_sets:
@@ -689,6 +694,9 @@ func _draw(v: Dictionary, route: Dictionary, delta: float, eye: Vector3, night: 
 		if trace:
 			(poses.get_or_add(v["id"], []) as Array).append([at, fwd, len])
 		_add(car[0], Transform3D(b, at), col, float(hash([v["id"], ci]) % 97) / 97.0, far, seen)
+		last_logo_count += VehicleDetails.draw_vehicle_logo(engine, v, mode, String(car[0]), ci, list.size(), Transform3D(b, at), far, seen, _add)
+		if ci == 0 and seen >= 0.95:
+			last_freight_ops += VehicleDetails.draw_freight_work(world, engine, v, route, rec, at, fwd, _t, col, far, _add)
 		var piles: Array = rec.get("piles", [])
 		if ci < piles.size() and piles[ci][0] != "" and float(piles[ci][1]) > 0.01:
 			_draw_load(car[0], piles[ci], Transform3D(b, at), col, far, seen)

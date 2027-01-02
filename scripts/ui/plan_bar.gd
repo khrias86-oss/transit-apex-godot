@@ -115,7 +115,9 @@ static func cash_short_strip(hud: HudController, q: Dictionary, short: int) -> P
 	if n > 1:
 		return UiKit.alert_strip(msg + " " + _tr("UI_SHORT_COUNT_HINT"), UiKit.BAD, _tr("UI_SHORT_COUNT_BTN"), func() -> void: hud._plan_set("count", 1), "Primary")
 	if bool(q.get("double", false)):
-		return UiKit.alert_strip(msg + " " + _tr("UI_SHORT_SINGLE_HINT"), UiKit.BAD, _tr("UI_SHORT_SINGLE_BTN"), func() -> void: hud._plan_set("double", false), "Primary")
+		return UiKit.alert_strip(msg + " " + _tr("UI_SHORT_SINGLE_HINT"), UiKit.BAD, _tr("UI_SHORT_SINGLE_BTN"), func() -> void:
+			hud.plan_opts["loops"] = 0
+			hud._plan_set("double", false), "Primary")
 	var me: Dictionary = hud.engine.get_player()
 	var spare: int = FinanceSystem.loan_limit(hud.engine, me) - int(me["loan"])
 	if spare >= 100000:
@@ -156,6 +158,9 @@ static func show_line_quote(hud: HudController, q: Dictionary, title: String) ->
 	elif net_val <= 0:
 		hud._plan_body.add_child(UiKit.alert_strip(_tr("UI_QUOTE_LOSS_WARN"), UiKit.GOLD))
 	add_mode_row(hud)
+	# 철도 노선 견적에는 단선·교행선·복선 셋의 비용과 나르는 양을 나란히 보여 바로 고르게 한다(B10)
+	if q["mode"] == "rail" and q.has("tiers"):
+		hud._plan_body.add_child(_track_tier_row(hud, q))
 	var spec: String = q["spec_id"]
 	var n: int = int(q["count"])
 	var has_more: bool = q["mode"] in ["rail", "road", "hyperloop"]
@@ -191,7 +196,9 @@ static func show_line_quote(hud: HudController, q: Dictionary, title: String) ->
 		var detail_rows: Array = []
 		var toggles: Array = []
 		if q["mode"] == "rail":
-			toggles.append(UiKit.button("%s · %s" % [_tr("UI_DOUBLE"), _tr("UI_DOUBLE_HINT")], func() -> void: hud._plan_set("double", not hud.plan_opts["double"]), "On" if q["double"] else "", "", true))
+			toggles.append(UiKit.button("%s · %s" % [_tr("UI_DOUBLE"), _tr("UI_DOUBLE_HINT")], func() -> void:
+				hud.plan_opts["loops"] = 0
+				hud._plan_set("double", not hud.plan_opts["double"]), "On" if q["double"] else "", "", true))
 		if GameData.FAST_ERA.has(q["mode"]) and int(hud.engine.state["era"]) >= int(GameData.FAST_ERA[q["mode"]]) and Lands.world(hud.engine) != "space":
 			toggles.append(UiKit.button(_tr("UI_FAST_" + String(q["mode"]).to_upper()), func() -> void: hud._plan_set("fast", not hud.plan_opts["fast"]), "On" if q["fast"] else "", "", true))
 		toggles.append(UiKit.button("%s · %s" % [_tr("UI_WAY_DIRECT"), _tr("UI_DIRECT_HINT")], func() -> void: hud._plan_set("way", "balanced" if hud.plan_opts["way"] == "direct" else "direct"), "On" if hud.plan_opts["way"] == "direct" else "", "", true))
@@ -203,6 +210,39 @@ static func show_line_quote(hud: HudController, q: Dictionary, title: String) ->
 			detail_rows.append(UiKit.col(steps, UiKit.SP_2) if hud._portrait else UiKit.row(steps, UiKit.SP_3))
 		hud._plan_body.add_child(UiKit.card(detail_rows))
 	hud._open_plan()
+
+
+# 단선·교행선·복선 셋을 나란히 견주어 고르는 선택 띠(터치 48pt, 간격 8pt, 색 외 체크 표시 병기)
+static func _track_tier_row(hud: HudController, q: Dictionary) -> HBoxContainer:
+	var tiers: Dictionary = q["tiers"]
+	var cur: String = String(q.get("track_tier", "double" if bool(q["double"]) else ("passing" if int(q["loops"]) > 0 else "single")))
+	var defs: Array = [
+		["single", "UI_TRACK_SINGLE", func() -> void:
+			hud.plan_opts["double"] = false
+			hud.plan_opts["fast"] = false
+			hud._plan_set("loops", 0)],
+		["passing", "UI_TRACK_PASSING", func() -> void:
+			hud.plan_opts["double"] = false
+			hud.plan_opts["fast"] = false
+			hud._plan_set("loops", -1)],
+		["double", "UI_TRACK_DOUBLE", func() -> void:
+			hud.plan_opts["loops"] = 0
+			hud._plan_set("double", true)]
+	]
+	var btns: Array = []
+	for d: Array in defs:
+		var tid: String = d[0]
+		var info: Dictionary = tiers.get(tid, {})
+		var avail: bool = bool(info.get("available", true))
+		var picked: bool = cur == tid
+		var title_s: String = ("✓ " if picked else "") + _tr(d[1])
+		var sub_s: String = "%s · %.1fx" % [Msg.money(int(info.get("total_cost", 0))), float(info.get("cap_ratio", 1.0))] if avail else _tr("UI_TRACK_TOO_SHORT")
+		var btn: Button = UiKit.button("%s\n%s" % [title_s, sub_s], d[2], "TabOn" if picked else "Tab", "", true)
+		btn.name = "Tier_" + tid
+		btn.disabled = not avail
+		btn.custom_minimum_size.y = 48.0
+		btns.append(btn)
+	return UiKit.row(btns, UiKit.SP_2)
 
 
 # 길이와 다리·터널 칸 수. 곧게 뚫을지 돌아갈지 견주게 한다

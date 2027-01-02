@@ -7,6 +7,10 @@ var world: WorldBuilder3D
 var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
 var _extra_yards: Dictionary = {}  # 역 id → 부속 소품(격납고·기중기·컨테이너)이 차지하는 세계 네모 목록
+var _station_logos: Dictionary = {}  # 역 id → 붙인 로고 판 정보 {shape, count}
+var debug_eye: Vector3 = Vector3.INF  # 헤드리스 시험용 카메라 위치 덮어쓰기
+var last_visible_people: int = 0      # 이번 화면에 표시된 승강장 사람 수(최대 40)
+var last_boarding_people: int = 0     # 이번 화면에 타고 내리는 중인 사람 수
 
 
 func setup(wb: WorldBuilder3D) -> void:
@@ -15,6 +19,9 @@ func setup(wb: WorldBuilder3D) -> void:
 
 func clear() -> void:
 	_crowd.clear()
+	_station_logos.clear()
+	last_visible_people = 0
+	last_boarding_people = 0
 	for c: Node in get_children():
 		c.queue_free()
 	_sig.clear()
@@ -28,7 +35,8 @@ func refresh() -> void:
 		var key: String = st["id"]
 		alive[key] = true
 		var axis: String = axis_of(st)
-		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), _stop_z(st), world.engine.state["era"], world.station_y(st), world._detail])
+		var owner_comp: Dictionary = world.engine.get_company(st["owner_id"])
+		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], LogoModels.shape_of(owner_comp), LogoModels.color_of(owner_comp), Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), _stop_z(st), world.engine.state["era"], world.station_y(st), world._detail])
 		if _sig.get(key, 0) == sig:
 			continue
 		_sig[key] = sig
@@ -40,7 +48,7 @@ func refresh() -> void:
 		_extra_yards[key] = []
 		_build(root, st, axis)
 		_crowd.erase(key)
-		if st["kind"] in ["rail", "road"] and Lands.world(world.engine) != "space":
+		if st["kind"] in ["rail", "road"]:
 			_seat_people(key, root, st)
 	for key: String in _nodes.keys():
 		if not alive.has(key):
@@ -49,48 +57,91 @@ func refresh() -> void:
 			_sig.erase(key)
 			_crowd.erase(key)
 			_extra_yards.erase(key)
+			_station_logos.erase(key)
 
 
-# ===== 기다리는 사람들 =====
-# 역에 쌓인 승객 수만큼 승강장에 사람이 선다. 차가 와서 태우면 줄어든다. 보기만 하는 것이라 규칙에는 영향이 없다.
-const PEOPLE: Array = ["walker_a", "walker_b", "walker_d", "walker_e"]
-const HEADS: int = 32            # 한 역에 가장 많이 서는 사람 수
+# ===== 가까이서만 줄 서서 타고 내리는 사람들 (한 화면 최대 40명) =====
+const FALLBACK_PEOPLE: Array = ["walker_a", "walker_b", "walker_d", "walker_e"]
+const MAX_SCREEN_PEOPLE: int = 40     # 한 화면 전체 상한(성능·가독성 기준)
+const PEOPLE_CLOSE_DIST: float = 55.0 # 가까이서 볼 때만 승강장 사람 표시
+const HEADS_RAIL: int = 24            # 철도역 하나당 최대 슬롯
+const HEADS_ROAD: int = 10            # 버스 정류장 하나당 최대 슬롯
 const PAX_PER_HEAD: float = 5.0
-var _crowd: Dictionary = {}      # 역 → {"sets": [MultiMeshInstance3D…], "shown": 실수, "heads": 사람 수}
-var _wait: float = 0.0
+var _crowd: Dictionary = {}           # 역 id → {root, sets, slots, shown, heads, kind}
+var _people_t: float = 0.0
+var _people_step: float = 0.0
+
+
+func _people_pool() -> Array:
+	var era: int = int(world.engine.state["era"])
+	var space: bool = Lands.world(world.engine) == "space"
+	var pool: Array = PeopleModels.pool_for(era, space)
+	if not pool.is_empty():
+		return pool
+	return FALLBACK_PEOPLE
 
 
 func _seat_people(key: String, root: Node3D, st: Dictionary) -> void:
+	# 화물 전용 도로 터미널에는 대기 승객을 세우지 않는다
+	if st["kind"] == "road" and (st.get("cover", {}) as Dictionary).is_empty():
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([key, "people"])
-	var heads: int = HEADS if st["kind"] == "rail" else 12
+	var heads: int = HEADS_RAIL if st["kind"] == "rail" else HEADS_ROAD
 	if OS.has_feature("web"):
-		heads /= 2
-	var spots: Array = []
+		heads = maxi(4, heads / 2)
+	var slots: Array = []
 	var long: float = float(BuildSystem.cells_of(st).size()) * 4.0
 	var xs: Array = platform_xs(Traffic.platform_count(st))
+	var door_zones: Array = [-long * 0.24, 0.0, long * 0.24] if long >= 8.0 else [-long * 0.16, long * 0.16]
 	for i: int in range(heads):
-		var p: Vector3
+		var plat_x: float
+		var door_x: float
+		var exit_x: float
+		var py: float
+		var qz: float
+		var face_track: float
 		if st["kind"] == "rail":
-			var x: float = xs[i % xs.size()]
-			# 가운데에 많이 몰리고, 선로 쪽 노란 줄 안으로는 들어가지 않는다
-			p = Vector3(x + rng.randf_range(-0.30, 0.30), 1.35 * 0.25, clampf(rng.randfn(0.0, long * 0.22), -long * 0.44, long * 0.44))
+			var px: float = float(xs[i % xs.size()])
+			var side_sign: float = 1.0 if px >= 0.0 else -1.0
+			var zone_i: int = (i / xs.size()) % door_zones.size()
+			var rank: int = i / (xs.size() * door_zones.size())
+			# 노란 안전선 안쪽에 문 위치마다 가지런히 줄을 세운다
+			plat_x = px - side_sign * (0.14 - float(rank) * 0.11)
+			door_x = px - side_sign * 0.44
+			exit_x = px + side_sign * 0.46
+			py = 1.35 * 0.25
+			var lane_off: float = (0.20 if (rank % 2 == 0) else -0.20) * (1.0 if (i % 2 == 0) else -1.0)
+			qz = clampf(float(door_zones[zone_i]) + lane_off + float(rank) * 0.34 * (1.0 if zone_i % 2 == 0 else -1.0), -long * 0.44, long * 0.44)
+			face_track = -PI * 0.5 if side_sign > 0.0 else PI * 0.5
 		else:
 			var s: float = 1.0 if i % 2 == 0 else -1.0
-			p = Vector3(s * (1.52 + rng.randf_range(-0.12, 0.12)), 0.075, -s * _stop_z(st) + rng.randf_range(-0.8, 0.8))
-		var turn: float = (PI * 0.5 if p.x > 0.0 else -PI * 0.5) + rng.randf_range(-0.9, 0.9)
-		spots.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), p))
+			var rank_r: int = i / 2
+			plat_x = s * (1.52 + float(rank_r % 2) * 0.10)
+			door_x = s * 1.18
+			exit_x = s * 1.88
+			py = 0.075
+			qz = -s * _stop_z(st) + (float(rank_r) - 1.5) * 0.36
+			face_track = -PI * 0.5 if s > 0.0 else PI * 0.5
+		slots.append({
+			"plat_x": plat_x, "door_x": door_x, "exit_x": exit_x,
+			"y": py, "z": qz, "face": face_track,
+			"phase": rng.randf() * TAU, "rank": i % 6
+		})
+	var pool: Array = _people_pool()
 	var sets: Array = []
-	for k: int in range(PEOPLE.size()):
+	for k: int in range(pool.size()):
+		var mid: String = String(pool[k])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = true
-		mm.mesh = ModelLib.mesh(PEOPLE[k], 1)
-		var mine: Array = range(k, heads, PEOPLE.size())
-		mm.instance_count = mine.size()
+		mm.mesh = PeopleModels.mesh(mid, 1) if PeopleModels.has_model(mid) else ModelLib.mesh(mid, 1)
+		var mine: Array = range(k, heads, pool.size())
+		mm.instance_count = maxi(1, mine.size())
 		for j: int in range(mine.size()):
-			mm.set_instance_transform(j, spots[mine[j]])
+			var sl: Dictionary = slots[mine[j]]
+			mm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, float(sl["face"])).scaled(Vector3.ONE * 0.25), Vector3(float(sl["plat_x"]), float(sl["y"]), float(sl["z"]))))
 			mm.set_instance_color(j, Color.WHITE)
 			var c: Color = Color(StreetLife.COATS[rng.randi() % StreetLife.COATS.size()]).srgb_to_linear()
 			c.a = rng.randf()
@@ -99,31 +150,159 @@ func _seat_people(key: String, root: Node3D, st: Dictionary) -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = ModelLib.instanced_material()
-		node.visibility_range_end = 90.0
+		node.visibility_range_end = PEOPLE_CLOSE_DIST
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(node)
-		sets.append(node)
-	_crowd[key] = {"sets": sets, "shown": 0.0, "heads": heads}
+		sets.append({"node": node, "indices": mine})
+	_crowd[key] = {"root": root, "sets": sets, "slots": slots, "shown": 0.0, "heads": heads, "kind": String(st["kind"])}
 
 
 func _process(delta: float) -> void:
-	_wait += delta
-	if _wait < 0.25 or world == null or world.engine == null:
+	if world == null or world.engine == null:
 		return
-	var dt: float = _wait
-	_wait = 0.0
+	_people_t += delta
+	_people_step += delta
+	if _people_step < 0.05:
+		return
+	var dt: float = _people_step
+	_people_step = 0.0
+	update_people(dt)
+
+
+# 가까이 있는 역만 골라 한 화면 최대 40명 한도 안에서 줄 서기·타기·내리기를 갱신한다
+func update_people(dt: float = 0.05) -> void:
+	last_visible_people = 0
+	last_boarding_people = 0
+	if world == null or world.engine == null or _crowd.is_empty():
+		return
+	var eye: Vector3 = debug_eye
+	if not eye.is_finite():
+		var cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
+		if cam == null:
+			_hide_all_people()
+			return
+		eye = cam.global_position
+	var loading_map: Dictionary = _loading_pax_stations()
+	var close_list: Array = []
 	for st: Dictionary in world.engine.state["stations"]:
-		if not _crowd.has(st["id"]):
+		var sid: String = String(st["id"])
+		if not _crowd.has(sid):
 			continue
-		var c: Dictionary = _crowd[st["id"]]
-		var want: float = minf(float(c["heads"]), float((st["waiting"] as Dictionary).get("passengers", 0.0)) / PAX_PER_HEAD)
-		# 한 사람씩 모이고, 탈 때는 조금 더 빨리 준다
-		c["shown"] = move_toward(float(c["shown"]), want, dt * (3.0 if want > float(c["shown"]) else 9.0))
-		var n: int = floori(float(c["shown"]))
-		for k: int in range(PEOPLE.size()):
-			var mm: MultiMesh = (c["sets"][k] as MultiMeshInstance3D).multimesh
-			var now: int = mini(mm.instance_count, (n + PEOPLE.size() - 1 - k) / PEOPLE.size())
-			if mm.visible_instance_count != now:
-				mm.visible_instance_count = now
+		var c: Dictionary = _crowd[sid]
+		var r: Node3D = c["root"]
+		if not is_instance_valid(r):
+			continue
+		var d: float = r.global_position.distance_to(eye)
+		if d >= PEOPLE_CLOSE_DIST:
+			_set_crowd_hidden(c)
+			continue
+		close_list.append([d, st, c])
+	close_list.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var budget: int = MAX_SCREEN_PEOPLE
+	for entry: Array in close_list:
+		var st: Dictionary = entry[1]
+		var c: Dictionary = entry[2]
+		if budget <= 0:
+			_set_crowd_hidden(c)
+			continue
+		var sid: String = String(st["id"])
+		var wait_pax: float = float((st.get("waiting", {}) as Dictionary).get("passengers", 0.0))
+		var loading: Dictionary = loading_map.get(sid, {})
+		var base_want: float = minf(float(c["heads"]), ceilf(wait_pax / PAX_PER_HEAD))
+		if not loading.is_empty():
+			# 승객 차량이 정차 중이면 내리는·타는 흐름이 눈에 보이도록 최소 6명까지 배치
+			base_want = maxf(base_want, minf(float(c["heads"]), 6.0))
+		var rate: float = 4.0 if base_want > float(c["shown"]) else 8.0
+		c["shown"] = move_toward(float(c["shown"]), base_want, maxf(dt, 0.05) * rate) if dt < 0.9 else base_want
+		var want_n: int = mini(budget, mini(int(c["heads"]), roundi(float(c["shown"]))))
+		if want_n <= 0:
+			_set_crowd_hidden(c)
+			continue
+		budget -= want_n
+		last_visible_people += want_n
+		var boarding_n: int = _apply_crowd_poses(c, want_n, loading)
+		last_boarding_people += boarding_n
+
+
+func _hide_all_people() -> void:
+	for sid: String in _crowd:
+		_set_crowd_hidden(_crowd[sid])
+
+
+static func _set_crowd_hidden(c: Dictionary) -> void:
+	for s: Dictionary in c["sets"]:
+		var mm: MultiMesh = (s["node"] as MultiMeshInstance3D).multimesh
+		if mm.visible_instance_count != 0:
+			mm.visible_instance_count = 0
+
+
+# 현재 승객 차량이 정차(loading) 중인 역 목록과 진행도(0..1)를 모은다
+func _loading_pax_stations() -> Dictionary:
+	var out: Dictionary = {}
+	for v: Dictionary in world.engine.state["vehicles"]:
+		if String(v.get("state", "")) != "loading":
+			continue
+		var spec: Dictionary = GameData.get_vehicle_spec(String(v.get("spec_id", "")))
+		var carries: String = String(spec.get("carries", ""))
+		if carries != "pax" and carries != "all":
+			continue
+		var route: Dictionary = world.engine._find_route(String(v.get("route_id", "")))
+		if route.is_empty():
+			continue
+		var stop_idx: int = (route.get("stops", []) as Array).find(int(v.get("path_index", -1)))
+		if stop_idx < 0 or stop_idx >= (route.get("station_ids", []) as Array).size():
+			continue
+		var sid: String = String(route["station_ids"][stop_idx])
+		var total_t: int = maxi(1, int(v.get("dwell_total", Balance.LOAD_TICKS)))
+		var left_t: int = clampi(int(v.get("timer", 0)), 0, total_t)
+		var progress: float = clampf(1.0 - float(left_t) / float(total_t), 0.0, 1.0)
+		out[sid] = {"progress": progress, "unload": int(v.get("dwell_unload", 0))}
+	return out
+
+
+func _apply_crowd_poses(c: Dictionary, count: int, loading: Dictionary) -> int:
+	var slots: Array = c["slots"]
+	var sets: Array = c["sets"]
+	var active_load: bool = not loading.is_empty()
+	var prog: float = float(loading.get("progress", 0.0))
+	var moving_people: int = 0
+	for s: Dictionary in sets:
+		var mm: MultiMesh = (s["node"] as MultiMeshInstance3D).multimesh
+		var indices: Array = s["indices"]
+		var vis: int = 0
+		for j: int in range(indices.size()):
+			var idx: int = int(indices[j])
+			if idx >= count:
+				break
+			var sl: Dictionary = slots[idx]
+			var px: float = float(sl["plat_x"])
+			var py: float = float(sl["y"])
+			var pz: float = float(sl["z"])
+			var yaw: float = float(sl["face"])
+			var ph: float = float(sl["phase"])
+			if active_load:
+				# 앞쪽 절반은 문에서 나와 출구로 걷고(내리기), 뒤쪽 줄은 문 쪽으로 걸어 들어간다(타기)
+				var alighting: bool = (idx % 2 == 0) and prog < 0.62
+				if alighting:
+					var u: float = fmod(prog * 1.65 + float(int(sl["rank"])) * 0.14, 1.0)
+					px = lerpf(float(sl["door_x"]), float(sl["exit_x"]), smoothstep(0.0, 1.0, u))
+					yaw = float(sl["face"]) + PI
+					py += absf(sin(_people_t * 9.0 + ph)) * 0.028
+					moving_people += 1
+				elif prog >= 0.20:
+					var u2: float = fmod((prog - 0.20) * 1.45 + float(int(sl["rank"])) * 0.16, 1.0)
+					px = lerpf(float(sl["plat_x"]), float(sl["door_x"]), smoothstep(0.0, 1.0, u2))
+					yaw = float(sl["face"])
+					py += absf(sin(_people_t * 9.0 + ph)) * 0.028
+					moving_people += 1
+			else:
+				# 기다릴 때는 줄 서서 미세하게 호흡·고개 움직임
+				yaw += sin(_people_t * 0.9 + ph) * 0.12
+			mm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * 0.25), Vector3(px, py, pz)))
+			vis += 1
+		if mm.visible_instance_count != vis:
+			mm.visible_instance_count = vis
+	return moving_people
 
 
 # 한 칸짜리 옛 역은 이어진 선로 방향을 따른다
@@ -151,12 +330,55 @@ func _build(root: Node3D, st: Dictionary, axis: String) -> void:
 	root.position.y = world.station_y(st)
 	root.rotation.y = 0.0 if axis == "v" else PI * 0.5
 	var era: int = int(world.engine.state["era"])
-	var col: Color = world.engine.get_company(st["owner_id"]).get("color", Color("#8f1d1d"))
+	var owner_comp: Dictionary = world.engine.get_company(st["owner_id"])
+	var col: Color = LogoModels.color_of(owner_comp)
 	match String(st["kind"]):
 		"rail", "hyperloop": _rail(root, st, cells.size(), era, col)
 		"road": _road(root, st, era, col)
 		"port": _port(root, st, era, col)
 		"airport": _airport(root, st["id"], axis, era, col)
+	_attach_station_logo(root, st, axis, col)
+
+
+# 역 간판에 소유 회사의 로고 판을 붙인다(가까이서만 그린다)
+func _attach_station_logo(root: Node3D, st: Dictionary, axis: String, col: Color) -> void:
+	var owner_comp: Dictionary = world.engine.get_company(st["owner_id"])
+	var shape_id: String = LogoModels.shape_of(owner_comp)
+	var logo_id: String = LogoModels.model_id(shape_id)
+	if not ModelLib.names().has(logo_id):
+		return
+	var xfs: Array = []
+	match String(st["kind"]):
+		"rail", "hyperloop":
+			var plats: Array = platform_xs(Traffic.platform_count(st))
+			var bx: float = 3.6 if plats.size() <= 2 else 6.6
+			xfs.append(Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.54), Vector3(bx + 1.48, 1.38, 0.0)))
+			xfs.append(Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE * 0.50), Vector3(bx - 1.56, 1.34, 0.0)))
+		"road":
+			if (st.get("cover", {}) as Dictionary).is_empty():
+				xfs.append(Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE * 0.36), Vector3(1.15, 0.96, 0.0)))
+				xfs.append(Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.36), Vector3(2.35, 0.96, 0.0)))
+			else:
+				var sz: float = _stop_z(st)
+				for s: float in [1.0, -1.0]:
+					xfs.append(Transform3D(Basis(Vector3.UP, -PI * 0.5 if s > 0.0 else PI * 0.5).scaled(Vector3.ONE * 0.26), Vector3(s * 1.42, 0.72, -s * sz)))
+		"port":
+			xfs.append(Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 0.76), Vector3(0.0, 2.20, -2.55)))
+			xfs.append(Transform3D(Basis(Vector3.UP, 0.0).scaled(Vector3.ONE * 0.76), Vector3(0.0, 2.20, 2.55)))
+		"airport":
+			var turn: float = PI * 0.5 if axis == "v" else -PI * 0.5
+			xfs.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.76), Vector3(0.0, 2.35, 3.1).rotated(Vector3.UP, turn)))
+	if xfs.is_empty():
+		return
+	var tints: Array = []
+	tints.resize(xfs.size())
+	tints.fill(col.srgb_to_linear())
+	ModelPlacer.place(root, logo_id, xfs, tints, LogoModels.CLOSE_DIST, false)
+	_station_logos[st["id"]] = {"shape": shape_id, "count": xfs.size(), "color": col}
+
+
+func station_logo_info(station_id: String) -> Dictionary:
+	return _station_logos.get(station_id, {})
 
 
 func _put(root: Node3D, id: String, pos: Vector3, turn: float, col: Color, fit: float = 1.0, far: float = 0.0, shadow: bool = true) -> bool:

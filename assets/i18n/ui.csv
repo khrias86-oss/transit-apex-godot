@@ -938,3 +938,24 @@ UI_LOOP_HINT,비켜가기,Pass
 UI_GARAGE_SWAP_SHORT,교체 자금이 %s 모자랍니다.,Short by %s to swap all.
 UI_GARAGE_BUY_SHORT,구입 자금이 %s 모자랍니다.,Short by %s to buy.
 UI_SELL_VEH_ASK,%s 차량을 팔아 %s를 돌려받습니다. 되돌릴 수 없습니다.,Sell %s for %s. This cannot be undone.
+UI_TRACK_SINGLE,단선,Single
+UI_TRACK_PASSING,교행선,Passing
+UI_TRACK_DOUBLE,복선,Double
+UI_TRACK_TOO_SHORT,구간 짧음,Too short
+UI_C_BRAND,로고,Logo
+UI_BRAND_HEAD,회사 로고와 색,Company Logo & Color
+UI_BRAND_HINT,가까이서 보면 차량 옆면과 역 간판에 표시됩니다.,Shown on vehicle sides and station signs when zoomed in.
+UI_BRAND_SHAPES,로고 도형 (12종),Logo Shape (12)
+UI_BRAND_COLORS,회사 색,Company Color
+UI_LOGO_CHEVRON_RAIL,쌍화살,Twin Chevron
+UI_LOGO_COMPASS_DIAMOND,나침반 마름모,Compass Diamond
+UI_LOGO_WING_BARS,날개 줄,Winged Bars
+UI_LOGO_TWIN_ARC,쌍호 아치,Twin Arch
+UI_LOGO_HEX_HUB,육각 허브,Hex Hub
+UI_LOGO_ANCHOR_CROSS,항구 닻,Harbor Cross
+UI_LOGO_SUN_CREST,해 문장,Sun Crest
+UI_LOGO_PRISM_TRI,삼각 프리즘,Prism Tri
+UI_LOGO_BOLT_RIBBON,계단 리본,Step Ribbon
+UI_LOGO_WHEEL_SPOKE,바퀴살,Spoke Wheel
+UI_LOGO_SHIELD_STRIPE,방패 띠,Shield Stripe
+UI_LOGO_ORBIT_RING,궤도 고리,Orbit Ring

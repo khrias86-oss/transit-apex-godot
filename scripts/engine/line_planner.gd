@@ -6,6 +6,10 @@ extends RefCounted
 
 const RATING_GUESS: float = 0.66
 const MAX_AUTO_VEHICLES: int = 4
+const PASSING_CAP_MULT: float = 1.6      # 교행선은 단선 대비 약 1.6배 수송량
+const DOUBLE_CAP_MULT: float = 2.4       # 복선은 단선 대비 약 2.4배 수송량
+const SINGLE_CONGESTION: float = 0.72    # 단선에서 열차가 늘수록 마주 오는 대기 시간 증가율
+const PASSING_CONGESTION: float = 0.16   # 교행선에서는 중간 비켜가기로 대기 시간이 크게 줄어든다
 
 
 # opts: mode, from, to, via(타일 목록), double, spec_id(비우면 가장 이익이 큰 것), count(0이면 자동), cars(0이면 기본 편성),
@@ -57,9 +61,12 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 			continue
 		var best: Dictionary = lay["best"]
 		var usable: Array = (lay["flows"] as Array).filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
-		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable)
+		var want_loops: int = int(opts.get("loops", 0))
+		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable, want_loops)
 		# 5년 동안 남는 돈이 가장 많은 차량을 고른다(역·선로 길이가 달라질 수 있으므로 총건설비를 반영한다)
-		_add_extras(eng, cid, q, int(opts.get("platforms", 0)), int(opts.get("loops", 0)))
+		_add_extras(eng, cid, q, int(opts.get("platforms", 0)), want_loops)
+		if mode == "rail":
+			q["tiers"] = _build_tiers(eng, cid, q, best, spec, usable, int(opts.get("platforms", 0)))
 		q["worth"] = int(q["net"]) * 60 - int(q["total_cost"])
 		if pick.is_empty() or int(q["worth"]) > int(pick["worth"]):
 			pick = q
@@ -106,18 +113,96 @@ static func _add_extras(eng: TycoonEngine, cid: String, q: Dictionary, platforms
 			extra_plat += maxi(0, want - have) * int(GameData.COSTS["platform"])
 	var extra: int = extra_plat
 	if q["mode"] == "rail" and not bool(q["double"]) and loops != 0:
-		var n: int = loops if loops > 0 else maxi(0, int(q["count"]) - 1)
-		var spots: Array = BuildSystem.loop_spots(eng, (q["tiles"] as Array).filter(func(p: Vector2i) -> bool: return not (q["site_a"]["cells"] as Array).has(p) and not (q["site_b"]["cells"] as Array).has(p)), n, int(q["train_tiles"]))
+		var track_tiles: Array = _non_station_tiles(q["tiles"], q["site_a"]["cells"], q["site_b"]["cells"])
+		var room: int = int(q["train_tiles"])
+		var single_n: int = BuildSystem.single_track_count(eng, track_tiles)
+		var n: int = loops if loops > 0 else BuildSystem.passing_loop_count(single_n, room)
+		var spots: Array = BuildSystem.loop_spots(eng, track_tiles, n, room) if n > 0 else []
 		q["loops"] = spots.size()
 		for s: Array in spots:
 			(q["loop_tiles"] as Array).append_array(s)
-		extra += int(float((q["loop_tiles"] as Array).size() * int(GameData.COSTS["rail_double"])) * Perks.mult(eng, cid, "build"))
+		extra += BuildSystem.passing_extra_cost(eng, cid, track_tiles, q["loop_tiles"], spots.size(), room)
 	var extra_upkeep: int = int((float(extra_plat) * Balance.UPKEEP_STATION_RATE + float((q["loop_tiles"] as Array).size() * (Balance.UPKEEP_DOUBLE - Balance.UPKEEP_RAIL))) * Perks.mult(eng, cid, "upkeep"))
 	q["upkeep"] = int(q["upkeep"]) + extra_upkeep
 	q["net"] = int(q["net"]) - extra_upkeep
 	q["extra_cost"] = extra
 	q["total_cost"] = int(q["total_cost"]) + extra
+	q["track_tier"] = "double" if bool(q["double"]) else ("passing" if int(q["loops"]) > 0 else "single")
 	q["payback"] = (float(q["total_cost"]) / float(q["net"])) if int(q["net"]) > 0 else -1.0
+
+
+static func _non_station_tiles(tiles: Array, cells_a: Array, cells_b: Array) -> Array:
+	return tiles.filter(func(p: Vector2i) -> bool: return not cells_a.has(p) and not cells_b.has(p))
+
+
+# 철도 견적에서 단선·교행선·복선 세 가지의 비용과 수송량 비교 표를 한 번에 만든다
+static func _build_tiers(eng: TycoonEngine, cid: String, q: Dictionary, best: Dictionary, spec: Dictionary, flows: Array, platforms: int) -> Dictionary:
+	var track_tiles: Array = _non_station_tiles(q["tiles"], q["site_a"]["cells"], q["site_b"]["cells"])
+	var single_n: int = BuildSystem.single_track_count(eng, track_tiles)
+	var room: int = int(q["train_tiles"])
+	var perk: float = Perks.mult(eng, cid, "build")
+	var double_extra: int = int(round(float(single_n * int(GameData.COSTS["rail_double"])) * perk))
+	var single_track_cost: int = int(q["track_cost"])
+	if bool(q["fast"]):
+		single_track_cost = maxi(0, single_track_cost - int(round(float(single_n * (int(GameData.COSTS["rail_fast"]) - int(GameData.COSTS["rail"]))) * perk)))
+	elif bool(q["double"]):
+		single_track_cost = maxi(0, single_track_cost - single_n * int(GameData.COSTS["rail_double"]))
+	var extra_plat: int = 0
+	var want_plat: int = clampi(platforms if platforms > 0 else Balance.PLATFORMS_START, Balance.PLATFORMS_START, Balance.PLATFORMS_MAX)
+	for key: String in ["site_a", "site_b"]:
+		var sid: String = q[key]["station_id"]
+		var have: int = Balance.PLATFORMS_START if sid == "" else Traffic.platform_count(eng._find_station(sid))
+		extra_plat += maxi(0, want_plat - have) * int(GameData.COSTS["platform"])
+	var base_cost: int = single_track_cost + int(q["station_cost"]) + int(q["vehicle_cost"]) + extra_plat
+	var auto_loops: int = BuildSystem.passing_loop_count(single_n, room)
+	var spots: Array = BuildSystem.loop_spots(eng, track_tiles, auto_loops, room) if auto_loops > 0 else []
+	var loop_tiles: Array = []
+	for s: Array in spots:
+		loop_tiles.append_array(s)
+	var pass_extra: int = BuildSystem.passing_extra_cost(eng, cid, track_tiles, loop_tiles, spots.size(), room)
+	# 기준 수송량(월간): 같은 노선·같은 차량 기준으로 단선 1.0x, 교행선 ~1.6x, 복선 ~2.4x 비교
+	var unit: Dictionary = GameData.consist(spec, int(q["cars"]))
+	var steps: int = maxi(1, int(q["steps"]))
+	var pace: float = float((best["way"] as Dictionary).get("pace", 1.0))
+	var ref_n: int = maxi(2, int(q["count"]))
+	var base_travel: float = float(steps) / maxf(0.1, float(unit["speed"]) * pace) + 1.6
+	var single_trips: float = 30.0 / (2.0 * (base_travel * (1.0 + SINGLE_CONGESTION * float(ref_n - 1)) + 1.2)) * float(ref_n)
+	var single_cap: int = maxi(1, roundi(single_trips * float(unit["cap"]) * 2.0))
+	var pass_cap: int = roundi(float(single_cap) * PASSING_CAP_MULT) if not spots.is_empty() else single_cap
+	var double_cap: int = roundi(float(single_cap) * DOUBLE_CAP_MULT)
+	# 현재 차량 수 기준 예상 순이익도 각 선택지마다 함께 계산한다
+	var sa: Dictionary = best["site_a"]
+	var sb: Dictionary = best["site_b"]
+	var count: int = int(q["count"])
+	var run_cost: int = int(q["run"])
+	var base_upkeep: int = int(q["upkeep"])
+	if bool(q["double"]):
+		base_upkeep -= int(float(single_n * (Balance.UPKEEP_DOUBLE - Balance.UPKEEP_RAIL)) * Perks.mult(eng, cid, "upkeep"))
+	elif int(q["loops"]) > 0:
+		base_upkeep -= int(float((q["loop_tiles"] as Array).size() * (Balance.UPKEEP_DOUBLE - Balance.UPKEEP_RAIL)) * Perks.mult(eng, cid, "upkeep"))
+	var pass_upkeep: int = base_upkeep + int(float(loop_tiles.size() * (Balance.UPKEEP_DOUBLE - Balance.UPKEEP_RAIL)) * Perks.mult(eng, cid, "upkeep"))
+	var double_upkeep: int = base_upkeep + int(float(single_n * (Balance.UPKEEP_DOUBLE - Balance.UPKEEP_RAIL)) * Perks.mult(eng, cid, "upkeep"))
+	var est_s: Dictionary = estimate(flows, steps, pace, unit, count, sa["pos"], sb["pos"], true, 0, eng, cid, 0)
+	var est_p: Dictionary = estimate(flows, steps, pace, unit, count, sa["pos"], sb["pos"], true, 0, eng, cid, maxi(1, spots.size()))
+	var est_d: Dictionary = estimate(flows, steps, pace, unit, count, sa["pos"], sb["pos"], false, 0, eng, cid, 0)
+	var ratio: float = float(pass_extra) / float(maxi(1, double_extra)) if not spots.is_empty() else 0.0
+	return {
+		"single": {
+			"available": true, "total_cost": base_cost, "upgrade_cost": 0, "upgrade_ratio": 0.0,
+			"capacity": single_cap, "cap_ratio": 1.0, "loops": 0,
+			"net": int(est_s["rev"]) - run_cost - base_upkeep
+		},
+		"passing": {
+			"available": not spots.is_empty(), "total_cost": base_cost + pass_extra, "upgrade_cost": pass_extra, "upgrade_ratio": ratio,
+			"capacity": pass_cap, "cap_ratio": PASSING_CAP_MULT if not spots.is_empty() else 1.0, "loops": spots.size(),
+			"net": int(est_p["rev"]) - run_cost - pass_upkeep
+		},
+		"double": {
+			"available": true, "total_cost": base_cost + double_extra, "upgrade_cost": double_extra, "upgrade_ratio": 1.0,
+			"capacity": double_cap, "cap_ratio": DOUBLE_CAP_MULT, "loops": 0,
+			"net": int(est_d["rev"]) - run_cost - double_upkeep
+		}
+	}
 
 
 # 보기 어색한 선로에 매기는 벌점: 시내 찻길을 따라 달리는 칸, 승강장 문 바로 앞에서 꺾는 곳
@@ -145,7 +230,7 @@ static func _overlap(a: Array, b: Array) -> bool:
 	return false
 
 
-static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Dictionary, a: Dictionary, b: Dictionary, best: Dictionary, is_double: bool, count: int, cars: int, flows: Array) -> Dictionary:
+static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Dictionary, a: Dictionary, b: Dictionary, best: Dictionary, is_double: bool, count: int, cars: int, flows: Array, want_loops: int = 0) -> Dictionary:
 	var sa: Dictionary = best["site_a"]
 	var sb: Dictionary = best["site_b"]
 	var way: Dictionary = best["way"]
@@ -172,10 +257,16 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 		if rid != "":
 			running = (eng.state["vehicles"] as Array).filter(func(v: Dictionary) -> bool: return v["route_id"] == rid).size()
 	var single: bool = mode == "rail" and not is_double and not _has_double(eng, way["tiles"])
+	var passing_loops: int = 0
+	if single and want_loops != 0:
+		var track_tiles: Array = _non_station_tiles(way["tiles"], sa["cells"], sb["cells"])
+		var single_n: int = BuildSystem.single_track_count(eng, track_tiles)
+		var n_want: int = want_loops if want_loops > 0 else BuildSystem.passing_loop_count(single_n, int(unit["room"]))
+		passing_loops = BuildSystem.loop_spots(eng, track_tiles, n_want, int(unit["room"])).size() if n_want > 0 else 0
 	var picks: Array = [count] if count > 0 else range(1, MAX_AUTO_VEHICLES + 1)
 	var chosen: Dictionary = {}
 	for n: int in picks:
-		var est: Dictionary = estimate(flows, steps, float(way["pace"]), unit, n, sa["pos"], sb["pos"], single, running, eng, cid)
+		var est: Dictionary = estimate(flows, steps, float(way["pace"]), unit, n, sa["pos"], sb["pos"], single, running, eng, cid, passing_loops)
 		est["net"] = int(est["rev"]) - run_each * n - upkeep
 		est["count"] = n
 		# 차량을 더 사는 돈이 18개월 안에 돌아올 때만 늘린다
@@ -363,12 +454,13 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 		for p: Vector2 in lane:
 			spots.append(Vector2i(p.round()))
 		return {"valid": true, "tiles": spots, "bridges": [], "tunnels": [], "max_grade": 0, "cost": 0, "steps": lane.size() - 1, "pace": 1.0, "upkeep": 0}
-	# 아직 짓지 않은 역 자리를 잠깐 표시해 두면 길찾기가 그 자리의 방향을 지킨다
+	# 아직 짓지 않은 역 자리를 잠깐 표시해 두면 길찾기가 방향을 지키고 역 칸에는 복선 값을 이중 청구하지 않는다
 	var marked: Array = []
 	for s: Dictionary in [sa, sb]:
-		if s["station_id"] == "" and (s["cells"] as Array).size() > 1:
+		if s["station_id"] == "":
 			for p: Vector2i in s["cells"]:
-				eng.tile_at(p)["st_axis"] = s["axis"]
+				if (s["cells"] as Array).size() > 1:
+					eng.tile_at(p)["st_axis"] = s["axis"]
 				eng.tile_at(p)["plan"] = true
 				marked.append(p)
 	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], strategy, is_double, fast)
@@ -546,11 +638,16 @@ static func _fare_mult(eng: TycoonEngine, cid: String, cargo_id: String, dest: V
 	return mult
 
 
-static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i, single: bool = false, running: int = 0, eng: TycoonEngine = null, cid: String = "") -> Dictionary:
+static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i, single: bool = false, running: int = 0, eng: TycoonEngine = null, cid: String = "", passing_loops: int = 0) -> Dictionary:
 	var dist: float = Vector2(a).distance_to(Vector2(b))
 	var travel: float = float(steps) / maxf(0.1, float(spec["speed"]) * pace) + 1.6
-	if single:
-		travel *= 1.0 + Balance.SINGLE_TRACK_DELAY * float(count + running - 1)
+	var total_trains: int = count + running
+	if single and total_trains > 1:
+		if passing_loops > 0:
+			# 교행선은 단선 중간에 비켜 갈 곳이 있어 단선보다 약 1.6배 수송량을 낸다
+			travel *= 1.0 + PASSING_CONGESTION * float(total_trains - 1) / float(maxi(1, passing_loops))
+		else:
+			travel *= 1.0 + SINGLE_CONGESTION * float(total_trains - 1)
 	var trips: float = 30.0 / (2.0 * (travel + 1.2)) * float(count)
 	var room: Array = [trips * float(spec["cap"]), trips * float(spec["cap"])]
 	var rev: float = 0.0
