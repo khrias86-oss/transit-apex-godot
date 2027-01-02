@@ -52,6 +52,16 @@ var _nodes: Dictionary = {}
 var _prop_sig: Dictionary = {}
 var _prop_nodes: Dictionary = {}
 var _prop_boxes: Dictionary = {}  # 마을 id → 빈터 대형 소품(광고판·푸드트럭) 터 네모(나무 겹침 방지)
+var _active_continents: Dictionary = {}
+var _overview_proxy_all: bool = false
+var _pending_towns: Array[Dictionary] = []
+var _pending_inds: Array[Dictionary] = []
+var _pending_props: Array[Dictionary] = []
+var _far_dots: Dictionary = {}     # 대륙 id → 먼 모습 도시·공장 점 Node3D
+var _far_dot_mesh: CylinderMesh
+var _far_town_mat: StandardMaterial3D
+var _far_ind_mat: StandardMaterial3D
+var _node_tiles: Dictionary = {}   # 도시/공장 id → tops에 등록한 칸 목록(언로드 시 정리)
 
 
 # 건물 꼭대기 높이(칸 → y). 카메라가 건물 속으로 들어가지 않게 쓴다
@@ -71,7 +81,274 @@ func clear() -> void:
 	_prop_sig.clear()
 	_prop_nodes.clear()
 	_prop_boxes.clear()
+	_pending_towns.clear()
+	_pending_inds.clear()
+	_pending_props.clear()
+	_far_dots.clear()
+	_node_tiles.clear()
 	_plinth_mat = null
+
+
+func _is_pos_active(gx: int, gy: int) -> bool:
+	if world == null or world.engine == null or not Continents.is_expanded(world.engine.state):
+		return true
+	if _overview_proxy_all:
+		return false
+	if _active_continents.is_empty():
+		return true
+	var cid: String = Continents.continent_of(world.engine.state, Vector2i(gx, gy))
+	return cid == "" or _active_continents.has(cid)
+
+
+func _drop_city_node(key: String) -> void:
+	if _nodes.has(key):
+		if is_instance_valid(_nodes[key]):
+			_nodes[key].queue_free()
+		_nodes.erase(key)
+	_sig.erase(key)
+	if _node_tiles.has(key):
+		for p: Vector2i in _node_tiles[key]:
+			tops.erase(p)
+		_node_tiles.erase(key)
+	if _prop_nodes.has(key):
+		if is_instance_valid(_prop_nodes[key]):
+			_prop_nodes[key].queue_free()
+		_prop_nodes.erase(key)
+	_prop_sig.erase(key)
+	_prop_boxes.erase(key)
+
+
+# 300 대륙 세계: 먼 대륙의 도시와 공장은 가벼운 점(MultiMesh)으로만 보여 주고, 가까운 대륙만 건물을 세운다.
+func set_active_continents(active_ids: Dictionary, overview_only: bool = false) -> void:
+	_active_continents = active_ids.duplicate()
+	_overview_proxy_all = overview_only
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	_ensure_far_dots()
+	_update_far_dots_visibility()
+	queue_refresh()
+
+
+func _ensure_far_dots() -> void:
+	if world == null or world.engine == null or not Continents.is_expanded(world.engine.state):
+		return
+	var continents: Array = world.engine.state.get("continents", [])
+	if _far_dots.size() == continents.size() and not _far_dots.is_empty():
+		return
+	for cid: String in _far_dots:
+		if is_instance_valid(_far_dots[cid]):
+			(_far_dots[cid] as Node3D).queue_free()
+	_far_dots.clear()
+	if _far_dot_mesh == null:
+		_far_dot_mesh = CylinderMesh.new()
+		_far_dot_mesh.top_radius = 1.0
+		_far_dot_mesh.bottom_radius = 1.15
+		_far_dot_mesh.height = 0.75
+		_far_dot_mesh.radial_segments = 10
+		_far_dot_mesh.rings = 1
+	if _far_town_mat == null:
+		_far_town_mat = StandardMaterial3D.new()
+		_far_town_mat.albedo_color = Color("#f6e7c8")
+		_far_town_mat.roughness = 0.55
+		_far_town_mat.emission_enabled = true
+		_far_town_mat.emission = Color("#ffd580")
+		_far_town_mat.emission_energy_multiplier = 0.55
+	if _far_ind_mat == null:
+		_far_ind_mat = StandardMaterial3D.new()
+		_far_ind_mat.albedo_color = Color("#cbd5e1")
+		_far_ind_mat.roughness = 0.65
+		_far_ind_mat.emission_enabled = true
+		_far_ind_mat.emission = Color("#94a3b8")
+		_far_ind_mat.emission_energy_multiplier = 0.25
+	var by_cont_towns: Dictionary = {}
+	var by_cont_inds: Dictionary = {}
+	for town: Dictionary in world.engine.state["towns"]:
+		var cid: String = Continents.continent_of(world.engine.state, Vector2i(int(town["x"]), int(town["y"])))
+		if cid != "":
+			(by_cont_towns.get_or_add(cid, []) as Array).append(town)
+	for ind: Dictionary in world.engine.state["industries"]:
+		var cid: String = Continents.continent_of(world.engine.state, Vector2i(int(ind["x"]), int(ind["y"])))
+		if cid != "":
+			(by_cont_inds.get_or_add(cid, []) as Array).append(ind)
+	for c: Dictionary in continents:
+		var cid: String = String(c["id"])
+		var holder := Node3D.new()
+		holder.name = "FarDots_%s" % cid
+		add_child(holder)
+		var towns: Array = by_cont_towns.get(cid, [])
+		if not towns.is_empty():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _far_dot_mesh
+			mm.instance_count = towns.size()
+			for i: int in range(towns.size()):
+				var tw: Dictionary = towns[i]
+				var pos: Vector3 = world.tile_center(float(tw["x"]), float(tw["y"]))
+				pos.y = maxf(0.55, world.sample_height(pos.x, pos.z)) + 0.55
+				var rad: float = clampf(TownSystem.radius_of(tw) * 2.2, 5.5, 16.0)
+				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(rad, 2.2, rad)), pos))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = _far_town_mat
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(mmi)
+		var inds: Array = by_cont_inds.get(cid, [])
+		if not inds.is_empty():
+			var mm2 := MultiMesh.new()
+			mm2.transform_format = MultiMesh.TRANSFORM_3D
+			mm2.mesh = _far_dot_mesh
+			mm2.instance_count = inds.size()
+			for i: int in range(inds.size()):
+				var ind: Dictionary = inds[i]
+				var pos2: Vector3 = world.tile_center(float(ind["x"]), float(ind["y"]))
+				pos2.y = maxf(0.55, world.sample_height(pos2.x, pos2.z)) + 0.45
+				mm2.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(4.2, 1.6, 4.2)), pos2))
+			var mmi2 := MultiMeshInstance3D.new()
+			mmi2.multimesh = mm2
+			mmi2.material_override = _far_ind_mat
+			mmi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(mmi2)
+		_far_dots[cid] = holder
+
+
+func _update_far_dots_visibility() -> void:
+	for cid: String in _far_dots:
+		if is_instance_valid(_far_dots[cid]):
+			(_far_dots[cid] as Node3D).visible = _overview_proxy_all or not _active_continents.has(cid)
+
+
+func is_far_dots_visible(cid: String) -> bool:
+	return _far_dots.has(cid) and is_instance_valid(_far_dots[cid]) and (_far_dots[cid] as Node3D).visible
+
+
+func loaded_city_count() -> int:
+	return _nodes.size()
+
+
+func pending_count() -> int:
+	return _pending_towns.size() + _pending_inds.size() + _pending_props.size()
+
+
+# 대륙 모드용 분할 갱신: 비활성 대륙의 건물은 즉시 놓아주고, 활성 대륙만 대기열에 올린다.
+func queue_refresh() -> void:
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	var eng: TycoonEngine = world.engine
+	var alive: Dictionary = {}
+	var future: bool = int(eng.state["era"]) >= 5 or int(eng.state.get("year", 1950)) >= 2035
+	var next_towns: Array[Dictionary] = []
+	var next_inds: Array[Dictionary] = []
+	for town: Dictionary in eng.state["towns"]:
+		var key: String = town["id"]
+		if not _is_pos_active(int(town["x"]), int(town["y"])):
+			continue
+		alive[key] = true
+		var lots: Array = town.get("lots", [int(town["y"]) * world._grid_w + int(town["x"])])
+		var sig: int = hash(["b8", lots, town["era_style"], int(eng.state["era"]), future, town["x"], town["y"], world.shape_version])
+		if _sig.get(key, 0) != sig or not _nodes.has(key):
+			next_towns.append({"town": town, "lots": lots, "sig": sig})
+	for ind: Dictionary in eng.state["industries"]:
+		var key: String = ind["id"]
+		if not _is_pos_active(int(ind["x"]), int(ind["y"])):
+			continue
+		alive[key] = true
+		var sig: int = hash([ind["kind"], ind["x"], ind["y"], ind["level"], world.shape_version])
+		if _sig.get(key, 0) != sig or not _nodes.has(key):
+			next_inds.append({"ind": ind, "sig": sig})
+	for key: String in _nodes.keys():
+		if not alive.has(key):
+			_drop_city_node(key)
+	for key: String in _prop_nodes.keys():
+		if not alive.has(key):
+			if is_instance_valid(_prop_nodes[key]):
+				_prop_nodes[key].queue_free()
+			_prop_nodes.erase(key)
+			_prop_sig.erase(key)
+			_prop_boxes.erase(key)
+	var focus: Vector3 = world.stream_focus_pos()
+	next_towns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ta: Dictionary = a["town"]; var tb: Dictionary = b["town"]
+		return world.tile_center(ta["x"], ta["y"]).distance_squared_to(focus) < world.tile_center(tb["x"], tb["y"]).distance_squared_to(focus)
+	)
+	next_inds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ia: Dictionary = a["ind"]; var ib: Dictionary = b["ind"]
+		return world.tile_center(ia["x"], ia["y"]).distance_squared_to(focus) < world.tile_center(ib["x"], ib["y"]).distance_squared_to(focus)
+	)
+	_pending_towns = next_towns
+	_pending_inds = next_inds
+	queue_refresh_props()
+
+
+func queue_refresh_props() -> void:
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	var eng: TycoonEngine = world.engine
+	var next_props: Array[Dictionary] = []
+	for town: Dictionary in eng.state["towns"]:
+		if _is_pos_active(int(town["x"]), int(town["y"])):
+			next_props.append(town)
+	_pending_props = next_props
+
+
+# 프레임 예산(budget_us) 안에서 대기 중인 도시·산업·빈터 소품을 나누어 만든다.
+func step_stream(budget_us: int = 2500) -> bool:
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return false
+	var t0: int = Time.get_ticks_usec()
+	while not _pending_towns.is_empty():
+		var item: Dictionary = _pending_towns.pop_front()
+		var town: Dictionary = item["town"]
+		if not _is_pos_active(int(town["x"]), int(town["y"])):
+			continue
+		var key: String = town["id"]
+		_sig[key] = int(item["sig"])
+		_town(_fresh(key), town, item["lots"])
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			return true
+	while not _pending_inds.is_empty():
+		var item: Dictionary = _pending_inds.pop_front()
+		var ind: Dictionary = item["ind"]
+		if not _is_pos_active(int(ind["x"]), int(ind["y"])):
+			continue
+		var key: String = ind["id"]
+		_sig[key] = int(item["sig"])
+		_industry(_fresh(key), ind)
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			return true
+	if not _pending_props.is_empty():
+		var eng: TycoonEngine = world.engine
+		var era: int = clampi(int(eng.state["era"]), 1, 5)
+		var space: bool = Lands.world(eng) == "space"
+		var yards: Array = world.stations_view.yards() if world.stations_view != null else []
+		while not _pending_props.is_empty():
+			var town: Dictionary = _pending_props.pop_front()
+			if not _is_pos_active(int(town["x"]), int(town["y"])):
+				continue
+			_refresh_one_prop(town, era, space, yards)
+			if Time.get_ticks_usec() - t0 >= budget_us:
+				return true
+	return false
+
+
+func _refresh_one_prop(town: Dictionary, era: int, space: bool, yards: Array) -> void:
+	var eng: TycoonEngine = world.engine
+	var key: String = town["id"]
+	var spots: Array = [] if space else _empty_lots(town, yards)
+	var sig: int = hash([eng.state["config"]["seed"], spots, era, world._detail, space])
+	if _prop_sig.get(key, 0) == sig:
+		return
+	_prop_sig[key] = sig
+	if _prop_nodes.has(key):
+		if is_instance_valid(_prop_nodes[key]):
+			_prop_nodes[key].queue_free()
+		_prop_nodes.erase(key)
+	_prop_boxes[key] = []
+	if spots.is_empty():
+		return
+	var root := Node3D.new()
+	add_child(root)
+	_prop_nodes[key] = root
+	_place_lot_props(root, town, spots, era)
 
 
 func prop_yards() -> Array:
@@ -87,20 +364,22 @@ func refresh() -> void:
 	var future: bool = int(eng.state["era"]) >= 5 or int(eng.state.get("year", 1950)) >= 2035
 	for town: Dictionary in eng.state["towns"]:
 		var key: String = town["id"]
+		if not _is_pos_active(int(town["x"]), int(town["y"])):
+			continue
 		alive[key] = true
 		var lots: Array = town.get("lots", [int(town["y"]) * world._grid_w + int(town["x"])])
 		if _changed(key, hash(["b8", lots, town["era_style"], int(eng.state["era"]), future, town["x"], town["y"], world.shape_version])):
 			_town(_fresh(key), town, lots)
 	for ind: Dictionary in eng.state["industries"]:
 		var key: String = ind["id"]
+		if not _is_pos_active(int(ind["x"]), int(ind["y"])):
+			continue
 		alive[key] = true
 		if _changed(key, hash([ind["kind"], ind["x"], ind["y"], ind["level"], world.shape_version])):
 			_industry(_fresh(key), ind)
 	for key: String in _nodes.keys():
 		if not alive.has(key):
-			_nodes[key].queue_free()
-			_nodes.erase(key)
-			_sig.erase(key)
+			_drop_city_node(key)
 	refresh_props()
 
 
@@ -115,25 +394,14 @@ func refresh_props() -> void:
 	var alive: Dictionary = {}
 	for town: Dictionary in eng.state["towns"]:
 		var key: String = town["id"]
+		if not _is_pos_active(int(town["x"]), int(town["y"])):
+			continue
 		alive[key] = true
-		var spots: Array = [] if space else _empty_lots(town, yards)
-		var sig: int = hash([eng.state["config"]["seed"], spots, era, world._detail, space])
-		if _prop_sig.get(key, 0) == sig:
-			continue
-		_prop_sig[key] = sig
-		if _prop_nodes.has(key):
-			_prop_nodes[key].queue_free()
-			_prop_nodes.erase(key)
-		_prop_boxes[key] = []
-		if spots.is_empty():
-			continue
-		var root := Node3D.new()
-		add_child(root)
-		_prop_nodes[key] = root
-		_place_lot_props(root, town, spots, era)
+		_refresh_one_prop(town, era, space, yards)
 	for key: String in _prop_nodes.keys():
 		if not alive.has(key):
-			_prop_nodes[key].queue_free()
+			if is_instance_valid(_prop_nodes[key]):
+				_prop_nodes[key].queue_free()
 			_prop_nodes.erase(key)
 			_prop_sig.erase(key)
 			_prop_boxes.erase(key)
@@ -299,11 +567,15 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 		(groups.get_or_add(id, []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * (0.11 if id == "ferris_a" else 0.25)), c))
 	if has_plinth:
 		_commit_plinths(root, plinth_st)
+	var placed_tiles: Array[Vector2i] = []
 	for id: String in groups:
 		ModelPlacer.place(root, id, groups[id])
 		var high: float = ModelLib.mesh(id, 1).get_aabb().end.y * 0.25
 		for x: Transform3D in groups[id]:
-			tops[world.world_to_grid(x.origin)] = x.origin.y + high
+			var gp: Vector2i = world.world_to_grid(x.origin)
+			tops[gp] = x.origin.y + high
+			placed_tiles.append(gp)
+	_node_tiles[town["id"]] = placed_tiles
 
 
 # 이 도시에 세울 명물의 차례. 도시 이름으로 섞어서 도시마다 다르고, 다시 켜도 같다
@@ -356,8 +628,11 @@ func _industry(root: Node3D, ind: Dictionary) -> void:
 	var at := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * small), c)
 	ModelPlacer.place(root, id, [at], [GameData.INDUSTRIES[ind["kind"]]["color"]])
 	var high: float = c.y + ModelLib.mesh(id, 1).get_aabb().end.y * small
+	var ind_tiles: Array[Vector2i] = []
 	for p: Vector2i in WorldGen.industry_cells(world.engine, Vector2i(ind["x"], ind["y"])):
 		tops[p] = high
+		ind_tiles.append(p)
+	_node_tiles[ind["id"]] = ind_tiles
 	for p: Vector3 in ModelLib.anchors(id).get("smoke", []):
 		world.add_smoke(root, at * p, 1.0)
 

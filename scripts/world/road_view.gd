@@ -25,6 +25,10 @@ var world: WorldBuilder3D
 var _mat: ShaderMaterial
 var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
+var _active_continents: Dictionary = {}
+var _overview_proxy_all: bool = false
+var _pending_blocks: Dictionary = {}
+var _pending_order: Array[Vector2i] = []
 const BLOCK: int = 10
 var _fast: float = 0.0           # 지금 그리는 칸이 고속도로면 0.5(셰이더가 차선을 달리 긋는다)
 
@@ -41,34 +45,131 @@ func clear() -> void:
 		c.queue_free()
 	_sig.clear()
 	_nodes.clear()
+	_pending_blocks.clear()
+	_pending_order.clear()
 
 
-func refresh() -> void:
+func set_active_continents(active_ids: Dictionary, overview_only: bool = false) -> void:
+	_active_continents = active_ids.duplicate()
+	_overview_proxy_all = overview_only
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	queue_refresh()
+
+
+func _collect_blocks() -> Dictionary:
 	var eng: TycoonEngine = world.engine
 	var blocks: Dictionary = {}
+	if Continents.is_expanded(eng.state):
+		if _overview_proxy_all:
+			return blocks
+		var tiles: Array = eng.state["tiles"]
+		var w: int = int(eng.state["width"])
+		var continents: Array = eng.state.get("continents", [])
+		for c: Dictionary in continents:
+			if not _active_continents.is_empty() and not _active_continents.has(String(c["id"])):
+				continue
+			var r: Rect2i = c["rect"]
+			for y: int in range(r.position.y, r.end.y):
+				var row_off: int = y * w
+				for x: int in range(r.position.x, r.end.x):
+					var t: Dictionary = tiles[row_off + x]
+					if t["road_owner"] != "":
+						var key := Vector2i(x / BLOCK, y / BLOCK)
+						(blocks.get_or_add(key, []) as Array).append(t)
+		return blocks
 	for t: Dictionary in eng.state["tiles"]:
 		if t["road_owner"] != "":
 			var key := Vector2i(int(t["x"]) / BLOCK, int(t["y"]) / BLOCK)
 			(blocks.get_or_add(key, []) as Array).append(t)
+	return blocks
+
+
+func _block_sig(tiles: Array) -> int:
+	var eng: TycoonEngine = world.engine
+	var parts: Array = []
+	for t: Dictionary in tiles:
+		parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false), snappedf(world.road_y(t), 0.01), _flanks(t), eng.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"]))])
+	return hash([parts, eng.state["era"], eng.state["config"]["seed"], world._detail, world.shape_version])
+
+
+# 대륙 모드용 분할 갱신: 비활성 대륙 도로는 즉시 놓아주고, 활성 대륙 도로 블록만 대기열에 올린다.
+func queue_refresh() -> void:
+	var blocks: Dictionary = _collect_blocks()
 	for key: Vector2i in _nodes.keys():
 		if not blocks.has(key):
+			if is_instance_valid(_nodes[key]):
+				_nodes[key].queue_free()
+			_nodes.erase(key)
+			_sig.erase(key)
+	_pending_blocks.clear()
+	_pending_order.clear()
+	for key: Vector2i in blocks:
+		var sig: int = _block_sig(blocks[key])
+		if _sig.get(key, 0) == sig and _nodes.has(key):
+			continue
+		_pending_blocks[key] = {"tiles": blocks[key], "sig": sig}
+		_pending_order.append(key)
+	if _pending_order.size() > 1:
+		var focus: Vector3 = world.stream_focus_pos()
+		_pending_order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var ca: Vector3 = world.tile_center((float(a.x) + 0.5) * BLOCK, (float(a.y) + 0.5) * BLOCK)
+			var cb: Vector3 = world.tile_center((float(b.x) + 0.5) * BLOCK, (float(b.y) + 0.5) * BLOCK)
+			return ca.distance_squared_to(focus) < cb.distance_squared_to(focus)
+		)
+
+
+func step_stream(budget_us: int = 2000) -> bool:
+	if _pending_order.is_empty():
+		return false
+	var t0: int = Time.get_ticks_usec()
+	while not _pending_order.is_empty():
+		var key: Vector2i = _pending_order.pop_front()
+		if not _pending_blocks.has(key):
+			continue
+		var item: Dictionary = _pending_blocks[key]
+		_pending_blocks.erase(key)
+		_sig[key] = int(item["sig"])
+		if _nodes.has(key) and is_instance_valid(_nodes[key]):
 			_nodes[key].queue_free()
+		var root := Node3D.new()
+		add_child(root)
+		_nodes[key] = root
+		_build(root, item["tiles"])
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			return true
+	return false
+
+
+func pending_count() -> int:
+	return _pending_order.size()
+
+
+func loaded_block_count() -> int:
+	return _nodes.size()
+
+
+func refresh() -> void:
+	var blocks: Dictionary = _collect_blocks()
+	for key: Vector2i in _nodes.keys():
+		if not blocks.has(key):
+			if is_instance_valid(_nodes[key]):
+				_nodes[key].queue_free()
 			_nodes.erase(key)
 			_sig.erase(key)
 	for key: Vector2i in blocks:
-		var parts: Array = []
-		for t: Dictionary in blocks[key]:
-			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false), snappedf(world.road_y(t), 0.01), _flanks(t), eng.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"]))])
-		var sig: int = hash([parts, eng.state["era"], eng.state["config"]["seed"], world._detail, world.shape_version])
-		if _sig.get(key, 0) == sig:
+		var sig: int = _block_sig(blocks[key])
+		if _sig.get(key, 0) == sig and _nodes.has(key):
 			continue
 		_sig[key] = sig
-		if _nodes.has(key):
+		if _nodes.has(key) and is_instance_valid(_nodes[key]):
 			_nodes[key].queue_free()
 		var root := Node3D.new()
 		add_child(root)
 		_nodes[key] = root
 		_build(root, blocks[key])
+	_pending_blocks.clear()
+	_pending_order.clear()
 
 
 # 기차역 옆구리에 닿은 쪽: 1 오른쪽, 2 왼쪽, 4 아래, 8 위

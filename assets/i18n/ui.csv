@@ -961,6 +961,18 @@ UI_LOGO_BOLT_RIBBON,계단 리본,Step Ribbon
 UI_LOGO_WHEEL_SPOKE,바퀴살,Spoke Wheel
 UI_LOGO_SHIELD_STRIPE,방패 띠,Shield Stripe
 UI_LOGO_ORBIT_RING,궤도 고리,Orbit Ring
+UI_ACT3_REVEAL_TITLE,바다 너머 새 대륙이 열렸습니다,New Continents Beyond the Sea
+UI_ACT3_REVEAL_SUB,항구와 공항으로 네 대륙을 이어 세계 시장을 넓히세요.,Link all four continents by sea and air to expand your network.
+UI_CONT_SHORT_HOME,본토,Home
+UI_CONT_SHORT_RESOURCE,자원,Resource
+UI_CONT_SHORT_INDUSTRIAL,공업,Industrial
+UI_CONT_SHORT_AGRI,농업·관광,Agri
+UI_CONT_HINT_HOME,출발 본거지,Home Base
+UI_CONT_HINT_RESOURCE,광물·원유 산지,Minerals & Oil
+UI_CONT_HINT_INDUSTRIAL,제철·첨단 공장,Steel & Factories
+UI_CONT_HINT_AGRI,식량·휴양 도시,Food & Resorts
+UI_MAP_LEGEND_SEA,바닷길,Sea
+UI_MAP_LEGEND_AIR,하늘길,Air
 UI_CARRY_AUTO,"전기차, 기계, 소비재, 컨테이너","EVs, machinery, goods, containers"
 UI_CARRY_AIR_HIGH,"승객, 우편, 반도체, 바이오의약, 이커머스","Passengers, mail, chips, pharma, parcels"
 UI_PORT_LV_SHORT,항구 %d단계,Port Lv.%d

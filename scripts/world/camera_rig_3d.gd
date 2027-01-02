@@ -6,6 +6,7 @@ extends Node3D
 signal tile_clicked(tile_pos: Vector2i)
 signal drag_moved(tile_pos: Vector2i)
 signal drag_ended
+signal continent_reveal_finished
 
 @export var camera: Camera3D
 
@@ -41,13 +42,59 @@ var sky: SkyRig
 
 const DIST_MIN: float = 6.0
 const DIST_MAX: float = 900.0
+const FAR_CONTINENTS: float = 1850.0           # 300×300 네 대륙을 가로 화면에서 한눈에 담는 최대 거리
+const FAR_CONTINENTS_PORTRAIT: float = 2850.0  # 세로 화면에서도 네 대륙이 모두 보이는 최대 거리
+const OVERVIEW_LABEL_DIST: float = 780.0       # 이 거리 이상 축소하면 대륙 이름 단추를 지도 위에 띄운다
+const REVEAL_DURATION: float = 7.2             # 3막 열림 장면 전체 길이(8초 미만)
+const REVEAL_STILL_DURATION: float = 3.5       # 움직임 줄이기 켜짐 시 정적 표시 길이(8초 미만)
+const REVEAL_STAMPS: Array[float] = [0.55, 1.85, 3.15, 4.45]
+
+# 3막 열림 연출 및 광역 대륙 이름 오버레이 상태
+var _reveal_active: bool = false
+var _reveal_still: bool = false
+var _reveal_t: float = 0.0
+var _reveal_continents: Array = []
+var _reveal_from_pos := Vector3.ZERO
+var _reveal_from_dist: float = 90.0
+var _reveal_from_pitch: float = 0.65
+var _reveal_from_yaw: float = 0.68
+var _reveal_layer: CanvasLayer
+var _reveal_root: Control
+var _reveal_banner: PanelContainer
+var _reveal_title: Label
+var _reveal_sub: Label
+var _reveal_skip_btn: Button
+var _reveal_cards: Dictionary = {}             # 대륙 id → PanelContainer
+var _overview_layer: CanvasLayer
+var _overview_root: Control
+var _overview_btns: Dictionary = {}            # 대륙 id → Button
 
 func _ready() -> void:
 	_apply_lighting_preset(lighting_mode)
 
 func set_world(wb: WorldBuilder3D) -> void:
+	if world != null and world.continent_reveal_requested.is_connected(play_continent_reveal):
+		world.continent_reveal_requested.disconnect(play_continent_reveal)
 	world = wb
+	if world != null and not world.continent_reveal_requested.is_connected(play_continent_reveal):
+		world.continent_reveal_requested.connect(play_continent_reveal)
 	_apply_lighting_preset(lighting_mode)
+	_sync_camera_far()
+
+
+func max_distance() -> float:
+	if world == null or not world.is_continent_world():
+		return FAR
+	if is_inside_tree():
+		var vp: Vector2 = get_viewport().get_visible_rect().size
+		if vp.y > vp.x and vp.x > 1.0:
+			return FAR_CONTINENTS_PORTRAIT
+	return FAR_CONTINENTS
+
+
+func _sync_camera_far() -> void:
+	if camera != null:
+		camera.far = maxf(1500.0, max_distance() * 2.6)
 
 # 하루의 흐름: 해와 달은 화면마다 조금씩 움직이고, 빨라지거나 멈출 때도 서서히 바뀐다. 밤은 짧게, 낮은 길게 지난다.
 const DAY_SECONDS: float = 1200.0
@@ -111,7 +158,7 @@ func _apply_lighting_preset(mode: String) -> void:
 
 
 func zoom_step(delta_dist: float) -> void:
-	_target_dist = clampf(_target_dist + delta_dist, DIST_MIN, DIST_MAX)
+	_target_dist = clampf(_target_dist + delta_dist, DIST_MIN, max_distance())
 
 func rotate_step(delta_yaw: float) -> void:
 	_target_yaw += delta_yaw
@@ -122,7 +169,7 @@ func tilt_step() -> void:
 
 func focus_world_pos(wpos: Vector3, dist: float = 28.0) -> void:
 	_target_goal = Vector3(wpos.x, maxf(0.8, wpos.y), wpos.z)
-	_target_dist = clampf(dist, DIST_MIN, DIST_MAX)
+	_target_dist = clampf(dist, DIST_MIN, max_distance())
 
 # 두 지점을 화면 좌우에 나란히 놓는다. 아래쪽은 계획 막대가 차지하므로 조금 위로 올린다.
 # floor_y: 아래쪽 창이 시작하는 높이(0~1). 견적이 떠서 창이 커졌을 때 준다
@@ -159,7 +206,8 @@ func focus_pair(a: Vector3, b: Vector3, floor_y: float = 1.0) -> void:
 
 
 func _lean(dist: float) -> float:
-	return clampf(lerpf(0.52, 0.92, (dist - 14.0) / 80.0), 0.42, 0.92) + clampf((dist - 94.0) / 136.0, 0.0, 1.0) * 0.28
+	var base_lean: float = clampf(lerpf(0.52, 0.92, (dist - 14.0) / 80.0), 0.42, 0.92) + clampf((dist - 94.0) / 136.0, 0.0, 1.0) * 0.28
+	return clampf(base_lean + clampf((dist - 300.0) / 1400.0, 0.0, 1.0) * 0.08, 0.42, 1.28)
 
 
 # 그 자리에서 보았을 때 점이 화면의 어디에 놓이는지(0~1)
@@ -172,6 +220,12 @@ func _shown_at(p: Vector3, goal: Vector3, dist: float, lean: float, view: Vector
 
 func _process(delta: float) -> void:
 	if driving_locked or camera == null:
+		_hide_overview_labels()
+		return
+	_sync_camera_far()
+	if _reveal_active:
+		step_reveal(delta)
+		_apply_camera_transform(delta)
 		return
 
 	# Mac Keyboard Camera Navigation (WASD / Arrow keys + Q/E rotate)
@@ -198,14 +252,18 @@ func _process(delta: float) -> void:
 	pitch = lerpf(pitch, _target_pitch, k)
 	distance = lerpf(distance, _target_dist, k)
 	target_pos = target_pos.lerp(_target_goal, k)
+	_apply_camera_transform(delta)
+	_update_overview_labels()
+
+
+func _apply_camera_transform(delta: float) -> void:
 	if sky != null:
 		sky.set_view_distance(distance)
-
 	var horiz: float = cos(pitch) * distance
 	var vert: float = sin(pitch) * distance
 	var cam_offset := Vector3(sin(yaw) * horiz, vert, cos(yaw) * horiz)
 	var eye: Vector3 = target_pos + cam_offset
-	_raise = lerpf(_raise, maxf(0.0, _floor_under(eye) - eye.y), clampf(delta * 6.0, 0.0, 1.0))
+	_raise = lerpf(_raise, maxf(0.0, _floor_under(eye) - eye.y), clampf(delta * 6.0, 0.0, 1.0)) if not _reveal_active else 0.0
 	eye.y += _raise
 	camera.global_position = eye
 	camera.look_at(target_pos, Vector3.UP)
@@ -254,6 +312,14 @@ var pinch_ok: Callable   # 두 손가락 자리를 주면 지도가 받아도 �
 
 
 func _input(event: InputEvent) -> void:
+	if _reveal_active:
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var kc: int = (event as InputEventKey).keycode
+			if kc in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
+				skip_continent_reveal()
+				get_viewport().set_input_as_handled()
+				return
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_forget_lost(event.index)
@@ -323,7 +389,7 @@ func moving() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if driving_locked or camera == null:
+	if driving_locked or camera == null or _reveal_active:
 		return
 	if event is InputEventScreenTouch:
 		_on_touch(event)
@@ -438,7 +504,7 @@ const FAR: float = 900.0           # 세로로 든 휴대폰에서도 지도 끝
 
 # at: 손가락 사이나 마우스가 있는 자리. 그 아래 땅이 제자리에 머문 채 커지고 작아진다
 func _zoom_by(k: float, at: Vector2 = Vector2.INF) -> void:
-	var next: float = clampf(_target_dist * k, NEAR, FAR)
+	var next: float = clampf(_target_dist * k, NEAR, max_distance())
 	if at.is_finite() and is_inside_tree():
 		_pan_by_screen_delta((at - get_viewport().get_visible_rect().size * 0.5) * (next / _target_dist - 1.0))
 	_target_dist = next
@@ -489,7 +555,8 @@ func _raycast_tile(screen_pos: Vector2) -> Vector2i:
 	var t: float = 0.0
 	var step: float = maxf(0.5, from_p.y * 0.02)
 	var before: float = 0.0
-	while t < 1200.0:
+	var max_ray: float = maxf(1200.0, max_distance() * 2.4)
+	while t < max_ray:
 		var p: Vector3 = from_p + dir * t
 		var ground: float = maxf(0.05, world.sample_height(p.x, p.z))
 		if p.y <= ground:
@@ -504,3 +571,288 @@ func _raycast_tile(screen_pos: Vector2) -> Vector2i:
 		before = t
 		t += maxf(step, (p.y - 9.0) * 0.6)
 	return Vector2i(-1, -1)
+
+
+# ===== 3막 대륙 열림 장면 (8초 미만, 건너뛰기 있음, 움직임 줄이기 준수) =====
+func is_reveal_active() -> bool:
+	return _reveal_active
+
+
+func reveal_elapsed() -> float:
+	return _reveal_t
+
+
+func revealed_continent_ids() -> Array[String]:
+	var out: Array[String] = []
+	for i: int in range(_reveal_continents.size()):
+		var cid: String = String(_reveal_continents[i]["id"])
+		var stamp: float = REVEAL_STAMPS[mini(i, REVEAL_STAMPS.size() - 1)]
+		if _reveal_still or _reveal_t >= stamp:
+			out.append(cid)
+	return out
+
+
+func _continent_world_center(c: Dictionary) -> Vector3:
+	if world == null:
+		return Vector3.ZERO
+	var cg: Vector2 = world.continent_center_grid(c)
+	return world.grid_to_world(cg.x, cg.y)
+
+
+func play_continent_reveal(continents: Array = []) -> void:
+	if world == null or world.engine == null:
+		return
+	var list: Array = continents if not continents.is_empty() else world.engine.state.get("continents", [])
+	if list.is_empty():
+		return
+	_reveal_continents = list.duplicate(true)
+	_reveal_active = true
+	_reveal_t = 0.0
+	_reveal_still = bool(Options.read("still"))
+	_hide_overview_labels()
+	_sync_camera_far()
+	var home_pos: Vector3 = _continent_world_center(_reveal_continents[0])
+	_reveal_from_pos = Vector3(home_pos.x, 1.0, home_pos.z)
+	_reveal_from_dist = clampf(distance, 70.0, 180.0)
+	_reveal_from_pitch = clampf(pitch, 0.55, 0.85)
+	_reveal_from_yaw = yaw
+	var end_dist: float = max_distance() * 0.94
+	if _reveal_still:
+		# 움직임 줄이기: 카메라를 흔들거나 쓸어내리지 않고 네 대륙 전체 시점으로 바로 맞춘다
+		target_pos = Vector3(0.0, 1.0, 0.0)
+		_target_goal = target_pos
+		distance = end_dist
+		_target_dist = end_dist
+		pitch = 1.24
+		_target_pitch = 1.24
+		yaw = 0.0
+		_target_yaw = 0.0
+	else:
+		target_pos = _reveal_from_pos
+		_target_goal = _reveal_from_pos
+		distance = _reveal_from_dist
+		_target_dist = _reveal_from_dist
+		pitch = _reveal_from_pitch
+		_target_pitch = _reveal_from_pitch
+	_build_reveal_ui()
+	_update_reveal_ui()
+
+
+func skip_continent_reveal() -> void:
+	if not _reveal_active:
+		return
+	var end_dist: float = max_distance() * 0.94
+	target_pos = Vector3(0.0, 1.0, 0.0)
+	_target_goal = target_pos
+	distance = end_dist
+	_target_dist = end_dist
+	pitch = 1.24
+	_target_pitch = 1.24
+	yaw = 0.0
+	_target_yaw = 0.0
+	_finish_reveal()
+
+
+func _finish_reveal() -> void:
+	_reveal_active = false
+	if _reveal_layer != null and is_instance_valid(_reveal_layer):
+		_reveal_layer.visible = false
+	continent_reveal_finished.emit()
+
+
+func step_reveal(delta: float) -> void:
+	if not _reveal_active:
+		return
+	_reveal_t += maxf(0.0, minf(delta, 0.25))
+	var total_dur: float = REVEAL_STILL_DURATION if _reveal_still else REVEAL_DURATION
+	if _reveal_t >= total_dur:
+		skip_continent_reveal()
+		return
+	if not _reveal_still:
+		var end_dist: float = max_distance() * 0.94
+		# 0~1.85초: 본토에서 바다 너머 네 대륙이 모두 보이는 높이로 부드럽게 물러난다
+		var pull_u: float = clampf(_reveal_t / 1.85, 0.0, 1.0)
+		var ease_u: float = 1.0 - pow(1.0 - pull_u, 3.0)
+		distance = lerpf(_reveal_from_dist, end_dist, ease_u)
+		_target_dist = distance
+		pitch = lerpf(_reveal_from_pitch, 1.24, ease_u)
+		_target_pitch = pitch
+		yaw = lerpf(_reveal_from_yaw, 0.0, ease_u)
+		_target_yaw = yaw
+		# 대륙이 차례로 드러날 때 시선을 아주 부드럽게 해당 대륙 쪽으로 살짝 기울였다가 중앙으로 모은다
+		var look_goal := Vector3(0.0, 1.0, 0.0)
+		if _reveal_t < 1.85:
+			look_goal = _reveal_from_pos.lerp(Vector3(0.0, 1.0, 0.0), ease_u)
+		elif _reveal_t < 5.4 and _reveal_continents.size() >= 4:
+			var idx: int = 1 if _reveal_t < 3.15 else (2 if _reveal_t < 4.45 else 3)
+			var cpos: Vector3 = _continent_world_center(_reveal_continents[idx])
+			look_goal = Vector3(cpos.x * 0.22, 1.0, cpos.z * 0.22)
+		target_pos = target_pos.lerp(look_goal, clampf(delta * 2.8, 0.0, 1.0))
+		_target_goal = target_pos
+	_update_reveal_ui()
+
+
+func _build_reveal_ui() -> void:
+	if _reveal_layer == null or not is_instance_valid(_reveal_layer):
+		_reveal_layer = CanvasLayer.new()
+		_reveal_layer.name = "ContinentRevealLayer"
+		_reveal_layer.layer = 30
+		add_child(_reveal_layer)
+		_reveal_root = Control.new()
+		_reveal_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_reveal_root.mouse_filter = Control.MOUSE_FILTER_PASS
+		_reveal_root.theme = UiKit.theme()
+		_reveal_layer.add_child(_reveal_root)
+
+		_reveal_banner = PanelContainer.new()
+		_reveal_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_reveal_banner.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, UiKit.RAD_LG, UiKit.SP_3, UiKit.BORDER_STRONG))
+		var bcol := VBoxContainer.new()
+		bcol.add_theme_constant_override("separation", UiKit.SP_1)
+		_reveal_title = Label.new()
+		_reveal_title.name = "Title"
+		_reveal_title.theme_type_variation = "Title"
+		_reveal_title.add_theme_color_override("font_color", UiKit.GOLD)
+		_reveal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_reveal_sub = Label.new()
+		_reveal_sub.name = "Sub"
+		_reveal_sub.theme_type_variation = "Body"
+		_reveal_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bcol.add_child(_reveal_title)
+		bcol.add_child(_reveal_sub)
+		_reveal_banner.add_child(bcol)
+		_reveal_root.add_child(_reveal_banner)
+
+		_reveal_skip_btn = Button.new()
+		_reveal_skip_btn.name = "SkipRevealButton"
+		_reveal_skip_btn.theme_type_variation = "Primary"
+		_reveal_skip_btn.custom_minimum_size = Vector2(128.0, 48.0)
+		_reveal_skip_btn.pressed.connect(skip_continent_reveal)
+		_reveal_root.add_child(_reveal_skip_btn)
+	_reveal_layer.visible = true
+	_reveal_title.text = tr("UI_ACT3_REVEAL_TITLE")
+	_reveal_sub.text = tr("UI_ACT3_REVEAL_SUB")
+	_reveal_skip_btn.text = tr("UI_STORY_SKIP")
+	for cid: String in _reveal_cards:
+		if is_instance_valid(_reveal_cards[cid]):
+			(_reveal_cards[cid] as Control).queue_free()
+	_reveal_cards.clear()
+	for i: int in range(_reveal_continents.size()):
+		var c: Dictionary = _reveal_continents[i]
+		var cid: String = String(c["id"])
+		var card := PanelContainer.new()
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, UiKit.RAD_MD, UiKit.SP_2, UiKit.GOLD if i > 0 else UiKit.SKY))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		var name_l := Label.new()
+		name_l.theme_type_variation = "Subhead"
+		name_l.text = tr(String(c["name"]))
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var hint_l := Label.new()
+		hint_l.theme_type_variation = "Body"
+		hint_l.add_theme_color_override("font_color", UiKit.GOLD if i > 0 else UiKit.SKY)
+		hint_l.text = tr("UI_CONT_HINT_" + cid.to_upper())
+		hint_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(name_l)
+		col.add_child(hint_l)
+		card.add_child(col)
+		card.modulate.a = 1.0 if _reveal_still else 0.0
+		_reveal_root.add_child(card)
+		_reveal_cards[cid] = card
+
+
+func _update_reveal_ui() -> void:
+	if _reveal_layer == null or not is_instance_valid(_reveal_layer) or not is_inside_tree():
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if vp.x < 10.0 or vp.y < 10.0:
+		return
+	var bsize: Vector2 = _reveal_banner.get_combined_minimum_size()
+	_reveal_banner.size = Vector2(minf(vp.x - 32.0, maxf(320.0, bsize.x + 24.0)), bsize.y)
+	_reveal_banner.position = Vector2((vp.x - _reveal_banner.size.x) * 0.5, 20.0)
+	_reveal_skip_btn.size = _reveal_skip_btn.get_combined_minimum_size()
+	_reveal_skip_btn.position = Vector2(vp.x - _reveal_skip_btn.size.x - 24.0, vp.y - _reveal_skip_btn.size.y - 24.0)
+	for i: int in range(_reveal_continents.size()):
+		var c: Dictionary = _reveal_continents[i]
+		var cid: String = String(c["id"])
+		if not _reveal_cards.has(cid):
+			continue
+		var card: PanelContainer = _reveal_cards[cid]
+		var stamp: float = REVEAL_STAMPS[mini(i, REVEAL_STAMPS.size() - 1)]
+		var alpha: float = 1.0 if _reveal_still else clampf((_reveal_t - stamp) / 0.45, 0.0, 1.0)
+		card.visible = alpha > 0.01
+		card.modulate.a = alpha
+		if not card.visible:
+			continue
+		var crect: Rect2i = c["rect"]
+		var wpos: Vector3 = _continent_world_center(c) + Vector3(0.0, 6.0, 0.0)
+		var spos: Vector2 = camera.unproject_position(wpos) if camera != null and not camera.is_position_behind(wpos) else Vector2(vp.x * (0.28 if crect.position.x == 0 else 0.72), vp.y * (0.36 if crect.position.y == 0 else 0.68))
+		var cs: Vector2 = card.get_combined_minimum_size()
+		card.size = cs
+		card.position = Vector2(clampf(spos.x - cs.x * 0.5, 16.0, vp.x - cs.x - 16.0), clampf(spos.y - cs.y * 0.5, 112.0, vp.y - cs.y - 84.0))
+
+
+# ===== 끝까지 축소했을 때 3D 지도 위의 클릭 가능한 대륙 이름 배지 =====
+func jump_to_continent(continent_id: String) -> bool:
+	if world == null or world.engine == null or not world.is_continent_world():
+		return false
+	for c: Dictionary in world.engine.state.get("continents", []):
+		if String(c["id"]) == continent_id:
+			var wpos: Vector3 = _continent_world_center(c)
+			focus_world_pos(wpos, 240.0)
+			return true
+	return false
+
+
+func _hide_overview_labels() -> void:
+	if _overview_layer != null and is_instance_valid(_overview_layer):
+		_overview_layer.visible = false
+
+
+func _update_overview_labels() -> void:
+	if world == null or not world.is_continent_world() or camera == null or distance < OVERVIEW_LABEL_DIST or not is_inside_tree():
+		_hide_overview_labels()
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if vp.x < 10.0 or vp.y < 10.0:
+		_hide_overview_labels()
+		return
+	if ui_blocks.is_valid() and bool(ui_blocks.call(vp * 0.5)):
+		_hide_overview_labels()
+		return
+	var continents: Array = world.engine.state.get("continents", [])
+	if continents.is_empty():
+		_hide_overview_labels()
+		return
+	if _overview_layer == null or not is_instance_valid(_overview_layer):
+		_overview_layer = CanvasLayer.new()
+		_overview_layer.name = "ContinentOverviewLabels"
+		_overview_layer.layer = 15
+		add_child(_overview_layer)
+		_overview_root = Control.new()
+		_overview_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_overview_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_overview_root.theme = UiKit.theme()
+		_overview_layer.add_child(_overview_root)
+	_overview_layer.visible = true
+	for c: Dictionary in continents:
+		var cid: String = String(c["id"])
+		if not _overview_btns.has(cid) or not is_instance_valid(_overview_btns[cid]):
+			var b := Button.new()
+			b.theme_type_variation = "Tile"
+			b.custom_minimum_size = Vector2(110.0, 44.0)
+			b.pressed.connect(jump_to_continent.bind(cid))
+			_overview_root.add_child(b)
+			_overview_btns[cid] = b
+		var btn: Button = _overview_btns[cid]
+		btn.text = tr(String(c["name"]))
+		var wpos: Vector3 = _continent_world_center(c) + Vector3(0.0, 6.0, 0.0)
+		if camera.is_position_behind(wpos):
+			btn.visible = false
+			continue
+		btn.visible = true
+		var spos: Vector2 = camera.unproject_position(wpos)
+		var bs: Vector2 = btn.get_combined_minimum_size()
+		btn.size = bs
+		btn.position = Vector2(clampf(spos.x - bs.x * 0.5, 16.0, vp.x - bs.x - 16.0), clampf(spos.y - bs.y * 0.5, 84.0, vp.y - bs.y - 96.0))
