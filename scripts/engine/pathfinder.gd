@@ -13,6 +13,12 @@ const THROAT_TURN: float = 13000.0    # 역 문 앞에서 바로 꺾는 벌점(�
 
 const LONG_SEARCH: int = 1500   # 이만큼 뒤져도 못 찾으면 도착지가 갇혔는지 살핀다
 const WALL_LOOK: int = 400
+const RELIEF_MAX_STEP: int = 1        # 높낮이 지도 지상 길의 1칸 최대 오르내림
+const RELIEF_SLOPE_RAIL: float = 7200.0   # 철도 1단계 비탈 우회 가중치(balanced)
+const RELIEF_SLOPE_ROAD: float = 3200.0   # 도로 1단계 비탈 우회 가중치(balanced)
+const RELIEF_SLOPE_FLAT: float = 18000.0  # 평탄 전략(flat) 비탈 우회 가중치
+const RELIEF_TUNNEL_PEN: float = 14000.0  # balanced 전략 절벽 터널 추가 가중치
+const RELIEF_BRIDGE_PEN: float = 12000.0  # balanced 전략 협곡 다리 추가 가중치
 
 
 static func preview_build_path(
@@ -63,25 +69,59 @@ static func preview_build_chain(
 	var seen_paid: Dictionary = {}
 	var total_cost: int = 0
 	var max_grade: int = 0
+	var bore: bool = strategy == "direct"
+	var relief: bool = WorldGen.is_relief(state)
+	var rel_bridges: Dictionary = {}
+	var rel_tunnels: Dictionary = {}
+	var rel_prof := PackedInt32Array()
+	if relief:
+		var rel: Dictionary = relief_structures(state, combined_tiles, bore)
+		if not bool(rel["valid"]):
+			return {"valid": false, "code": "ERR_PATH_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
+		rel_prof = rel["prof"]
+		for bp: Vector2i in rel["bridges"]:
+			rel_bridges[bp] = true
+		for tp: Vector2i in rel["tunnels"]:
+			rel_tunnels[tp] = true
 
 	for i in range(combined_tiles.size()):
 		var p: Vector2i = combined_tiles[i]
 		var prev_p: Vector2i = combined_tiles[maxi(0, i - 1)]
 		var t_cur: Dictionary = state["tiles"][p.y * w + p.x]
 		var t_prev: Dictionary = state["tiles"][prev_p.y * w + prev_p.x]
-		var bore: bool = strategy == "direct"
 		var sc: int = _tile_build_cost(state, t_prev, t_cur, mode, company_id, bore)
 		if sc < 0:
 			return {"valid": false, "code": "ERR_PATH_BLOCKED", "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "max_grade": 0}
 		if not seen_paid.has(p):
 			seen_paid[p] = true
+			if relief and sc > 0:
+				# 높낮이 지도: 1단계 초과 절벽·협곡 구간은 터널/다리 요금을 정확히 반영한다
+				var base_sc: int = _tile_build_cost(state, t_cur, t_cur, mode, company_id, false)
+				if rel_bridges.has(p):
+					sc = base_sc + (0 if t_cur["terrain"] == "water" else int(GameData.COSTS["bridge_extra"]))
+				elif rel_tunnels.has(p):
+					var is_mtn: bool = t_cur["terrain"] == "mountain"
+					var is_cliff_tun: bool = int(t_cur["elevation"]) >= rel_prof[i] + 2
+					sc = base_sc + (0 if is_mtn else (int(GameData.COSTS["tunnel_extra"]) if is_cliff_tun else int(GameData.COSTS["tunnel_hill"])))
+				elif i > 0:
+					var g_step: int = absi(rel_prof[i] - rel_prof[i - 1])
+					sc = base_sc + g_step * int(GameData.COSTS["slope_extra"])
 			total_cost += sc
-			if t_cur["terrain"] == "water":
-				bridges.append(p)
-			elif t_cur["terrain"] == "mountain" or (sc > 0 and bore and bored(t_cur)):
-				tunnels.append(p)
+			if relief:
+				if t_cur["terrain"] == "water" or rel_bridges.has(p):
+					bridges.append(p)
+				elif t_cur["terrain"] == "mountain" or (sc > 0 and rel_tunnels.has(p)):
+					tunnels.append(p)
+			else:
+				if t_cur["terrain"] == "water":
+					bridges.append(p)
+				elif t_cur["terrain"] == "mountain" or (sc > 0 and bore and bored(t_cur)):
+					tunnels.append(p)
 		if i > 0:
-			max_grade = maxi(max_grade, abs(int(t_cur["elevation"]) - int(t_prev["elevation"])))
+			if relief:
+				max_grade = maxi(max_grade, absi(rel_prof[i] - rel_prof[i - 1]))
+			else:
+				max_grade = maxi(max_grade, abs(int(t_cur["elevation"]) - int(t_prev["elevation"])))
 
 	if bridges.size() > Balance.MAX_BRIDGE_SPAN:
 		return {"valid": false, "code": "ERR_BRIDGE_LONG", "args": [Balance.MAX_BRIDGE_SPAN], "tiles": combined_tiles, "bridges": bridges, "tunnels": tunnels, "cost": total_cost, "max_grade": max_grade}
@@ -148,6 +188,7 @@ static func _find_segment(
 		_mark_mouths(state["tiles"], to_pos, w, h, mouth)
 	var flank: Dictionary = _flanks(state, w, h)
 	var tiles: Array = state["tiles"]
+	var relief: bool = WorldGen.is_relief(state)
 	var looked: int = 0
 	while not heap.is_empty():
 		var ci: int = heap.pop()
@@ -180,16 +221,27 @@ static func _find_segment(
 				turn_pen = 2600.0 if strategy == "direct" else (1100.0 if strategy == "flat" else 1500.0)
 				if mode.ends_with("_fast"):
 					turn_pen *= 3.5 # 빠른 길은 굽이를 싫어한다
+			var e_diff: int = int(n_tile["elevation"]) - int(cur_tile["elevation"])
+			var abs_diff: int = absi(e_diff)
 			if strategy == "direct":
 				# 다리와 터널을 써서라도 곧게
 				step_weight = 3800.0 + float(step_money) * 0.22
 			elif strategy == "flat":
 				# 다리, 터널, 가파른 곳을 피해 싸고 평평하게
-				if n_tile["terrain"] == "water":
+				if n_tile["terrain"] == "water" or (relief and e_diff < -RELIEF_MAX_STEP):
 					step_weight += 42000.0
-				elif n_tile["terrain"] == "mountain":
+				elif n_tile["terrain"] == "mountain" or (relief and e_diff > RELIEF_MAX_STEP):
 					step_weight += 56000.0
-				step_weight += float(absi(int(n_tile["elevation"]) - int(cur_tile["elevation"]))) * 14000.0
+				var flat_slope_w: float = (RELIEF_SLOPE_FLAT if by_rail else RELIEF_SLOPE_FLAT * 0.5) if relief else 14000.0
+				step_weight += float(abs_diff) * flat_slope_w
+			elif relief:
+				# 높낮이 지도 balanced: 1단계 비탈은 완만히 피하고, 2단계 이상 절벽/협곡은 터널·다리 비용과 우회를 저울질한다
+				if abs_diff == 1 and n_tile["terrain"] != "water" and n_tile["terrain"] != "mountain":
+					step_weight += RELIEF_SLOPE_RAIL if by_rail else RELIEF_SLOPE_ROAD
+				elif e_diff > RELIEF_MAX_STEP and n_tile["terrain"] != "mountain":
+					step_weight += RELIEF_TUNNEL_PEN
+				elif e_diff < -RELIEF_MAX_STEP and n_tile["terrain"] != "water":
+					step_weight += RELIEF_BRIDGE_PEN
 			if not mouth.is_empty():
 				# 승강장을 나서자마자 꺾으면 긴 열차가 억지로 휘어 보인다. 웬만하면 한두 칸은 곧게 나간다
 				for at: int in [ci, ni]:
@@ -291,6 +343,8 @@ static func _build_ortho_L(a: Vector2i, b: Vector2i, horiz_first: bool) -> Array
 
 static func _score_exact_segment(state: Dictionary, pts: Array[Vector2i], mode: String, company_id: String) -> int:
 	var w: int = state["width"]
+	if WorldGen.is_relief(state) and not bool(relief_structures(state, pts, false)["valid"]):
+		return -1
 	var total: int = 0
 	for i in range(pts.size()):
 		var p: Vector2i = pts[i]
@@ -392,6 +446,83 @@ static func bored(tile: Dictionary) -> bool:
 	return tile["terrain"] != "water" and int(tile["elevation"]) >= 2
 
 
+# 높낮이 지도(relief)에서는 진짜 언덕(RELIEF_HILL_MIN 이상)만 관통 대상으로 본다
+static func bored_in(state: Dictionary, tile: Dictionary) -> bool:
+	if WorldGen.is_relief(state):
+		return tile["terrain"] != "water" and int(tile["elevation"]) >= WorldGen.RELIEF_HILL_MIN
+	return bored(tile)
+
+
+# 높낮이 지도(relief) 경로의 1단계/칸 한계 높이 곡선(prof)과 터널·다리 칸 목록을 계산한다.
+# 양 끝점과 역 칸을 고정점으로 삼아 1단계씩만 오르내리도록 투영하고, 지면보다 2단계 이상 낮으면 터널, 높으면 다리로 잡는다.
+static func relief_structures(state: Dictionary, pts: Array, bore: bool = false) -> Dictionary:
+	var n: int = pts.size()
+	var w: int = int(state["width"])
+	var tiles: Array = state["tiles"]
+	var prof := PackedInt32Array()
+	var bridges: Array[Vector2i] = []
+	var tunnels: Array[Vector2i] = []
+	if n == 0:
+		return {"valid": true, "prof": prof, "bridges": bridges, "tunnels": tunnels}
+	prof.resize(n)
+	var elev := PackedInt32Array()
+	elev.resize(n)
+	var anchors: Array[int] = []
+	for i: int in range(n):
+		var p: Vector2i = pts[i]
+		var t: Dictionary = tiles[p.y * w + p.x]
+		var e: int = int(t["elevation"])
+		elev[i] = e
+		if i == 0 or i == n - 1 or String(t["station_id"]) != "":
+			anchors.append(i)
+	# 고정점(양 끝·역) 사이 거리가 고도차보다 작으면 1단계/칸 규칙으로 연결 불가
+	for k: int in range(anchors.size() - 1):
+		var a: int = anchors[k]
+		var b: int = anchors[k + 1]
+		var ea: int = maxi(1, elev[a])
+		var eb: int = maxi(1, elev[b])
+		if absi(eb - ea) > (b - a) * RELIEF_MAX_STEP:
+			return {"valid": false, "prof": prof, "bridges": bridges, "tunnels": tunnels}
+
+	var lo := PackedInt32Array()
+	var hi := PackedInt32Array()
+	lo.resize(n)
+	hi.resize(n)
+	lo.fill(1)
+	hi.fill(WorldGen.RELIEF_MAX_ELEV)
+	for a: int in anchors:
+		var ea: int = maxi(1, elev[a])
+		lo[a] = ea
+		hi[a] = ea
+	for i: int in range(1, n):
+		hi[i] = mini(hi[i], hi[i - 1] + RELIEF_MAX_STEP)
+		lo[i] = maxi(lo[i], lo[i - 1] - RELIEF_MAX_STEP)
+	for i: int in range(n - 2, -1, -1):
+		hi[i] = mini(hi[i], hi[i + 1] + RELIEF_MAX_STEP)
+		lo[i] = maxi(lo[i], lo[i + 1] - RELIEF_MAX_STEP)
+
+	var cur: int = clampi(maxi(1, elev[0]), lo[0], hi[0])
+	prof[0] = cur
+	for i: int in range(1, n):
+		var p: Vector2i = pts[i]
+		var t: Dictionary = tiles[p.y * w + p.x]
+		var e: int = elev[i]
+		var natural_ok: bool = t["terrain"] != "water" and t["terrain"] != "mountain" and not (bore and bored_in(state, t) and String(t["station_id"]) == "")
+		if natural_ok and absi(e - cur) <= RELIEF_MAX_STEP and e >= lo[i] and e <= hi[i]:
+			cur = e
+		else:
+			# 절벽·협곡·물·산 구간에서는 현재 고도를 유지하되 다음 고정점 범위(lo..hi)로 1단계씩 맞춘다
+			cur = clampi(cur, lo[i], hi[i])
+		prof[i] = cur
+		if String(t["station_id"]) != "":
+			continue
+		if t["terrain"] == "water" or e <= cur - 2:
+			bridges.append(p)
+		elif t["terrain"] == "mountain" or e >= cur + 2 or (bore and bored_in(state, t)):
+			tunnels.append(p)
+	return {"valid": true, "prof": prof, "bridges": bridges, "tunnels": tunnels}
+
+
 # mode에 _fast가 붙으면 고속도로·고속선로 값으로 센다
 static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictionary, kind: String, company_id: String, bore: bool = false) -> int:
 	var fast: bool = kind.ends_with("_fast")
@@ -400,13 +531,20 @@ static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictiona
 		return -1
 	if tile.has("plan"):
 		return 0
+	var relief: bool = WorldGen.is_relief(state)
+	var raw_diff: int = int(tile["elevation"]) - int(prev["elevation"])
+	var elev_diff: int = absi(raw_diff)
 	if tile["station_id"] != "":
+		if relief and prev != tile and elev_diff > RELIEF_MAX_STEP:
+			return -1
 		for st in state["stations"]:
 			if st["id"] == tile["station_id"]:
 				if st["owner_id"] != company_id:
 					return -1
 				var ok: bool = (mode == "rail" and st["kind"] == "rail") or (mode == "road" and st["kind"] == "road") or (mode == "hyperloop" and st["kind"] == "hyperloop")
 				return 0 if ok else -1
+		return -1
+	if relief and prev != tile and String(prev["station_id"]) != "" and elev_diff > RELIEF_MAX_STEP:
 		return -1
 
 	if mode == "rail":
@@ -432,10 +570,12 @@ static func _tile_build_cost(state: Dictionary, prev: Dictionary, tile: Dictiona
 		cost += int(GameData.COSTS["bridge_extra"])
 	elif tile["terrain"] == "mountain":
 		cost += int(GameData.COSTS["tunnel_extra"])
-	elif bore and bored(tile):
+	elif bore and bored_in(state, tile):
 		return cost + int(GameData.COSTS["tunnel_hill"])
-	var elev_diff: int = abs(int(tile["elevation"]) - int(prev["elevation"]))
-	if elev_diff > 0 and tile["terrain"] != "water" and tile["terrain"] != "mountain":
+	elif relief and elev_diff > RELIEF_MAX_STEP:
+		# 높낮이 지도에서 1단계 초과 급경사는 터널(오르막 절벽) 또는 다리(내리막 협곡) 비용을 매긴다
+		cost += int(GameData.COSTS["tunnel_extra"]) if raw_diff > 0 else int(GameData.COSTS["bridge_extra"])
+	elif elev_diff > 0:
 		cost += elev_diff * int(GameData.COSTS["slope_extra"])
 	return cost
 

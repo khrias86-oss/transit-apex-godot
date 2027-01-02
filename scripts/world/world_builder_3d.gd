@@ -394,23 +394,55 @@ func tile_center(gx: float, gy: float) -> Vector3:
 # 선로는 땅의 높낮이를 그대로 따라가지 않는다. 이웃 칸과의 차이가 GRADE를 넘지 않게 깎고 돋운 뒤, 땅을 거기에 맞춘다.
 const GRADE: float = 0.26          # 한 칸(16m)에 오르내리는 한도(약 6.5%)
 const ROAD_GRADE: float = 0.42
+const RELIEF_STEP_Y: float = 0.45       # 높낮이 지도(relief) 고도 1단계의 화면 높이
+const RELIEF_RAIL_GRADE: float = 0.46   # 높낮이 지도 선로 1칸 오르내림 한도(1단계)
+const RELIEF_ROAD_GRADE: float = 0.48   # 높낮이 지도 도로 1칸 오르내림 한도(1단계)
 const BRIDGE_Y: float = 1.15
 var _way_y: Dictionary = {}        # 칸 번호 → 선로·도로 높이
 
 func _shape_ways() -> bool:
 	var ways: Dictionary = {}
 	var tiles: Array = engine.state["tiles"]
+	var relief: bool = WorldGen.is_relief(engine.state)
+	var rail_lim: float = RELIEF_RAIL_GRADE if relief else GRADE
+	var road_lim: float = RELIEF_ROAD_GRADE if relief else ROAD_GRADE
+	var span_ids: Array = []       # 높낮이 지도에서 양쪽 끝 높이를 이어 맞출 다리·터널 칸
 	for i: int in range(tiles.size()):
 		var t: Dictionary = tiles[i]
 		if t["rail_owner"] == "" and t["road_owner"] == "" and t["station_id"] == "":
 			continue
-		var y: float = maxf(0.50, terrain.base[i])
+		var is_bridge: bool = t["terrain"] == "water" or (relief and t["bridge"] != "")
+		var is_tunnel: bool = t["tunnel"] != "" or t["terrain"] == "mountain"
+		var y: float = maxf(0.42 if relief else 0.50, terrain.base[i])
 		if t["terrain"] == "water":
 			y = BRIDGE_Y
-		elif t["tunnel"] != "" or t["terrain"] == "mountain":
-			y = 1.2 if t["terrain"] != "mountain" else 2.0
+		elif relief and t["bridge"] != "":
+			y = maxf(BRIDGE_Y, terrain.base[i] + 0.9)
+		elif is_tunnel:
+			y = maxf(0.50, terrain.base[i] - 1.2) if relief else (1.2 if t["terrain"] != "mountain" else 2.0)
 		var both: bool = t["rail_owner"] != "" and t["road_owner"] != "" and t["station_id"] == ""   # 건널목 앞뒤는 거의 평평하다
-		ways[i] = [y, y, 0.04 if both else (GRADE if t["rail_owner"] != "" else ROAD_GRADE), t["terrain"] == "water", String(t.get("lot_town", "")) != ""]
+		ways[i] = [y, y, 0.04 if both else (rail_lim if t["rail_owner"] != "" else road_lim), is_bridge, String(t.get("lot_town", "")) != "", is_tunnel]
+		if relief and (is_bridge or is_tunnel):
+			span_ids.append(i)
+	# 높낮이 지도: 협곡 다리와 절벽 터널 높이를 양쪽 지상 진입 칸 높이 사이로 부드럽게 보간한다
+	if relief and not span_ids.is_empty():
+		for _p: int in range(16):
+			for i: int in span_ids:
+				var t: Dictionary = tiles[i]
+				var sum_y: float = 0.0
+				var cnt: int = 0
+				for d: Vector2i in SmartPathfinder.DIRS:
+					var q := Vector2i(int(t["x"]) + d.x, int(t["y"]) + d.y)
+					if q.x >= 0 and q.y >= 0 and q.x < _grid_w and q.y < _grid_h:
+						var j: int = q.y * _grid_w + q.x
+						if ways.has(j):
+							sum_y += float(ways[j][0])
+							cnt += 1
+				if cnt > 0:
+					var ny: float = sum_y / float(cnt)
+					if bool(ways[i][3]):
+						ny = maxf(ny, BRIDGE_Y if t["terrain"] == "water" else terrain.base[i] + 0.55)
+					ways[i][0] = ny
 	# 이웃을 서로 끌어당겨 한도를 맞춘다
 	var ids: Array = ways.keys()
 	var links: Array = []
@@ -430,8 +462,8 @@ func _shape_ways() -> bool:
 			var over: float = absf(diff) - lim
 			if over > 0.005:
 				worst = maxf(worst, over)
-				var wa: float = 0.12 if a[3] else (0.25 if a[4] else 1.0)
-				var wb: float = 0.12 if b[3] else (0.25 if b[4] else 1.0)
+				var wa: float = (0.75 if relief else 0.12) if a[3] else (0.25 if a[4] else 1.0)
+				var wb: float = (0.75 if relief else 0.12) if b[3] else (0.25 if b[4] else 1.0)
 				var fix: float = signf(diff) * over
 				a[0] = float(a[0]) + fix * wa / (wa + wb)
 				b[0] = float(b[0]) - fix * wb / (wa + wb)
@@ -458,7 +490,7 @@ func _shape_ways() -> bool:
 		var y: float = ways[i][0]
 		_way_y[i] = y
 		var t: Dictionary = tiles[i]
-		if t["terrain"] == "water":
+		if t["terrain"] == "water" or (relief and t["bridge"] != ""):
 			continue
 		if t["tunnel"] != "":
 			node[i] = maxf(node[i], y + 2.15) # 굴 위에는 흙이 덮인다
@@ -603,6 +635,7 @@ func rebuild_all() -> void:
 	builds += 1
 	for part: Node3D in [tracks, roads, cities, stations_view, way_view, crossing_view, streets, wildlife]:
 		part.call("clear")
+	terrain.set_relief(WorldGen.is_relief(engine.state))
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
 	var look: Dictionary = Lands.of(engine)["look"]
 	terrain.set_look(look)
@@ -622,6 +655,45 @@ func _natural_heights() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(_grid_w * _grid_h)
 	var tiles: Array = engine.state["tiles"]
+	if WorldGen.is_relief(engine.state):
+		for i: int in range(tiles.size()):
+			var t: Dictionary = tiles[i]
+			var x: float = float(t["x"])
+			var y: float = float(t["y"])
+			var elev: int = int(t["elevation"])
+			var built: bool = String(t.get("lot_town", "")) != "" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != ""
+			var v: float = float(elev) * RELIEF_STEP_Y
+			match String(t["terrain"]):
+				"water": v = -1.40
+				"coast": v = 0.42
+				"grass":
+					if not built:
+						v += 0.05 * sin(x * 0.45 + y * 0.33)
+				"forest":
+					if not built:
+						v += 0.06 * cos(x * 0.52 - y * 0.41)
+				"mountain":
+					var peak_boost: float = 0.85 if elev >= 10 else 0.55
+					v += peak_boost * maxf(0.0, terrain.crag_at(x * 5.0, y * 5.0) + 0.22)
+			out[i] = v
+		# 언덕·산 내부만 완만히 섞되, 절벽(3단계 이상 단차)과 도시·산업·평지 터는 그대로 날카롭게 보존한다
+		var soft_r: PackedFloat32Array = out.duplicate()
+		for y: int in range(1, _grid_h - 1):
+			for x: int in range(1, _grid_w - 1):
+				var i: int = y * _grid_w + x
+				var t: Dictionary = tiles[i]
+				var e: int = int(t["elevation"])
+				if e < WorldGen.RELIEF_HILL_MIN or String(t.get("lot_town", "")) != "" or t["town_id"] != "" or t["industry_id"] != "":
+					continue
+				var sum_v: float = out[i] * 0.64
+				var sum_w: float = 0.64
+				for off: int in [-1, 1, -_grid_w, _grid_w]:
+					var ni: int = i + off
+					if absi(e - int(tiles[ni]["elevation"])) <= 2:
+						sum_v += out[ni] * 0.09
+						sum_w += 0.09
+				soft_r[i] = sum_v / sum_w
+		return soft_r
 	for i: int in range(tiles.size()):
 		var t: Dictionary = tiles[i]
 		var x: float = float(t["x"])
@@ -1050,6 +1122,18 @@ func _country_at(x: int, y: int, t: Dictionary) -> String:
 	return "" if bag.is_empty() else bag[(roll / 1000) % bag.size()]
 
 
+# (wx, wz) 둘레 반경 r의 최저 높이와 고저차(max - min). 절벽 위 나무 부유를 막는다.
+func _root_min_and_drop(wx: float, wz: float, r: float) -> Vector2:
+	var h0: float = sample_height(wx, wz)
+	var lo: float = h0
+	var hi: float = h0
+	for d: Vector2 in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
+		var h: float = sample_height(wx + d.x, wz + d.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	return Vector2(lo, hi - lo)
+
+
 func _plant_chunk(key: Vector2i) -> void:
 	if _chunk_nodes.has(key):
 		(_chunk_nodes[key] as Node3D).queue_free()
@@ -1081,6 +1165,8 @@ func _plant_chunk(key: Vector2i) -> void:
 			native = [native[(grove_roll / 2) % native.size()]]
 	var shore: Array = (own.get("shore", []) as Array).filter(func(id: String) -> bool: return ModelLib.names().has(id))
 	var rng := RandomNumberGenerator.new()
+	var relief: bool = WorldGen.is_relief(engine.state)
+	var max_tree_h: float = 4.6 if relief else 4.2
 	for y: int in range(key.y * CHUNK_TILES, mini(_grid_h, (key.y + 1) * CHUNK_TILES)):
 		for x: int in range(key.x * CHUNK_TILES, mini(_grid_w, (key.x + 1) * CHUNK_TILES)):
 			var t: Dictionary = engine.state["tiles"][y * _grid_w + x]
@@ -1095,7 +1181,7 @@ func _plant_chunk(key: Vector2i) -> void:
 				if low and absi(hash([x, y, "low_spot"])) % 4 != 0:
 					continue
 				var turn: float = float(rng.randi() % 4) * PI * 0.5 + (0.0 if spot == "rice_field_a" else rng.randf_range(-0.25, 0.25))
-				var ground: float = sample_height(c.x, c.y)
+				var ground: float = _root_min_and_drop(c.x, c.y, 1.2).x if relief else sample_height(c.x, c.y)
 				(spots.get_or_add(spot, []) as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * 0.25), Vector3(c.x, ground - 0.06, c.y) - center))
 				continue
 			var trees: int = 10 if terr == "forest" else (3 if terr == "hill" else (2 if terr == "grass" and rng.randf() < 0.22 else 0))
@@ -1110,18 +1196,25 @@ func _plant_chunk(key: Vector2i) -> void:
 				var pick: float = rng.randf()
 				var tone: float = rng.randf_range(0.82, 1.06)
 				var h: float = sample_height(p.x, p.y)
-				if h < (0.12 if terr == "coast" else 0.38) or h > 4.2 or _is_blocked_by_infra(p.x, p.y, 2.6):
+				if h < (0.12 if terr == "coast" else 0.38) or h > max_tree_h or _is_blocked_by_infra(p.x, p.y, 2.6):
 					continue
+				var root_y: float = h
+				if relief:
+					var md: Vector2 = _root_min_and_drop(p.x, p.y, 0.45)
+					# 절벽 벽면(급경사)에는 나무가 공중에 뜨지 않게 심지 않는다
+					if md.y > 0.42:
+						continue
+					root_y = md.x
 				var kinds: Array = shore if terr == "coast" else native
 				if not kinds.is_empty() and (terr == "coast" or fmod(pick * 53.0, 1.0) < float(own["share"])):
 					if low and absi(hash([x, y, _i, "low_flora"])) % 4 != 0:
 						continue
 					var id: String = kinds[int(pick * 991.0) % kinds.size()]
-					(spots.get_or_add(id, []) as Array).append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * (0.17 if id == "alpine_fir_a" else 0.25) * (0.75 + sc * 0.5)), Vector3(p.x, h - 0.04, p.y) - center))
+					(spots.get_or_add(id, []) as Array).append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * (0.17 if id == "alpine_fir_a" else 0.25) * (0.75 + sc * 0.5)), Vector3(p.x, root_y - 0.04, p.y) - center))
 					continue
 				if terr == "coast":
 					continue
-				var xf := Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc * tall, sc)), Vector3(p.x, h - 0.06, p.y) - center)
+				var xf := Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc * tall, sc)), Vector3(p.x, root_y - 0.06, p.y) - center)
 				if pick < (0.82 if cold else (0.72 if h > 1.55 else 0.34)):
 					pine.append([xf, Color(tone, tone * 1.05, tone * 0.95)])
 				else:
@@ -1141,7 +1234,8 @@ func _plant_chunk(key: Vector2i) -> void:
 					var rs: float = rng.randf_range(0.42, 1.05)
 					if _is_blocked_by_infra(p.x, p.y, 2.5):
 						continue
-					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, sample_height(p.x, p.y) - 0.16, p.y) - center), Color.WHITE])
+					var ry: float = _root_min_and_drop(p.x, p.y, 0.55).x if relief else sample_height(p.x, p.y)
+					rock.append([Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs * 1.45, rs * 0.72, rs * 1.1)), Vector3(p.x, ry - 0.18, p.y) - center), Color.WHITE])
 	_yards = []
 	for id: String in spots:
 		var far: float = 80.0 if low else (180.0 if id in ["cherry_a", "maple_a", "willow_a", "apple_a"] else 0.0)
@@ -1172,9 +1266,10 @@ func plant_street(root: Node3D, places: Array) -> void:
 	_build_nature_multimeshes()
 	var crowns: Array = []
 	var trunks: Array = []
+	var lift_y: float = 0.0 if WorldGen.is_relief(engine.state) else 0.12
 	for t: Transform3D in places:
 		var k: float = 0.52 + 0.14 * absf(sin(t.origin.x * 7.1 + t.origin.z * 3.3))
-		var xf := Transform3D(t.basis.orthonormalized().scaled(Vector3(k * 0.86, k, k * 0.86)), t.origin + Vector3(0, 0.12, 0))
+		var xf := Transform3D(t.basis.orthonormalized().scaled(Vector3(k * 0.86, k, k * 0.86)), t.origin + Vector3(0, lift_y, 0))
 		crowns.append([xf, Color(0.98, 1.04, 0.86)])
 		xf.origin.y += 0.62 * k
 		trunks.append([xf, Color.WHITE])

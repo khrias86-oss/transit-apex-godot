@@ -59,7 +59,7 @@ func refresh() -> void:
 		var parts: Array = []
 		for t: Dictionary in blocks[key]:
 			parts.append([t["x"], t["y"], t.get("lot", ""), t["bridge"], _mask(t), t["rail_owner"] != "", t["station_id"], t.get("fast_road", false), snappedf(world.road_y(t), 0.01), _flanks(t), eng.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"]))])
-		var sig: int = hash([parts, eng.state["era"], eng.state["config"]["seed"], world._detail])
+		var sig: int = hash([parts, eng.state["era"], eng.state["config"]["seed"], world._detail, world.shape_version])
 		if _sig.get(key, 0) == sig:
 			continue
 		_sig[key] = sig
@@ -90,6 +90,73 @@ func _mask(t: Dictionary) -> int:
 		if world.on_map(Vector2(q)) and world.engine.tile_at(q)["road_owner"] != "":
 			m |= 1 << i
 	return m
+
+
+# 비탈길 칸 t 안의 임의의 점 (wx, wz)의 연속 높이. 이웃 도로 경계에서 단차 0으로 이어진다.
+func _slope_y(t: Dictionary, c: Vector3, mask: int, wx: float, wz: float) -> float:
+	var cy: float = world.road_y(t)
+	var lx: float = clampf((wx - c.x) * 0.5, -1.0, 1.0)
+	var lz: float = clampf((wz - c.z) * 0.5, -1.0, 1.0)
+	var dy: float = 0.0
+	if lx > 0.0001 and (mask & 1) != 0:
+		var nt: Dictionary = world.engine.tile_at(Vector2i(int(t["x"]) + 1, int(t["y"])))
+		dy += (world.road_y(nt) - cy) * 0.5 * lx
+	elif lx < -0.0001 and (mask & 2) != 0:
+		var nt: Dictionary = world.engine.tile_at(Vector2i(int(t["x"]) - 1, int(t["y"])))
+		dy += (world.road_y(nt) - cy) * 0.5 * (-lx)
+	if lz > 0.0001 and (mask & 4) != 0:
+		var nt: Dictionary = world.engine.tile_at(Vector2i(int(t["x"]), int(t["y"]) + 1))
+		dy += (world.road_y(nt) - cy) * 0.5 * lz
+	elif lz < -0.0001 and (mask & 8) != 0:
+		var nt: Dictionary = world.engine.tile_at(Vector2i(int(t["x"]), int(t["y"]) - 1))
+		dy += (world.road_y(nt) - cy) * 0.5 * (-lz)
+	return cy + dy + LIFT
+
+
+# 도시 보도를 2x2 비탈 격자로 깔아 경사진 길과 틈 없이 이어지고, 내리막 끝은 연석 축대로 막는다.
+func _sloped_sidewalk(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int, lo: Vector2, hi: Vector2, add_curb: bool) -> void:
+	var xs: Array[float] = [c.x + lo.x, c.x, c.x + hi.x]
+	var zs: Array[float] = [c.z + lo.y, c.z, c.z + hi.y]
+	var col := Color(1, 0, 0)
+	var ys: Array = []
+	for iz: int in range(3):
+		for ix: int in range(3):
+			ys.append(_slope_y(t, c, mask, xs[ix], zs[iz]) - 0.025)
+	for iz: int in range(2):
+		for ix: int in range(2):
+			var p0 := Vector3(xs[ix], ys[iz * 3 + ix], zs[iz])
+			var p1 := Vector3(xs[ix + 1], ys[iz * 3 + ix + 1], zs[iz])
+			var p2 := Vector3(xs[ix + 1], ys[(iz + 1) * 3 + ix + 1], zs[iz + 1])
+			var p3 := Vector3(xs[ix], ys[(iz + 1) * 3 + ix], zs[iz + 1])
+			var n: Vector3 = (p3 - p0).cross(p1 - p0).normalized()
+			if n.y < 0.0:
+				n = -n
+			var pts: Array = [p0, p1, p2, p3]
+			var uvs: Array = [Vector2(p0.x * 4.0, p0.z * 4.0), Vector2(p1.x * 4.0, p1.z * 4.0), Vector2(p2.x * 4.0, p2.z * 4.0), Vector2(p3.x * 4.0, p3.z * 4.0)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(n); st.set_color(col); st.set_uv(uvs[k]); st.add_vertex(pts[k])
+	if not add_curb:
+		return
+	# 내리막 가장자리가 지면보다 높으면 보도 아래를 막아 공중에 뜬 틈이 보이지 않게 한다
+	var edges: Array = [
+		[Vector3(xs[0], ys[0], zs[0]), Vector3(xs[2], ys[2], zs[0]), Vector3(0, 0, -1)],
+		[Vector3(xs[2], ys[2], zs[0]), Vector3(xs[2], ys[8], zs[2]), Vector3(1, 0, 0)],
+		[Vector3(xs[2], ys[8], zs[2]), Vector3(xs[0], ys[6], zs[2]), Vector3(0, 0, 1)],
+		[Vector3(xs[0], ys[6], zs[2]), Vector3(xs[0], ys[0], zs[0]), Vector3(-1, 0, 0)]
+	]
+	for e: Array in edges:
+		var a: Vector3 = e[0]
+		var b: Vector3 = e[1]
+		var en: Vector3 = e[2]
+		var ga: float = world.sample_height(a.x + en.x * 0.15, a.z + en.z * 0.15)
+		var gb: float = world.sample_height(b.x + en.x * 0.15, b.z + en.z * 0.15)
+		if a.y - ga <= 0.05 and b.y - gb <= 0.05:
+			continue
+		var a_bot := Vector3(a.x, minf(ga, a.y) - 0.35, a.z)
+		var b_bot := Vector3(b.x, minf(gb, b.y) - 0.35, b.z)
+		var wpts: Array = [a, b, b_bot, a_bot]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(en); st.set_color(col); st.set_uv(Vector2(wpts[k].x * 4.0, wpts[k].y * 4.0)); st.add_vertex(wpts[k])
 
 
 func _build(root: Node3D, tiles: Array) -> void:
@@ -136,20 +203,26 @@ func _build(root: Node3D, tiles: Array) -> void:
 						hi = Vector2(1.05 if d3.x > 0 else hi.x, 1.05 if d3.y > 0 else hi.y)
 					else:
 						lo = Vector2(-1.05 if d3.x < 0 else lo.x, -1.05 if d3.y < 0 else lo.y)
-			_flat(st, c + Vector3((lo.x + hi.x) * 0.5, -0.01, (lo.y + hi.y) * 0.5), Vector3((hi.x - lo.x) * 0.5, 0, 0), Vector3(0, 0, (hi.y - lo.y) * 0.5), Color(1, 0, 0), 8.0)
+			_sloped_sidewalk(st, t, c, mask, lo, hi, WorldGen.is_relief(world.engine.state))
 		elif ways == 2 and mask != 3 and mask != 12:
 			_bend(st, t, c, mask)
 			continue
 		# 가운데
 		var straight_h: bool = mask == 3 or mask == 1 or mask == 2 or mask == 0
 		var straight_v: bool = mask == 12 or mask == 4 or mask == 8
-		var top: Vector3 = Vector3(0, 0.0, 0)
 		if straight_h:
-			_lane(st, c + top, Vector3(1, 0, 0), half, half, half, true)
+			var a_h: Vector3 = c - Vector3(half, 0, 0)
+			var b_h: Vector3 = c + Vector3(half, 0, 0)
+			# 칸 중심 c에서 비탈이 꺾일 때도 보도(2x2 격자)와 같은 면을 쓰도록 둘로 나눈다
+			_road_sloped(st, t, c, mask, a_h, c, half, half, true, false)
+			_road_sloped(st, t, c, mask, c, b_h, half, half, true, false)
 		elif straight_v:
-			_lane(st, c + top, Vector3(0, 0, 1), half, half, half, true)
+			var a_v: Vector3 = c - Vector3(0, 0, half)
+			var b_v: Vector3 = c + Vector3(0, 0, half)
+			_road_sloped(st, t, c, mask, a_v, c, half, half, true, false)
+			_road_sloped(st, t, c, mask, c, b_v, half, half, true, false)
 		else:
-			_flat(st, c + top, Vector3(half, 0, 0), Vector3(0, 0, half), Color(0, 0, 0, half * 0.4), half * 4.0)
+			_sloped_center(st, t, c, mask, half, Color(0, 0, 0, half * 0.4))
 		for i: int in range(4):
 			var d2: Vector2i = SmartPathfinder.DIRS[i]
 			var d := Vector3(d2.x, 0, d2.y)
@@ -157,22 +230,26 @@ func _build(root: Node3D, tiles: Array) -> void:
 				continue
 			var q: Vector2i = Vector2i(t["x"], t["y"]) + d2
 			var nt: Dictionary = world.engine.tile_at(q)
-			var ey: float = (world.road_y(nt) + world.road_y(t)) * 0.5 + LIFT
 			var far: Vector3 = c + d * 2.0
-			far.y = ey
 			var far_half: float = (half + _half(nt)) * 0.5
 			var near_p: Vector3 = c + d * half
-			_ramp(st, near_p, far, half, far_half, ways != 2 or not (straight_h or straight_v), city and ways > 2)
+			near_p.y = _slope_y(t, c, mask, near_p.x, near_p.z)
+			far.y = _slope_y(t, c, mask, far.x, far.z)
+			_ramp_sloped(st, t, c, mask, near_p, far, half, far_half, city and ways > 2)
 		# 건널목과 선로가 비켜 지나는 칸에는 가로등도 가로수도 세우지 않는다
 		if t["rail_owner"] != "" or world.engine.crossing_near.has(int(t["y"]) * world._grid_w + int(t["x"])):
 			continue
 		if city and ways <= 2 and (straight_h or straight_v):
 			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
 			for k: float in [-1.0, 1.0]:
-				lamps.append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.12)))
+				var lp: Vector3 = c + side * k * (half + 0.12)
+				lp.y = _slope_y(t, c, mask, lp.x, lp.z)
+				lamps.append(Transform3D(Basis.looking_at(-side * k, Vector3.UP).scaled(Vector3.ONE * 0.25), lp))
 		if city and ways > 2 and era >= 2 and ModelLib.names().has("traffic_light_a"):
 			for k: float in [-1.0, 1.0]:
-				(props.get_or_add("traffic_light_a", []) as Array).append(Transform3D(Basis.looking_at(Vector3(0, 0, -k), Vector3.UP).scaled(Vector3.ONE * 0.25), c + Vector3(half + 0.14, 0, half + 0.14) * k))
+				var tp: Vector3 = c + Vector3(half + 0.14, 0, half + 0.14) * k
+				tp.y = _slope_y(t, c, mask, tp.x, tp.z)
+				(props.get_or_add("traffic_light_a", []) as Array).append(Transform3D(Basis.looking_at(Vector3(0, 0, -k), Vector3.UP).scaled(Vector3.ONE * 0.25), tp))
 		if city and ways == 2 and (straight_h or straight_v) and hash([t["y"], t["x"]]) % 3 != 0:
 			var side := Vector3(0, 0, 1) if straight_h else Vector3(1, 0, 0)
 			var along := Vector3(1, 0, 0) if straight_h else Vector3(0, 0, 1)
@@ -184,9 +261,12 @@ func _build(root: Node3D, tiles: Array) -> void:
 					if not kinds.is_empty() and put_prop:
 						var pick: Array = kinds[absi(hash([map_seed, t["x"], k, t["y"], z])) % kinds.size()]
 						var spot: Vector3 = c + side * k * (half + float(pick[3])) + along * z * 0.5
+						spot.y = _slope_y(t, c, mask, spot.x, spot.z)
 						var look: Vector3 = (along * k) if bool(pick[4]) else (-side * k)
 						(props.get_or_add(pick[0], []) as Array).append(Transform3D(Basis.looking_at(look, Vector3.UP).scaled(Vector3.ONE * 0.25), spot))
-					trees.append(Transform3D(Basis(Vector3.UP, float(hash([t["x"], z, k]) % 628) * 0.01).scaled(Vector3.ONE * 0.25), c + side * k * (half + 0.42) + along * z))
+					var tr_p: Vector3 = c + side * k * (half + 0.42) + along * z
+					tr_p.y = _slope_y(t, c, mask, tr_p.x, tr_p.z)
+					trees.append(Transform3D(Basis(Vector3.UP, float(hash([t["x"], z, k]) % 628) * 0.01).scaled(Vector3.ONE * 0.25), tr_p))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _mat
@@ -252,6 +332,65 @@ func _bend(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int) -> void:
 			st.add_vertex(pts[i])
 
 
+# 교차로·모퉁이 가운데 차도를 2x2 비탈 격자로 그려 비탈 위 보도가 아스팔트를 뚫고 올라오지 않게 한다.
+func _sloped_center(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int, half: float, col: Color) -> void:
+	var xs: Array[float] = [c.x - half, c.x, c.x + half]
+	var zs: Array[float] = [c.z - half, c.z, c.z + half]
+	var ys: Array = []
+	for iz: int in range(3):
+		for ix: int in range(3):
+			ys.append(_slope_y(t, c, mask, xs[ix], zs[iz]))
+	var meters: float = half * 4.0
+	var us: Array[float] = [-meters, 0.0, meters]
+	for iz: int in range(2):
+		for ix: int in range(2):
+			var p0 := Vector3(xs[ix], ys[iz * 3 + ix], zs[iz])
+			var p1 := Vector3(xs[ix + 1], ys[iz * 3 + ix + 1], zs[iz])
+			var p2 := Vector3(xs[ix + 1], ys[(iz + 1) * 3 + ix + 1], zs[iz + 1])
+			var p3 := Vector3(xs[ix], ys[(iz + 1) * 3 + ix], zs[iz + 1])
+			var n: Vector3 = (p3 - p0).cross(p1 - p0).normalized()
+			if n.y < 0.0:
+				n = -n
+			var pts: Array = [p0, p1, p2, p3]
+			var uvs: Array = [Vector2(us[ix], us[iz]), Vector2(us[ix + 1], us[iz]), Vector2(us[ix + 1], us[iz + 1]), Vector2(us[ix], us[iz + 1])]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(n); st.set_color(col); st.set_uv(uvs[k]); st.add_vertex(pts[k])
+
+
+func _ramp_sloped(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int, a: Vector3, b: Vector3, h0: float, h1: float, crossing: bool) -> void:
+	if crossing:
+		var d := Vector3(b.x - a.x, 0, b.z - a.z)
+		var cut: Vector3 = a + d.normalized() * 0.62
+		cut.y = _slope_y(t, c, mask, cut.x, cut.z)
+		_road_sloped(st, t, c, mask, a, cut, h0, h0, false, true)
+		_road_sloped(st, t, c, mask, cut, b, h0, h1, true, false)
+	else:
+		_road_sloped(st, t, c, mask, a, b, h0, h1, true, false)
+
+
+# a에서 b로 가는 차도 한 토막(각 모서리를 _slope_y로 맞춰 횡단 경사에서도 보도 위에 정확히 놓인다).
+func _road_sloped(st: SurfaceTool, t: Dictionary, c: Vector3, mask: int, a: Vector3, b: Vector3, h0: float, h1: float, marks: bool, crossing: bool) -> void:
+	var f := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var r := Vector3(-f.z, 0, f.x)
+	var pts: Array = [a - r * h0, a + r * h0, b + r * h1, b - r * h1]
+	for j: int in range(4):
+		var p: Vector3 = pts[j]
+		p.y = _slope_y(t, c, mask, p.x, p.z)
+		pts[j] = p
+	var along0: float = (a.x * absf(f.x) + a.z * absf(f.z)) * 4.0
+	var along1: float = (b.x * absf(f.x) + b.z * absf(f.z)) * 4.0
+	var uv: Array = [Vector2(-h0 * 4.0, along0), Vector2(h0 * 4.0, along0), Vector2(h1 * 4.0, along1), Vector2(-h1 * 4.0, along1)]
+	var half: Array = [h0, h0, h1, h1]
+	var n: Vector3 = (pts[3] - pts[0]).cross(pts[1] - pts[0]).normalized()
+	if n.y < 0.0:
+		n = -n
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(n)
+		st.set_color(Color(0, 1.0 if marks else 0.0, 1.0 if crossing else _fast, float(half[i]) * 0.4))
+		st.set_uv(uv[i])
+		st.add_vertex(pts[i])
+
+
 func _flat(st: SurfaceTool, c: Vector3, x: Vector3, z: Vector3, col: Color, meters: float) -> void:
 	var pts: Array = [c - x - z, c + x - z, c + x + z, c - x + z]
 	var uv: Array = [Vector2(-meters, -meters), Vector2(meters, -meters), Vector2(meters, meters), Vector2(-meters, meters)]
@@ -282,8 +421,11 @@ func _road(st: SurfaceTool, a: Vector3, b: Vector3, h0: float, h1: float, marks:
 	var along1: float = (b.x * absf(f.x) + b.z * absf(f.z)) * 4.0
 	var uv: Array = [Vector2(-h0 * 4.0, along0), Vector2(h0 * 4.0, along0), Vector2(h1 * 4.0, along1), Vector2(-h1 * 4.0, along1)]
 	var half: Array = [h0, h0, h1, h1]
+	var n: Vector3 = r.cross(b - a).normalized()
+	if n.y < 0.0:
+		n = -n
 	for i: int in [0, 1, 2, 0, 2, 3]:
-		st.set_normal(Vector3.UP)
+		st.set_normal(n)
 		st.set_color(Color(0, 1.0 if marks else 0.0, 1.0 if crossing else _fast, float(half[i]) * 0.4))
 		st.set_uv(uv[i])
 		st.add_vertex(pts[i])
