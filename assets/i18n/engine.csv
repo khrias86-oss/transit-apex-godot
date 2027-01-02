@@ -33,11 +33,11 @@ ERR_NOTHING_TO_UNDO,되돌릴 건설이 없습니다,Nothing to undo
 ERR_IN_USE,운행 중인 노선이 쓰고 있습니다. 노선을 먼저 정리하세요,Used by an active line. Close the line first
 ERR_NOT_DAMAGED,손상된 선로가 아닙니다,This track is not damaged
 ERR_NO_POINTS,지점을 고르세요,Pick a point first
-ERR_PATH_BLOCKED,경로가 막혀 있습니다,The path is blocked
+ERR_PATH_BLOCKED,경로가 막혀 있습니다,Path is blocked
 ERR_BRIDGE_LONG,다리는 %d칸까지 지을 수 있습니다. 경유지로 돌아가세요,Bridges span up to %d tiles. Add a waypoint
 ERR_MANUAL_BLOCKED,도시나 시설에 막혔습니다. 경유지로 돌아가세요,Blocked by a city or plant. Add a waypoint
 ERR_NO_CORRIDOR,이어지는 길을 찾지 못했습니다,No route found
-MSG_LINE_DOUBLED,%d칸을 복선으로 바꿨습니다 (%s),Doubled %d tiles (%s)
+MSG_LINE_DOUBLED,%d칸을 복선으로 바꿨습니다 (%s),Upgraded %d tiles to double track (%s)
 ERR_ALREADY_DOUBLE,이미 모두 복선입니다,This line is already double track
 MSG_TRACK_BUILT,%d칸을 이었습니다 (%s),Built %d tiles (%s)
 MSG_STATION_BUILT,%s 완공,%s completed
@@ -702,44 +702,44 @@ DIL_LOWGRAV_B,낮은 중력 탓에 급제동 시 화물이 뜨는 일이 잦습�
 DIL_LOWGRAV_MAGLOCK,자석 고정장치 도입,Magnetic locks
 DIL_LOWGRAV_STRAPS,기존 묶음 강화,Tighter straps
 NEWS_PRESS,새 신문이 나왔습니다,A new issue is out
-ERR_WRONG_WORLD,이 땅에서는 쓸 수 없습니다,Not usable on this world
-ERR_AT_STOP,역에 서 있거나 이미 물러나는 중입니다,Already at a stop or backing up
-MSG_BACKING,%d호가 뒤 역으로 물러납니다,No. %d is backing up to the last stop
-MSG_HOMED,%d호를 가까운 역으로 되돌렸습니다,No. %d was returned to the nearest stop
-MSG_LINE_HOMED,차량 %d대를 가까운 역으로 되돌렸습니다,%d vehicles were returned to their nearest stops
-NEWS_BACKING,마주 선 열차 중 %d호가 뒤 역으로 물러납니다,No. %d backs up to clear a stand-off
-MSG_LINE_RENEWED,차량 %d대를 %s(으)로 바꿉니다,%d vehicles are being swapped for %s
-ERR_ALL_SAME,이미 모두 이 차량입니다,They are all this vehicle already
+ERR_WRONG_WORLD,이 땅에서는 쓸 수 없습니다,Not available on this map
+ERR_AT_STOP,역에 서 있거나 이미 물러나는 중입니다,Already at a station or reversing
+MSG_BACKING,%d호가 뒤 역으로 물러납니다,No. %d is reversing to the previous station
+MSG_HOMED,%d호를 가까운 역으로 되돌렸습니다,Returned No. %d to the nearest station
+MSG_LINE_HOMED,차량 %d대를 가까운 역으로 되돌렸습니다,Returned %d vehicles to their nearest stations
+NEWS_BACKING,마주 선 열차 중 %d호가 뒤 역으로 물러납니다,No. %d reverses to clear a standoff
+MSG_LINE_RENEWED,차량 %d대를 %s(으)로 바꿉니다,Replacing %d vehicles with %s
+ERR_ALL_SAME,이미 모두 이 차량입니다,All vehicles are already this model
 ERR_CANT_HAUL,지금 싣고 있는 %s을(를) 나를 수 없는 차량입니다,This vehicle cannot haul the %s on board
-MSG_LOOP_ADDED,교행지를 놓았습니다 (%s),A passing loop was added (%s)
-ERR_NO_LOOP,교행지를 놓을 만큼 긴 외길이 없습니다,No single stretch is long enough for a loop
+MSG_LOOP_ADDED,교행지를 놓았습니다 (%s),Passing loop built (%s)
+ERR_NO_LOOP,교행지를 놓을 만큼 긴 외길이 없습니다,No single-track stretch is long enough for a passing loop
 MSG_CARRIED,%s의 다음 이야기가 시작됩니다,The next chapter of %s begins
 ERR_CANT_CARRY,지금 회사로는 이을 수 없는 이야기입니다,This story cannot continue from the current company
 ANN_START,%s 창업,%s founded
-ANN_FIRST_RAIL,첫 철도 노선 개통,Opened its first railway line
-ANN_FIRST_ROAD,첫 도로 노선 개통,Opened its first road line
-ANN_FIRST_SEA,첫 뱃길 개통,Opened its first sea route
-ANN_FIRST_AIR,첫 하늘길 개통,Opened its first air route
-ANN_FIRST_HYPERLOOP,첫 진공관 노선 개통,Opened its first vacuum tube line
+ANN_FIRST_RAIL,첫 철도 노선 개통,Opened first rail line
+ANN_FIRST_ROAD,첫 도로 노선 개통,Opened first road line
+ANN_FIRST_SEA,첫 뱃길 개통,Opened first sea line
+ANN_FIRST_AIR,첫 하늘길 개통,Opened first air line
+ANN_FIRST_HYPERLOOP,첫 진공관 노선 개통,Opened first hyperloop line
 ANN_LINES,노선 %s개 달성,Reached %s lines
 ANN_FLEET,차량 %s대 보유,Fleet reached %s vehicles
 ANN_WORTH,회사 가치 %s 돌파,Company value passed %s
-ANN_PUBLIC,주식 시장에 상장,Listed on the stock market
+ANN_PUBLIC,주식 시장에 상장,Went public
 ANN_TOP,업계 1위에 오름,Became the largest company
 ANN_TOOK,%s 인수,Acquired %s
 ANN_BOUGHT,%s에 인수됨,Acquired by %s
-ANN_CLOSED,문을 닫음,Closed down
+ANN_CLOSED,문을 닫음,Closed
 ANN_MISSION_GOLD,임무 '%s' 금메달,Gold medal in '%s'
 ANN_MISSION_SILVER,임무 '%s' 은메달,Silver medal in '%s'
 ANN_MISSION_BRONZE,임무 '%s' 동메달,Bronze medal in '%s'
-NEWS_MINE_LOW,%s의 묻힌 양이 %d%%만 남았습니다,%s has only %d%% of its deposit left
-NEWS_MINE_EMPTY,%s이 바닥나 문을 닫습니다,%s has run dry and closed
+NEWS_MINE_LOW,%s의 묻힌 양이 %d%%만 남았습니다,%s has only %d%% reserves left
+NEWS_MINE_EMPTY,%s이 바닥나 문을 닫습니다,%s reserves depleted and closed
 NEWS_MINE_FOUND,다른 곳에서 새 %s 자리를 찾았습니다,A new site for %s has been found elsewhere
 NEWS_PLANT_TECH,%s의 기술이 %d단계에 올랐습니다,%s reached technology level %d
 ERR_TECH_STAKE,지분이 있어야 기술에 투자할 수 있습니다,You need a stake to invest in its technology
-ERR_TECH_TOP,이미 가장 높은 기술입니다,Technology is already at the top
+ERR_TECH_TOP,이미 가장 높은 기술입니다,Technology is already at max level
 MSG_TECH_UP,%s의 기술이 %d단계가 됐습니다,%s is now at technology level %d
 NEWS_RIVAL_ENTERED,새 경쟁사 %s이(가) 들어왔습니다,New rival %s has entered the market
-NEWS_RIVAL_CONTEST,"%s이(가) 우리 %s 노선에 뛰어들었습니다. 더 자주, 더 빠르게 다녀 손님을 지키세요.","%s has entered our %s line. Run faster and more often to keep your customers."
+NEWS_RIVAL_CONTEST,"%s이(가) 우리 %s 노선에 뛰어들었습니다. 더 자주, 더 빠르게 다녀 손님을 지키세요.","%s entered our %s line. Run faster and more often to keep riders."
 NEWS_RIVAL_FUNDED,%s에 큰 투자자가 나섰습니다. 새 노선을 준비한다고 합니다.,A major investor has backed %s. They are preparing new lines.
-NEWS_GLUT,%s에 %s이(가) 넘쳐 운임이 내려갔습니다. 다른 도시나 물건으로 길을 넓혀 보세요.,"%s is oversupplied with %s, lowering fares. Try expanding to other cities or goods."
+NEWS_GLUT,%s에 %s이(가) 넘쳐 운임이 내려갔습니다. 다른 도시나 물건으로 길을 넓혀 보세요.,"%s is oversupplied with %s, lowering rates. Try expanding to other cities or cargo."
