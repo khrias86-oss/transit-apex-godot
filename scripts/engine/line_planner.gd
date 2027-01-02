@@ -67,7 +67,16 @@ static func quote(eng: TycoonEngine, cid: String, opts: Dictionary) -> Dictionar
 			fail = lay["fail"]
 			continue
 		var best: Dictionary = lay["best"]
-		var usable: Array = (lay["flows"] as Array).filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
+		# 대형 선박은 양쪽 항구의 수심·크레인 단계가 맞아야 입항할 수 있다(B5)
+		if mode == "sea" and is_big(eng):
+			var st_a: Dictionary = eng._find_station(String(best["site_a"]["station_id"]))
+			var st_b: Dictionary = eng._find_station(String(best["site_b"]["station_id"]))
+			var min_lv: int = mini(Trade.port_level(st_a), Trade.port_level(st_b))
+			if Trade.ship_port_level(spec) > min_lv:
+				fail = _invalid("ERR_PORT_LEVEL", [Trade.ship_port_level(spec)])
+				continue
+		var all_flows: Array = _merge_trade_flows(eng, mode, best, lay["flows"])
+		var usable: Array = all_flows.filter(func(f: Dictionary) -> bool: return GameData.can_carry(spec, f["cargo"]))
 		var want_loops: int = int(opts.get("loops", 0))
 		var q: Dictionary = _finish_quote(eng, cid, mode, spec, a, b, best, is_double, int(opts.get("count", 0)), cars, usable, want_loops)
 		# 5년 동안 남는 돈이 가장 많은 차량을 고른다(역·선로 길이가 달라질 수 있으므로 총건설비를 반영한다)
@@ -259,7 +268,8 @@ static func _finish_quote(eng: TycoonEngine, cid: String, mode: String, spec: Di
 	var steps: int = maxi(1, int(way["steps"]))
 	var upkeep: int = int((float(int(way["upkeep"])) + float(int(sa["cost"]) + int(sb["cost"])) * Balance.UPKEEP_STATION_RATE) * Perks.mult(eng, cid, "upkeep"))
 	var comp: Dictionary = eng.get_company(cid)
-	var run_each: int = int(float(unit["run"]) * (1.0 - float(comp.get("cost_discount", 0.0))) * EventSystem.modifier(eng, cid, "run"))
+	var run_each: int = int(float(unit["run"]) * (1.0 - float(comp.get("cost_discount", 0.0))) * EventSystem.modifier(eng, cid, "run") * Trade.fuel_run_mult(eng, spec))
+	unit["mode"] = mode
 	# 이미 있는 노선이면 새로 더하는 차량 몫만 센다
 	var running: int = 0
 	if sa["station_id"] != "" and sb["station_id"] != "":
@@ -657,6 +667,41 @@ static func _fare_mult(eng: TycoonEngine, cid: String, cargo_id: String, dest: V
 	return mult
 
 
+# 대륙 간 해운·항공 견적에 대륙 수출 야적장·허브 환승 수요를 합친다(단일 대륙 지도에서는 그대로 반환).
+static func _merge_trade_flows(eng: TycoonEngine, mode: String, best: Dictionary, base_flows: Array) -> Array:
+	if (mode != "sea" and mode != "air") or not Continents.is_expanded(eng.state):
+		return base_flows
+	var sa: Dictionary = best["site_a"]
+	var sb: Dictionary = best["site_b"]
+	var st_a: Dictionary = eng._find_station(String(sa["station_id"]))
+	var st_b: Dictionary = eng._find_station(String(sb["station_id"]))
+	var extra: Array = Trade.continental_flows(eng, mode, sa["pos"], sb["pos"], Trade.port_level(st_a), Trade.port_level(st_b), st_a, st_b)
+	if extra.is_empty():
+		return base_flows
+	var merged: Dictionary = {}
+	for f: Dictionary in base_flows:
+		var k: String = "%s:%d" % [String(f["cargo"]), int(f["dir"])]
+		merged[k] = f.duplicate()
+	for ef: Dictionary in extra:
+		var k: String = "%s:%d" % [String(ef["cargo"]), int(ef["dir"])]
+		if merged.has(k):
+			merged[k]["per_day"] = float(merged[k]["per_day"]) + float(ef["per_day"])
+		else:
+			merged[k] = ef.duplicate()
+	var out: Array = merged.values()
+	var ca: String = Continents.continent_of(eng.state, sa["pos"])
+	var cb: String = Continents.continent_of(eng.state, sb["pos"])
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		var fx: String = ca if int(x["dir"]) == 0 else cb
+		var tx: String = cb if int(x["dir"]) == 0 else ca
+		var fy: String = ca if int(y["dir"]) == 0 else cb
+		var ty: String = cb if int(y["dir"]) == 0 else ca
+		var sx: float = float(GameData.CARGOS[x["cargo"]]["price"]) * Trade.spread_mult(eng, fx, tx, x["cargo"])
+		var sy: float = float(GameData.CARGOS[y["cargo"]]["price"]) * Trade.spread_mult(eng, fy, ty, y["cargo"])
+		return sx > sy if sx != sy else String(x["cargo"]) < String(y["cargo"]))
+	return out
+
+
 static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, count: int, a: Vector2i, b: Vector2i, single: bool = false, running: int = 0, eng: TycoonEngine = null, cid: String = "", passing_loops: int = 0) -> Dictionary:
 	var dist: float = Vector2(a).distance_to(Vector2(b))
 	var travel: float = float(steps) / maxf(0.1, float(spec["speed"]) * pace) + 1.6
@@ -671,13 +716,25 @@ static func estimate(flows: Array, steps: int, pace: float, spec: Dictionary, co
 	var room: Array = [trips * float(spec["cap"]), trips * float(spec["cap"])]
 	var rev: float = 0.0
 	var cargo: Dictionary = {}
+	var mode: String = String(spec.get("mode", ""))
+	var intercont: bool = eng != null and (mode == "sea" or mode == "air") and Continents.crosses_continents(eng.state, a, b)
+	var ca: String = Continents.continent_of(eng.state, a) if intercont else ""
+	var cb: String = Continents.continent_of(eng.state, b) if intercont else ""
 	for f: Dictionary in flows:
 		var moved: float = minf(room[f["dir"]], float(f["per_day"]) * 30.0)
 		if moved < 1.0:
 			continue
 		room[f["dir"]] -= moved
 		var mult: float = 1.0 if eng == null else _fare_mult(eng, cid, f["cargo"], b if int(f["dir"]) == 0 else a)
-		rev += Fare.quote(f["cargo"], 1, dist, travel) * mult * moved
+		var unit_rev: float
+		if intercont:
+			var fc: String = ca if int(f["dir"]) == 0 else cb
+			var tc: String = cb if int(f["dir"]) == 0 else ca
+			var sm: float = Trade.spread_mult(eng, fc, tc, f["cargo"])
+			unit_rev = Fare.trade_quote(f["cargo"], 1, dist, travel, mode, true, sm, int(spec["cap"]))
+		else:
+			unit_rev = Fare.quote(f["cargo"], 1, dist, travel)
+		rev += unit_rev * mult * moved
 		cargo[f["cargo"]] = int(cargo.get(f["cargo"], 0)) + int(moved)
 	return {"rev": int(rev * 0.92), "cargo": cargo, "days": travel}
 

@@ -69,6 +69,8 @@ static func cmd_buy_vehicle(eng: TycoonEngine, comp: Dictionary, route_id: Strin
 		return Msg.fail("ERR_WRONG_WORLD")
 	if Trials.banned(eng, comp["id"], spec["mode"]):
 		return Msg.fail("ERR_BANNED")
+	if not Trade.can_route_dock(eng, route, spec):
+		return Msg.fail("ERR_PORT_LEVEL", [Trade.ship_port_level(spec)])
 	var set_up: Dictionary = GameData.consist(spec, cars)
 	if int(comp["cash"]) < int(set_up["cost"]):
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(int(set_up["cost"]))])
@@ -154,6 +156,7 @@ static func load_total(v: Dictionary) -> int:
 
 # ===== 움직임 =====
 static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
+	Trade.on_tick(eng)
 	Crossings.update(eng)
 	var weather: float = Balance.WEATHER_SPEED.get(eng.state["weather"], 1.0)
 	var pace: Dictionary = {}
@@ -189,7 +192,7 @@ static func update_vehicles(eng: TycoonEngine, dt: float) -> void:
 				most = minf(most, _give_way(eng, v, route, ships))
 		elif v["mode"] == "road":
 			most = _headway(v, route, lanes)
-		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]), most)
+		_move(eng, v, route, dt, (1.0 if v["mode"] == "hyperloop" else weather) * float(pace[v["owner_id"]]) * Trade.speed_mult(eng, v, route), most)
 	Unstick.watch(eng)
 
 
@@ -386,7 +389,7 @@ static func _arrive(eng: TycoonEngine, v: Dictionary, route: Dictionary) -> void
 		Terminals.dock(eng, v, st)
 	var wait_ticks: int
 	if LinePlanner.is_big(eng):
-		wait_ticks = dwell_ticks(v, unloaded + loaded, _overhang(v, st), Perks.mult(eng, v["owner_id"], "load"), is_turn)
+		wait_ticks = maxi(1, roundi(float(dwell_ticks(v, unloaded + loaded, _overhang(v, st), Perks.mult(eng, v["owner_id"], "load"), is_turn)) * Trade.dwell_mult(eng, v, st)))
 	else:
 		# 60칸 이하 옛 단위 시험용 소형 지도는 기존 정차 규칙 유지(_G.md)
 		is_turn = false
@@ -452,6 +455,7 @@ static func _settle_fare(eng: TycoonEngine, comp: Dictionary, b: Dictionary, st:
 	var qty: int = b["qty"]
 	var days: float = float(int(eng.state["tick"]) - int(b["tick"])) / float(TycoonEngine.TICKS_PER_DAY)
 	var amount: float = Fare.quote(cargo_id, qty, float(b["dist"]), days) * dwell_fare_mult(v, eng)
+	amount = Trade.adjust_delivery_fare(eng, comp, b, st, v, amount)
 	amount *= float(eng.state["market_mult"].get(cargo_id, 1.0)) * float(Balance.ECONOMY_MULT.get(eng.state["economy_phase"], 1.0))
 	if int(eng.state["era"]) >= 4:
 		amount *= 1.0 - float(cdef["carbon"]) * 0.9 * (Ext.MODULES["mfg"].carbon_mult(eng) if comp["is_human"] else 1.0)
@@ -570,6 +574,7 @@ static func _load(eng: TycoonEngine, v: Dictionary, route: Dictionary, st: Dicti
 		Hub.draw(eng, st, cargo_id, take, offer["onward"])
 		st["taken"] = float(st.get("taken", 0.0)) + float(take)
 		room -= take
+	room -= Trade.load_extra(eng, v, route, st, stop_no, room)
 	return start_room - room
 
 

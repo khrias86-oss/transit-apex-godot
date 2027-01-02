@@ -973,3 +973,22 @@ UI_CONT_HINT_INDUSTRIAL,제철·첨단 공장,Steel & Factories
 UI_CONT_HINT_AGRI,식량·휴양 도시,Food & Resorts
 UI_MAP_LEGEND_SEA,바닷길,Sea
 UI_MAP_LEGEND_AIR,하늘길,Air
+UI_CARRY_AUTO,"전기차, 기계, 소비재, 컨테이너","EVs, machinery, goods, containers"
+UI_CARRY_AIR_HIGH,"승객, 우편, 반도체, 바이오의약, 이커머스","Passengers, mail, chips, pharma, parcels"
+UI_PORT_LV_SHORT,항구 %d단계,Port Lv.%d
+UI_AIR_HUB_SHORT,허브 환승 +%d%%,Hub +%d%%
+UI_BADGE_TYPHOON,태풍 주의,Typhoon
+UI_BADGE_PORT_QUEUE,항구 줄서기,Port Queue
+UI_TYPHOON_LINE_WARN,태풍 해협을 지나 속도가 줄어듭니다. 항로를 우회하면 제 속도를 냅니다.,Crosses typhoon zone and slows down. Reroute around the storm for full speed.
+UI_FUEL_LINE_WARN,기름값 %d%%로 운항비가 늘었습니다. 원유·정제유를 나르거나 수소선을 쓰세요.,Fuel index at %d%% increases running cost. Ship oil/fuel or use clean craft.
+UI_PORT_QUEUE_WARN,%s 항구에 배가 몰려 줄서기가 생겼습니다. 항구를 키우면 풀립니다.,Ships are queuing at %s. Upgrade the port to add berths and cranes.
+UI_PORT_UPGRADE_BTN,%s 증설 (%d→%d단계 · %s),Upgrade %s (Lv.%d→%d · %s)
+UI_AIR_HUB_INFO,허브 공항 환승 손님이 +%d%% 덧붙고 있습니다.,Hub airport adds +%d%% transfer passengers.
+UI_TRADE_MARKET,세계 무역 시세 (상위 5),Global Trade Market (Top 5)
+UI_WORLD_TYPHOON,태풍 철 경보: 해협 항로는 우회하세요.,Typhoon Season Alert: reroute sea lanes around the storm.
+UI_WORLD_FUEL,국제 기름값 지수 %d%% (원유·정제유 수송 시 완화),Global Fuel Index %d%% (ship oil/fuel to ease)
+UI_LONG_CONTRACTS,5년 장기 계약 (%d/%d) · 평판 %+d,5-Year Contracts (%d/%d) · Rep %+d
+UI_CONTRACT_PROG,%d/%dt (%d/%d년 · +%s),%d/%dt (Yr %d/%d · +%s)
+UI_CONTRACT_DROP,계약 해지 (위약금 %s),Cancel Contract (%s penalty)
+UI_CONTRACT_OFFER,연 %d톤 × %d년 · 덧돈 +%s / 위약금 -%s,%d t/yr × %d yrs · Bonus +%s / Penalty -%s
+UI_CONTRACT_SIGN,5년 계약 맺기,Sign 5-Year Contract
