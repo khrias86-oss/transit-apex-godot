@@ -107,6 +107,11 @@ static func build(id: String, lod: int) -> MeshKit:
 	# 어두운 금속 테두리 + 밝은 크림 바탕 판(어떤 도색 위에서도 로고가 또렷이 읽힌다)
 	k.paint(Color("#1d242e"), 0.36, 0.35, 0.04)
 	k.box(Vector3(1.00, 1.00, 0.04), Vector3(0.0, 0.0, 0.01), 0.015)
+	if lod >= 2:
+		# 원거리 LOD 2: 단순 판 + 중앙 회사 색 표식(24삼각형, LOD 1보다 항상 가볍다)
+		k.livery(1, 0.30, 0.08, 0.03, 1.0)
+		k.box(Vector3(0.68, 0.68, 0.03), Vector3(0.0, 0.0, 0.035), 0.0)
+		return k
 	k.paint(Color("#f4f1ea"), 0.32, 0.0, 0.03)
 	k.box(Vector3(0.88, 0.88, 0.025), Vector3(0.0, 0.0, 0.028), 0.008)
 	# 양각 회사 색 도형(livery 1 → INSTANCE_CUSTOM.rgb 회사 색)

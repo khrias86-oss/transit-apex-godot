@@ -454,12 +454,13 @@ static func _connect(eng: TycoonEngine, cid: String, mode: String, sa: Dictionar
 		for p: Vector2 in lane:
 			spots.append(Vector2i(p.round()))
 		return {"valid": true, "tiles": spots, "bridges": [], "tunnels": [], "max_grade": 0, "cost": 0, "steps": lane.size() - 1, "pace": 1.0, "upkeep": 0}
-	# 아직 짓지 않은 역 자리를 잠깐 표시해 두면 길찾기가 그 자리의 방향을 지킨다
+	# 아직 짓지 않은 역 자리를 잠깐 표시해 두면 길찾기가 방향을 지키고 역 칸에는 복선 값을 이중 청구하지 않는다
 	var marked: Array = []
 	for s: Dictionary in [sa, sb]:
-		if s["station_id"] == "" and (s["cells"] as Array).size() > 1:
+		if s["station_id"] == "":
 			for p: Vector2i in s["cells"]:
-				eng.tile_at(p)["st_axis"] = s["axis"]
+				if (s["cells"] as Array).size() > 1:
+					eng.tile_at(p)["st_axis"] = s["axis"]
 				eng.tile_at(p)["plan"] = true
 				marked.append(p)
 	var way: Dictionary = BuildSystem.quote_path(eng, cid, mode, [a] + via + [b], strategy, is_double, fast)
