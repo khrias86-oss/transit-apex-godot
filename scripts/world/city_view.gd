@@ -71,6 +71,7 @@ func clear() -> void:
 	_prop_sig.clear()
 	_prop_nodes.clear()
 	_prop_boxes.clear()
+	_plinth_mat = null
 
 
 func prop_yards() -> Array:
@@ -88,12 +89,12 @@ func refresh() -> void:
 		var key: String = town["id"]
 		alive[key] = true
 		var lots: Array = town.get("lots", [int(town["y"]) * world._grid_w + int(town["x"])])
-		if _changed(key, hash(["b8", lots, town["era_style"], int(eng.state["era"]), future, town["x"], town["y"]])):
+		if _changed(key, hash(["b8", lots, town["era_style"], int(eng.state["era"]), future, town["x"], town["y"], world.shape_version])):
 			_town(_fresh(key), town, lots)
 	for ind: Dictionary in eng.state["industries"]:
 		var key: String = ind["id"]
 		alive[key] = true
-		if _changed(key, hash([ind["kind"], ind["x"], ind["y"], ind["level"]])):
+		if _changed(key, hash([ind["kind"], ind["x"], ind["y"], ind["level"], world.shape_version])):
 			_industry(_fresh(key), ind)
 	for key: String in _nodes.keys():
 		if not alive.has(key):
@@ -160,6 +161,70 @@ static func _known(list: Array) -> Array:
 	return list.filter(func(id: String) -> bool: return names.has(id))
 
 
+# 건물 터 (cx, cz) 둘레의 중심·최저·최고 땅 높이를 구한다.
+func _foot_heights(cx: float, cz: float, half_x: float, half_z: float) -> Vector3:
+	var hc: float = world.sample_height(cx, cz)
+	var lo: float = hc
+	var hi: float = hc
+	for d: Vector2 in [
+		Vector2(-half_x, -half_z), Vector2(half_x, -half_z), Vector2(-half_x, half_z), Vector2(half_x, half_z),
+		Vector2(-half_x, 0.0), Vector2(half_x, 0.0), Vector2(0.0, -half_z), Vector2(0.0, half_z)
+	]:
+		var h: float = world.sample_height(cx + d.x, cz + d.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	return Vector3(hc, lo, hi)
+
+
+# 비탈 위 건물 밑을 채우는 석조·콘크리트 축대. 아래로 살짝 넓혀 지면에 단단히 박힌다.
+func _add_plinth(st: SurfaceTool, cx: float, cz: float, half_x: float, half_z: float, top_y: float, bot_y: float) -> void:
+	var batter: float = 0.08
+	var t0 := Vector3(cx - half_x, top_y, cz - half_z)
+	var t1 := Vector3(cx + half_x, top_y, cz - half_z)
+	var t2 := Vector3(cx + half_x, top_y, cz + half_z)
+	var t3 := Vector3(cx - half_x, top_y, cz + half_z)
+	var b0 := Vector3(cx - half_x - batter, bot_y, cz - half_z - batter)
+	var b1 := Vector3(cx + half_x + batter, bot_y, cz - half_z - batter)
+	var b2 := Vector3(cx + half_x + batter, bot_y, cz + half_z + batter)
+	var b3 := Vector3(cx - half_x - batter, bot_y, cz + half_z + batter)
+	# 윗면 테라스
+	var top_pts: Array = [t0, t1, t2, t3]
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(top_pts[k].x, top_pts[k].z))
+		st.add_vertex(top_pts[k])
+	# 네 방향 축대 벽면
+	var walls: Array = [
+		[t0, t1, b1, b0, Vector3(0, 0, -1)],
+		[t1, t2, b2, b1, Vector3(1, 0, 0)],
+		[t2, t3, b3, b2, Vector3(0, 0, 1)],
+		[t3, t0, b0, b3, Vector3(-1, 0, 0)]
+	]
+	for w: Array in walls:
+		var n: Vector3 = w[4]
+		# 바깥쪽에서 시계 방향(Godot 앞면)이 되도록 꼭짓점 순서를 맞춘다
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			var p: Vector3 = w[k]
+			st.set_normal(n)
+			st.set_uv(Vector2(p.x + p.z, p.y))
+			st.add_vertex(p)
+
+
+var _plinth_mat: StandardMaterial3D
+
+
+func _commit_plinths(root: Node3D, st: SurfaceTool) -> void:
+	if _plinth_mat == null:
+		_plinth_mat = world.mat_concrete.duplicate()
+		_plinth_mat.albedo_color = Color("#7d7870")
+	var mi := MeshInstance3D.new()
+	mi.name = "RetainingWalls"
+	mi.mesh = st.commit()
+	mi.material_override = _plinth_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
+
+
 func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 	var era: int = clampi(int(world.engine.state["era"]), 1, 5)
 	var future: bool = era >= 5 or int(world.engine.state.get("year", 1950)) >= 2035
@@ -169,10 +234,17 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 	var marks: Array = _marks(town, era)
 	var publics: int = 0
 	var arena: Array = [] if space else _arena(town, lots, w)
+	var plinth_st := SurfaceTool.new()
+	plinth_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_plinth: bool = false
 	if not arena.is_empty():
 		var a: Vector2i = arena[0]
 		var mid: Vector3 = (world.tile_center(a.x, a.y) + world.tile_center(a.x + 1, a.y + 1)) * 0.5
-		mid.y = world.sample_height(mid.x, mid.z) + 0.03
+		var afh: Vector3 = _foot_heights(mid.x, mid.z, 3.3, 3.3)
+		mid.y = maxf(afh.x, afh.z - 0.04) + 0.03
+		if mid.y - afh.y > 0.06:
+			_add_plinth(plinth_st, mid.x, mid.z, 3.55, 3.55, mid.y - 0.01, afh.y - 0.45)
+			has_plinth = true
 		groups["stadium_a"] = [Transform3D(Basis().scaled(Vector3.ONE * 0.25), mid)]
 	for i: int in range(lots.size()):
 		var p := Vector2i(int(lots[i]) % w, int(lots[i]) / w)
@@ -211,7 +283,11 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 		if pool.is_empty():
 			continue
 		var c: Vector3 = world.tile_center(p.x, p.y)
-		c.y = world.sample_height(c.x, c.z) + 0.03
+		var fh: Vector3 = _foot_heights(c.x, c.z, 1.80, 1.80)
+		c.y = maxf(fh.x, fh.z - 0.03) + 0.03
+		if c.y - fh.y > 0.05:
+			_add_plinth(plinth_st, c.x, c.z, 1.90, 1.90, c.y - 0.01, fh.y - 0.45)
+			has_plinth = true
 		# 건물 앞(-Z)이 가장 가까운 길을 보게 돌린다
 		var face := Vector3(0, 0, -1)
 		for d: Vector2i in SmartPathfinder.DIRS:
@@ -221,6 +297,8 @@ func _town(root: Node3D, town: Dictionary, lots: Array) -> void:
 				break
 		var id: String = pool[absi(roll) % pool.size()]
 		(groups.get_or_add(id, []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * (0.11 if id == "ferris_a" else 0.25)), c))
+	if has_plinth:
+		_commit_plinths(root, plinth_st)
 	for id: String in groups:
 		ModelPlacer.place(root, id, groups[id])
 		var high: float = ModelLib.mesh(id, 1).get_aabb().end.y * 0.25
@@ -258,9 +336,17 @@ func _arena(town: Dictionary, lots: Array, w: int) -> Array:
 
 func _industry(root: Node3D, ind: Dictionary) -> void:
 	var c: Vector3 = world.tile_center(ind["x"], ind["y"])
-	c.y = world.sample_height(c.x, c.z) + 0.02
+	var big: bool = LinePlanner.is_big(world.engine)
+	var half: float = 5.2 if big else 1.6
+	var fh: Vector3 = _foot_heights(c.x, c.z, half, half)
+	c.y = maxf(fh.x, fh.z - 0.04) + 0.02
+	if c.y - fh.y > 0.08:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_add_plinth(st, c.x, c.z, half + 0.25, half + 0.25, c.y - 0.01, fh.y - 0.45)
+		_commit_plinths(root, st)
 	var turn: float = float(absi(hash(ind["id"])) % 4) * PI * 0.5
-	var small: float = 0.25 if LinePlanner.is_big(world.engine) else 0.085
+	var small: float = 0.25 if big else 0.085
 	var id: String = "ind_" + String(ind["kind"])
 	# 같은 산업이 여럿이면 둘 중 하나는 다르게 생겼다
 	if absi(hash([ind["id"], "look"])) % 2 == 1 and ModelLib.names().has(id + "_b"):
@@ -355,10 +441,12 @@ func _place_lot_props(root: Node3D, town: Dictionary, spots: Array, era: int) ->
 			# 푸드트럭은 길과 나란히 대고 서빙 창이 길 쪽을 향하게 둔다
 			var side := Vector3(-face.z, 0, face.x)
 			var pos: Vector3 = c - face * 0.25
+			pos.y = world.sample_height(pos.x, pos.z) + 0.01
 			(groups.get_or_add("food_truck_a", []) as Array).append(Transform3D(Basis.looking_at(side, Vector3.UP).scaled(Vector3.ONE * 0.25), pos))
 			(_prop_boxes.get_or_add(town["id"], []) as Array).append(Rect2(Vector2(pos.x - 1.5, pos.z - 1.5), Vector2(3.0, 3.0)))
 		elif has_billboard and pick_n < 4:
 			var pos: Vector3 = c - face * 0.35
+			pos.y = world.sample_height(pos.x, pos.z) + 0.01
 			(groups.get_or_add("billboard_a", []) as Array).append(Transform3D(Basis.looking_at(face, Vector3.UP).scaled(Vector3.ONE * 0.25), pos))
 			(_prop_boxes.get_or_add(town["id"], []) as Array).append(Rect2(Vector2(pos.x - 1.6, pos.z - 1.6), Vector2(3.2, 3.2)))
 		elif not town_people.is_empty():
@@ -366,7 +454,9 @@ func _place_lot_props(root: Node3D, town: Dictionary, spots: Array, era: int) ->
 			var side := Vector3(-face.z, 0, face.x)
 			var jitter: float = float((roll / 1000) % 9 - 4) * 0.22
 			var look: Vector3 = side if pid in ["person_dog_a", "person_stroller_a"] else face
-			(groups.get_or_add(pid, []) as Array).append(Transform3D(Basis.looking_at(look, Vector3.UP).scaled(Vector3.ONE * 0.25), c + face * 0.65 + side * jitter))
+			var ppos: Vector3 = c + face * 0.65 + side * jitter
+			ppos.y = world.sample_height(ppos.x, ppos.z) + 0.01
+			(groups.get_or_add(pid, []) as Array).append(Transform3D(Basis.looking_at(look, Vector3.UP).scaled(Vector3.ONE * 0.25), ppos))
 	for id: String in groups:
 		var big: bool = id in ["billboard_a", "food_truck_a"]
 		var far: float = (42.0 if big else 32.0) if low else (78.0 if big else 54.0)

@@ -25,6 +25,7 @@ var _beyond: MeshInstance3D          # 달·화성: 지도 밖으로 이어지�
 var _built := Vector2i.ZERO
 var sink: float = -1.9
 var _cutting: bool = false
+var _relief: bool = false
 var _cut_img: Image
 var _open_saved: Dictionary = {}   # 깎은 길로 낮춘 칸의 원래 [node, calm, lowered_y]
 const CUT_RES: int = 16            # 한 칸을 나눈 수(픽셀 1개 = 0.25 월드 단위 = 1m)
@@ -125,6 +126,31 @@ func set_look(look: Dictionary) -> void:
 		_beyond.visible = airless > 0.0
 
 
+func set_relief(on: bool) -> void:
+	if on == _relief:
+		return
+	_relief = on
+	_apply_shader()
+
+
+func _apply_shader() -> void:
+	var plain: Shader = load("res://shaders/terrain.gdshader")
+	if not _cutting and not _relief:
+		mat.shader = plain
+		return
+	var code: String = plain.code
+	if _cutting:
+		code = code.replace("//CUT ", "")
+	if _relief:
+		# 높낮이 지도(relief): 완만한 비탈은 풀+흙이 자연스럽게 섞인 결, 급절벽(3단계 초과)은 바위 결로 강조한다
+		var old_slope: String = "\tfloat slope = 1.0 - clamp(wn.y, 0.0, 1.0);\n\tfloat rock_w = clamp(max(smoothstep(0.10, 0.30, slope + (fine - 0.5) * 0.10) * smoothstep(0.5, 1.0, h), smoothstep(3.6, 5.6, h + patchy) * 0.9), 0.0, 1.0);"
+		var new_slope: String = "\tfloat slope = 1.0 - clamp(wn.y, 0.0, 1.0);\n\tfloat slope_soil = smoothstep(0.022, 0.095, slope + (fine - 0.5) * 0.020) * (1.0 - smoothstep(0.115, 0.22, slope)) * (1.0 - airless) * (1.0 - smoothstep(0.35, 0.75, use.r));\n\tvec3 earth_col = vec3(0.33, 0.28, 0.17) * (0.78 + 0.38 * fine) * (0.88 + 0.22 * patchy);\n\tcol = mix(col, earth_col, slope_soil * (0.28 + 0.28 * fine) * (1.0 - 0.55 * snow_cover));\n\tfloat rock_w = clamp(max(smoothstep(0.115, 0.225, slope + (fine - 0.5) * 0.05) * smoothstep(0.22, 0.55, h), smoothstep(4.2, 5.8, h + patchy * 0.85) * 0.92), 0.0, 1.0);"
+		code = code.replace(old_slope, new_slope)
+	var sh := Shader.new()
+	sh.code = code
+	mat.shader = sh
+
+
 func cut_image() -> Image:
 	return _cut_img
 
@@ -141,13 +167,7 @@ func set_cuts(cuts: Array, open_cuts: Dictionary = {}, clear_samples: Array = []
 	var on: bool = not cuts.is_empty()
 	if on != _cutting:
 		_cutting = on
-		var plain: Shader = load("res://shaders/terrain.gdshader")
-		if on:
-			var sh := Shader.new()
-			sh.code = plain.code.replace("//CUT ", "")
-			mat.shader = sh
-		else:
-			mat.shader = plain
+		_apply_shader()
 	if not on:
 		_cut_img = null
 		if _apply_open_cuts(open_cuts, clear_samples, can_lower, cover_samples, can_raise):
@@ -605,7 +625,7 @@ func _make_chunks() -> void:
 				mi.mesh = meshes[l]
 				mi.material_override = mat
 				mi.position = Vector3(start.x + (float(cx) + 0.5) * span, 0.0, start.y + (float(cz) + 0.5) * span)
-				mi.custom_aabb = AABB(Vector3(-span * 0.5, -5.0, -span * 0.5), Vector3(span, 17.0, span))
+				mi.custom_aabb = AABB(Vector3(-span * 0.5, -5.0, -span * 0.5), Vector3(span, 24.0, span))
 				mi.visibility_range_begin = LODS[l][1]
 				mi.visibility_range_end = LODS[l][2]
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -623,7 +643,7 @@ func _make_chunks() -> void:
 	_beyond = MeshInstance3D.new()
 	_beyond.mesh = _ring_mesh(Vector2(float(nx), float(nz)) * span * 0.5, start, 1500.0)
 	_beyond.material_override = mat
-	_beyond.custom_aabb = AABB(Vector3(-1600, -5, -1600), Vector3(3200, 17, 3200))
+	_beyond.custom_aabb = AABB(Vector3(-1600, -5, -1600), Vector3(3200, 24, 3200))
 	_beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beyond.visible = false
 	add_child(_beyond)

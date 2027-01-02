@@ -42,7 +42,7 @@ static func cmd_build_path(eng: TycoonEngine, comp: Dictionary, cmd: Dictionary)
 	var total: int = quote["total_cost"]
 	if int(comp["cash"]) < total:
 		return Msg.fail("ERR_NEED_CASH", [Msg.money(total)])
-	var record: Dictionary = lay_tiles(eng, comp, mode, quote["tiles"], is_double, total, fast, quote["tunnels"])
+	var record: Dictionary = lay_tiles(eng, comp, mode, quote["tiles"], is_double, total, fast, quote["tunnels"], quote["bridges"])
 	if comp["is_human"] and total > 0:
 		push_undo(eng, record)
 		eng.sfx_requested.emit("build_rail")
@@ -166,7 +166,13 @@ static func cmd_double_line(eng: TycoonEngine, comp: Dictionary, route_id: Strin
 
 
 # 타일에 선로·도로를 놓고 돈을 낸 뒤, 되돌리기에 쓸 기록을 돌려준다.
-static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: Array, is_double: bool, total: int, fast: bool = false, tunnels: Array = []) -> Dictionary:
+static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: Array, is_double: bool, total: int, fast: bool = false, tunnels: Array = [], bridges: Array = []) -> Dictionary:
+	var bridge_list: Array = bridges
+	if bridge_list.is_empty() and WorldGen.is_relief(eng.state) and tiles.size() >= 3:
+		# LinePlanner처럼 bridges를 넘기지 않는 호출에서도 협곡 다리가 빠지지 않게 계산한다
+		var rel: Dictionary = SmartPathfinder.relief_structures(eng.state, tiles, false)
+		if bool(rel.get("valid", false)):
+			bridge_list = rel["bridges"]
 	var snaps: Array = []
 	var seen: Dictionary = {}
 	for p: Vector2i in tiles:
@@ -190,7 +196,7 @@ static func lay_tiles(eng: TycoonEngine, comp: Dictionary, mode: String, tiles: 
 					t["road_owner"] = comp["id"]
 					if fast:
 						t["fast_road"] = true
-		if t["terrain"] == "water":
+		if t["terrain"] == "water" or bridge_list.has(p):
 			t["bridge"] = mode
 		elif t["terrain"] == "mountain" or tunnels.has(p):
 			t["tunnel"] = mode
@@ -236,6 +242,27 @@ static func strip_error(eng: TycoonEngine, cid: String, kind: String, cells: Arr
 		var t: Dictionary = eng.tile_at(p)
 		if cells.size() > 1 and (t["rail_owner"] != "" or t["road_owner"] != "" or int(t["elevation"]) != level):
 			return "ERR_SITE_BLOCKED"
+	# 높낮이 지도(relief): 역·공항·항구는 평평한 자리에만 세운다
+	if WorldGen.is_relief(eng.state) and cells.size() == 1:
+		var p0: Vector2i = cells[0]
+		if kind == "airport":
+			for d: Vector2i in SmartPathfinder.DIRS:
+				var q: Vector2i = p0 + d
+				if not _on_map(eng, q):
+					return "ERR_SITE_BLOCKED"
+				var nt: Dictionary = eng.tile_at(q)
+				if nt["terrain"] == "water" or int(nt["elevation"]) != level:
+					return "ERR_SITE_BLOCKED"
+		elif kind == "rail" or kind == "hyperloop":
+			var gentle: int = 0
+			for d: Vector2i in SmartPathfinder.DIRS:
+				var q: Vector2i = p0 + d
+				if _on_map(eng, q):
+					var nt: Dictionary = eng.tile_at(q)
+					if nt["terrain"] != "water" and absi(int(nt["elevation"]) - level) <= 1:
+						gentle += 1
+			if gentle == 0:
+				return "ERR_SITE_BLOCKED"
 	return ""
 
 
@@ -255,6 +282,20 @@ static func station_error(eng: TycoonEngine, cid: String, kind: String, pos: Vec
 		return "ERR_SITE_BLOCKED"
 	if kind == "port" and t["terrain"] != "coast":
 		return "ERR_PORT_COAST"
+	if kind == "port" and WorldGen.is_relief(eng.state):
+		# 해안 절벽(높이 2 이상)에는 항구를 세우지 못하고, 같은 높이의 배후 평지가 하나 이상 붙어야 한다
+		if int(t["elevation"]) > 1:
+			return "ERR_SITE_BLOCKED"
+		var flat_back: bool = false
+		for d: Vector2i in SmartPathfinder.DIRS:
+			var q: Vector2i = pos + d
+			if _on_map(eng, q):
+				var nt: Dictionary = eng.tile_at(q)
+				if nt["terrain"] != "water" and int(nt["elevation"]) == int(t["elevation"]):
+					flat_back = true
+					break
+		if not flat_back:
+			return "ERR_SITE_BLOCKED"
 	if kind == "port" and LinePlanner.is_big(eng) and WorldGen.open_water(eng, pos) < WorldGen.PORT_WATER:
 		return "ERR_PORT_SMALL_WATER"
 	if kind != "port" and t["terrain"] == "water":

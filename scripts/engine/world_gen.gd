@@ -3,6 +3,20 @@ extends RefCounted
 
 # 지형·도시·산업 배치. 상태는 TycoonEngine이 갖고, 여기에는 규칙만 둔다.
 
+const RELIEF_MAX_ELEV: int = 12       # 높낮이 지도 최대 높이 단계(0=물, 1~12=육지)
+const RELIEF_HILL_MIN: int = 5        # 언덕 지형 시작 단계
+const RELIEF_MTN_MIN: int = 9         # 산 지형 시작 단계
+const RELIEF_CLIFF_DROP: int = 4      # 절벽 최소 단차(이웃과 3단계 초과)
+const RELIEF_TOWN_MAX_ELEV: int = 6   # 도시 중심 최대 높이
+const RELIEF_STATION_LEN: int = 5     # 도시마다 확보할 평지 역 자리 길이(큰 지도)
+const RELIEF_STATION_SITES: int = 2   # 도시마다 확보할 평지 역 자리 최소 개수
+
+
+# 새 지도 config에 "relief": true가 있을 때만 0~12단계 높낮이 규칙을 켠다.
+# 옛 저장과 기본 config(단위 시험)는 false로 옛 높이를 그대로 유지한다.
+static func is_relief(state: Dictionary) -> bool:
+	return bool((state.get("config", {}) as Dictionary).get("relief", false))
+
 
 static func generate_world(eng: TycoonEngine) -> void:
 	var w: int = eng.state["width"]
@@ -10,7 +24,11 @@ static func generate_world(eng: TycoonEngine) -> void:
 	var preset: String = eng.state["config"]["preset"]
 	var start_era: int = eng.state["era"]
 
-	var tiles: Array[Dictionary] = _terrain(eng, w, h, preset)
+	eng.state["towns"] = []
+	eng.state["industries"] = []
+	eng.water_size = PackedInt32Array()
+
+	var tiles: Array[Dictionary] = _terrain_relief(eng, w, h, preset) if is_relief(eng.state) else _terrain(eng, w, h, preset)
 	eng.state["tiles"] = tiles
 	_place_towns(eng, start_era)
 
@@ -142,6 +160,140 @@ static func _terrain(eng: TycoonEngine, w: int, h: int, preset: String) -> Array
 	return tiles
 
 
+# 높낮이 지도(relief=true): 0(물)~12단계. 완만한 굴곡 + 산줄기 + 이웃과 3단계 초과 절벽.
+static func _terrain_relief(eng: TycoonEngine, w: int, h: int, preset: String) -> Array[Dictionary]:
+	var big: bool = w > 60
+	var noise := FastNoiseLite.new()
+	noise.seed = eng.rng.randi()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.019 if big else 0.075
+	noise.fractal_octaves = 5 if big else 4
+
+	var undulate := FastNoiseLite.new()
+	undulate.seed = eng.rng.randi()
+	undulate.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	undulate.frequency = 0.055 if big else 0.14
+	undulate.fractal_octaves = 3
+
+	var ridge := FastNoiseLite.new()
+	ridge.seed = eng.rng.randi()
+	ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridge.frequency = 0.015 if big else 0.05
+	ridge.fractal_octaves = 3
+
+	var fault := FastNoiseLite.new()
+	fault.seed = eng.rng.randi()
+	fault.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fault.frequency = 0.022 if big else 0.065
+	fault.fractal_octaves = 2
+
+	var fnoise := FastNoiseLite.new()
+	fnoise.seed = eng.rng.randi()
+	fnoise.frequency = 0.07 if big else 0.14
+
+	var land_def: Dictionary = Lands.LIST.get(preset, Lands.LIST["balanced"])
+	var water_thr: float = land_def["water"]
+	var hill_thr: float = land_def["hill"]
+	var mtn_thr: float = land_def["mtn"]
+	var no_sea: bool = water_thr < -5.0
+	var river_horiz: bool = eng.rng.randf() < 0.5
+	var river_center: float = eng.rng.randf_range(0.38, 0.62)
+	var river_phase: float = eng.rng.randf_range(0.0, TAU)
+
+	var land := PackedFloat32Array()
+	land.resize(w * h)
+	for y: int in range(h):
+		for x: int in range(w):
+			var n: float = noise.get_noise_2d(float(x), float(y))
+			var nx: float = (float(x) / float(maxi(1, w - 1))) * 2.0 - 1.0
+			var ny: float = (float(y) / float(maxi(1, h - 1))) * 2.0 - 1.0
+			var edge: float = maxf(absf(nx), absf(ny))
+			if preset == "archipelago":
+				n -= pow(edge, 2.2) * 0.45
+			elif edge > 0.80 and not no_sea:
+				n -= (edge - 0.80) * 1.9
+			land[y * w + x] = n
+
+	var river := PackedByteArray()
+	river.resize(w * h)
+	if big:
+		for _i: int in range(int(land_def["rivers"])):
+			_carve_river(eng, land, river, w, h, water_thr, mtn_thr)
+	elif preset != "archipelago" and not no_sea:
+		for y: int in range(h):
+			for x: int in range(w):
+				var along: float = float(x) if river_horiz else float(y)
+				var mid: float = float(h if river_horiz else w) * river_center + sin(along * 0.23 + river_phase) * 2.3
+				if absf((float(y) if river_horiz else float(x)) - mid) < 0.9:
+					river[y * w + x] = 1
+
+	for _i: int in range(int((land_def["rule"] as Dictionary).get("craters", 0)) * w * h / 22500):
+		_dig_crater(eng, land, w, h, hill_thr, mtn_thr)
+
+	# 지형 프리셋별 기복·산줄기·절벽 강도
+	var base_gain: float = 9.2 if preset == "highland" else (4.6 if preset == "delta" else 7.0)
+	var base_offset: float = 1.4 if preset == "highland" else 1.05
+	var roll_amp: float = 1.55 if preset != "delta" else 1.05
+	var ridge_thr: float = 0.18 if preset == "highland" else (0.46 if preset == "delta" else 0.30)
+	var ridge_gain: float = 10.5 if preset == "highland" else (6.5 if preset == "delta" else 8.8)
+	var fault_thr: float = 0.20 if preset == "highland" else (0.34 if preset == "delta" else 0.28)
+	var fault_jump: float = 4.6 if preset == "highland" else 4.2
+
+	var tiles: Array[Dictionary] = []
+	tiles.resize(w * h)
+	for y: int in range(h):
+		for x: int in range(w):
+			var idx: int = y * w + x
+			var n: float = land[idx]
+			var terrain: String = "grass"
+			var elev: int = 1
+			if river[idx] == 1 or n < water_thr:
+				terrain = "water"
+				elev = 0
+			else:
+				var above: float = (n + 0.55) if no_sea else (n - water_thr)
+				var coast_fade: float = 1.0 if no_sea else clampf(above * 4.5, 0.0, 1.0)
+				var hval: float = base_offset + clampf(above * base_gain, 0.0, 8.2)
+				# 평지·구릉의 완만한 칸별 굴곡
+				hval += undulate.get_noise_2d(float(x), float(y)) * roll_amp * (0.35 + 0.65 * coast_fade)
+				# 능선이 이어지는 산줄기
+				var r: float = maxf(0.0, ridge.get_noise_2d(float(x), float(y)) - ridge_thr)
+				hval += r * ridge_gain * coast_fade
+				# 지질 단층선: 경계에서 4단계 이상 솟는 절벽
+				var f: float = fault.get_noise_2d(float(x), float(y))
+				if f > fault_thr and coast_fade > 0.28:
+					hval += fault_jump + clampf((f - fault_thr) * 3.5, 0.0, 1.6)
+				elev = clampi(roundi(hval), 1, RELIEF_MAX_ELEV)
+				if elev >= RELIEF_MTN_MIN:
+					terrain = "mountain"
+				elif elev >= RELIEF_HILL_MIN:
+					terrain = "hill"
+				elif fnoise.get_noise_2d(float(x), float(y)) > float(land_def["forest"]):
+					terrain = "forest"
+			tiles[idx] = {
+				"x": x, "y": y,
+				"terrain": terrain, "elevation": elev,
+				"rail_owner": "", "rail_level": 0, "road_owner": "",
+				"bridge": "", "tunnel": "", "damaged": false,
+				"town_id": "", "industry_id": "", "station_id": ""
+			}
+
+	# 물과 맞닿은 낮은 땅(1~2단계)만 평탄한 해안(항구 가능)으로 두고, 높은 해안(3단계 이상)은 절벽으로 남긴다
+	for y: int in range(h):
+		for x: int in range(w):
+			var t: Dictionary = tiles[y * w + x]
+			if not no_sea and t["terrain"] != "water" and int(t["elevation"]) <= 2:
+				for d: Vector2i in SmartPathfinder.DIRS:
+					var nx: int = x + d.x
+					var ny: int = y + d.y
+					if nx >= 0 and ny >= 0 and nx < w and ny < h and tiles[ny * w + nx]["terrain"] == "water":
+						t["terrain"] = "coast"
+						t["elevation"] = 1
+						break
+	return tiles
+
+
 # 운석 구덩이: 가장자리는 둥근 언덕, 안쪽은 평평하다. 큰 것은 드물다.
 static func _dig_crater(eng: TycoonEngine, land: PackedFloat32Array, w: int, h: int, hill_thr: float, mtn_thr: float) -> void:
 	var r: float = 2.0 + pow(eng.rng.randf(), 3.5) * 13.0
@@ -211,6 +363,7 @@ static func _place_towns(eng: TycoonEngine, start_era: int) -> void:
 		city_names[j] = tmp
 	var want: int = town_count(w, h)
 	var big: bool = w > 60
+	var relief: bool = is_relief(eng.state)
 	var gap: float = 19.0 if big else 6.8
 	var attempts: int = 0
 	while eng.state["towns"].size() < want and attempts < 2400:
@@ -221,13 +374,18 @@ static func _place_towns(eng: TycoonEngine, start_era: int) -> void:
 		var x: int = eng.rng.randi_range(rim, w - rim - 1)
 		var y: int = eng.rng.randi_range(rim, h - rim - 1)
 		var t: Dictionary = eng.tile_at(Vector2i(x, y))
-		if t["terrain"] == "water" or t["terrain"] == "mountain" or t["town_id"] != "" or (big and int(t["elevation"]) > 1):
+		var max_center_e: int = RELIEF_TOWN_MAX_ELEV if relief else 1
+		if t["terrain"] == "water" or t["terrain"] == "mountain" or t["town_id"] != "" or (big and int(t["elevation"]) > max_center_e):
 			continue
 		var ok: bool = true
 		for other: Dictionary in eng.state["towns"]:
 			ok = ok and Vector2(other["x"], other["y"]).distance_to(Vector2(x, y)) >= gap
-		if not ok or (big and _flat_share(eng, Vector2i(x, y), 7) < 0.62):
+		if not ok:
 			continue
+		if big:
+			var share: float = _relief_town_share(eng, Vector2i(x, y), 7) if relief else _flat_share(eng, Vector2i(x, y), 7)
+			if share < (0.56 if relief else 0.62):
+				continue
 		var n: int = (eng.state["towns"] as Array).size()
 		var tid: String = "town_%d" % (n + 1)
 		# 큰 지도에는 대도시 둘, 중소 도시, 작은 마을이 섞인다
@@ -243,9 +401,17 @@ static func _place_towns(eng: TycoonEngine, start_era: int) -> void:
 		if big:
 			town.merge({"lots": [], "roads": [], "radius": 0.0})
 			t["terrain"] = "grass"
-			TownSystem.grow(eng, town)
+			if relief:
+				_grow_relief_town(eng, town)
+				_ensure_town_station_sites(eng, town)
+			else:
+				TownSystem.grow(eng, town)
 		else:
-			t.merge({"town_id": tid, "terrain": "grass", "elevation": 1}, true)
+			if relief:
+				t.merge({"town_id": tid, "terrain": "grass"}, true)
+				_ensure_town_station_sites(eng, town)
+			else:
+				t.merge({"town_id": tid, "terrain": "grass", "elevation": 1}, true)
 
 
 # 둘레가 평평한 땅인 비율
@@ -256,6 +422,200 @@ static func _flat_share(eng: TycoonEngine, c: Vector2i, r: int) -> float:
 			var t: Dictionary = eng.tile_at(c + Vector2i(dx, dy))
 			ok += 1 if t["terrain"] != "water" and int(t["elevation"]) <= 1 else 0
 	return float(ok) / float((2 * r + 1) * (2 * r + 1))
+
+
+# 높낮이 지도에서 언덕 도시가 들어설 만한 둘레 비율(물·산·급절벽이 아닌 완만한 구릉)
+static func _relief_town_share(eng: TycoonEngine, c: Vector2i, r: int) -> float:
+	var ce: int = int(eng.tile_at(c)["elevation"])
+	var ok: int = 0
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var t: Dictionary = eng.tile_at(c + Vector2i(dx, dy))
+			if t["terrain"] != "water" and t["terrain"] != "mountain" and absi(int(t["elevation"]) - ce) <= 4:
+				ok += 1
+	return float(ok) / float((2 * r + 1) * (2 * r + 1))
+
+
+# 높낮이 지도 도시 성장: 칸마다 이웃 도시 칸과 1단계 이내 언덕만 따라가며 길과 건물을 짓는다.
+static func _grow_relief_town(eng: TycoonEngine, town: Dictionary) -> void:
+	var want: int = TownSystem.lots_for(int(town["population"]))
+	var lots: Array = town["lots"]
+	var roads: Array = town["roads"]
+	var w: int = int(eng.state["width"])
+	var h: int = int(eng.state["height"])
+	var tid: String = town["id"]
+	var center := Vector2i(town["x"], town["y"])
+	var ct: Dictionary = eng.tile_at(center)
+	ct.merge({"road_owner": TownSystem.PUBLIC, "lot": "road", "lot_town": tid, "terrain": "grass"}, true)
+	roads.append(center.y * w + center.x)
+
+	var heap := OpenHeap.new()
+	var seen: Dictionary = {center.y * w + center.x: true}
+	_push_relief_around(town, center, w, h, heap, seen)
+	var guard: int = 0
+	while lots.size() < want and not heap.is_empty() and guard < 4500:
+		guard += 1
+		var id: int = heap.pop()
+		var p := Vector2i(id % w, id / w)
+		var t: Dictionary = eng.tile_at(p)
+		if t["terrain"] == "water" or t["terrain"] == "mountain" or t["town_id"] != "" or t["industry_id"] != "" or t["station_id"] != "":
+			continue
+		if not _relief_town_step_ok(eng, tid, p):
+			continue
+		var off := p - center
+		var on_street: bool = posmod(off.x, TownSystem.BLOCK_W) == 0 or posmod(off.y, TownSystem.BLOCK_H) == 0
+		if on_street:
+			if t["road_owner"] == TownSystem.PUBLIC:
+				continue
+			t.merge({"road_owner": TownSystem.PUBLIC, "lot": "road", "lot_town": tid, "terrain": "grass"}, true)
+			roads.append(id)
+			_push_relief_around(town, p, w, h, heap, seen)
+		else:
+			if t["rail_owner"] != "" or t["road_owner"] != "":
+				continue
+			var order: int = lots.size()
+			var near: float = float(order) / float(maxi(want, 24))
+			var roll: float = float(absi(hash([tid, p.y, p.x])) % 997) / 997.0
+			var kind: String = "house"
+			if order == 1:
+				kind = "public"
+			elif roll < 0.07 and order > 5:
+				kind = "park"
+			elif roll < 0.12 and order > 8:
+				kind = "public"
+			elif near < 0.22 and want >= 24:
+				kind = "office" if roll < 0.65 else "shop"
+			elif near < 0.55 and roll < 0.5:
+				kind = "shop"
+			t.merge({"town_id": tid, "lot": kind, "lot_town": tid, "terrain": "grass"}, true)
+			lots.append(id)
+	var far: float = 0.0
+	for l: int in lots:
+		far = maxf(far, Vector2(l % w, l / w).distance_to(Vector2(center)))
+	town["radius"] = far
+
+
+static func _push_relief_around(town: Dictionary, p: Vector2i, w: int, h: int, heap: OpenHeap, seen: Dictionary) -> void:
+	for d: Vector2i in SmartPathfinder.DIRS:
+		var q: Vector2i = p + d
+		if q.x < 2 or q.y < 2 or q.x >= w - 2 or q.y >= h - 2:
+			continue
+		var id: int = q.y * w + q.x
+		if seen.has(id):
+			continue
+		seen[id] = true
+		var off := q - Vector2i(town["x"], town["y"])
+		var wobble: float = float(absi(hash([town["id"], q.x, q.y])) % 1000) / 1000.0
+		var score: float = Vector2(off).length() + wobble * 2.4
+		if posmod(off.x, TownSystem.BLOCK_W) == 0 or posmod(off.y, TownSystem.BLOCK_H) == 0:
+			score -= 2.2 if off.x == 0 or off.y == 0 else 1.0
+		heap.push(maxf(0.0, score + 4.0), id)
+
+
+# 새로 편입할 도시 칸 p는 맞닿은 모든 기존 도시 칸과 고도 차가 1단계 이하여야 한다.
+static func _relief_town_step_ok(eng: TycoonEngine, tid: String, p: Vector2i) -> bool:
+	var w: int = int(eng.state["width"])
+	var h: int = int(eng.state["height"])
+	var ep: int = int(eng.tile_at(p)["elevation"])
+	var has_neighbor: bool = false
+	for d: Vector2i in SmartPathfinder.DIRS:
+		var q: Vector2i = p + d
+		if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h:
+			continue
+		var nt: Dictionary = eng.tile_at(q)
+		if String(nt.get("lot_town", "")) == tid or String(nt["town_id"]) == tid:
+			has_neighbor = true
+			if absi(ep - int(nt["elevation"])) > 1:
+				return false
+	return has_neighbor
+
+
+# 도시마다 겹치지 않는 평지 기차역 자리가 최소 RELIEF_STATION_SITES(2)곳 있게 보장한다.
+static func _ensure_town_station_sites(eng: TycoonEngine, town: Dictionary) -> void:
+	var w: int = int(eng.state["width"])
+	var h: int = int(eng.state["height"])
+	var length: int = RELIEF_STATION_LEN if w > 60 else 1
+	var center := Vector2i(town["x"], town["y"])
+	var span: int = ceili(TownSystem.radius_of(town)) + (3 if w > 60 else 2)
+	var used: Dictionary = {}
+	var found: int = 0
+
+	# 1) 이미 자연스럽게 평평한 역 자리가 2곳 이상 있는지 먼저 찾는다
+	for dy: int in range(-span, span + 1):
+		for dx: int in range(-span, span + 1):
+			var p: Vector2i = center + Vector2i(dx, dy)
+			for axis: String in (["h", "v"] if length > 1 else [""]):
+				var cells: Array = BuildSystem.footprint(eng, "rail", p, length, axis)
+				if _cells_overlap(cells, used):
+					continue
+				if BuildSystem.strip_error(eng, "player", "rail", cells) == "":
+					found += 1
+					for c: Vector2i in cells:
+						used[c] = true
+					if found >= RELIEF_STATION_SITES:
+						return
+
+	# 2) 부족하면 도시 외곽의 빈 땅을 골라 평지 역 터로 다듬는다
+	var candidates: Array = []
+	for dy: int in range(-span, span + 1):
+		for dx: int in range(-span, span + 1):
+			var p: Vector2i = center + Vector2i(dx, dy)
+			for axis: String in (["h", "v"] if length > 1 else [""]):
+				var cells: Array = BuildSystem.footprint(eng, "rail", p, length, axis)
+				var valid_pad: bool = true
+				var e_sum: int = 0
+				for c: Vector2i in cells:
+					if c.x < 2 or c.y < 2 or c.x >= w - 2 or c.y >= h - 2 or used.has(c):
+						valid_pad = false
+						break
+					var ct: Dictionary = eng.tile_at(c)
+					if ct["terrain"] == "water" or ct["town_id"] != "" or ct["industry_id"] != "" or ct["station_id"] != "" or ct["rail_owner"] != "" or ct["road_owner"] != "":
+						valid_pad = false
+						break
+					e_sum += int(ct["elevation"])
+				if not valid_pad:
+					continue
+				var target_e: int = clampi(roundi(float(e_sum) / float(cells.size())), 1, RELIEF_TOWN_MAX_ELEV)
+				var cut_work: int = 0
+				for c: Vector2i in cells:
+					cut_work += absi(int(eng.tile_at(c)["elevation"]) - target_e)
+				var score: float = Vector2(p).distance_to(Vector2(center)) * 1.4 + float(cut_work) * 2.2
+				candidates.append([score, cells, target_e, axis])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for cand: Array in candidates:
+		var cells: Array = cand[1]
+		if _cells_overlap(cells, used):
+			continue
+		var target_e: int = int(cand[2])
+		var axis: String = String(cand[3])
+		for c: Vector2i in cells:
+			var ct: Dictionary = eng.tile_at(c)
+			ct["elevation"] = target_e
+			if ct["terrain"] in ["mountain", "hill", "forest"]:
+				ct["terrain"] = "grass"
+			used[c] = true
+		# 역 양끝 진입 칸이 급절벽으로 막히지 않게 1단계 이내로 이어 준다
+		if length > 1:
+			var d := Vector2i(1, 0) if axis == "h" else Vector2i(0, 1)
+			for end_p: Vector2i in [cells[0] - d, cells[cells.size() - 1] + d]:
+				if end_p.x >= 1 and end_p.y >= 1 and end_p.x < w - 1 and end_p.y < h - 1:
+					var et: Dictionary = eng.tile_at(end_p)
+					if et["terrain"] != "water" and et["town_id"] == "" and et["industry_id"] == "" and et["station_id"] == "" and String(et.get("lot_town", "")) == "":
+						var clamped: int = clampi(int(et["elevation"]), maxi(1, target_e - 1), mini(RELIEF_MAX_ELEV - 1, target_e + 1))
+						if clamped != int(et["elevation"]):
+							et["elevation"] = clamped
+							if et["terrain"] == "mountain" and clamped < RELIEF_MTN_MIN:
+								et["terrain"] = "hill" if clamped >= RELIEF_HILL_MIN else "grass"
+		found += 1
+		if found >= RELIEF_STATION_SITES:
+			return
+
+
+static func _cells_overlap(cells: Array, used: Dictionary) -> bool:
+	for c: Vector2i in cells:
+		if used.has(c):
+			return true
+	return false
 
 
 # 무작위로 빈 자리를 찾아 산업을 놓는다. 자리가 없으면 빈 Dictionary.
@@ -313,7 +673,8 @@ static func _suits(eng: TycoonEngine, kind: String, pos: Vector2i) -> bool:
 		return true
 	var place: String = GameData.INDUSTRIES[kind].get("place", "")
 	if place == "":
-		return int(eng.tile_at(pos)["elevation"]) <= 1
+		var max_flat: int = 4 if is_relief(eng.state) else 1
+		return int(eng.tile_at(pos)["elevation"]) <= max_flat
 	for dy: int in range(-2, 3):
 		for dx: int in range(-2, 3):
 			var q := pos + Vector2i(dx, dy)
@@ -377,9 +738,13 @@ static func place_industry(eng: TycoonEngine, kind: String, pos: Vector2i) -> Di
 		"input_buffer": {}, "base_rate": float(def["rate"]), "owner_shares": {},
 		"priority_company": "", "valuation": int(def["val"]), "quarterly_profit": 0
 	}
+	var relief: bool = is_relief(eng.state)
+	var pad_elev: int = int(eng.tile_at(pos)["elevation"])
 	for p: Vector2i in industry_cells(eng, pos):
 		var c: Dictionary = eng.tile_at(p)
 		c["industry_id"] = ind["id"]
+		if relief:
+			c["elevation"] = pad_elev
 		if c["terrain"] == "forest" and kind != "forest_camp":
 			c["terrain"] = "grass"
 	eng.state["industries"].append(ind)
