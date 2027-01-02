@@ -1,8 +1,14 @@
 class_name WorldBuilder3D
 extends Node3D
 
+signal continent_reveal_requested(continents: Array)
+
 const TILE_SIZE: float = 4.0
 const CHUNK_TILES: int = 7  # 숲과 건물을 묶는 구역 크기(칸)
+const STREAM_LOAD_MARGIN: float = 120.0    # 카메라가 대륙 경계에서 이 거리 안에 들면 이웃 대륙도 함께 불러온다
+const STREAM_UNLOAD_MARGIN: float = 200.0  # 이 거리 밖으로 벗어나면 먼 대륙의 자세한 구역을 놓아준다
+const OVERVIEW_PROXY_DIST: float = 980.0   # 이보다 멀리 축소하면 네 대륙 모두 먼 모습(땅 덩어리·도시 점)으로 전환
+const STREAM_BUDGET_US: int = 6000         # 한 프레임 스트리밍 예산(6ms, 멈춤 0.5초 대비 여유 확보)
 
 var engine: TycoonEngine
 
@@ -92,6 +98,14 @@ var _weather_snow: GPUParticles3D
 var _grid_w: int = 28
 var _grid_h: int = 28
 var _night_factor: float = 0.0
+var active_continents: Dictionary = {}     # 현재 자세히 그리는 대륙 id 집합
+var overview_mode: bool = false            # 끝까지 축소해 네 대륙을 먼 모습으로 보는 상태
+var _stream_focus_override: Vector3 = Vector3.INF
+var _stream_dist_override: float = -1.0
+var _was_expanded: bool = false
+var _last_seed: int = -1
+var _last_revealed_seed: int = -1
+var _stream_check_t: float = 0.0
 
 func _ready() -> void:
 	_load_assets()
@@ -484,6 +498,7 @@ func _shape_ways() -> bool:
 		if ways.has(near) and ways.has(engine.crossing_near[near]):
 			ways[near][0] = ways[engine.crossing_near[near]][0]
 	var changed: bool = false
+	var water_changed: bool = false
 	var node: PackedFloat32Array = terrain.base.duplicate()
 	_way_y.clear()
 	for i: int in ids:
@@ -515,11 +530,12 @@ func _shape_ways() -> bool:
 	for i: int in range(node.size()):
 		if absf(node[i] - terrain.node[i]) > 0.004 or calm[i] != terrain.calm[i]:
 			changed = true
-			break
+			if terrain.node[i] < 0.72 or node[i] < 0.72:
+				water_changed = true
 	if changed:
 		terrain.node = node
 		terrain.calm = calm
-		terrain.upload()
+		terrain.upload(water_changed or not is_continent_world())
 	return changed
 
 
@@ -622,19 +638,204 @@ func get_track_surface_y(wx: float, wz: float) -> float:
 var builds: int = 0                # 세상을 통째로 다시 지은 횟수
 
 
+func is_continent_world() -> bool:
+	return engine != null and not engine.state.is_empty() and Continents.is_expanded(engine.state)
+
+
+func continent_world_rect(c: Dictionary) -> Rect2:
+	var r: Rect2i = c["rect"]
+	var x0: float = (float(r.position.x) - float(_grid_w) * 0.5) * TILE_SIZE
+	var z0: float = (float(r.position.y) - float(_grid_h) * 0.5) * TILE_SIZE
+	return Rect2(x0, z0, float(r.size.x) * TILE_SIZE, float(r.size.y) * TILE_SIZE)
+
+
+# 대륙 안 도시들의 무게중심(격자 좌표)을 구한다. 도시가 없으면 대륙 중앙을 돌려준다.
+func continent_center_grid(c: Dictionary) -> Vector2:
+	var r: Rect2i = c["rect"]
+	if engine != null and not engine.state.is_empty():
+		var sum := Vector2.ZERO
+		var cnt: int = 0
+		for tw: Dictionary in engine.state["towns"]:
+			var p := Vector2i(int(tw["x"]), int(tw["y"]))
+			if r.has_point(p):
+				sum += Vector2(p)
+				cnt += 1
+		if cnt > 0:
+			return sum / float(cnt)
+	return Vector2(r.position) + Vector2(r.size) * 0.5
+
+
+func set_stream_focus(wpos: Vector3, cam_dist: float = 100.0) -> void:
+	_stream_focus_override = Vector3(wpos.x, 0.0, wpos.z)
+	_stream_dist_override = cam_dist
+	update_active_continents()
+
+
+func clear_stream_focus() -> void:
+	_stream_focus_override = Vector3.INF
+	_stream_dist_override = -1.0
+
+
+func stream_focus_pos() -> Vector3:
+	if _stream_focus_override.is_finite():
+		return _stream_focus_override
+	var vp: Viewport = get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		var rig: Node = cam.get_parent()
+		if rig is CameraRig3D:
+			var tp: Vector3 = (rig as CameraRig3D).target_pos
+			return Vector3(tp.x, 0.0, tp.z)
+		return Vector3(cam.global_position.x, 0.0, cam.global_position.z)
+	if is_continent_world():
+		var conts: Array = engine.state.get("continents", [])
+		if not conts.is_empty():
+			var c0: Vector2 = continent_center_grid(conts[0])
+			return grid_flat(c0.x, c0.y)
+	return Vector3.ZERO
+
+
+func stream_cam_dist() -> float:
+	if _stream_dist_override >= 0.0:
+		return _stream_dist_override
+	var vp: Viewport = get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		var rig: Node = cam.get_parent()
+		if rig is CameraRig3D:
+			return (rig as CameraRig3D).distance
+		return maxf(40.0, cam.global_position.y / 0.72)
+	return 100.0
+
+
+static func _dist_to_rect(p: Vector2, r: Rect2) -> float:
+	var dx: float = maxf(0.0, maxf(r.position.x - p.x, p.x - r.end.x))
+	var dy: float = maxf(0.0, maxf(r.position.y - p.y, p.y - r.end.y))
+	return sqrt(dx * dx + dy * dy)
+
+
+# 카메라 위치와 거리에 따라 자세히 그릴 대륙 집합을 갱신하고, 멀어진 대륙은 놓아준다.
+func update_active_continents(force: bool = false) -> bool:
+	if not is_continent_world():
+		if force or not active_continents.is_empty() or overview_mode:
+			active_continents.clear()
+			overview_mode = false
+		return false
+	var focus: Vector3 = stream_focus_pos()
+	var dist: float = stream_cam_dist()
+	var continents: Array = engine.state.get("continents", [])
+	var next_overview: bool = dist >= OVERVIEW_PROXY_DIST
+	var next_active: Dictionary = {}
+	if not next_overview:
+		var f2 := Vector2(focus.x, focus.z)
+		var g: Vector2i = world_to_grid(focus)
+		var home_id: String = Continents.continent_of(engine.state, g)
+		if home_id != "":
+			next_active[home_id] = true
+		for c: Dictionary in continents:
+			var cid: String = String(c["id"])
+			var wr: Rect2 = continent_world_rect(c)
+			var d: float = _dist_to_rect(f2, wr)
+			var margin: float = STREAM_UNLOAD_MARGIN if active_continents.has(cid) else STREAM_LOAD_MARGIN
+			if d <= margin:
+				next_active[cid] = true
+		if next_active.is_empty() and not continents.is_empty():
+			next_active[String(continents[0]["id"])] = true
+	if not force and next_overview == overview_mode and next_active == active_continents:
+		return false
+	active_continents = next_active
+	overview_mode = next_overview
+	terrain.set_active_continents(active_continents, overview_mode, focus)
+	cities.set_active_continents(active_continents, overview_mode)
+	stations_view.set_active_continents(active_continents, overview_mode)
+	roads.set_active_continents(active_continents, overview_mode)
+	tracks.set_active_continents(active_continents, overview_mode)
+	wildlife.set_active_continents(active_continents, overview_mode)
+	_sync_nature_continents()
+	return true
+
+
+# 프레임 예산(budget_us) 안에서 지형·역·도시·도로·철도·자연·야생을 우선순위대로 나누어 만든다.
+func step_stream(budget_us: int = STREAM_BUDGET_US) -> bool:
+	if engine == null or engine.state.is_empty():
+		return false
+	if is_continent_world():
+		update_active_continents()
+	var t0: int = Time.get_ticks_usec()
+	var remain: int = budget_us
+	if terrain.step_stream(maxi(500, remain)):
+		return true
+	remain = budget_us - (Time.get_ticks_usec() - t0)
+	if remain <= 0:
+		return has_pending_stream()
+	if stations_view.step_stream(maxi(500, remain)):
+		return true
+	remain = budget_us - (Time.get_ticks_usec() - t0)
+	if remain <= 0:
+		return has_pending_stream()
+	if cities.step_stream(maxi(500, remain)):
+		return true
+	remain = budget_us - (Time.get_ticks_usec() - t0)
+	if remain <= 0:
+		return has_pending_stream()
+	if roads.step_stream(maxi(500, remain)):
+		return true
+	remain = budget_us - (Time.get_ticks_usec() - t0)
+	if remain <= 0:
+		return has_pending_stream()
+	if tracks.step_stream(maxi(500, remain)):
+		return true
+	remain = budget_us - (Time.get_ticks_usec() - t0)
+	if remain <= 0:
+		return has_pending_stream()
+	_stream_nature(maxi(500, remain))
+	remain = budget_us - (Time.get_ticks_usec() - t0)
+	if remain > 0:
+		wildlife.step_stream(remain)
+	return has_pending_stream()
+
+
+func has_pending_stream() -> bool:
+	return (
+		terrain.pending_chunk_count() > 0
+		or stations_view.pending_count() > 0
+		or cities.pending_count() > 0
+		or roads.pending_count() > 0
+		or tracks.pending_count() > 0
+		or not _nature_dirty.is_empty()
+		or wildlife.pending_sector_count() > 0
+	)
+
+
 func rebuild_all() -> void:
 	if engine == null or engine.state.is_empty():
 		return
+	var expanded_now: bool = Continents.is_expanded(engine.state)
+	var cur_seed: int = int(engine.state["config"].get("seed", 0))
+	var trigger_reveal: bool = false
+	if expanded_now:
+		# 2막→3막 확장 전환이거나, 3막 본편을 새로 시작할 때(저장 불러오기 제외) 한 번만 3막 열림 장면을 알린다
+		var from_carry: bool = (not _was_expanded) and (_last_seed == cur_seed) and builds > 0
+		var fresh_act3: bool = int(engine.state.get("tick", 0)) == 0 and Campaign.uses_continents(MissionSystem.current(engine)) and _last_revealed_seed != cur_seed
+		trigger_reveal = from_carry or fresh_act3
+	_was_expanded = expanded_now
+	_last_seed = cur_seed
+
 	_grid_w = int(engine.state["width"])
 	_grid_h = int(engine.state["height"])
 	_chunk_sig.clear()
+	_nature_dirty.clear()
 	for key: Vector2i in _chunk_nodes:
-		(_chunk_nodes[key] as Node3D).queue_free()
+		if is_instance_valid(_chunk_nodes[key]):
+			(_chunk_nodes[key] as Node3D).queue_free()
 	_chunk_nodes.clear()
+	active_continents.clear()
+	overview_mode = false
 	ModelLib.forget()
 	builds += 1
 	for part: Node3D in [tracks, roads, cities, stations_view, way_view, crossing_view, streets, wildlife]:
 		part.call("clear")
+	terrain.setup_continents(engine.state.get("continents", []))
 	terrain.set_relief(WorldGen.is_relief(engine.state))
 	terrain.setup(_grid_w, _grid_h, _natural_heights(), _use_image())
 	var look: Dictionary = Lands.of(engine)["look"]
@@ -646,9 +847,19 @@ func rebuild_all() -> void:
 	for m: ShaderMaterial in [ModelLib.material(), ModelLib.instanced_material(), ModelLib.ghost_material()]:
 		m.set_shader_parameter("snow", 0.85 if float(look.get("snow_cover", 0.0)) > 0.5 else 0.0)
 	_shape_ways()
-	rebuild_structures()
-	rebuild_infra()
+	if expanded_now:
+		# 300 대륙 세계: 전체 4대륙을 한 번에 짓지 않고 현재 대륙만 우선 등록한 뒤 프레임마다 나누어 만든다
+		update_active_continents(true)
+		way_view.refresh()
+		crossing_view.refresh()
+		step_stream(12000)
+	else:
+		rebuild_structures()
+		rebuild_infra()
 	clear_preview()
+	if trigger_reveal:
+		_last_revealed_seed = cur_seed
+		continent_reveal_requested.emit(engine.state.get("continents", []))
 
 
 func _natural_heights() -> PackedFloat32Array:
@@ -719,38 +930,57 @@ func _natural_heights() -> PackedFloat32Array:
 	return soft
 
 
-# 칸 쓰임: 빨강 도시, 초록 밭(도시·농장 둘레의 평지), 파랑 숲
+# 칸 쓰임: 빨강 도시, 초록 밭(도시·농장 둘레의 평지), 파랑 숲.
+# 바이트 버퍼에 직접 써서 300×300 지도에서도 빠르게 만든다.
 func _use_image() -> Image:
-	var img := Image.create(_grid_w, _grid_h, false, Image.FORMAT_RGB8)
-	var spots: Array = []
-	var reach: Array = []
+	var n: int = _grid_w * _grid_h
+	var buf := PackedByteArray()
+	buf.resize(n * 3)
+	var use_crops: bool = bool(Lands.of(engine)["look"].get("crops", true))
+	var sx: PackedFloat32Array = PackedFloat32Array()
+	var sy: PackedFloat32Array = PackedFloat32Array()
+	var sr: PackedFloat32Array = PackedFloat32Array()
+	var sr_hi2: PackedFloat32Array = PackedFloat32Array()
 	for town: Dictionary in engine.state["towns"]:
-		spots.append(Vector2(town["x"], town["y"]))
-		reach.append(9.0 + TownSystem.radius_of(town))
-	for t: Dictionary in engine.state["tiles"]:
-		var c := Color(0, 0, 0)
+		sx.append(float(town["x"]))
+		sy.append(float(town["y"]))
+		var r: float = 9.0 + TownSystem.radius_of(town)
+		sr.append(r)
+		sr_hi2.append((r + 3.0) * (r + 3.0))
+	var spot_n: int = sx.size()
+	var tiles: Array = engine.state["tiles"]
+	for i: int in range(n):
+		var t: Dictionary = tiles[i]
+		var off: int = i * 3
 		if String(t.get("lot_town", "")) != "" or t["town_id"] != "" or t["industry_id"] != "":
-			c.r = 0.25 if t.get("lot", "") in ["house", "park"] else 1.0
+			buf[off] = 64 if t.get("lot", "") in ["house", "park"] else 255
 		elif t["terrain"] == "forest":
-			c.b = 1.0
-		elif t["terrain"] == "grass" and Lands.of(engine)["look"].get("crops", true):
-			var here := Vector2(t["x"], t["y"])
-			for i: int in range(spots.size()):
-				var far: float = (spots[i] as Vector2).distance_to(here) - reach[i]
-				# 지형의 들쭉날쭉함은 가장자리에서만 따진다(셈이 무겁다)
-				if far < -3.0 or (far < 3.0 and far < 3.0 * terrain.crag_at(here.x * 6.0, here.y * 6.0)):
-					c.g = 1.0
+			buf[off + 2] = 255
+		elif use_crops and t["terrain"] == "grass":
+			var hx: float = float(t["x"])
+			var hy: float = float(t["y"])
+			for j: int in range(spot_n):
+				var dx: float = sx[j] - hx
+				var dy: float = sy[j] - hy
+				var d2: float = dx * dx + dy * dy
+				if d2 >= sr_hi2[j]:
+					continue
+				var far: float = sqrt(d2) - sr[j]
+				if far < -3.0 or far < 3.0 * terrain.crag_at(hx * 6.0, hy * 6.0):
+					buf[off + 1] = 255
 					break
-		img.set_pixel(t["x"], t["y"], c)
 	# 숲속에 한두 칸만 남은 밭은 동그란 얼룩으로 보인다. 이웃한 밭이 둘은 있어야 밭이다
 	for _pass: int in range(2):
-		var was: Image = img.duplicate()
+		var was: PackedByteArray = buf.duplicate()
 		for y: int in range(1, _grid_h - 1):
+			var row: int = y * _grid_w
 			for x: int in range(1, _grid_w - 1):
-				var px: Color = was.get_pixel(x, y)
-				if px.g > 0.5 and was.get_pixel(x - 1, y).g + was.get_pixel(x + 1, y).g + was.get_pixel(x, y - 1).g + was.get_pixel(x, y + 1).g < 1.5:
-					img.set_pixel(x, y, Color(0, 0, 0))
-	return img
+				var g_off: int = (row + x) * 3 + 1
+				if was[g_off] > 127:
+					var cnt: int = int(was[g_off - 3] > 127) + int(was[g_off + 3] > 127) + int(was[g_off - _grid_w * 3] > 127) + int(was[g_off + _grid_w * 3] > 127)
+					if cnt < 2:
+						buf[g_off] = 0
+	return Image.create_from_data(_grid_w, _grid_h, false, Image.FORMAT_RGB8, buf)
 
 
 func _clear_children(node: Node) -> void:
@@ -980,11 +1210,63 @@ func _build_nature_multimeshes() -> void:
 # 나무는 카메라 가까운 구역부터 한 프레임에 한두 구역씩 심는다. 큰 지도도 멈추지 않고 뜬다.
 var _nature_dirty: Dictionary = {}
 
+
+func _nature_chunk_in_active(key: Vector2i) -> bool:
+	if not is_continent_world():
+		return true
+	if overview_mode:
+		return false
+	if active_continents.is_empty():
+		return true
+	var cr := Rect2i(key.x * CHUNK_TILES, key.y * CHUNK_TILES, CHUNK_TILES, CHUNK_TILES)
+	for c: Dictionary in engine.state.get("continents", []):
+		if active_continents.has(String(c["id"])) and cr.intersects(c["rect"] as Rect2i):
+			return true
+	return false
+
+
+# 대륙이 바뀔 때 비활성 대륙의 숲 청크를 놓아주고, 새로 들어온 대륙의 숲 청크만 대기열에 올린다.
+func _sync_nature_continents() -> void:
+	if engine == null or engine.state.is_empty():
+		return
+	_build_nature_multimeshes()
+	_mark_bends()
+	for key: Vector2i in _chunk_nodes.keys():
+		if not _nature_chunk_in_active(key):
+			if is_instance_valid(_chunk_nodes[key]):
+				(_chunk_nodes[key] as Node3D).queue_free()
+			_chunk_nodes.erase(key)
+			_chunk_sig.erase(key)
+	for key: Vector2i in _nature_dirty.keys():
+		if not _nature_chunk_in_active(key):
+			_nature_dirty.erase(key)
+	if overview_mode:
+		return
+	var nx: int = ceili(float(_grid_w) / CHUNK_TILES)
+	var ny: int = ceili(float(_grid_h) / CHUNK_TILES)
+	for cy: int in range(ny):
+		for cx: int in range(nx):
+			var key := Vector2i(cx, cy)
+			if _nature_chunk_in_active(key) and not _chunk_nodes.has(key):
+				_nature_dirty[key] = true
+
+
 func _mark_nature() -> void:
 	if engine == null or engine.state.is_empty():
 		return
 	_build_nature_multimeshes()
 	_mark_bends()
+	if is_continent_world():
+		if overview_mode:
+			return
+		var nx: int = ceili(float(_grid_w) / CHUNK_TILES)
+		var ny: int = ceili(float(_grid_h) / CHUNK_TILES)
+		for cy: int in range(ny):
+			for cx: int in range(nx):
+				var key := Vector2i(cx, cy)
+				if _nature_chunk_in_active(key):
+					_nature_dirty[key] = true
+		return
 	for cy: int in range(ceili(float(_grid_h) / CHUNK_TILES)):
 		for cx: int in range(ceili(float(_grid_w) / CHUNK_TILES)):
 			_nature_dirty[Vector2i(cx, cy)] = true
@@ -1042,8 +1324,7 @@ func _nature_sig(key: Vector2i) -> int:
 func _stream_nature(budget_us: int) -> void:
 	if _nature_dirty.is_empty():
 		return
-	var cam: Camera3D = get_viewport().get_camera_3d()
-	var eye: Vector3 = cam.global_position if cam != null else Vector3.ZERO
+	var eye: Vector3 = stream_focus_pos()
 	var order: Array = []
 	for key: Vector2i in _nature_dirty:
 		var c := Vector2((float(key.x) + 0.5) * CHUNK_TILES - _grid_w * 0.5, (float(key.y) + 0.5) * CHUNK_TILES - _grid_h * 0.5) * TILE_SIZE
@@ -1052,8 +1333,10 @@ func _stream_nature(budget_us: int) -> void:
 	var t0: int = Time.get_ticks_usec()
 	for e: Array in order:
 		_nature_dirty.erase(e[1])
+		if not _nature_chunk_in_active(e[1]):
+			continue
 		var sig: int = _nature_sig(e[1])
-		if _chunk_sig.get(e[1], 0) != sig:
+		if _chunk_sig.get(e[1], 0) != sig or not _chunk_nodes.has(e[1]):
 			_chunk_sig[e[1]] = sig
 			_plant_chunk(e[1])
 		if Time.get_ticks_usec() - t0 > budget_us:
@@ -1305,6 +1588,10 @@ func rebuild_structures() -> void:
 	_dirty_structures = false
 	if engine == null or engine.state.is_empty():
 		return
+	if is_continent_world():
+		cities.queue_refresh()
+		stations_view.queue_refresh()
+		return
 	cities.refresh()
 	stations_view.refresh()
 
@@ -1315,6 +1602,15 @@ func rebuild_infra() -> void:
 		return
 	_shape_ways()
 	shape_version += 1
+	if is_continent_world():
+		roads.queue_refresh()
+		tracks.queue_refresh()
+		way_view.refresh()
+		crossing_view.refresh()
+		stations_view.queue_refresh()
+		cities.queue_refresh_props()
+		_mark_nature()
+		return
 	roads.refresh()
 	tracks.refresh()
 	way_view.refresh()
@@ -1387,7 +1683,14 @@ func _process(delta: float) -> void:
 		rebuild_structures()
 	elif _dirty_infra:
 		rebuild_infra()
-	_stream_nature(2500)
+	if is_continent_world():
+		_stream_check_t += delta
+		if _stream_check_t >= 0.12:
+			_stream_check_t = 0.0
+			update_active_continents()
+		step_stream(STREAM_BUDGET_US)
+	else:
+		_stream_nature(2500)
 	if fleet_smoke != null and not _chimneys.is_empty():
 		_chimney_t += delta
 		if _chimney_t > 0.12:

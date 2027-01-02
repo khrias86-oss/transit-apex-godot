@@ -8,6 +8,11 @@ var _sig: Dictionary = {}
 var _nodes: Dictionary = {}
 var _extra_yards: Dictionary = {}  # 역 id → 부속 소품(격납고·기중기·컨테이너)이 차지하는 세계 네모 목록
 var _station_logos: Dictionary = {}  # 역 id → 붙인 로고 판 정보 {shape, count}
+var _active_continents: Dictionary = {}
+var _overview_proxy_all: bool = false
+var _pending: Array[Dictionary] = []
+var _sea_lanes_cache: Dictionary = {}
+var rebuild_counts: Dictionary = {}  # 시험용: 역 id → 다시 지은 횟수
 var debug_eye: Vector3 = Vector3.INF  # 헤드리스 시험용 카메라 위치 덮어쓰기
 var last_visible_people: int = 0      # 이번 화면에 표시된 승강장 사람 수(최대 40)
 var last_boarding_people: int = 0     # 이번 화면에 타고 내리는 중인 사람 수
@@ -20,6 +25,9 @@ func setup(wb: WorldBuilder3D) -> void:
 func clear() -> void:
 	_crowd.clear()
 	_station_logos.clear()
+	_pending.clear()
+	_sea_lanes_cache.clear()
+	rebuild_counts.clear()
 	last_visible_people = 0
 	last_boarding_people = 0
 	for c: Node in get_children():
@@ -29,35 +37,170 @@ func clear() -> void:
 	_extra_yards.clear()
 
 
+func set_active_continents(active_ids: Dictionary, overview_only: bool = false) -> void:
+	_active_continents = active_ids.duplicate()
+	_overview_proxy_all = overview_only
+	if world == null or world.engine == null or world.engine.state.is_empty():
+		return
+	queue_refresh()
+
+
+func _station_in_active(st: Dictionary) -> bool:
+	if not Continents.is_expanded(world.engine.state):
+		return true
+	if _overview_proxy_all:
+		return false
+	if _active_continents.is_empty():
+		return true
+	var cid: String = Continents.continent_of(world.engine.state, Vector2i(int(st["x"]), int(st["y"])))
+	return cid == "" or _active_continents.has(cid)
+
+
+func pending_count() -> int:
+	return _pending.size()
+
+
+func _drop_station(key: String) -> void:
+	if _nodes.has(key):
+		if is_instance_valid(_nodes[key]):
+			_nodes[key].queue_free()
+		_nodes.erase(key)
+	_sig.erase(key)
+	_crowd.erase(key)
+	_extra_yards.erase(key)
+	_station_logos.erase(key)
+
+
+# 역 둘레 칸의 점유·지형·높이·뱃길 상태를 서명한다. 주변에 길·선로·건물·뱃길이 들어서면 역 소품을 다시 배치한다.
+func _surroundings_sig(st: Dictionary, axis: String, sea_used: Dictionary) -> int:
+	var kind: String = String(st["kind"])
+	var sx: int = int(st["x"])
+	var sy: int = int(st["y"])
+	var sig: int = 0
+	match kind:
+		"rail", "hyperloop":
+			var cells: Array = BuildSystem.cells_of(st)
+			var min_x: int = sx
+			var max_x: int = sx
+			var min_y: int = sy
+			var max_y: int = sy
+			for c: Vector2i in cells:
+				min_x = mini(min_x, c.x); max_x = maxi(max_x, c.x)
+				min_y = mini(min_y, c.y); max_y = maxi(max_y, c.y)
+			var pad_x: int = 3 if axis == "v" else 2
+			var pad_y: int = 2 if axis == "v" else 3
+			for gy: int in range(min_y - pad_y, max_y + pad_y + 1):
+				for gx: int in range(min_x - pad_x, max_x + pad_x + 1):
+					sig = _mix_tile_sig(sig, gx, gy, false, sea_used)
+		"port":
+			for dy: int in range(-4, 5):
+				for dx: int in range(-4, 5):
+					sig = _mix_tile_sig(sig, sx + dx, sy + dy, true, sea_used)
+		"airport":
+			for dy: int in range(-4, 5):
+				for dx: int in range(-4, 5):
+					sig = _mix_tile_sig(sig, sx + dx, sy + dy, false, sea_used)
+		_:
+			for d: Vector2i in SmartPathfinder.DIRS:
+				sig = _mix_tile_sig(sig, sx + d.x, sy + d.y, false, sea_used)
+	return sig
+
+
+func _mix_tile_sig(sig: int, gx: int, gy: int, check_sea: bool, sea_used: Dictionary) -> int:
+	if not world.on_map(Vector2(gx, gy)):
+		return sig
+	var p := Vector2i(gx, gy)
+	var t: Dictionary = world.engine.tile_at(p)
+	var occ: int = 1 if world._occupied(gx, gy) else 0
+	var road_f: int = 2 if t["road_owner"] != "" else 0
+	var rail_f: int = 4 if t["rail_owner"] != "" else 0
+	var sea_f: int = 8 if (check_sea and sea_used.has(p)) else 0
+	var c: Vector3 = world.tile_center(gx, gy)
+	var h_bin: int = roundi(world.sample_height(c.x, c.z) * 10.0)
+	return hash([sig, gx, gy, occ | road_f | rail_f | sea_f, t["terrain"], h_bin])
+
+
+func _compute_station_sig(st: Dictionary, axis: String, sea_used: Dictionary) -> int:
+	var owner_comp: Dictionary = world.engine.get_company(st["owner_id"])
+	return hash([
+		st["x"], st["y"], st["kind"], st["owner_id"],
+		LogoModels.shape_of(owner_comp), LogoModels.color_of(owner_comp),
+		Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(),
+		_stop_z(st), world.engine.state["era"], snappedf(world.station_y(st), 0.01),
+		world._detail, _surroundings_sig(st, axis, sea_used)
+	])
+
+
+func _rebuild_station_node(st: Dictionary, axis: String, sig: int) -> void:
+	var key: String = st["id"]
+	_sig[key] = sig
+	if _nodes.has(key):
+		if is_instance_valid(_nodes[key]):
+			_nodes[key].queue_free()
+	var root := Node3D.new()
+	add_child(root)
+	_nodes[key] = root
+	_extra_yards[key] = []
+	_build(root, st, axis)
+	_crowd.erase(key)
+	if st["kind"] in ["rail", "road"]:
+		_seat_people(key, root, st)
+	rebuild_counts[key] = int(rebuild_counts.get(key, 0)) + 1
+
+
+# 300 대륙 세계에서 활성 대륙 역만 대기열에 올리고 비활성 대륙 역은 즉시 놓아준다.
+func queue_refresh() -> void:
+	_sea_lanes_cache = _sea_lane_tiles()
+	var alive: Dictionary = {}
+	var next_pending: Array[Dictionary] = []
+	for st: Dictionary in world.engine.state["stations"]:
+		var key: String = st["id"]
+		if not _station_in_active(st):
+			continue
+		alive[key] = true
+		var axis: String = axis_of(st)
+		var sig: int = _compute_station_sig(st, axis, _sea_lanes_cache)
+		if _sig.get(key, 0) == sig and _nodes.has(key):
+			continue
+		next_pending.append({"st": st, "axis": axis, "sig": sig})
+	for key: String in _nodes.keys():
+		if not alive.has(key):
+			_drop_station(key)
+	_pending = next_pending
+
+
+func step_stream(budget_us: int = 2000) -> bool:
+	if _pending.is_empty():
+		return false
+	var t0: int = Time.get_ticks_usec()
+	while not _pending.is_empty():
+		var item: Dictionary = _pending.pop_front()
+		var st: Dictionary = item["st"]
+		if not _station_in_active(st):
+			continue
+		_rebuild_station_node(st, String(item["axis"]), int(item["sig"]))
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			return true
+	return false
+
+
 func refresh() -> void:
+	_sea_lanes_cache = _sea_lane_tiles()
 	var alive: Dictionary = {}
 	for st: Dictionary in world.engine.state["stations"]:
 		var key: String = st["id"]
+		if not _station_in_active(st):
+			continue
 		alive[key] = true
 		var axis: String = axis_of(st)
-		var owner_comp: Dictionary = world.engine.get_company(st["owner_id"])
-		var sig: int = hash([st["x"], st["y"], st["kind"], st["owner_id"], LogoModels.shape_of(owner_comp), LogoModels.color_of(owner_comp), Traffic.platform_count(st), axis, BuildSystem.cells_of(st).size(), _stop_z(st), world.engine.state["era"], world.station_y(st), world._detail])
-		if _sig.get(key, 0) == sig:
+		var sig: int = _compute_station_sig(st, axis, _sea_lanes_cache)
+		if _sig.get(key, 0) == sig and _nodes.has(key):
 			continue
-		_sig[key] = sig
-		if _nodes.has(key):
-			_nodes[key].queue_free()
-		var root := Node3D.new()
-		add_child(root)
-		_nodes[key] = root
-		_extra_yards[key] = []
-		_build(root, st, axis)
-		_crowd.erase(key)
-		if st["kind"] in ["rail", "road"]:
-			_seat_people(key, root, st)
+		_rebuild_station_node(st, axis, sig)
 	for key: String in _nodes.keys():
 		if not alive.has(key):
-			_nodes[key].queue_free()
-			_nodes.erase(key)
-			_sig.erase(key)
-			_crowd.erase(key)
-			_extra_yards.erase(key)
-			_station_logos.erase(key)
+			_drop_station(key)
+	_pending.clear()
 
 
 # ===== 가까이서만 줄 서서 타고 내리는 사람들 (한 화면 최대 40명) =====
@@ -646,7 +789,7 @@ func _port(root: Node3D, st: Dictionary, era: int, col: Color) -> void:
 				(groups.get_or_add(entry[0], []) as Array).append(Transform3D(Basis(Vector3.UP, float(entry[2])).scaled(Vector3.ONE * 0.2), spot))
 				break
 	# 항구 앞 수로의 부표·방파제·나무 부두(뱃길과 겹치지 않는 물 칸에만 배치)
-	var sea_used: Dictionary = _sea_lane_tiles()
+	var sea_used: Dictionary = _sea_lanes_cache if not _sea_lanes_cache.is_empty() else _sea_lane_tiles()
 	var taken_water: Dictionary = {}
 	var harbor_water: Array = [
 		["buoy_red_a", [Vector3(15.0, 0, -32.0), Vector3(18.0, 0, -26.0)], 0.0],
