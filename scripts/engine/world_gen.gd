@@ -23,12 +23,20 @@ static func generate_world(eng: TycoonEngine) -> void:
 	var h: int = eng.state["height"]
 	var preset: String = eng.state["config"]["preset"]
 	var start_era: int = eng.state["era"]
+	# 자유 경영 '네 대륙' 지도는 본토 150×150을 먼저 만든 뒤 3막과 같은 함수로 300×300으로 넓힌다
+	var want_continents: bool = preset == Continents.PRESET_ID and w >= Continents.BASE_SIZE and h >= Continents.BASE_SIZE
+	var gen_preset: String = "balanced" if preset == Continents.PRESET_ID else preset
+	if want_continents:
+		w = Continents.BASE_SIZE
+		h = Continents.BASE_SIZE
+		eng.state["width"] = w
+		eng.state["height"] = h
 
 	eng.state["towns"] = []
 	eng.state["industries"] = []
 	eng.water_size = PackedInt32Array()
 
-	var tiles: Array[Dictionary] = _terrain_relief(eng, w, h, preset) if is_relief(eng.state) else _terrain(eng, w, h, preset)
+	var tiles: Array[Dictionary] = _terrain_relief(eng, w, h, gen_preset) if is_relief(eng.state) else _terrain(eng, w, h, gen_preset)
 	eng.state["tiles"] = tiles
 	_place_towns(eng, start_era)
 
@@ -53,6 +61,8 @@ static func generate_world(eng: TycoonEngine) -> void:
 		want = mini(60, want + (start_era - 1) * 3)
 	for i: int in range(want):
 		try_place_industry(eng, kinds[i % kinds.size()])
+	if want_continents:
+		Continents.expand(eng)
 
 
 static func town_count(w: int, h: int) -> int:
@@ -620,6 +630,12 @@ static func _cells_overlap(cells: Array, used: Dictionary) -> bool:
 
 # 무작위로 빈 자리를 찾아 산업을 놓는다. 자리가 없으면 빈 Dictionary.
 static func try_place_industry(eng: TycoonEngine, kind: String) -> Dictionary:
+	if Continents.is_expanded(eng.state):
+		var pref: Rect2i = Continents.preferred_rect_for_industry(eng.state, kind)
+		if pref.size.x > 0:
+			var placed: Dictionary = Continents.try_place_industry_in_rect(eng, kind, pref)
+			if not placed.is_empty():
+				return placed
 	var w: int = eng.state["width"]
 	var h: int = eng.state["height"]
 	for a: int in range(400):

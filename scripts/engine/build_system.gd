@@ -11,6 +11,8 @@ const INFRA_FIELDS: Array = ["rail_owner", "rail_level", "road_owner", "bridge",
 static func quote_path(eng: TycoonEngine, cid: String, mode: String, points: Array, strategy: String, is_double: bool, fast: bool = false) -> Dictionary:
 	if fast and int(eng.state["era"]) < int(GameData.FAST_ERA.get(mode, 9)):
 		return {"valid": false, "code": "ERR_ERA_LOCKED", "args": [int(GameData.FAST_ERA.get(mode, 9))], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "total_cost": 0, "max_grade": 0}
+	if Continents.is_land_mode(mode) and Continents.points_cross_continents(eng.state, points):
+		return {"valid": false, "code": Continents.ERR_CROSS_CONTINENT, "args": [], "tiles": [], "bridges": [], "tunnels": [], "cost": 0, "total_cost": 0, "max_grade": 0}
 	var prev: Dictionary = SmartPathfinder.preview_build_chain(eng.state, mode + ("_fast" if fast else ""), points, cid, strategy)
 	prev["cost"] = int(float(prev["cost"]) * Perks.mult(eng, cid, "build"))
 	prev["total_cost"] = int(prev["cost"])
@@ -631,7 +633,12 @@ static func reach_of(eng: TycoonEngine, kind: String) -> int:
 # 이 자리가 역의 반경 안인가. 긴 역은 어느 칸에서 재도 된다.
 static func reaches(st: Dictionary, at: Vector2) -> bool:
 	var reach: float = float(st["radius"]) + 0.6
+	# 큰 지도(300×300)에서 먼 역을 제곱근 계산 없이 바로 걸러 낸다
+	var span: float = reach + 5.0
+	if absf(float(st["x"]) - at.x) > span or absf(float(st["y"]) - at.y) > span:
+		return false
+	var reach_sq: float = reach * reach
 	for c: Vector2i in cells_of(st):
-		if Vector2(c).distance_to(at) <= reach:
+		if Vector2(c).distance_squared_to(at) <= reach_sq:
 			return true
 	return false

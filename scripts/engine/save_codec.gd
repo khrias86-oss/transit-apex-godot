@@ -5,16 +5,21 @@ extends RefCounted
 # 쓰는 도중 앱이 꺼져도 이전 저장이 남도록 임시 파일에 쓴 뒤 바꿔 넣고, 직전 저장은 .bak로 둔다.
 
 const MAGIC: String = "TAPX"
-const VERSION: int = 3
+const VERSION: int = 4
 
 
 static func write(eng: TycoonEngine, path: String) -> Dictionary:
+	# 300×300 대륙 지도에서도 압축 저장 크기가 3MB를 넘지 않도록 바뀌지 않은 바다 칸을 묶어 적는다.
+	# state 사전을 얕게 복사하고 tiles 키를 제자리에 유지해 불러온 뒤 키 순서와 state_hash가 완전히 같게 한다.
+	var st_copy: Dictionary = eng.state.duplicate(false)
+	st_copy["undo_stack"] = []
+	st_copy["driving"] = {}
+	st_copy["tiles"] = _pack_tiles(eng.state["tiles"])
 	var payload: Dictionary = {
-		"state": eng.state.duplicate(true),
-		"rng_state": eng.rng.state
+		"state": st_copy,
+		"rng_state": eng.rng.state,
+		"tiles_packed": true
 	}
-	payload["state"]["undo_stack"] = []
-	payload["state"]["driving"] = {}
 	var tmp: String = path + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -81,9 +86,77 @@ static func _read_any(path: String) -> Dictionary:
 	if raw.size() != raw_size:
 		return {}
 	var payload: Variant = bytes_to_var(raw)
-	if not (payload is Dictionary) or not _looks_valid(payload.get("state")):
+	if not (payload is Dictionary):
+		return {}
+	var st: Variant = payload.get("state")
+	if bool(payload.get("tiles_packed", false)) and st is Dictionary:
+		var d: Dictionary = st
+		if not (d.get("tiles") is Array):
+			return {}
+		var unpacked: Array[Dictionary] = _unpack_tiles(d["tiles"], int(d.get("width", 0)), int(d.get("height", 0)))
+		if unpacked.is_empty():
+			return {}
+		d["tiles"] = unpacked
+	if not _looks_valid(st):
 		return {}
 	return _migrate(payload, version)
+
+
+# 기본 13개 키만 가진 순수 바다 칸인지 판별한다(다리·시설·추가 키가 있으면 원형 그대로 저장).
+static func _is_plain_water(t: Dictionary) -> bool:
+	return t.size() == 13 and t["terrain"] == "water" and int(t["elevation"]) == 0 \
+		and t["rail_owner"] == "" and int(t["rail_level"]) == 0 and t["road_owner"] == "" \
+		and t["bridge"] == "" and t["tunnel"] == "" and not bool(t["damaged"]) \
+		and t["town_id"] == "" and t["industry_id"] == "" and t["station_id"] == ""
+
+
+# 연속된 순수 바다 칸을 정수 길이로 묶어 저장 용량과 직렬화 시간을 줄인다.
+static func _pack_tiles(tiles: Array) -> Array:
+	var out: Array = []
+	var run: int = 0
+	for t: Dictionary in tiles:
+		if _is_plain_water(t):
+			run += 1
+		else:
+			if run > 0:
+				out.append(run)
+				run = 0
+			out.append(t)
+	if run > 0:
+		out.append(run)
+	return out
+
+
+# 묶인 바다 칸(정수 길이)을 원래 x, y 좌표의 타일 사전으로 무손실 복원한다.
+static func _unpack_tiles(rle: Array, w: int, h: int) -> Array[Dictionary]:
+	if w <= 0 or h <= 0:
+		return []
+	var limit: int = w * h
+	var tiles: Array[Dictionary] = []
+	tiles.resize(limit)
+	var idx: int = 0
+	for item: Variant in rle:
+		if item is int:
+			var count: int = int(item)
+			if count <= 0 or idx + count > limit:
+				return []
+			for _k: int in range(count):
+				tiles[idx] = {
+					"x": idx % w, "y": idx / w,
+					"terrain": "water", "elevation": 0,
+					"rail_owner": "", "rail_level": 0, "road_owner": "",
+					"bridge": "", "tunnel": "", "damaged": false,
+					"town_id": "", "industry_id": "", "station_id": ""
+				}
+				idx += 1
+		elif item is Dictionary:
+			if idx >= limit:
+				return []
+			tiles[idx] = item
+			idx += 1
+		else:
+			return []
+	return tiles if idx == limit else ([] as Array[Dictionary])
 
 
 # 버전 1: 형식 표시가 없던 JSON 저장

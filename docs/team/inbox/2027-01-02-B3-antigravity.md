@@ -1,0 +1,7 @@
+# B3 완료 보고 (Antigravity)
+- 한 일: `scripts/engine/continents.gd`(788줄) 신규 작성 및 `world_gen.gd`·`carry.gd`·`mission_system.gd`·`campaign.gd` 연동으로 2막→3막 이어 가기(1회) 및 3막 이후 지구 본편 새 시작·자유 경영 `'continents'` 프리셋을 300×300 네 대륙(본토·자원·공업·농업/관광)으로 확장. 기존 150×150 본토 `(x, y)` 좌표는 불변으로 두고 `tiles`·`towns(lots/roads)`·`routes(tile_ids)`·`vehicles(body/ahead/run/wish)` 및 점유·건널목·물 캐시를 일괄 재매핑. 대륙 간 바다 너비 18칸(>14칸), 원료(자원)와 공장(공업) 대륙 분리, 대륙마다 항구 2곳·평지 공항 1곳 이상 보장.
+- 막는 조건·저장·번역: `line_planner.gd`·`build_system.gd`·`pathfinder.gd`에서 대륙 간 육상 노선·다리·터널·운행 길찾기를 차단(`ERR_CROSS_CONTINENT`, "대륙 사이는 배나 비행기로 이으세요."). `save_codec.gd` v4로 순수 바다 칸 RLE 묶기 추가(v1~v3 하위 호환, 300×300 압축 저장 < 3MB, `state_hash` 동일). `assets/i18n/engine.csv`·`ui.csv`에 한/영 문구·새 도시명 16종·`'네 대륙'` 번역 추가. `build_system.gd`·`line_planner.gd` 반경 판정 AABB 조기 배제 최적화.
+- 검사: `tests/ag/test_b3_continents.gd` 6개 시험 추가 후 `tools/ag/test.sh` 전체 통과(302/302, Asserts 42,334, SCRIPT/Parse 오류 0). 넓히기 < 2초, 달 계산 < 150 지도의 2.5배, 압축 저장 < 3MB, 2막 저장 확장 후 24개월 운행·저장 복원 동일성·육상 차단·4대륙 6쌍 바닷길 연결 전부 통과.
+- 못 한 일(카드의 '고칠 파일' 범위 밖): `scripts/content/lands.gd`(`Lands.LIST`)와 `scripts/content/album.gd`(`Album.LANDS`)에 `'continents'` 프리셋을 등록해 타이틀 화면 자유 경영 버튼에 노출하는 작업은 카드 범위 밖이라 수정하지 않음(엔진·번역은 준비 완료).
+- 확인 못 한 일: 300×300 확장 후 3D 지형·바다·미니맵 렌더링(`scripts/world/`·`scripts/ui/`), iPad/PC 전후 화면 촬영(`shot.sh`), iPad/iPhone Safari 실기기 프레임·메모리·로딩 시간 실측(엔진 카드 범위 밖).
+- 부탁할 것: `lands.gd`·`album.gd`에 `'continents'` 자유 경영 프리셋 등록과 3D 월드/카메라 300×300 대응 카드 연결 후 `integration` 병합 검토 부탁드립니다.

@@ -27,8 +27,9 @@ static func can(eng: TycoonEngine, m: Dictionary) -> bool:
 		return false
 	if int(m["era"]) < int(eng.state["era"]):
 		return false
+	var will_expand: bool = Campaign.uses_continents(m) and Continents.can_expand(eng)
 	for g: Array in m["goals"]:
-		if g[0] == "mode" and g[2] in ["sea", "air"] and (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == "player" and s["kind"] == ("port" if g[2] == "sea" else "airport")).size() < 2 and AiSystem.rank_pairs(eng, "player", g[2]).is_empty():
+		if g[0] == "mode" and g[2] in ["sea", "air"] and not will_expand and (eng.state["stations"] as Array).filter(func(s: Dictionary) -> bool: return s["owner_id"] == "player" and s["kind"] == ("port" if g[2] == "sea" else "airport")).size() < 2 and AiSystem.rank_pairs(eng, "player", g[2]).is_empty():
 			return false
 	return true
 
@@ -41,6 +42,9 @@ static func cmd_next(eng: TycoonEngine, comp: Dictionary, id: String) -> Diction
 		eng.state["year"] = maxi(int(eng.state["year"]), int(GameData.ERAS[int(m["era"])]["start_year"]))
 		for e: int in range(int(eng.state["era"]) + 1, int(m["era"]) + 1):
 			CalendarSystem.advance_to_era(eng, e)
+	# 2막→3막으로 이어 갈 때 세계를 300×300 네 대륙으로 한 번만 넓힌다
+	if Campaign.uses_continents(m) and Continents.can_expand(eng):
+		Continents.expand(eng)
 	# 새 과제에 쓰라고 투자금을 조금 보탠다. 번 돈은 그대로 남는다
 	comp["cash"] += int(float(m["cash"]) * 0.3)
 	# 새 편에 맞춰 경쟁사를 보충한 뒤 과제를 계산해야 인수 과제 등이 정확해진다
