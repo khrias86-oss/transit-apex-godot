@@ -1,0 +1,40 @@
+name: release-web
+# release 가지가 올라오면 관문을 돌리고 웹판을 지어 web-build 가지에 둔다. 공개는 하지 않는다(맥의 tools/ag/release.sh가 기기 시험 뒤에 한다)
+on:
+  push:
+    branches: [release]
+permissions:
+  contents: write
+concurrency: { group: release-web, cancel-in-progress: true }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: { GV: 4.7.2-stable }
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb ffmpeg libgl1-mesa-dri libglx-mesa0 > /dev/null
+          B=https://github.com/godotengine/godot/releases/download/$GV
+          mkdir -p ~/g ~/.local/share/godot/export_templates/4.7.2.stable && cd ~/g
+          curl -sSLf -o g.zip $B/Godot_v${GV}_linux.x86_64.zip && unzip -q g.zip && mv Godot_v${GV}_linux.x86_64 godot && chmod +x godot
+          curl -sSLf -o t.tpz $B/Godot_v${GV}_export_templates.tpz && unzip -q -j t.tpz 'templates/web*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.7.2.stable
+      - name: gate and build
+        run: |
+          mkdir -p ~/web; G=~/g/godot; S=~/web/STATUS
+          $G --headless --path . --import > /tmp/i.log 2>&1 || true
+          $G --headless --path . -s tools/bake_models.gd > /tmp/b.log 2>&1 || true
+          $G --headless --path . --import > /tmp/i.log 2>&1 || true
+          R=$(bash tools/lab/gate.sh $G 2>/dev/null | tail -1) || true
+          echo "$R"
+          if ! bash tools/build_web.sh $G ~/web > /tmp/w.log 2>&1; then R="빌드 실패: $(tail -5 /tmp/w.log | tr '\n' ' ')"; fi
+          tail -1 /tmp/w.log
+          M=$(du -cm ~/web/engine.bin ~/web/game*.bin 2>/dev/null | tail -1 | cut -f1)
+          [ "$(ls assets/models | wc -l)" -gt 1000 ] || R="빌드 실패: 모형이 구워지지 않음"
+          { echo "$GITHUB_SHA"; echo "$R"; echo "${M}MB"; grep "겹침\|Failed" /tmp/gate/unit.log /tmp/gate/move.log 2>/dev/null | cut -c1-240 | head -40; } > $S
+      - name: hand over
+        run: |
+          cd ~/web && git init -q -b web-build && git add -A
+          git -c user.name=release -c user.email=release@users.noreply.github.com commit -qm "web ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" web-build
